@@ -140,11 +140,11 @@ export default tseslint.config(
       'no-restricted-globals': ['error', ...PURE_GLOBALS],
     },
   },
-  // event schemas (S02-DR-102)
+  // contract schemas (S02-DR-102, S02-DR-143)
   {
-    files: ['packages/contracts/src/**/*.ts'],
+    files: ['packages/contracts/src/**/*.ts', 'apps/control-plane/src/modules/*/contracts/**/*.ts'],
     ignores: TESTS,
-    rules: { 'pos/event-schema': 'error' },
+    rules: { 'pos/event-schema': 'error', 'pos/zod-bounded-strings': 'error' },
   },
   // server
   {
