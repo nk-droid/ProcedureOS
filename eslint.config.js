@@ -210,10 +210,10 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node } },
     rules: {
       ...vitest.configs.recommended.rules,
-      // RuleTester.run asserts internally.
+      // RuleTester.run and fast-check's fc.assert assert internally.
       'vitest/expect-expect': [
         'error',
-        { assertFunctionNames: ['expect', 'expectTypeOf', '*.run'] },
+        { assertFunctionNames: ['expect', 'expectTypeOf', '*.run', 'fc.assert'] },
       ],
       '@typescript-eslint/no-non-null-assertion': 'off',
       'pos/no-atlassian-url': 'off',
