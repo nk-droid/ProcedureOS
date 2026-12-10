@@ -1870,6 +1870,11 @@ export const zIsoDuration: z.ZodType<IsoDuration, string>;
 // @public (undocumented)
 export const zKey: z.ZodString;
 
+// @public
+export function zSafeText(max: number, options?: {
+    min?: number;
+}): z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+
 // @public (undocumented)
 export function zVersionedRef(kind?: string): z.ZodString;
 
