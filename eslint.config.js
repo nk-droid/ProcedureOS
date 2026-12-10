@@ -140,6 +140,12 @@ export default tseslint.config(
       'no-restricted-globals': ['error', ...PURE_GLOBALS],
     },
   },
+  // event schemas (S02-DR-102)
+  {
+    files: ['packages/contracts/src/**/*.ts'],
+    ignores: TESTS,
+    rules: { 'pos/event-schema': 'error' },
+  },
   // server
   {
     files: ['apps/control-plane/**/*.ts', 'packages/kernel/**/*.ts'],

@@ -3,6 +3,7 @@
  * eslint-plugin-pos — ProcedureOS project rules (S01 design §2.3). Plain JS so ESLint loads it
  * without a build step; covered by tools/dev/test/eslint-plugin-pos.test.ts.
  */
+import eventSchema from './rules/event-schema.js';
 
 const LOGGER_METHODS = new Set(['trace', 'debug', 'info', 'warn', 'error', 'fatal']);
 const LOGGER_OBJECTS = /(^|\.)(log|logger)$|Logger$/;
@@ -148,6 +149,7 @@ const plugin = {
     'no-raw-sql': noRawSql,
     'no-atlassian-url': noAtlassianUrl,
     'kysely-type-only': kyselyTypeOnly,
+    'event-schema': eventSchema,
   },
 };
 

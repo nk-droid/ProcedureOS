@@ -71,6 +71,19 @@ describe('layer rules', { timeout: 60_000 }, () => {
     expect(await ruleIds(code, 'apps/forge/src/lib/gateway/fixture.ts')).toEqual([]);
   });
 
+  it('contracts: event data schemas are linted, tests are not', async () => {
+    const code = [
+      "import { z } from 'zod';",
+      "import { defineEvent } from '../events.js';",
+      "export const E = defineEvent({ type: 'SourceImported', schemaVersion: 1, producer: 'S04', data: z.strictObject({ body: z.string() }) });",
+    ].join('\n');
+    const ids = await ruleIds(code, 'packages/contracts/src/sources/events.ts');
+    expect(ids.filter((id) => id === 'pos/event-schema')).toHaveLength(2);
+    expect(await ruleIds(code, 'packages/contracts/src/sources/events.test.ts')).not.toContain(
+      'pos/event-schema',
+    );
+  });
+
   it('modules: JSON.parse is banned', async () => {
     expect(
       await ruleIds(
@@ -159,6 +172,51 @@ describe('eslint-plugin-pos rules (RuleTester)', () => {
       invalid: [
         { code: "const u = 'https://acme.atlassian.net/wiki';", errors: [{ messageId: 'url' }] },
         { code: 'const u = `https://api.atlassian.com/${p}`;', errors: [{ messageId: 'url' }] },
+      ],
+    });
+  });
+
+  it('event-schema', () => {
+    const define = (data: string) =>
+      `defineEvent({ type: 'X', schemaVersion: 1, producer: 'S02', data: ${data} });`;
+    tester.run('event-schema', pos.rules['event-schema'], {
+      valid: [
+        define('z.strictObject({ runId: z.string().max(32), n: z.number() })'),
+        define('z.object({ code: z.string().length(16).regex(/^[0-9a-f]+$/).optional() })'),
+        define('z.strictObject({ ids: z.array(z.string().max(32)).max(10) })'),
+        define('z.strictObject({ ref: anyId, kind: z.enum(["A"]) })'),
+        define('base.extend({ count: z.number().int() })'),
+        'z.strictObject({ body: z.string() });',
+      ],
+      invalid: [
+        {
+          code: define('z.strictObject({ body: z.string().max(10) })'),
+          errors: [{ messageId: 'forbiddenField', data: { name: 'body' } }],
+        },
+        {
+          code: define('z.object({ ref: z.strictObject({ "email": z.string().max(10) }) })'),
+          errors: [{ messageId: 'forbiddenField', data: { name: 'email' } }],
+        },
+        {
+          code: define('base.extend({ displayName: z.string().max(10) })'),
+          errors: [{ messageId: 'forbiddenField', data: { name: 'displayName' } }],
+        },
+        {
+          code: define('z.strictObject({ note: z.string() })'),
+          errors: [{ messageId: 'unboundedString' }],
+        },
+        {
+          code: define('z.strictObject({ note: z.string().max(513) })'),
+          errors: [{ messageId: 'unboundedString' }],
+        },
+        {
+          code: define('z.strictObject({ notes: z.array(z.string().min(1)).optional() })'),
+          errors: [{ messageId: 'unboundedString' }],
+        },
+        {
+          code: define('z.strictObject({ v: z.union([z.number(), z.string().max(n)]) })'),
+          errors: [{ messageId: 'unboundedString' }],
+        },
       ],
     });
   });
