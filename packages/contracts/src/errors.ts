@@ -1,54 +1,200 @@
 /**
- * Error code catalog (S00 architecture §10, ratified additions §19.2).
- * A new top-level code always needs a catalog entry here; module detail codes travel in
- * `fieldErrors[].code` / `details.code`.
+ * Error code catalog (S00 architecture §10, ratified additions §19.2; S02-DR-031). The single
+ * source of `code → { httpStatus, retryable, messageKey, remediation }`. A new top-level code always
+ * needs a catalog entry here; module detail codes travel in `fieldErrors[].code` / `details.code`.
  */
+
+export const REMEDIATION_KINDS = ['ACTION', 'CONTACT_ROLE', 'REFRESH', 'WAIT'] as const;
+export type RemediationKind = (typeof REMEDIATION_KINDS)[number];
+
+export type ErrorCatalogEntry = {
+  readonly httpStatus: number;
+  /** S00 qualifiers such as "yes (after refresh)" are `true`; the remediation says how. */
+  readonly retryable: boolean;
+  /** FormatJS key; English defaults live in `messages/en.ts`. */
+  readonly messageKey: `pos.error.${string}`;
+  /** Default remediation; handlers may supply a more specific one. */
+  readonly remediation?: RemediationKind;
+};
+
 export const ERROR_CATALOG = {
-  VALIDATION_FAILED: { http: 400, retryable: false },
-  UNAUTHENTICATED: { http: 401, retryable: false },
-  FORBIDDEN: { http: 403, retryable: false },
-  NOT_FOUND: { http: 404, retryable: false },
-  CONFLICT_STALE_REVISION: { http: 409, retryable: true },
-  IDEMPOTENCY_KEY_REUSED: { http: 409, retryable: false },
-  PRECONDITION_FAILED: { http: 412, retryable: false },
-  SOD_VIOLATION: { http: 403, retryable: false },
-  DELEGATION_INVALID: { http: 403, retryable: false },
-  CONTEXT_INCOMPLETE: { http: 409, retryable: true },
-  CONTEXT_STALE: { http: 409, retryable: true },
-  CONTEXT_CONFLICT: { http: 409, retryable: false },
-  SCOPE_AMBIGUOUS: { http: 409, retryable: false },
-  DECISION_SUPERSEDED: { http: 409, retryable: true },
-  OBLIGATION_UNSATISFIED: { http: 409, retryable: false },
-  STEP_NOT_ACTIONABLE: { http: 409, retryable: false },
-  HOLD_ACTIVE: { http: 409, retryable: false },
-  EVIDENCE_INVALID: { http: 422, retryable: false },
-  EVIDENCE_NOT_APPLICABLE: { http: 422, retryable: false },
-  EVIDENCE_NOT_ACCEPTED: { http: 409, retryable: false },
-  WAIVER_NOT_PERMITTED: { http: 409, retryable: false },
-  DISPOSITION_NOT_PERMITTED: { http: 409, retryable: false },
-  ADAPTER_CAPABILITY_INSUFFICIENT: { http: 409, retryable: false },
-  EXTERNAL_RESULT_UNKNOWN: { http: 202, retryable: true },
-  NO_ELIGIBLE_VERSION: { http: 409, retryable: false },
-  VERSION_IMMUTABLE: { http: 409, retryable: false },
-  PUBLICATION_BLOCKED: { http: 409, retryable: false },
-  MIGRATION_PLAN_STALE: { http: 409, retryable: true },
-  MIGRATION_NOT_PERMITTED: { http: 409, retryable: false },
-  DRAFT_STALE: { http: 409, retryable: true },
-  AI_UNAVAILABLE: { http: 503, retryable: true },
-  AI_OUTPUT_REJECTED: { http: 422, retryable: true },
-  SOURCE_UNAVAILABLE: { http: 502, retryable: true },
-  SOURCE_ACCESS_DENIED: { http: 403, retryable: false },
-  RATE_LIMITED: { http: 429, retryable: true },
-  DEPENDENCY_UNAVAILABLE: { http: 503, retryable: true },
-  INTERNAL_ERROR: { http: 500, retryable: true },
-  EXECUTION_NOT_ACTIONABLE: { http: 409, retryable: false },
-  HOLD_RELEASE_CONDITIONS_UNMET: { http: 409, retryable: false },
-  CHANGE_DISPOSITION_NOT_PERMITTED: { http: 409, retryable: false },
-  MIGRATION_DECISIONS_UNRESOLVED: { http: 409, retryable: false },
-  LEGAL_HOLD_ACTIVE: { http: 409, retryable: false },
-  INTEGRATION_NOT_CONFIGURED: { http: 409, retryable: false },
-  SOURCE_RESPONSE_TOO_LARGE: { http: 502, retryable: false },
-} as const satisfies Record<string, { http: number; retryable: boolean }>;
+  VALIDATION_FAILED: {
+    httpStatus: 400,
+    retryable: false,
+    messageKey: 'pos.error.validationFailed',
+  },
+  UNAUTHENTICATED: { httpStatus: 401, retryable: false, messageKey: 'pos.error.unauthenticated' },
+  FORBIDDEN: { httpStatus: 403, retryable: false, messageKey: 'pos.error.forbidden' },
+  NOT_FOUND: { httpStatus: 404, retryable: false, messageKey: 'pos.error.notFound' },
+  CONFLICT_STALE_REVISION: {
+    httpStatus: 409,
+    retryable: true,
+    messageKey: 'pos.error.staleRevision',
+    remediation: 'REFRESH',
+  },
+  IDEMPOTENCY_KEY_REUSED: {
+    httpStatus: 409,
+    retryable: false,
+    messageKey: 'pos.error.idempotencyKeyReused',
+  },
+  PRECONDITION_FAILED: {
+    httpStatus: 412,
+    retryable: false,
+    messageKey: 'pos.error.preconditionFailed',
+  },
+  SOD_VIOLATION: { httpStatus: 403, retryable: false, messageKey: 'pos.error.sodViolation' },
+  DELEGATION_INVALID: {
+    httpStatus: 403,
+    retryable: false,
+    messageKey: 'pos.error.delegationInvalid',
+  },
+  CONTEXT_INCOMPLETE: {
+    httpStatus: 409,
+    retryable: true,
+    messageKey: 'pos.error.contextIncomplete',
+  },
+  CONTEXT_STALE: {
+    httpStatus: 409,
+    retryable: true,
+    messageKey: 'pos.error.contextStale',
+    remediation: 'REFRESH',
+  },
+  CONTEXT_CONFLICT: { httpStatus: 409, retryable: false, messageKey: 'pos.error.contextConflict' },
+  SCOPE_AMBIGUOUS: { httpStatus: 409, retryable: false, messageKey: 'pos.error.scopeAmbiguous' },
+  DECISION_SUPERSEDED: {
+    httpStatus: 409,
+    retryable: true,
+    messageKey: 'pos.error.decisionSuperseded',
+  },
+  OBLIGATION_UNSATISFIED: {
+    httpStatus: 409,
+    retryable: false,
+    messageKey: 'pos.error.obligationUnsatisfied',
+  },
+  STEP_NOT_ACTIONABLE: {
+    httpStatus: 409,
+    retryable: false,
+    messageKey: 'pos.error.stepNotActionable',
+  },
+  HOLD_ACTIVE: { httpStatus: 409, retryable: false, messageKey: 'pos.error.holdActive' },
+  EVIDENCE_INVALID: { httpStatus: 422, retryable: false, messageKey: 'pos.error.evidenceInvalid' },
+  EVIDENCE_NOT_APPLICABLE: {
+    httpStatus: 422,
+    retryable: false,
+    messageKey: 'pos.error.evidenceNotApplicable',
+  },
+  EVIDENCE_NOT_ACCEPTED: {
+    httpStatus: 409,
+    retryable: false,
+    messageKey: 'pos.error.evidenceNotAccepted',
+  },
+  WAIVER_NOT_PERMITTED: {
+    httpStatus: 409,
+    retryable: false,
+    messageKey: 'pos.error.waiverNotPermitted',
+  },
+  DISPOSITION_NOT_PERMITTED: {
+    httpStatus: 409,
+    retryable: false,
+    messageKey: 'pos.error.dispositionNotPermitted',
+  },
+  ADAPTER_CAPABILITY_INSUFFICIENT: {
+    httpStatus: 409,
+    retryable: false,
+    messageKey: 'pos.error.adapterCapabilityInsufficient',
+  },
+  EXTERNAL_RESULT_UNKNOWN: {
+    httpStatus: 202,
+    retryable: true,
+    messageKey: 'pos.error.externalResultUnknown',
+  },
+  NO_ELIGIBLE_VERSION: {
+    httpStatus: 409,
+    retryable: false,
+    messageKey: 'pos.error.noEligibleVersion',
+  },
+  VERSION_IMMUTABLE: {
+    httpStatus: 409,
+    retryable: false,
+    messageKey: 'pos.error.versionImmutable',
+  },
+  PUBLICATION_BLOCKED: {
+    httpStatus: 409,
+    retryable: false,
+    messageKey: 'pos.error.publicationBlocked',
+  },
+  MIGRATION_PLAN_STALE: {
+    httpStatus: 409,
+    retryable: true,
+    messageKey: 'pos.error.migrationPlanStale',
+  },
+  MIGRATION_NOT_PERMITTED: {
+    httpStatus: 409,
+    retryable: false,
+    messageKey: 'pos.error.migrationNotPermitted',
+  },
+  DRAFT_STALE: { httpStatus: 409, retryable: true, messageKey: 'pos.error.draftStale' },
+  AI_UNAVAILABLE: { httpStatus: 503, retryable: true, messageKey: 'pos.error.aiUnavailable' },
+  AI_OUTPUT_REJECTED: {
+    httpStatus: 422,
+    retryable: true,
+    messageKey: 'pos.error.aiOutputRejected',
+  },
+  SOURCE_UNAVAILABLE: {
+    httpStatus: 502,
+    retryable: true,
+    messageKey: 'pos.error.sourceUnavailable',
+  },
+  SOURCE_ACCESS_DENIED: {
+    httpStatus: 403,
+    retryable: false,
+    messageKey: 'pos.error.sourceAccessDenied',
+  },
+  RATE_LIMITED: {
+    httpStatus: 429,
+    retryable: true,
+    messageKey: 'pos.error.rateLimited',
+    remediation: 'WAIT',
+  },
+  DEPENDENCY_UNAVAILABLE: {
+    httpStatus: 503,
+    retryable: true,
+    messageKey: 'pos.error.dependencyUnavailable',
+    remediation: 'WAIT',
+  },
+  INTERNAL_ERROR: { httpStatus: 500, retryable: true, messageKey: 'pos.error.internal' },
+  EXECUTION_NOT_ACTIONABLE: {
+    httpStatus: 409,
+    retryable: false,
+    messageKey: 'pos.error.executionNotActionable',
+  },
+  HOLD_RELEASE_CONDITIONS_UNMET: {
+    httpStatus: 409,
+    retryable: false,
+    messageKey: 'pos.error.holdReleaseConditionsUnmet',
+  },
+  CHANGE_DISPOSITION_NOT_PERMITTED: {
+    httpStatus: 409,
+    retryable: false,
+    messageKey: 'pos.error.changeDispositionNotPermitted',
+  },
+  MIGRATION_DECISIONS_UNRESOLVED: {
+    httpStatus: 409,
+    retryable: false,
+    messageKey: 'pos.error.migrationDecisionsUnresolved',
+  },
+  LEGAL_HOLD_ACTIVE: { httpStatus: 409, retryable: false, messageKey: 'pos.error.legalHoldActive' },
+  INTEGRATION_NOT_CONFIGURED: {
+    httpStatus: 409,
+    retryable: false,
+    messageKey: 'pos.error.integrationNotConfigured',
+  },
+  SOURCE_RESPONSE_TOO_LARGE: {
+    httpStatus: 502,
+    retryable: false,
+    messageKey: 'pos.error.sourceResponseTooLarge',
+  },
+} as const satisfies Record<string, ErrorCatalogEntry>;
 
 export type ErrorCode = keyof typeof ERROR_CATALOG;
 

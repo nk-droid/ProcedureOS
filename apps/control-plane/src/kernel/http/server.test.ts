@@ -165,7 +165,7 @@ describe('POST /v1/query/getSystemStatus', () => {
       error: {
         code: 'UNAUTHENTICATED',
         message: 'The request could not be authenticated.',
-        messageKey: 'errors.UNAUTHENTICATED',
+        messageKey: 'pos.error.unauthenticated',
         retryable: false,
         correlationId: 'X',
       },
