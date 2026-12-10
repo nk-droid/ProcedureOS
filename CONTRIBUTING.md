@@ -13,6 +13,8 @@ Several of the controls below are specified but not yet active: the CI workflow 
 
 ## Commits and PR titles
 
+Commits on a branch are small and focused: one logical change, usually one to five files, committed once its tests pass. The subject is one short lowercase line in the past tense, with no type prefix and no body, for example `added audit store`, `updated migration runner docs`, `fixed rls policy for settings`. The lefthook `commit-msg` hook only checks that the first line is 3 to 100 characters.
+
 PR titles (and therefore squash commits) follow Conventional Commits (S01-DR-022). `pnpm pr-refs` (CI job `ci / pr-refs`) enforces this regular expression on the PR title:
 
 ```text

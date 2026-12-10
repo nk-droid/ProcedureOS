@@ -21,10 +21,11 @@ pre-commit:
 
 commit-msg:
   jobs:
-    - name: conventional-commit
-      # Same subject rule as `ci / pr-refs` (S01-DR-022); squash merges use the PR title.
+    - name: commit-subject
+      # Branch commits: one short subject line, e.g. "added audit store" (CONTRIBUTING.md).
+      # PR titles keep the Conventional Commits rule (`ci / pr-refs`, S01-DR-022).
       run: |
-        head -1 {1} | grep -Eq '^(feat|fix|perf|refactor|test|docs|build|ci|chore|revert)(\([a-z0-9-]+\))?!?: .{3,}' || {
-          echo "Commit subject must follow Conventional Commits, e.g. feat(s01) add FIT verifier"
+        head -1 {1} | grep -Eq '^.{3,100}$' || {
+          echo "Commit subject must be 3 to 100 characters on the first line, e.g. added audit store"
           exit 1
         }
