@@ -1250,6 +1250,11 @@ export const HoldStatus: z.ZodEnum<{
 // @public (undocumented)
 export type HoldStatus = z.infer<typeof HoldStatus>;
 
+// @public (undocumented)
+export type HttpsUrlOptions = {
+    allowedHosts?: readonly string[];
+};
+
 // @public
 export const ID_PREFIXES: readonly ["tnt", "ins", "rol", "rmp", "dlg", "src", "snp", "cls", "clr", "cct", "fsc", "smp", "cob", "ced", "cfa", "css", "crj", "prc", "drf", "pv", "prv", "tst", "trn", "sbx", "rpl", "cmp", "exr", "exi", "rvi", "run", "dec", "obl", "chk", "tmr", "ate", "prj", "stp", "asg", "apr", "frm", "evc", "evd", "eva", "eob", "dev", "wvr", "cap", "dsr", "qsc", "qlr", "qrs", "qfd", "cae", "xap", "rqc", "chg", "imp", "cdp", "hld", "mig", "mga", "ixn", "ijb", "ilk", "agd", "agi", "aud", "obx", "cor", "clm", "vss", "ipp", "ibe", "dlq", "ffl", "aar", "apv", "sod", "rmb", "org", "cfp", "upl", "dly", "eds", "dcm", "pap", "drv", "sbxid", "sin", "ntf", "rms", "eus", "lgh", "ffm", "fae", "rtr", "gco", "tcv", "svw", "mtd", "sim", "arq", "psn", "evp", "dsc", "cev", "rtn", "pur", "tex", "sbn", "dns", "fxm", "ipi"];
 
@@ -1857,6 +1862,9 @@ export const zAnyId: z.ZodType<PrefixedId<IdPrefix>, string>;
 export function zDecimalString(options?: {
     maxScale?: number;
 }): z.ZodString;
+
+// @public
+export function zHttpsUrl(options?: HttpsUrlOptions): z.ZodString;
 
 // @public
 export function zId<P extends IdPrefix>(prefix: P): z.ZodType<PrefixedId<P>, string>;

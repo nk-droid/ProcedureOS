@@ -109,3 +109,70 @@ export function zSafeText(max: number, options: { min?: number } = {}) {
     .transform((value) => value.normalize('NFC'))
     .pipe(z.string().min(min).max(max));
 }
+
+export type HttpsUrlOptions = {
+  /**
+   * Exact hostnames, or `*.suffix` wildcards that match subdomains only. Unicode (IDN) entries are
+   * compared in their punycode form, as the URL parser produces for the request.
+   */
+  allowedHosts?: readonly string[];
+};
+
+const IPV4_LITERAL = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+/** Names that only resolve on private networks. */
+const PRIVATE_SUFFIXES = [
+  '.localhost',
+  '.local',
+  '.localdomain',
+  '.internal',
+  '.home.arpa',
+  '.lan',
+];
+
+/**
+ * Outbound URL fields (SSRF defence, S02-DR-142): HTTPS only, no credentials, no IP literals (the
+ * WHATWG parser normalizes hex/octal/decimal IPv4 forms first), no localhost or private-use names,
+ * and an optional host allow-list. Resolving a name to a private address is checked by the S15
+ * gateway at request time.
+ */
+export function zHttpsUrl(options: HttpsUrlOptions = {}) {
+  const allowed = options.allowedHosts?.map(normalizeHostPattern);
+  return z
+    .string()
+    .max(2048)
+    .superRefine((value, ctx) => {
+      const problem = httpsUrlProblem(value, allowed);
+      if (problem !== null) ctx.addIssue({ code: 'custom', message: problem });
+    });
+}
+
+function httpsUrlProblem(value: string, allowed: readonly string[] | undefined): string | null {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return 'Not a valid URL';
+  }
+  if (url.protocol !== 'https:') return 'Only https URLs are allowed';
+  if (url.username !== '' || url.password !== '') return 'Credentials in URLs are not allowed';
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
+  if (host.startsWith('[') || IPV4_LITERAL.test(host)) return 'IP address literals are not allowed';
+  if (host === 'localhost' || !host.includes('.')) return 'Local hostnames are not allowed';
+  if (PRIVATE_SUFFIXES.some((suffix) => host.endsWith(suffix))) {
+    return 'Private-network hostnames are not allowed';
+  }
+  if (allowed !== undefined && !allowed.some((pattern) => hostMatches(host, pattern))) {
+    return 'Host is not on the allow-list';
+  }
+  return null;
+}
+
+function normalizeHostPattern(pattern: string): string {
+  const wildcard = pattern.startsWith('*.');
+  const host = new URL(`https://${wildcard ? pattern.slice(2) : pattern}`).hostname;
+  return wildcard ? `*.${host}` : host;
+}
+
+function hostMatches(host: string, pattern: string): boolean {
+  return pattern.startsWith('*.') ? host.endsWith(pattern.slice(1)) : host === pattern;
+}
