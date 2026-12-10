@@ -13,4 +13,5 @@ export * from './hash.js';
 export * from './enums.js';
 export * from './iam/principal-policy.js';
 export * from './context.js';
+export * from './events.js';
 export * from './kernel/system.js';
