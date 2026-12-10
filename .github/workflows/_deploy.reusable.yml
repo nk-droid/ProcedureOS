@@ -1,0 +1,146 @@
+# Reusable deploy (S01 design §2.8, S01-DR-039): one image per commit promoted by digest, migrations
+# before rollout, api + worker rollout, Forge deploy, smoke, deploy record. Reference target is
+# ECS Fargate (D-21); every name comes from the GitHub Environment's variables, which S22 IaC (or
+# the DL-001 interim host) provides. Until then the first step fails with DEPLOY_TARGET_NOT_CONFIGURED.
+name: _deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: GitHub Environment (dev | staging | prod)
+        required: true
+        type: string
+      forge_environment:
+        description: Forge environment (development | staging | production)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: deploy (${{ inputs.environment }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # OIDC to the cloud account (S01-DR-027)
+    env:
+      AWS_REGION: ${{ vars.POS_AWS_REGION }}
+      DEPLOY_ROLE_ARN: ${{ vars.POS_DEPLOY_ROLE_ARN }}
+      ECR_REPOSITORY: ${{ vars.POS_ECR_REPOSITORY }}
+      ECS_CLUSTER: ${{ vars.POS_ECS_CLUSTER }}
+      ECS_API_SERVICE: ${{ vars.POS_ECS_API_SERVICE }}
+      ECS_WORKER_SERVICE: ${{ vars.POS_ECS_WORKER_SERVICE }}
+      CP_BASE_URL: ${{ vars.POS_CP_BASE_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Deploy target configured
+        run: |
+          missing=""
+          for v in AWS_REGION DEPLOY_ROLE_ARN ECR_REPOSITORY ECS_CLUSTER ECS_API_SERVICE ECS_WORKER_SERVICE CP_BASE_URL; do
+            [ -n "${!v}" ] || missing="${missing} POS_${v#POS_}"
+          done
+          if [ -n "${missing}" ]; then
+            echo "::error::DEPLOY_TARGET_NOT_CONFIGURED for ${{ inputs.environment }}: set environment variables${missing} (S22 IaC or DL-001 interim host)"
+            exit 1
+          fi
+
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ env.DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build and push the image for this commit (tag = git SHA)
+        id: image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/control-plane/Dockerfile
+          build-args: |
+            POS_BUILD_SHA=${{ github.sha }}
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+          push: true
+
+      - name: Migrations (migrator role, before rollout)
+        run: |
+          # IF-04 (S02) adds main-migrate.js; this step then runs `up` and `verify` as a one-off ECS
+          # task with the migrator credentials and aborts the deploy on failure.
+          head=$(find apps/control-plane/migrations -maxdepth 1 -name '*.sql' 2>/dev/null | sort | tail -1)
+          if [ -z "${head}" ]; then
+            echo "MIGRATION_RUNNER_PENDING_S02: no migrations exist yet; nothing to apply"
+          else
+            echo "::error::migrations exist but the deploy step for the S02 runner is not wired yet"
+            exit 1
+          fi
+          echo "MIGRATIONS_HEAD=${head##*/}" >> "${GITHUB_ENV}"
+
+      - name: Roll out api and worker with the new digest
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}@${{ steps.image.outputs.digest }}
+        run: |
+          for svc in "${ECS_API_SERVICE}" "${ECS_WORKER_SERVICE}"; do
+            td_arn=$(aws ecs describe-services --cluster "${ECS_CLUSTER}" --services "${svc}" --query 'services[0].taskDefinition' --output text)
+            aws ecs describe-task-definition --task-definition "${td_arn}" --query taskDefinition > td.json
+            jq --arg img "${IMAGE}" '.containerDefinitions[0].image = $img
+              | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)' td.json > td-new.json
+            new_arn=$(aws ecs register-task-definition --cli-input-json file://td-new.json --query 'taskDefinition.taskDefinitionArn' --output text)
+            aws ecs update-service --cluster "${ECS_CLUSTER}" --service "${svc}" --task-definition "${new_arn}" > /dev/null
+          done
+          # Readiness is checked inside the network by the load balancer health check on /v1/ready.
+          timeout 600 aws ecs wait services-stable --cluster "${ECS_CLUSTER}" --services "${ECS_API_SERVICE}" "${ECS_WORKER_SERVICE}"
+
+      - uses: ./.github/actions/setup-workspace
+
+      - name: Build Custom UI and deploy the Forge app
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+          FORGE_DISABLE_ANALYTICS: 'true'
+        run: |
+          pnpm turbo run build --filter=@procedureos/forge...
+          cd apps/forge
+          # [VERIFY: SPK-01] per-environment remote base URL (S01-DR-038) and whether
+          # `forge install --upgrade` is needed after scope changes.
+          pnpm exec forge deploy -e "${{ inputs.forge_environment }}" --non-interactive
+          echo "FORGE_APP_VERSION=$(pnpm exec forge version 2>/dev/null | head -1 || echo unknown)" >> "${GITHUB_ENV}"
+
+      - name: Smoke (health reports this commit)
+        run: |
+          body=$(curl -sSf --max-time 10 "${CP_BASE_URL}/v1/health")
+          echo "${body}"
+          echo "${body}" | jq -e --arg sha "${GITHUB_SHA}" '.ok == true and .result.buildSha == $sha' > /dev/null
+
+      - name: Deploy record (S01-DR-039)
+        if: always()
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          jq -n \
+            --arg env "${{ inputs.environment }}" --arg imageDigest "${DIGEST:-}" --arg gitSha "${GITHUB_SHA}" \
+            --arg forgeAppVersion "${FORGE_APP_VERSION:-unknown}" --arg migrationsHead "${MIGRATIONS_HEAD:-}" \
+            --arg actor "${GITHUB_ACTOR}" --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg outcome "${{ job.status }}" \
+            '{env:$env, imageDigest:$imageDigest, gitSha:$gitSha, forgeAppVersion:$forgeAppVersion, migrationsHead:$migrationsHead, actor:$actor, timestamp:$timestamp, outcome:$outcome}' \
+            > deploy-record.json
+          cat deploy-record.json >> "${GITHUB_STEP_SUMMARY}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: deploy-record-${{ inputs.environment }}-${{ github.sha }}
+          path: deploy-record.json
+          retention-days: 400

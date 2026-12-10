@@ -1,0 +1,26 @@
+# dev: every green `main` CI run, daily at 15:00 PT, or manually (S01-DR-039).
+name: deploy-dev
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '0 23 * * *' # 15:00 PST (UTC-8); 16:00 PDT in summer, still within the daily window
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    uses: ./.github/workflows/_deploy.reusable.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: dev
+      forge_environment: development
+    secrets: inherit

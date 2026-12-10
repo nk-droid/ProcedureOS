@@ -1,0 +1,54 @@
+# prod: manual dispatch only; GitHub Environment `prod` requires PM + Ops approval (S01-DR-039).
+# Freeze guard (S01-DR-040): with repository variable POS_PROD_FREEZE=true the deploy fails unless
+# `override_decision` names a PRG-DEC entry present in docs/ADR/decision-log.md.
+name: deploy-prod
+
+on:
+  workflow_dispatch:
+    inputs:
+      override_decision:
+        description: PRG-DEC-nn authorizing a deploy during the production freeze
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  freeze-guard:
+    name: freeze-guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check production freeze
+        env:
+          FREEZE: ${{ vars.POS_PROD_FREEZE }}
+          OVERRIDE: ${{ inputs.override_decision }}
+        run: |
+          if [ "${FREEZE}" != "true" ]; then
+            echo "No production freeze in effect."
+            exit 0
+          fi
+          if ! printf '%s' "${OVERRIDE}" | grep -Eq '^PRG-DEC-[0-9]+$'; then
+            echo "::error::Production freeze (POS_PROD_FREEZE=true): override_decision must be a PRG-DEC-nn ID"
+            exit 1
+          fi
+          if ! grep -Eq "^\| ${OVERRIDE} \|" docs/ADR/decision-log.md; then
+            echo "::error::${OVERRIDE} is not in docs/ADR/decision-log.md"
+            exit 1
+          fi
+          echo "Freeze override authorized by ${OVERRIDE}."
+
+  deploy:
+    needs: freeze-guard
+    uses: ./.github/workflows/_deploy.reusable.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: prod
+      forge_environment: production
+    secrets: inherit
