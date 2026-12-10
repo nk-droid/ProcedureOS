@@ -1,0 +1,209 @@
+# ProcedureOS Atlassian test estate (S01-DR-041/042, S01 design §5.6). Shape: TestEstate (S01 design
+# §3). No secrets and no real email addresses are committed: credentialRef names a vault item in the
+# team password manager / GitHub Environment e2e-dev, never the credential itself.
+#
+# - rovo stays UNKNOWN until SPK-05 reports Rovo and rovo:mcp availability per site.
+# - products use the S03 installation product values (JIRA, CONFLUENCE, JSM).
+# - Site membership per user is a proposal; the owning spec adjusts it when sites are provisioned.
+# - sodScenarios use the SoD-n labels from S01 design §5.6. Mapping to S03 SodRuleKey:
+#   SoD-1 REQUESTER_SELF_APPROVAL, SoD-2 PERFORMER_SOLE_APPROVER, SoD-3 AUTHOR_SELF_PUBLISH,
+#   SoD-4 GROUP_PROXY_WITHOUT_GRANT.
+#
+# Merge table if a site allows only 10 users [VERIFY: SPK-01]:
+#
+#   | Merge        | Note (S01 design §5.6)                                                  |
+#   | ------------ | ----------------------------------------------------------------------- |
+#   | U02 + U05    | Owner = publisher is permitted by the reference policy; author is U03   |
+#   | U04 + U08    | Procedure reviewer and compliance reviewer share one identity           |
+#   | U10 + U11    | Auditor and operations manager / process analyst share one identity     |
+#   | U14 -> DEV-2 | Delegation scenarios are R2 (IAM-006)                                   |
+#
+#   SoD-critical identities U01, U03, U05, U06, U07, U09, U12 and U13 always remain distinct.
+#   Result on DEV-1: U01, U03, U04, U05, U06, U07, U09, U10, U12, U13 (10 users). BOT is not a
+#   product user; if SPK-01 shows it needs site membership, it counts toward the limit.
+sites:
+  - key: DEV-1
+    purpose: Primary development site with local tunnel; live tests (Teamwork Graph, Rovo, MCP); demo-path smoke
+    products: [JIRA, JSM, CONFLUENCE] # JSM only if available on the site
+    forgeEnvironment: development
+    rovo: UNKNOWN
+  - key: DEV-2
+    purpose: Second tenant for live cross-tenant isolation (INV-01) and multi-install tests
+    products: [JIRA, CONFLUENCE]
+    forgeEnvironment: development
+    rovo: UNKNOWN
+  - key: STG
+    purpose: Release-candidate install and upgrade tests
+    products: [JIRA, CONFLUENCE] # Rovo if available
+    forgeEnvironment: staging
+    rovo: UNKNOWN
+  - key: JUDGE-REHEARSAL-1
+    purpose: Fresh site for the Gate A/I judge-install rehearsal via the production distribution link; created by 19 Dec, owned by S23
+    products: [JIRA, CONFLUENCE] # fresh per S23; final product set follows the S23 judge install guide
+    forgeEnvironment: production
+    rovo: UNKNOWN
+users:
+  - key: U01
+    username: pos-admin
+    personas: [Organization Admin, Integration Admin]
+    roleTemplates: [ORG_ADMIN, INTEGRATION_ADMIN]
+    groups: [pos-admins]
+    sites: [DEV-1, DEV-2, STG, JUDGE-REHEARSAL-1]
+    sodScenarios:
+      - Install, settings, mappings
+      - Admin does not imply controlled decisions
+    credentialRef: vault://procedureos/test-estate/U01
+  - key: U02
+    username: pos-owner
+    personas: [Procedure Owner]
+    roleTemplates: [PROCEDURE_OWNER]
+    groups: [pos-procedure-owners]
+    sites: [DEV-1]
+    sodScenarios:
+      - Submit, suspend, classify change
+    credentialRef: vault://procedureos/test-estate/U02
+  - key: U03
+    username: pos-author
+    personas: [Procedure Author]
+    roleTemplates: [PROCEDURE_AUTHOR]
+    groups: [pos-authors]
+    sites: [DEV-1, STG]
+    sodScenarios:
+      - SoD-3 author is not publisher
+    credentialRef: vault://procedureos/test-estate/U03
+  - key: U04
+    username: pos-reviewer
+    personas: [Procedure Reviewer]
+    roleTemplates: [PROCEDURE_REVIEWER]
+    groups: [pos-reviewers]
+    sites: [DEV-1]
+    sodScenarios:
+      - Second reviewer
+    credentialRef: vault://procedureos/test-estate/U04
+  - key: U05
+    username: pos-publisher
+    personas: [Publisher / Control Owner, Qualification Control Owner]
+    roleTemplates: [PUBLISHER_CONTROL_OWNER]
+    groups: [pos-publishers]
+    sites: [DEV-1, STG]
+    sodScenarios:
+      - Publish, dispositions, holds, migration approval
+    credentialRef: vault://procedureos/test-estate/U05
+  - key: U06
+    username: pos-requester
+    personas: [Procurement Requester (Participant)]
+    roleTemplates: [PARTICIPANT]
+    groups: [pos-requesters]
+    sites: [DEV-1, DEV-2, STG, JUDGE-REHEARSAL-1]
+    sodScenarios:
+      - SoD-1 requester is not approver (ACC-006)
+    credentialRef: vault://procedureos/test-estate/U06
+  - key: U07
+    username: pos-sq-reviewer
+    personas: [Supplier Quality Reviewer (Approver)]
+    roleTemplates: [APPROVER]
+    groups: [pos-quality-reviewers]
+    sites: [DEV-1, DEV-2, STG, JUDGE-REHEARSAL-1]
+    sodScenarios:
+      - SoD-2 performer is not sole approver
+      - Quality review
+    credentialRef: vault://procedureos/test-estate/U07
+  - key: U08
+    username: pos-compliance
+    personas: [Compliance Reviewer (Approver)]
+    roleTemplates: [APPROVER]
+    groups: [pos-compliance-reviewers]
+    sites: [DEV-1]
+    sodScenarios:
+      - Parallel reviews (ACC-002)
+    credentialRef: vault://procedureos/test-estate/U08
+  - key: U09
+    username: pos-finance
+    personas: [Finance Approver]
+    roleTemplates: [APPROVER]
+    groups: [pos-finance-approvers]
+    sites: [DEV-1, STG]
+    sodScenarios:
+      - Finance waits for reviews (ACC-002)
+    credentialRef: vault://procedureos/test-estate/U09
+  - key: U10
+    username: pos-auditor
+    personas: [Quality/Compliance Auditor]
+    roleTemplates: [AUDITOR]
+    groups: [pos-auditors]
+    sites: [DEV-1]
+    sodScenarios:
+      - Audit and dossier with permission re-check
+    credentialRef: vault://procedureos/test-estate/U10
+  - key: U11
+    username: pos-ops
+    personas: [Operations Manager, Process Analyst]
+    roleTemplates: [OPERATIONS_MANAGER, PROCESS_ANALYST]
+    groups: [pos-ops]
+    sites: [DEV-1]
+    sodScenarios:
+      - Execution management, analytics
+    credentialRef: vault://procedureos/test-estate/U11
+  - key: U12
+    username: pos-restricted
+    personas: [Participant without access to the quality-register project or restricted space]
+    roleTemplates: [PARTICIPANT]
+    groups: [pos-requesters]
+    sites: [DEV-1]
+    sodScenarios:
+      - ACC-011
+      - ACC-014 permission case
+      - CPR-04
+    credentialRef: vault://procedureos/test-estate/U12
+  - key: U13
+    username: pos-outsider
+    personas: [Site user without a ProcedureOS role]
+    roleTemplates: []
+    groups: []
+    sites: [DEV-1, DEV-2]
+    sodScenarios:
+      - ACC-005 unauthorized approver
+      - NOT_FOUND vs FORBIDDEN
+    credentialRef: vault://procedureos/test-estate/U13
+  - key: U14
+    username: pos-delegate
+    personas: [Delegate]
+    roleTemplates: [] # authority only via delegation
+    groups: []
+    sites: [DEV-1]
+    sodScenarios:
+      - SoD-4 group approval without mapping
+      - IAM-006 delegation (R2)
+    credentialRef: vault://procedureos/test-estate/U14
+  # BOT is listed with the users per S01 design §5.6 although TestEstate types user keys as U<number>.
+  - key: BOT
+    username: pos-ci
+    personas: [CI automation account (Forge CLI)]
+    roleTemplates: [] # not a product user; no product role
+    groups: []
+    sites: [] # Forge developer account only; add sites only if SPK-01 shows deploys need site membership
+    sodScenarios: []
+    credentialRef: vault://procedureos/test-estate/BOT
+groups:
+  - name: pos-admins
+    purpose: Organization and integration administrators (ORG_ADMIN, INTEGRATION_ADMIN)
+  - name: pos-procedure-owners
+    purpose: Procedure owners (PROCEDURE_OWNER)
+  - name: pos-authors
+    purpose: Procedure authors (PROCEDURE_AUTHOR)
+  - name: pos-reviewers
+    purpose: Procedure reviewers (PROCEDURE_REVIEWER)
+  - name: pos-publishers
+    purpose: Publishers and qualification control owners (PUBLISHER_CONTROL_OWNER)
+  - name: pos-requesters
+    purpose: Procurement requesters and other participants (PARTICIPANT); includes the restricted viewer U12
+  - name: pos-quality-reviewers
+    purpose: Supplier quality reviewers (APPROVER); candidate binding for role-mapping:supplier-quality
+  - name: pos-compliance-reviewers
+    purpose: Compliance reviewers for parallel reviews (APPROVER)
+  - name: pos-finance-approvers
+    purpose: Finance approvers who act after the reviews (APPROVER)
+  - name: pos-auditors
+    purpose: Quality and compliance auditors (AUDITOR)
+  - name: pos-ops
+    purpose: Operations managers and process analysts (OPERATIONS_MANAGER, PROCESS_ANALYST)
