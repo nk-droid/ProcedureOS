@@ -5,7 +5,7 @@
  */
 export * from './errors.js';
 export * from './messages/en.js';
-export * from './envelope.js';
+export * from './envelopes.js';
 export * from './ids.js';
 export * from './time.js';
 export * from './canonical-json.js';

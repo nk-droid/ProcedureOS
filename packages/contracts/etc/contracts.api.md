@@ -33,6 +33,9 @@ export const AgentToolClass: z.ZodEnum<{
 // @public (undocumented)
 export type AgentToolClass = z.infer<typeof AgentToolClass>;
 
+// @public (undocumented)
+export const AGGREGATE_NAME_PATTERN: RegExp;
+
 // @public
 export const AppPrincipalReason: z.ZodEnum<{
     LIFECYCLE: "LIFECYCLE";
@@ -229,18 +232,37 @@ export const ClauseReviewStatus: z.ZodEnum<{
 export type ClauseReviewStatus = z.infer<typeof ClauseReviewStatus>;
 
 // @public
-export type CommandEnvelope<TPayload> = {
-    command: string;
-    schemaVersion: '1';
-    commandId: string;
-    idempotencyKey: string;
-    expected?: {
-        aggregate: string;
-        id: string;
-        revision: number;
-    }[];
+export const CommandEnvelope: z.ZodObject<{
+    command: z.ZodString;
+    schemaVersion: z.ZodLiteral<"1">;
+    commandId: z.ZodString;
+    idempotencyKey: z.ZodString;
+    expected: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        aggregate: z.ZodString;
+        id: z.ZodString;
+        revision: z.ZodNumber;
+    }, z.core.$strict>>>;
+    payload: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type CommandEnvelope<TPayload = Record<string, unknown>> = Omit<z.infer<typeof CommandEnvelope>, 'payload'> & {
     payload: TPayload;
 };
+
+// @public (undocumented)
+export function commandEnvelope<P extends z.ZodType<Record<string, unknown>>>(payload: P): z.ZodObject<{
+    command: z.ZodString;
+    schemaVersion: z.ZodLiteral<"1">;
+    commandId: z.ZodString;
+    idempotencyKey: z.ZodString;
+    expected: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        aggregate: z.ZodString;
+        id: z.ZodString;
+        revision: z.ZodNumber;
+    }, z.core.$strict>>>;
+    payload: P;
+}, z.core.$strict>;
 
 // @public
 export const ControlledActionKind: z.ZodEnum<{
@@ -307,6 +329,9 @@ export const DecisionRoute: z.ZodEnum<{
 
 // @public (undocumented)
 export type DecisionRoute = z.infer<typeof DecisionRoute>;
+
+// @public (undocumented)
+export const DEFAULT_PAGE_LIMIT = 50;
 
 // @public
 export const DeviationClassification: z.ZodEnum<{
@@ -376,19 +401,81 @@ export type Environment = (typeof ENVIRONMENTS)[number];
 export const ENVIRONMENTS: readonly ["development", "staging", "production"];
 
 // @public
-export type Err = {
-    ok: false;
-    error: {
-        code: ErrorCode;
-        message: string;
-        messageKey: string;
-        fieldErrors?: FieldError[];
-        retryable: boolean;
-        retryAfterSeconds?: number;
-        correlationId: string;
-        remediation?: Remediation;
-    };
-};
+export const Err: z.ZodObject<{
+    ok: z.ZodLiteral<false>;
+    error: z.ZodObject<{
+        code: z.ZodEnum<{
+            VALIDATION_FAILED: "VALIDATION_FAILED";
+            UNAUTHENTICATED: "UNAUTHENTICATED";
+            FORBIDDEN: "FORBIDDEN";
+            NOT_FOUND: "NOT_FOUND";
+            CONFLICT_STALE_REVISION: "CONFLICT_STALE_REVISION";
+            IDEMPOTENCY_KEY_REUSED: "IDEMPOTENCY_KEY_REUSED";
+            PRECONDITION_FAILED: "PRECONDITION_FAILED";
+            SOD_VIOLATION: "SOD_VIOLATION";
+            DELEGATION_INVALID: "DELEGATION_INVALID";
+            CONTEXT_INCOMPLETE: "CONTEXT_INCOMPLETE";
+            CONTEXT_STALE: "CONTEXT_STALE";
+            CONTEXT_CONFLICT: "CONTEXT_CONFLICT";
+            SCOPE_AMBIGUOUS: "SCOPE_AMBIGUOUS";
+            DECISION_SUPERSEDED: "DECISION_SUPERSEDED";
+            OBLIGATION_UNSATISFIED: "OBLIGATION_UNSATISFIED";
+            STEP_NOT_ACTIONABLE: "STEP_NOT_ACTIONABLE";
+            HOLD_ACTIVE: "HOLD_ACTIVE";
+            EVIDENCE_INVALID: "EVIDENCE_INVALID";
+            EVIDENCE_NOT_APPLICABLE: "EVIDENCE_NOT_APPLICABLE";
+            EVIDENCE_NOT_ACCEPTED: "EVIDENCE_NOT_ACCEPTED";
+            WAIVER_NOT_PERMITTED: "WAIVER_NOT_PERMITTED";
+            DISPOSITION_NOT_PERMITTED: "DISPOSITION_NOT_PERMITTED";
+            ADAPTER_CAPABILITY_INSUFFICIENT: "ADAPTER_CAPABILITY_INSUFFICIENT";
+            EXTERNAL_RESULT_UNKNOWN: "EXTERNAL_RESULT_UNKNOWN";
+            NO_ELIGIBLE_VERSION: "NO_ELIGIBLE_VERSION";
+            VERSION_IMMUTABLE: "VERSION_IMMUTABLE";
+            PUBLICATION_BLOCKED: "PUBLICATION_BLOCKED";
+            MIGRATION_PLAN_STALE: "MIGRATION_PLAN_STALE";
+            MIGRATION_NOT_PERMITTED: "MIGRATION_NOT_PERMITTED";
+            DRAFT_STALE: "DRAFT_STALE";
+            AI_UNAVAILABLE: "AI_UNAVAILABLE";
+            AI_OUTPUT_REJECTED: "AI_OUTPUT_REJECTED";
+            SOURCE_UNAVAILABLE: "SOURCE_UNAVAILABLE";
+            SOURCE_ACCESS_DENIED: "SOURCE_ACCESS_DENIED";
+            RATE_LIMITED: "RATE_LIMITED";
+            DEPENDENCY_UNAVAILABLE: "DEPENDENCY_UNAVAILABLE";
+            INTERNAL_ERROR: "INTERNAL_ERROR";
+            EXECUTION_NOT_ACTIONABLE: "EXECUTION_NOT_ACTIONABLE";
+            HOLD_RELEASE_CONDITIONS_UNMET: "HOLD_RELEASE_CONDITIONS_UNMET";
+            CHANGE_DISPOSITION_NOT_PERMITTED: "CHANGE_DISPOSITION_NOT_PERMITTED";
+            MIGRATION_DECISIONS_UNRESOLVED: "MIGRATION_DECISIONS_UNRESOLVED";
+            LEGAL_HOLD_ACTIVE: "LEGAL_HOLD_ACTIVE";
+            INTEGRATION_NOT_CONFIGURED: "INTEGRATION_NOT_CONFIGURED";
+            SOURCE_RESPONSE_TOO_LARGE: "SOURCE_RESPONSE_TOO_LARGE";
+        }>;
+        message: z.ZodString;
+        messageKey: z.ZodString;
+        fieldErrors: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            path: z.ZodString;
+            code: z.ZodCustom<FieldErrorCode, FieldErrorCode>;
+            message: z.ZodString;
+        }, z.core.$strict>>>;
+        retryable: z.ZodBoolean;
+        retryAfterSeconds: z.ZodOptional<z.ZodNumber>;
+        correlationId: z.ZodString;
+        remediation: z.ZodOptional<z.ZodObject<{
+            kind: z.ZodEnum<{
+                ACTION: "ACTION";
+                CONTACT_ROLE: "CONTACT_ROLE";
+                REFRESH: "REFRESH";
+                WAIT: "WAIT";
+            }>;
+            messageKey: z.ZodString;
+            roleKey: z.ZodOptional<z.ZodString>;
+            deepLink: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type Err = z.infer<typeof Err>;
 
 // @public (undocumented)
 export const ERROR_CATALOG: {
@@ -694,6 +781,16 @@ export const ExecutionState: z.ZodEnum<{
 // @public (undocumented)
 export type ExecutionState = z.infer<typeof ExecutionState>;
 
+// @public (undocumented)
+export const ExpectedRevision: z.ZodObject<{
+    aggregate: z.ZodString;
+    id: z.ZodString;
+    revision: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ExpectedRevision = z.infer<typeof ExpectedRevision>;
+
 // @public
 export const ExternalApplicationStatus: z.ZodEnum<{
     FAILED: "FAILED";
@@ -732,11 +829,14 @@ export type FactState = z.infer<typeof FactState>;
 export const FIELD_ERROR_CODES: readonly ["REQUIRED", "INVALID_TYPE", "INVALID_FORMAT", "TOO_SMALL", "TOO_BIG", "UNRECOGNIZED_KEY", "INVALID_ENUM", "COMMAND_MISMATCH", "PAYLOAD_TOO_LARGE", "PROTOTYPE_POLLUTION", "CURSOR_INVALID", "CURSOR_EXPIRED", "CURSOR_MISMATCH", "STALE", "UNKNOWN_FLAG"];
 
 // @public (undocumented)
-export type FieldError = {
-    path: string;
-    code: string;
-    message: string;
-};
+export const FieldError: z.ZodObject<{
+    path: z.ZodString;
+    code: z.ZodCustom<FieldErrorCode, FieldErrorCode>;
+    message: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type FieldError = z.infer<typeof FieldError>;
 
 // @public (undocumented)
 export type FieldErrorCode = StandardFieldErrorCode | `CUSTOM:${string}`;
@@ -840,8 +940,11 @@ export type HoldStatus = z.infer<typeof HoldStatus>;
 // @public
 export const ID_PREFIXES: readonly ["tnt", "ins", "rol", "rmp", "dlg", "src", "snp", "cls", "clr", "cct", "fsc", "smp", "cob", "ced", "cfa", "css", "crj", "prc", "drf", "pv", "prv", "tst", "trn", "sbx", "rpl", "cmp", "exr", "exi", "rvi", "run", "dec", "obl", "chk", "tmr", "ate", "prj", "stp", "asg", "apr", "frm", "evc", "evd", "eva", "eob", "dev", "wvr", "cap", "dsr", "qsc", "qlr", "qrs", "qfd", "cae", "xap", "rqc", "chg", "imp", "cdp", "hld", "mig", "mga", "ixn", "ijb", "ilk", "agd", "agi", "aud", "obx", "cor", "clm", "vss", "ipp", "ibe", "dlq", "ffl", "aar", "apv", "sod", "rmb", "org", "cfp", "upl", "dly", "eds", "dcm", "pap", "drv", "sbxid", "sin", "ntf", "rms", "eus", "lgh", "ffm", "fae", "rtr", "gco", "tcv", "svw", "mtd", "sim", "arq", "psn", "evp", "dsc", "cev", "rtn", "pur", "tex", "sbn", "dns", "fxm", "ipi"];
 
-// @public
+// @public (undocumented)
 export const ID_REGEX: RegExp;
+
+// @public (undocumented)
+export const IDEMPOTENCY_KEY_PATTERN: RegExp;
 
 // @public (undocumented)
 export type IdParseFailure = 'MALFORMED' | 'UNKNOWN_PREFIX' | 'WRONG_PREFIX';
@@ -954,8 +1057,14 @@ export const MappingMethod: z.ZodEnum<{
 // @public (undocumented)
 export type MappingMethod = z.infer<typeof MappingMethod>;
 
+// @public (undocumented)
+export const MAX_EXPECTED_REVISIONS = 16;
+
 // @public
 export const MAX_FIELD_ERRORS = 50;
+
+// @public (undocumented)
+export const MAX_PAGE_LIMIT = 200;
 
 // @public (undocumented)
 export type MessageKey = keyof typeof MESSAGES_EN;
@@ -1107,6 +1216,34 @@ export type Ok<T> = {
     revisions?: Record<string, number>;
 };
 
+// @public (undocumented)
+export function okEnvelope<R extends z.ZodType>(result: R): z.ZodObject<{
+    ok: z.ZodLiteral<true>;
+    result: R;
+    correlationId: z.ZodString;
+    revisions: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodNumber>>;
+}, z.core.$strict>;
+
+// @public
+export const OPERATION_NAME_PATTERN: RegExp;
+
+// @public
+export type Page<T> = {
+    items: T[];
+    nextCursor?: string;
+    totalEstimate?: number;
+    coverage?: Record<string, unknown>;
+};
+
+// @public (undocumented)
+export const PageRequest: z.ZodObject<{
+    cursor: z.ZodOptional<z.ZodString>;
+    limit: z.ZodOptional<z.ZodNumber>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type PageRequest = z.infer<typeof PageRequest>;
+
 // @public
 export function parseId<P extends IdPrefix>(value: string, expected: P): ParseResult<PrefixedId<P>, IdParseFailure>;
 
@@ -1213,15 +1350,31 @@ export const QualificationSubjectKind: z.ZodEnum<{
 export type QualificationSubjectKind = z.infer<typeof QualificationSubjectKind>;
 
 // @public
-export type QueryEnvelope<TParams> = {
-    query: string;
-    schemaVersion: '1';
+export const QueryEnvelope: z.ZodObject<{
+    query: z.ZodString;
+    schemaVersion: z.ZodLiteral<"1">;
+    params: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+    page: z.ZodOptional<z.ZodObject<{
+        cursor: z.ZodOptional<z.ZodString>;
+        limit: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type QueryEnvelope<TParams = Record<string, unknown>> = Omit<z.infer<typeof QueryEnvelope>, 'params'> & {
     params: TParams;
-    page?: {
-        cursor?: string;
-        limit?: number;
-    };
 };
+
+// @public (undocumented)
+export function queryEnvelope<P extends z.ZodType<Record<string, unknown>>>(params: P): z.ZodObject<{
+    query: z.ZodString;
+    schemaVersion: z.ZodLiteral<"1">;
+    page: z.ZodOptional<z.ZodObject<{
+        cursor: z.ZodOptional<z.ZodString>;
+        limit: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>>;
+    params: P;
+}, z.core.$strict>;
 
 // @public
 export const QueryMethod: z.ZodEnum<{
@@ -1235,12 +1388,20 @@ export const QueryMethod: z.ZodEnum<{
 export type QueryMethod = z.infer<typeof QueryMethod>;
 
 // @public (undocumented)
-export type Remediation = {
-    kind: 'ACTION' | 'CONTACT_ROLE' | 'REFRESH' | 'WAIT';
-    messageKey: string;
-    roleKey?: string;
-    deepLink?: string;
-};
+export const Remediation: z.ZodObject<{
+    kind: z.ZodEnum<{
+        ACTION: "ACTION";
+        CONTACT_ROLE: "CONTACT_ROLE";
+        REFRESH: "REFRESH";
+        WAIT: "WAIT";
+    }>;
+    messageKey: z.ZodString;
+    roleKey: z.ZodOptional<z.ZodString>;
+    deepLink: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type Remediation = z.infer<typeof Remediation>;
 
 // @public
 export const REMEDIATION_KINDS: readonly ["ACTION", "CONTACT_ROLE", "REFRESH", "WAIT"];
@@ -1329,6 +1490,9 @@ export type TrustedContext = {
     readonly timezone: string;
     readonly receivedAt: Instant;
 };
+
+// @public
+export const ULID_PATTERN: RegExp;
 
 // @public
 export type UnboundContext = Omit<TrustedContext, 'tenantId' | 'surface'> & {
