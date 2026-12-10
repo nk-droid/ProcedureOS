@@ -1,0 +1,108 @@
+{
+  "spike": "SPK-01",
+  "label": "LIVE",
+  "environment": {
+    "site": "Forge CLI demo site (`forge site provision`), standing in for DEV-1; URL withheld",
+    "forgeEnvironment": "development",
+    "appId": "ari:cloud:ecosystem::app/d586381c…",
+    "environmentId": "e50a3e39…",
+    "installationId": "f9733d46…",
+    "appVersion": "3.0.0 (major version 3 installed)",
+    "forgeCli": "16.1.0",
+    "forgePackages": {
+      "@forge/bridge": "7.5.0",
+      "@forge/api": "8.6.0",
+      "@forge/resolver": "2.0.2",
+      "@forge/bundler": "7.4.0 (via @forge/cli)"
+    },
+    "runtime": "nodejs22.x",
+    "controlPlane": "local `tsx watch` process, source at commit 007ee45, behind an ngrok HTTPS tunnel (host withheld); FIT_ALGORITHMS=RS256, FIT_ISSUER and FORGE_JWKS_URL at their defaults",
+    "localNetworkNote": "The operator's ISP resolver did not resolve *.cdn.prod.atlassian-dev.net; resolved through 1.1.1.1 / 8.8.8.8 for the run"
+  },
+  "runAt": "2026-12-10T22:43:06Z/2026-12-10T22:56:56Z",
+  "observations": [
+    {
+      "q": "Q01",
+      "question": "Custom UI remote invocation from jira:globalPage and the bridge API shape",
+      "outcome": "PARTIAL",
+      "observed": {
+        "module": "jira:globalPage (only module probed)",
+        "bridgeCall": "invokeRemote({ path: '/v1/query/getSystemStatus', method: 'POST', headers, body }) from @forge/bridge 7.5.0; no remote key in the call",
+        "manifest": "module resolver.endpoint -> modules.endpoint[].remote -> remotes[] with operations: [compute]; forge lint rejects a dangling resolver.endpoint (valid-module-required)",
+        "requests": [
+          { "atUtc": "2026-12-10T22:50:46Z", "status": 503, "reason": "FIT_JWKS_UNAVAILABLE (control plane could not resolve the JWKS host; local DNS)" },
+          { "atUtc": "2026-12-10T22:55:09Z", "status": 503, "reason": "JWKS fetch timed out after 5 s (DNS change in progress)" },
+          { "atUtc": "2026-12-10T22:55:29Z", "status": 401, "reason": "FIT_ENVIRONMENT_NOT_ALLOWED (allow-list held a placeholder)" },
+          { "atUtc": "2026-12-10T22:56:24Z", "status": 200 },
+          { "atUtc": "2026-12-10T22:56:51Z", "status": 200 },
+          { "atUtc": "2026-12-10T22:56:56Z", "status": 200 }
+        ],
+        "notProbed": "jira:projectPage, jira:issuePanel, confluence:macro, admin page; UI rendering of the 200 response not captured"
+      }
+    },
+    {
+      "q": "Q04",
+      "question": "FIT format and claim paths",
+      "outcome": "PARTIAL",
+      "observed": {
+        "method": "Inferred from the verifier's checks passing (tokens not decoded or stored)",
+        "alg": "RS256 (allow-list RS256; header checked before signature)",
+        "kid": "present (FIT_KID_MISSING check passed)",
+        "iss": "forge/invocation-token",
+        "aud": "the app ARI",
+        "claimPathsPresent": ["app.installationId", "app.id", "app.environment.type", "app.environment.id", "context.cloudId", "iat", "exp"],
+        "appIdClaim": "equals the app ARI (FIT_APP_MISMATCH check passed)",
+        "environmentIdFormat": "ari:cloud:ecosystem::environment/<appId uuid>/<environment uuid> (full ARI, not the bare uuid seen in the Jira page URL)",
+        "lifetime": "exp - iat <= 3600 s (FIT_LIFETIME_EXCEEDED check passed); exact TTL not recorded",
+        "notObserved": "jti, principal format, app.module.*, license, exact TTL"
+      }
+    },
+    {
+      "q": "Q05",
+      "question": "JWKS URL, rotation and caching",
+      "outcome": "PARTIAL",
+      "observed": {
+        "url": "https://forge.cdn.prod.atlassian-dev.net/.well-known/jwks.json",
+        "keys": 5,
+        "keyShape": "kty RSA, alg RS256, use sig",
+        "kidFormat": "forge/invocation-token/wf-<uuid>",
+        "headers": {
+          "cache-control": "max-age=3600, s-maxage=3600, stale-while-revalidate=86400",
+          "etag": "present",
+          "last-modified": "Thu, 10 Dec 2026 00:38:18 GMT",
+          "servedBy": "CloudFront (x-cache: Hit from cloudfront)"
+        },
+        "notObserved": "rotation cadence (needs the 24 h watch)"
+      }
+    },
+    {
+      "q": "Q08",
+      "question": "Runtime identifier, Custom UI CSP and bundle limits",
+      "outcome": "PARTIAL",
+      "observed": {
+        "runtime": "nodejs22.x accepted by forge lint and forge deploy (CLI 16.1.0)",
+        "servedHtml": "Forge inserts <script src=https://forge.cdn.prod.atlassian-dev.net/global-bridge.js> and iframeResizer.contentWindow.min.js before the app's <script type=module crossorigin>; the module script loads (200, application/javascript)",
+        "csp": {
+          "script-src": "'self' https://forge.cdn.prod.atlassian-dev.net + Atlassian object-store origins; no 'unsafe-inline', 'unsafe-eval' or 'wasm-unsafe-eval'",
+          "style-src": "'self' <site> https://forge.cdn.prod.atlassian-dev.net + object-store origins; no 'unsafe-inline'",
+          "worker-src": "absent (falls back to script-src)",
+          "connect-src": "'self' <site> api.atlassian.com (selected paths), api.media.atlassian.com, forge-outbound-proxy.services.atlassian.com, forge.cdn.prod.atlassian-dev.net, object-store origins",
+          "sandbox": "allow-popups allow-popups-to-escape-sandbox allow-downloads allow-forms allow-modals allow-pointer-lock allow-same-origin allow-scripts"
+        },
+        "notObserved": "bundle size limits; worker and WebAssembly behavior (not exercised)"
+      }
+    },
+    {
+      "q": "Q14",
+      "question": "Egress / remote declaration syntax and consent text",
+      "outcome": "PARTIAL",
+      "observed": {
+        "syntaxAccepted": "remotes[] { key, baseUrl, operations: [compute] }, modules.endpoint[] { key, remote }, permissions.external.fetch.backend[] { remote } accepted by forge lint and deploy",
+        "changingRemote": "forge deploy stops at lint approval MAJOR_VERSION_RULE: 'This deployment triggers a major version upgrade in the default environment because: Change due to data residency or egress modification'; proceeds with --approve MAJOR_VERSION_RULE",
+        "deployNotice": "We've detected new scopes or egress URLs in your app. Run forge install --upgrade and restart your tunnel to put them into effect.",
+        "cliUpgradePrompt": "Your app will be upgraded and additionally exchange data with the following urls: - <tunnel host>",
+        "notObserved": "admin consent screen text in the product UI; first-install consent on a fresh site"
+      }
+    }
+  ]
+}
