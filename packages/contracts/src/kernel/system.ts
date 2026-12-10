@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Instant } from '../ids.js';
+import type { Instant } from '../time.js';
 
 /**
  * `getSystemStatus` kernel query (IF-02 round trip; S02 PA list, S01 design §4.2).

@@ -1,4 +1,5 @@
 import { Writable } from 'node:stream';
+import { formatInstant } from '@procedureos/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   FitSigner,
@@ -14,7 +15,7 @@ import { buildServer } from './server.js';
 import type { KernelServer } from './server.js';
 
 const fixedClock: Clock = {
-  now: () => '2026-12-10T12:00:00.000Z',
+  now: () => formatInstant(new Date('2026-12-10T12:00:00.000Z')),
   nowEpochSeconds: () => 1_797_000_000,
 };
 const BUILD_SHA = 'abc1234'.padEnd(40, '0');

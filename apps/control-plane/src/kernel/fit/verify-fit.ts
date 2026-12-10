@@ -1,3 +1,4 @@
+import { formatInstant } from '@procedureos/contracts';
 import { createRemoteJWKSet, decodeProtectedHeader, errors, jwtVerify } from 'jose';
 import type { JWTVerifyGetKey } from 'jose';
 import { extractFitClaims } from './claim-paths.js';
@@ -132,8 +133,8 @@ export function createFitVerifier(options: FitVerifierOptions): FitVerifier {
             : { kind: 'USER', accountId: claims.accountId },
         moduleKey: claims.moduleKey,
         moduleType: claims.moduleType,
-        issuedAt: new Date(claims.issuedAt * 1000).toISOString(),
-        expiresAt: new Date(claims.expiresAt * 1000).toISOString(),
+        issuedAt: formatInstant(new Date(claims.issuedAt * 1000)),
+        expiresAt: formatInstant(new Date(claims.expiresAt * 1000)),
       };
       return context;
     },

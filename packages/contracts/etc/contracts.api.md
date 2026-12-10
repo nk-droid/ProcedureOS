@@ -240,6 +240,9 @@ export type FieldError = {
     message: string;
 };
 
+// @public
+export function formatInstant(date: Date): Instant;
+
 // @public (undocumented)
 export const GetSystemStatusRequest: z.ZodObject<{
     query: z.ZodLiteral<"getSystemStatus">;
@@ -259,10 +262,15 @@ export type HealthStatus = {
 };
 
 // @public
-export type Instant = string;
+export type Instant = string & {
+    readonly __brand: 'Instant';
+};
 
 // @public (undocumented)
 export const INSTANT_PATTERN: RegExp;
+
+// @public (undocumented)
+export type InstantParseFailure = 'MALFORMED' | 'INVALID_DATE';
 
 // @public (undocumented)
 export function isCorrelationId(value: string): value is CorrelationId;
@@ -271,11 +279,34 @@ export function isCorrelationId(value: string): value is CorrelationId;
 export function isErrorCode(value: string): value is ErrorCode;
 
 // @public
+export const ISO_DURATION_PATTERN: RegExp;
+
+// @public
+export type IsoDuration = string & {
+    readonly __brand: 'IsoDuration';
+};
+
+// @public
 export type Ok<T> = {
     ok: true;
     result: T;
     correlationId: string;
     revisions?: Record<string, number>;
+};
+
+// @public
+export function parseInstant(value: string): ParseResult<Instant, InstantParseFailure>;
+
+// @public (undocumented)
+export function parseIsoDuration(value: string): ParseResult<IsoDuration, 'MALFORMED'>;
+
+// @public
+export type ParseResult<T, R extends string = string> = {
+    ok: true;
+    value: T;
+} | {
+    ok: false;
+    reason: R;
 };
 
 // @public (undocumented)
