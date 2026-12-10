@@ -1,0 +1,9 @@
+/**
+ * @procedureos/contracts — envelopes, error codes, IDs, enums, events and shared types.
+ * Pure package (S00 §6 rule 2, S01-DR-007): no I/O, clock, randomness or environment access.
+ * Owner: S02 (IF-03). Initial envelope/error/system-status contracts created by S01 for IF-02.
+ */
+export * from './errors.js';
+export * from './envelope.js';
+export * from './ids.js';
+export * from './kernel/system.js';
