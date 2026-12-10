@@ -16,6 +16,12 @@ export const AccessContext: z.ZodEnum<{
 // @public (undocumented)
 export type AccessContext = z.infer<typeof AccessContext>;
 
+// @public (undocumented)
+export const AGENT_KINDS: readonly ["ROVO", "MCP"];
+
+// @public (undocumented)
+export type AgentKind = (typeof AGENT_KINDS)[number];
+
 // @public
 export const AgentToolClass: z.ZodEnum<{
     DRAFT: "DRAFT";
@@ -708,7 +714,7 @@ export type FindingEffectiveness = z.infer<typeof FindingEffectiveness>;
 // @public
 export function formatInstant(date: Date): Instant;
 
-// @public (undocumented)
+// @public
 export const GetSystemStatusRequest: z.ZodObject<{
     query: z.ZodLiteral<"getSystemStatus">;
     schemaVersion: z.ZodLiteral<"1">;
@@ -955,7 +961,32 @@ export type ParseResult<T, R extends string = string> = {
 export type PrefixedId<P extends IdPrefix> = `${P}_${string}`;
 
 // @public (undocumented)
-export type PrincipalType = 'USER' | 'AGENT_ON_BEHALF_OF_USER' | 'APP' | 'SYSTEM_JOB';
+export type Principal = {
+    readonly type: 'USER';
+    readonly accountId: string;
+} | {
+    readonly type: 'AGENT_ON_BEHALF_OF_USER';
+    readonly accountId: string;
+    readonly agent: AgentKind;
+    readonly toolKey: string;
+}
+/** Triggers, scheduled reconciliation and lifecycle; limited to app-permitted operations (§7.4). */
+| {
+    readonly type: 'APP';
+    readonly reason: AppPrincipalReason;
+}
+/** Worker continuing work a user command already authorized. */
+| {
+    readonly type: 'SYSTEM_JOB';
+    readonly jobKey: string;
+    readonly onBehalfOf?: string;
+};
+
+// @public (undocumented)
+export const PRINCIPAL_TYPES: readonly ["USER", "AGENT_ON_BEHALF_OF_USER", "APP", "SYSTEM_JOB"];
+
+// @public (undocumented)
+export type PrincipalType = (typeof PRINCIPAL_TYPES)[number];
 
 // @public
 export const ProcedureLifecycleState: z.ZodEnum<{
@@ -1082,6 +1113,30 @@ export type SystemStatus = {
 
 // @public (undocumented)
 export type TenantId = PrefixedId<'tnt'>;
+
+// @public (undocumented)
+export type TrustedContext = {
+    readonly tenantId: TenantId;
+    readonly installationId: string;
+    readonly cloudId: string;
+    readonly environment: Environment;
+    readonly principal: Principal;
+    readonly surface: Surface;
+    readonly tokens: {
+        readonly user: boolean;
+        readonly app: boolean;
+    };
+    readonly correlationId: CorrelationId;
+    readonly causationId?: string;
+    readonly locale: string;
+    readonly timezone: string;
+    readonly receivedAt: Instant;
+};
+
+// @public
+export type UnboundContext = Omit<TrustedContext, 'tenantId' | 'surface'> & {
+    readonly surface: 'LIFECYCLE';
+};
 
 // @public
 export const VerificationStatus: z.ZodEnum<{

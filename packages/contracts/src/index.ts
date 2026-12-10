@@ -9,4 +9,5 @@ export * from './ids.js';
 export * from './time.js';
 export * from './enums.js';
 export * from './iam/principal-policy.js';
+export * from './context.js';
 export * from './kernel/system.js';
