@@ -1,0 +1,176 @@
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ESLint, RuleTester } from 'eslint';
+import tseslint from 'typescript-eslint';
+import { describe, expect, it } from 'vitest';
+import pos from '../eslint-plugin-pos/index.js';
+
+/**
+ * Self-tests for eslint.config.js layers (S01-AC-004, S01-DR-007) and eslint-plugin-pos rules.
+ * Type-aware rules are disabled here so virtual file paths can be linted with the real config.
+ */
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const eslint = new ESLint({ cwd: repoRoot, overrideConfig: [tseslint.configs.disableTypeChecked] });
+
+async function ruleIds(code: string, filePath: string): Promise<string[]> {
+  const [result] = await eslint.lintText(code, { filePath: resolve(repoRoot, filePath) });
+  return (result?.messages ?? []).map((m) => m.ruleId ?? `fatal:${m.message}`);
+}
+
+describe('pure-package layer (S01-DR-007)', { timeout: 60_000 }, () => {
+  const banned: [string, string][] = [
+    ['Date.now()', 'export const t = Date.now();'],
+    ['new Date()', 'export const t = new Date();'],
+    ['Math.random', 'export const r = Math.random();'],
+    ['performance.now', 'export const p = performance.now();'],
+    ['process', "export const e = process.env['X'];"],
+    ['fetch', "export const f = fetch('https://example.test');"],
+    ['setTimeout', 'setTimeout(() => undefined, 1);'],
+    ['setInterval', 'setInterval(() => undefined, 1);'],
+    ['crypto.randomUUID', 'export const id = crypto.randomUUID();'],
+    ['globalThis.crypto', 'export const c = globalThis.crypto;'],
+    ['XMLHttpRequest', 'export const x = new XMLHttpRequest();'],
+    ['require', "export const m = require('x');"],
+    ['dynamic import()', "export const m = import('x');"],
+  ];
+
+  for (const pkg of ['contracts', 'pdl', 'compiler', 'runtime-core']) {
+    it.each(banned)(`${pkg}: rejects %s`, async (_name, code) => {
+      const ids = await ruleIds(code, `packages/${pkg}/src/fixture.ts`);
+      expect(
+        ids.some((id) => id === 'no-restricted-syntax' || id === 'no-restricted-globals'),
+      ).toBe(true);
+    });
+  }
+
+  it('allows deterministic Date construction from injected values', async () => {
+    expect(
+      await ruleIds(
+        'export const d = (ms: number) => new Date(ms);',
+        'packages/compiler/src/fixture.ts',
+      ),
+    ).toEqual([]);
+  });
+
+  it('does not apply purity rules to the control plane or to tests', async () => {
+    expect(
+      await ruleIds('export const t = Date.now();', 'apps/control-plane/src/kernel/fixture.ts'),
+    ).toEqual([]);
+    expect(
+      await ruleIds('export const t = Date.now();', 'packages/compiler/src/fixture.test.ts'),
+    ).toEqual([]);
+  });
+});
+
+describe('layer rules', { timeout: 60_000 }, () => {
+  it('forge: asApp() only inside src/lib/gateway', async () => {
+    const code = 'declare const api: { asApp(): unknown };\nexport const a = api.asApp();';
+    expect(await ruleIds(code, 'apps/forge/src/resolvers/fixture.ts')).toContain(
+      'no-restricted-syntax',
+    );
+    expect(await ruleIds(code, 'apps/forge/src/lib/gateway/fixture.ts')).toEqual([]);
+  });
+
+  it('modules: JSON.parse is banned', async () => {
+    expect(
+      await ruleIds(
+        "export const v: unknown = JSON.parse('{}');",
+        'apps/control-plane/src/modules/runtime/fixture.ts',
+      ),
+    ).toContain('no-restricted-syntax');
+  });
+
+  it('modules: kysely value imports are banned, type imports allowed', async () => {
+    const file = 'apps/control-plane/src/modules/runtime/fixture.ts';
+    expect(await ruleIds("import { sql } from 'kysely';\nexport const s = sql;", file)).toContain(
+      'pos/kysely-type-only',
+    );
+    expect(
+      await ruleIds("import type { Kysely } from 'kysely';\nexport type K = Kysely<object>;", file),
+    ).toEqual([]);
+  });
+
+  it('server: log messages must be literals', async () => {
+    const file = 'apps/control-plane/src/kernel/fixture.ts';
+    const bad =
+      'declare const logger: { info(o: object, m: string): void };\ndeclare const id: string;\nlogger.info({}, `user ${id}`);';
+    const good =
+      "declare const logger: { info(o: object, m: string): void };\nlogger.info({ a: 1 }, 'fit.verified');";
+    expect(await ruleIds(bad, file)).toContain('pos/log-literal-message');
+    expect(await ruleIds(good, file)).toEqual([]);
+  });
+
+  it('console is banned outside tools', async () => {
+    expect(
+      await ruleIds("console.log('x');", 'apps/control-plane/src/kernel/fixture.ts'),
+    ).toContain('no-console');
+    expect(await ruleIds("console.log('x');", 'tools/dev/src/fixture.ts')).toEqual([]);
+  });
+
+  it('web: dangerouslySetInnerHTML is banned', async () => {
+    const code = "export const C = () => <div dangerouslySetInnerHTML={{ __html: 'x' }} />;";
+    expect(await ruleIds(code, 'apps/web/src/features/fixture.tsx')).toContain('react/no-danger');
+  });
+
+  it('Atlassian API URLs only in atlassian-gateway', async () => {
+    const code = "export const u = 'https://api.atlassian.com/ex/jira';";
+    expect(await ruleIds(code, 'apps/control-plane/src/kernel/fixture.ts')).toContain(
+      'pos/no-atlassian-url',
+    );
+    expect(await ruleIds(code, 'packages/atlassian-gateway/src/fixture.ts')).toEqual([]);
+  });
+});
+
+describe('eslint-plugin-pos rules (RuleTester)', () => {
+  const tester = new RuleTester({ languageOptions: { parser: tseslint.parser } });
+
+  it('log-literal-message', () => {
+    tester.run('log-literal-message', pos.rules['log-literal-message'], {
+      valid: [
+        "logger.info({ a: 1 }, 'fit.verified');",
+        "request.log.warn({}, 'fit.rejected');",
+        "log.error('process.failed');",
+        'other.info(`not a logger ${x}`);',
+      ],
+      invalid: [
+        { code: 'logger.info({}, `x ${y}`);', errors: [{ messageId: 'literal' }] },
+        { code: "logger.info({}, 'a' + b);", errors: [{ messageId: 'literal' }] },
+        { code: 'this.logger.error(msg);', errors: [{ messageId: 'literal' }] },
+      ],
+    });
+  });
+
+  it('no-raw-sql', () => {
+    tester.run('no-raw-sql', pos.rules['no-raw-sql'], {
+      valid: ['sql`select 1`;', 'db.selectFrom("t");'],
+      invalid: [
+        { code: 'sql.raw(input);', errors: [{ messageId: 'raw' }] },
+        { code: 'sql.lit(input);', errors: [{ messageId: 'raw' }] },
+      ],
+    });
+  });
+
+  it('no-atlassian-url', () => {
+    tester.run('no-atlassian-url', pos.rules['no-atlassian-url'], {
+      valid: [
+        "const u = 'https://example.com';",
+        "const j = 'https://forge.cdn.prod.atlassian-dev.net/x';",
+      ],
+      invalid: [
+        { code: "const u = 'https://acme.atlassian.net/wiki';", errors: [{ messageId: 'url' }] },
+        { code: 'const u = `https://api.atlassian.com/${p}`;', errors: [{ messageId: 'url' }] },
+      ],
+    });
+  });
+
+  it('kysely-type-only', () => {
+    tester.run('kysely-type-only', pos.rules['kysely-type-only'], {
+      valid: [
+        "import type { Kysely } from 'kysely';",
+        "import { type Kysely } from 'kysely';",
+        "import { x } from 'other';",
+      ],
+      invalid: [{ code: "import { sql } from 'kysely';", errors: [{ messageId: 'typeOnly' }] }],
+    });
+  });
+});

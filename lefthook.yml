@@ -1,0 +1,30 @@
+# Git hooks (S01-DR-032). Advisory: CI (`ci / secrets`, `ci / format`, `ci / lint`) is authoritative.
+# Installed by `pnpm install` (root `prepare` script). Skip once with `LEFTHOOK=0 git commit ...`.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: gitleaks
+      # Requires the gitleaks binary on PATH (https://github.com/gitleaks/gitleaks); skipped if absent.
+      run: |
+        if command -v gitleaks >/dev/null 2>&1; then
+          gitleaks git --staged --redact --no-banner --config .gitleaks.toml
+        else
+          echo "gitleaks not installed; skipping (CI scans every PR)"
+        fi
+    - name: prettier
+      glob: '*.{ts,tsx,js,mjs,cjs,json,jsonc,md,yml,yaml,css,html}'
+      run: pnpm exec prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+    - name: eslint
+      glob: '*.{ts,tsx,js,mjs,cjs}'
+      run: pnpm exec eslint --max-warnings 0 --no-warn-ignored {staged_files}
+
+commit-msg:
+  jobs:
+    - name: conventional-commit
+      # Same subject rule as `ci / pr-refs` (S01-DR-022); squash merges use the PR title.
+      run: |
+        head -1 {1} | grep -Eq '^(feat|fix|perf|refactor|test|docs|build|ci|chore|revert)(\([a-z0-9-]+\))?!?: .{3,}' || {
+          echo "Commit subject must follow Conventional Commits, e.g. feat(s01) add FIT verifier"
+          exit 1
+        }

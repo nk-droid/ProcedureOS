@@ -1,0 +1,11 @@
+// markdownlint rules for docs/** and root Markdown (S01 design §2.1). Prettier owns formatting, so
+// rules that conflict with it are off. Used by editor integrations; `ci / docs` runs link, ADR and
+// glossary checks (S01-DR-033).
+{
+  "default": true,
+  "MD013": false, // line length: Prettier wraps prose at 100
+  "MD024": { "siblings_only": true }, // repeated headings allowed in different sections (ADR template)
+  "MD033": { "allowed_elements": ["br", "details", "summary"] },
+  "MD041": false, // front matter precedes the first heading in ADRs and spikes
+  "MD046": { "style": "fenced" },
+}
