@@ -1,5 +1,5 @@
 /**
  * @procedureos/kernel — DB, tx, command bus, idempotency, outbox, jobs, audit writer, telemetry.
- * Owner: S02. Placeholder created by S01 (IF-01); the owner replaces it.
+ * Owner: S02 (IF-04, IF-05, IF-07).
  */
-export {};
+export * from './config/secret.js';
