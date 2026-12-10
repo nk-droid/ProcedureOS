@@ -7,6 +7,192 @@
 import { z } from 'zod';
 
 // @public
+export const AccessContext: z.ZodEnum<{
+    INVOKING_USER: "INVOKING_USER";
+    APP_SERVICE_PRINCIPAL: "APP_SERVICE_PRINCIPAL";
+    SANDBOX_USER: "SANDBOX_USER";
+}>;
+
+// @public (undocumented)
+export type AccessContext = z.infer<typeof AccessContext>;
+
+// @public
+export const AgentToolClass: z.ZodEnum<{
+    DRAFT: "DRAFT";
+    READ: "READ";
+    NOTIFY: "NOTIFY";
+    CONTROLLED: "CONTROLLED";
+}>;
+
+// @public (undocumented)
+export type AgentToolClass = z.infer<typeof AgentToolClass>;
+
+// @public
+export const ApprovalOutcome: z.ZodEnum<{
+    APPROVE: "APPROVE";
+    REJECT: "REJECT";
+    REQUEST_CHANGES: "REQUEST_CHANGES";
+}>;
+
+// @public (undocumented)
+export type ApprovalOutcome = z.infer<typeof ApprovalOutcome>;
+
+// @public
+export const BlockReasonCode: z.ZodEnum<{
+    PREREQUISITE_INCOMPLETE: "PREREQUISITE_INCOMPLETE";
+    CONTEXT_INCOMPLETE: "CONTEXT_INCOMPLETE";
+    CONTEXT_STALE: "CONTEXT_STALE";
+    CONTEXT_CONFLICT: "CONTEXT_CONFLICT";
+    SCOPE_AMBIGUOUS: "SCOPE_AMBIGUOUS";
+    EVIDENCE_MISSING: "EVIDENCE_MISSING";
+    EVIDENCE_NOT_ACCEPTED: "EVIDENCE_NOT_ACCEPTED";
+    APPROVAL_PENDING: "APPROVAL_PENDING";
+    HOLD_ACTIVE: "HOLD_ACTIVE";
+    NON_WAIVABLE_BLOCKER: "NON_WAIVABLE_BLOCKER";
+    EXTERNAL_PENDING: "EXTERNAL_PENDING";
+    INTEGRATION_FAILED: "INTEGRATION_FAILED";
+    OBLIGATION_REQUIRES_REVIEW: "OBLIGATION_REQUIRES_REVIEW";
+    MIGRATION_PENDING: "MIGRATION_PENDING";
+}>;
+
+// @public (undocumented)
+export type BlockReasonCode = z.infer<typeof BlockReasonCode>;
+
+// @public
+export const CANONICAL_ENUMS: {
+    readonly ProcedureLifecycleState: readonly ["DRAFT", "IN_REVIEW", "APPROVED", "PUBLISHED", "SUPERSEDED", "SUSPENDED", "RETIRED"];
+    readonly ExecutionState: readonly ["DRAFT", "READY", "RUNNING", "WAITING", "BLOCKED", "PAUSED", "COMPLETED", "COMPLETED_WITH_EXCEPTION", "FAILED", "CANCELLED", "TERMINATED"];
+    readonly StepState: readonly ["LOCKED", "READY", "ASSIGNED", "IN_PROGRESS", "WAITING_APPROVAL", "WAITING_EXTERNAL", "COMPLETED", "SKIPPED", "WAIVED", "BLOCKED", "FAILED", "CANCELLED"];
+    readonly BlockReasonCode: readonly ["PREREQUISITE_INCOMPLETE", "CONTEXT_INCOMPLETE", "CONTEXT_STALE", "CONTEXT_CONFLICT", "SCOPE_AMBIGUOUS", "EVIDENCE_MISSING", "EVIDENCE_NOT_ACCEPTED", "APPROVAL_PENDING", "HOLD_ACTIVE", "NON_WAIVABLE_BLOCKER", "EXTERNAL_PENDING", "INTEGRATION_FAILED", "OBLIGATION_REQUIRES_REVIEW", "MIGRATION_PENDING"];
+    readonly NodeType: readonly ["start", "human_task", "approval", "decision", "service_action", "validation", "evidence_collection", "wait", "parallel_split", "parallel_join", "subprocedure", "compensation", "end"];
+    readonly JoinPolicy: readonly ["all", "any", "n_of_m"];
+    readonly ApprovalOutcome: readonly ["APPROVE", "REJECT", "REQUEST_CHANGES"];
+    readonly FactState: readonly ["known", "unknown", "stale", "conflict"];
+    readonly CoverageState: readonly ["COMPLETE_WITHIN_DECLARED_SCOPE", "PARTIAL", "UNAVAILABLE", "ACCESS_LIMITED", "UNSUPPORTED", "UNKNOWN"];
+    readonly ProvenanceClass: readonly ["AUTHORITATIVE_SOURCE", "USER_PROVIDED", "DERIVED", "AI_SUGGESTION", "UNVERIFIED_EXTERNAL"];
+    readonly QueryMethod: readonly ["TEAMWORK_GRAPH", "DIRECT_SOURCE_API", "HUMAN_PROVIDED", "OFFLINE_FIXTURE"];
+    readonly VerificationStatus: readonly ["VERIFIED_BY_AUTHORITATIVE_SOURCE", "DISCOVERED_UNVERIFIED", "HUMAN_ASSERTED", "NOT_VERIFIABLE"];
+    readonly AccessContext: readonly ["INVOKING_USER", "APP_SERVICE_PRINCIPAL", "SANDBOX_USER"];
+    readonly MappingMethod: readonly ["STABLE_ID_EXACT", "REVIEWED_MAPPING", "UNREVIEWED_CANDIDATE"];
+    readonly DecisionRoute: readonly ["STANDARD", "ENHANCED", "CONTEXT_REVIEW", "HOLD"];
+    readonly ObligationLifecycle: readonly ["EXECUTION_GATE", "QUALIFICATION_CONDITION"];
+    readonly ObligationStatus: readonly ["ACTIVE", "SATISFIED", "REQUIRES_REVIEW", "WAIVED", "RETIRED", "BREACHED", "TRANSFERRED"];
+    readonly QualificationDisposition: readonly ["PENDING", "QUALIFIED", "QUALIFIED_WITH_RESTRICTIONS", "ON_HOLD", "SUSPENDED", "EXPIRED", "REVOKED"];
+    readonly DecisionAuthorityMode: readonly ["INTERNAL_RECORD", "EXTERNAL_SYSTEM"];
+    readonly ExternalApplicationStatus: readonly ["NOT_APPLICABLE", "PENDING", "ACKNOWLEDGED", "FAILED", "UNKNOWN"];
+    readonly QualificationSubjectKind: readonly ["COMPONENT_REVISION", "COMPONENT_FAMILY", "MANUFACTURING_PROCESS"];
+    readonly FindingDisposition: readonly ["OPEN", "DISPOSITIONED", "CLOSED"];
+    readonly FindingContainment: readonly ["NOT_STARTED", "IN_PROGRESS", "CONTAINED", "FAILED"];
+    readonly FindingCorrectiveAction: readonly ["NOT_STARTED", "IN_PROGRESS", "IMPLEMENTED"];
+    readonly FindingEffectiveness: readonly ["NOT_REQUIRED", "PENDING_VERIFICATION", "VERIFIED_EFFECTIVE", "VERIFIED_INEFFECTIVE"];
+    readonly FindingApplicability: readonly ["APPLICABLE", "NOT_APPLICABLE", "UNRESOLVED"];
+    readonly EvidenceVerificationMethod: readonly ["SUBMITTED_UNVERIFIED", "HUMAN_ATTESTED", "SOURCE_CONFIRMED", "NOT_VERIFIABLE_BY_CONFIGURED_METHOD"];
+    readonly EvidenceAcceptance: readonly ["PENDING", "ACCEPTED", "REJECTED", "INVALIDATED"];
+    readonly EvidenceCheckResult: readonly ["PASS", "FAIL", "NOT_EVALUATED", "NOT_APPLICABLE"];
+    readonly DeviationClassification: readonly ["NONCONFORMANCE", "EXCEPTION", "WAIVER_REQUEST", "TECHNICAL_FAILURE", "DATA_QUALITY_ISSUE"];
+    readonly DeviationStatus: readonly ["OPEN", "IN_REVIEW", "CONTAINED", "RESOLVED", "CLOSED", "REJECTED"];
+    readonly WaiverStatus: readonly ["REQUESTED", "APPROVED", "REJECTED", "EXPIRED", "REVOKED"];
+    readonly ChangeClass: readonly ["EDITORIAL", "CLARIFICATION_REQUIRING_REVIEW", "MATERIAL_OBLIGATION_CHANGE", "URGENT_CONTROL_CHANGE"];
+    readonly ChangeReviewStatus: readonly ["UNASSESSED", "IN_TRIAGE", "CLASSIFIED", "DRAFT_IN_PROGRESS", "PUBLISHED", "CLOSED_NO_ACTION", "CLOSED"];
+    readonly ImpactTargetKind: readonly ["NEW_EXECUTIONS", "EXECUTION_IN_PROGRESS", "COMPLETED_EXECUTION", "CURRENT_QUALIFICATION"];
+    readonly ImpactOutcome: readonly ["UNCHANGED", "AFFECTED", "UNABLE_TO_DETERMINE"];
+    readonly ChangeDispositionKind: readonly ["CONTINUE_ON_PINNED_VERSION", "PAUSE_PENDING_REVIEW", "MIGRATE", "CANCEL", "START_CORRECTIVE_OR_REQUALIFICATION"];
+    readonly HoldStatus: readonly ["ACTIVE", "RELEASED", "SUPERSEDED"];
+    readonly ControlledActionKind: readonly ["STEP_COMPLETION", "APPROVAL_DECISION", "QUALIFICATION_DECISION", "EXTERNAL_APPLICATION", "EXECUTION_START", "ALL_CONTROLLED"];
+    readonly MigrationPlanStatus: readonly ["DRAFT", "PENDING_APPROVAL", "APPROVED", "APPLIED", "REJECTED", "INVALIDATED_STALE"];
+    readonly NodeMappingClass: readonly ["UNCHANGED", "ADDED", "REMOVED", "MODIFIED", "SPLIT", "MERGED", "INCOMPATIBLE"];
+    readonly EvidenceMigrationClass: readonly ["REUSABLE", "REQUIRES_ADDITIONAL_VERIFICATION", "INVALID_FOR_TARGET", "HISTORICAL_ONLY"];
+    readonly DiffClass: readonly ["NODE_ADDED", "NODE_REMOVED", "DISPLAY_ONLY", "ASSIGNMENT_CHANGED", "IO_SCHEMA_CHANGED", "CONDITION_CHANGED", "EVIDENCE_CHANGED", "APPROVAL_POLICY_CHANGED", "ACTION_CHANGED", "EXCEPTION_PATH_CHANGED", "COMPLETION_CHANGED", "DEPENDENCY_CHANGED", "SCOPE_CHANGED", "CONTEXT_CONTRACT_CHANGED", "RULE_CHANGED", "OBLIGATION_CHANGED", "DISPOSITION_POLICY_CHANGED", "EFFECTIVITY_CHANGED"];
+    readonly DiagnosticSeverity: readonly ["ERROR", "WARNING", "INFO", "HINT"];
+    readonly ClauseReviewStatus: readonly ["UNREVIEWED", "MAPPED_RULE", "MAPPED_OBLIGATION", "MAPPED_INSTRUCTION", "UNRESOLVED", "OUT_OF_SCOPE"];
+    readonly ExtractionItemStatus: readonly ["PROPOSED", "ACCEPTED", "EDITED", "REJECTED"];
+    readonly GroundingClass: readonly ["EXPLICIT_SOURCE", "INFERRED_INTERPRETATION", "UNGROUNDED_SUGGESTION"];
+    readonly AgentToolClass: readonly ["READ", "DRAFT", "NOTIFY", "CONTROLLED"];
+    readonly DataOrigin: readonly ["LIVE", "SYNTHETIC", "SANDBOX", "RETROSPECTIVE"];
+    readonly InstrumentationBoundary: readonly ["PROCEDUREOS_EVENTS_ONLY", "NAMED_CONNECTED_SYSTEMS", "COMBINED"];
+    readonly ClaimStatus: readonly ["HYPOTHESIS", "OBSERVED", "INCONCLUSIVE", "CONTRADICTED"];
+    readonly ClaimEvidenceCategory: readonly ["PRACTITIONER_OBSERVATION", "ACTUAL_USER_TASK", "REPRESENTATIVE_INTERNAL_SESSION", "SYNTHETIC_ACCEPTANCE_FIXTURE", "ENGINEERING_BENCHMARK", "DOCUMENTED_COMPARATOR_CAPABILITY"];
+    readonly IntegrationJobStatus: readonly ["INTENT_RECORDED", "DISPATCHED", "SUCCEEDED", "FAILED_RETRYABLE", "FAILED_PERMANENT", "UNKNOWN", "RECONCILED", "DEAD_LETTERED"];
+};
+
+// @public (undocumented)
+export type CanonicalEnumName = keyof typeof CANONICAL_ENUMS;
+
+// @public
+export const ChangeClass: z.ZodEnum<{
+    EDITORIAL: "EDITORIAL";
+    CLARIFICATION_REQUIRING_REVIEW: "CLARIFICATION_REQUIRING_REVIEW";
+    MATERIAL_OBLIGATION_CHANGE: "MATERIAL_OBLIGATION_CHANGE";
+    URGENT_CONTROL_CHANGE: "URGENT_CONTROL_CHANGE";
+}>;
+
+// @public (undocumented)
+export type ChangeClass = z.infer<typeof ChangeClass>;
+
+// @public
+export const ChangeDispositionKind: z.ZodEnum<{
+    CONTINUE_ON_PINNED_VERSION: "CONTINUE_ON_PINNED_VERSION";
+    PAUSE_PENDING_REVIEW: "PAUSE_PENDING_REVIEW";
+    MIGRATE: "MIGRATE";
+    CANCEL: "CANCEL";
+    START_CORRECTIVE_OR_REQUALIFICATION: "START_CORRECTIVE_OR_REQUALIFICATION";
+}>;
+
+// @public (undocumented)
+export type ChangeDispositionKind = z.infer<typeof ChangeDispositionKind>;
+
+// @public
+export const ChangeReviewStatus: z.ZodEnum<{
+    PUBLISHED: "PUBLISHED";
+    CLOSED: "CLOSED";
+    UNASSESSED: "UNASSESSED";
+    IN_TRIAGE: "IN_TRIAGE";
+    CLASSIFIED: "CLASSIFIED";
+    DRAFT_IN_PROGRESS: "DRAFT_IN_PROGRESS";
+    CLOSED_NO_ACTION: "CLOSED_NO_ACTION";
+}>;
+
+// @public (undocumented)
+export type ChangeReviewStatus = z.infer<typeof ChangeReviewStatus>;
+
+// @public
+export const ClaimEvidenceCategory: z.ZodEnum<{
+    PRACTITIONER_OBSERVATION: "PRACTITIONER_OBSERVATION";
+    ACTUAL_USER_TASK: "ACTUAL_USER_TASK";
+    REPRESENTATIVE_INTERNAL_SESSION: "REPRESENTATIVE_INTERNAL_SESSION";
+    SYNTHETIC_ACCEPTANCE_FIXTURE: "SYNTHETIC_ACCEPTANCE_FIXTURE";
+    ENGINEERING_BENCHMARK: "ENGINEERING_BENCHMARK";
+    DOCUMENTED_COMPARATOR_CAPABILITY: "DOCUMENTED_COMPARATOR_CAPABILITY";
+}>;
+
+// @public (undocumented)
+export type ClaimEvidenceCategory = z.infer<typeof ClaimEvidenceCategory>;
+
+// @public
+export const ClaimStatus: z.ZodEnum<{
+    HYPOTHESIS: "HYPOTHESIS";
+    OBSERVED: "OBSERVED";
+    INCONCLUSIVE: "INCONCLUSIVE";
+    CONTRADICTED: "CONTRADICTED";
+}>;
+
+// @public (undocumented)
+export type ClaimStatus = z.infer<typeof ClaimStatus>;
+
+// @public
+export const ClauseReviewStatus: z.ZodEnum<{
+    UNRESOLVED: "UNRESOLVED";
+    UNREVIEWED: "UNREVIEWED";
+    MAPPED_RULE: "MAPPED_RULE";
+    MAPPED_OBLIGATION: "MAPPED_OBLIGATION";
+    MAPPED_INSTRUCTION: "MAPPED_INSTRUCTION";
+    OUT_OF_SCOPE: "OUT_OF_SCOPE";
+}>;
+
+// @public (undocumented)
+export type ClauseReviewStatus = z.infer<typeof ClauseReviewStatus>;
+
+// @public
 export type CommandEnvelope<TPayload> = {
     command: string;
     schemaVersion: '1';
@@ -20,11 +206,129 @@ export type CommandEnvelope<TPayload> = {
     payload: TPayload;
 };
 
+// @public
+export const ControlledActionKind: z.ZodEnum<{
+    STEP_COMPLETION: "STEP_COMPLETION";
+    APPROVAL_DECISION: "APPROVAL_DECISION";
+    QUALIFICATION_DECISION: "QUALIFICATION_DECISION";
+    EXTERNAL_APPLICATION: "EXTERNAL_APPLICATION";
+    EXECUTION_START: "EXECUTION_START";
+    ALL_CONTROLLED: "ALL_CONTROLLED";
+}>;
+
+// @public (undocumented)
+export type ControlledActionKind = z.infer<typeof ControlledActionKind>;
+
 // @public (undocumented)
 export const CORRELATION_ID_PATTERN: RegExp;
 
 // @public (undocumented)
 export type CorrelationId = PrefixedId<'cor'>;
+
+// @public
+export const CoverageState: z.ZodEnum<{
+    COMPLETE_WITHIN_DECLARED_SCOPE: "COMPLETE_WITHIN_DECLARED_SCOPE";
+    PARTIAL: "PARTIAL";
+    UNAVAILABLE: "UNAVAILABLE";
+    ACCESS_LIMITED: "ACCESS_LIMITED";
+    UNSUPPORTED: "UNSUPPORTED";
+    UNKNOWN: "UNKNOWN";
+}>;
+
+// @public (undocumented)
+export type CoverageState = z.infer<typeof CoverageState>;
+
+// @public
+export const DataOrigin: z.ZodEnum<{
+    LIVE: "LIVE";
+    SYNTHETIC: "SYNTHETIC";
+    SANDBOX: "SANDBOX";
+    RETROSPECTIVE: "RETROSPECTIVE";
+}>;
+
+// @public (undocumented)
+export type DataOrigin = z.infer<typeof DataOrigin>;
+
+// @public
+export const DecisionAuthorityMode: z.ZodEnum<{
+    INTERNAL_RECORD: "INTERNAL_RECORD";
+    EXTERNAL_SYSTEM: "EXTERNAL_SYSTEM";
+}>;
+
+// @public (undocumented)
+export type DecisionAuthorityMode = z.infer<typeof DecisionAuthorityMode>;
+
+// @public
+export const DecisionRoute: z.ZodEnum<{
+    STANDARD: "STANDARD";
+    ENHANCED: "ENHANCED";
+    CONTEXT_REVIEW: "CONTEXT_REVIEW";
+    HOLD: "HOLD";
+}>;
+
+// @public (undocumented)
+export type DecisionRoute = z.infer<typeof DecisionRoute>;
+
+// @public
+export const DeviationClassification: z.ZodEnum<{
+    NONCONFORMANCE: "NONCONFORMANCE";
+    EXCEPTION: "EXCEPTION";
+    WAIVER_REQUEST: "WAIVER_REQUEST";
+    TECHNICAL_FAILURE: "TECHNICAL_FAILURE";
+    DATA_QUALITY_ISSUE: "DATA_QUALITY_ISSUE";
+}>;
+
+// @public (undocumented)
+export type DeviationClassification = z.infer<typeof DeviationClassification>;
+
+// @public
+export const DeviationStatus: z.ZodEnum<{
+    IN_REVIEW: "IN_REVIEW";
+    OPEN: "OPEN";
+    CLOSED: "CLOSED";
+    CONTAINED: "CONTAINED";
+    REJECTED: "REJECTED";
+    RESOLVED: "RESOLVED";
+}>;
+
+// @public (undocumented)
+export type DeviationStatus = z.infer<typeof DeviationStatus>;
+
+// @public
+export const DiagnosticSeverity: z.ZodEnum<{
+    ERROR: "ERROR";
+    WARNING: "WARNING";
+    INFO: "INFO";
+    HINT: "HINT";
+}>;
+
+// @public (undocumented)
+export type DiagnosticSeverity = z.infer<typeof DiagnosticSeverity>;
+
+// @public
+export const DiffClass: z.ZodEnum<{
+    NODE_ADDED: "NODE_ADDED";
+    NODE_REMOVED: "NODE_REMOVED";
+    DISPLAY_ONLY: "DISPLAY_ONLY";
+    ASSIGNMENT_CHANGED: "ASSIGNMENT_CHANGED";
+    IO_SCHEMA_CHANGED: "IO_SCHEMA_CHANGED";
+    CONDITION_CHANGED: "CONDITION_CHANGED";
+    EVIDENCE_CHANGED: "EVIDENCE_CHANGED";
+    APPROVAL_POLICY_CHANGED: "APPROVAL_POLICY_CHANGED";
+    ACTION_CHANGED: "ACTION_CHANGED";
+    EXCEPTION_PATH_CHANGED: "EXCEPTION_PATH_CHANGED";
+    COMPLETION_CHANGED: "COMPLETION_CHANGED";
+    DEPENDENCY_CHANGED: "DEPENDENCY_CHANGED";
+    SCOPE_CHANGED: "SCOPE_CHANGED";
+    CONTEXT_CONTRACT_CHANGED: "CONTEXT_CONTRACT_CHANGED";
+    RULE_CHANGED: "RULE_CHANGED";
+    OBLIGATION_CHANGED: "OBLIGATION_CHANGED";
+    DISPOSITION_POLICY_CHANGED: "DISPOSITION_POLICY_CHANGED";
+    EFFECTIVITY_CHANGED: "EFFECTIVITY_CHANGED";
+}>;
+
+// @public (undocumented)
+export type DiffClass = z.infer<typeof DiffClass>;
 
 // @public (undocumented)
 export type Environment = (typeof ENVIRONMENTS)[number];
@@ -233,12 +537,160 @@ export const ERROR_CODES: readonly ErrorCode[];
 // @public (undocumented)
 export type ErrorCode = keyof typeof ERROR_CATALOG;
 
+// @public
+export const EvidenceAcceptance: z.ZodEnum<{
+    PENDING: "PENDING";
+    ACCEPTED: "ACCEPTED";
+    REJECTED: "REJECTED";
+    INVALIDATED: "INVALIDATED";
+}>;
+
+// @public (undocumented)
+export type EvidenceAcceptance = z.infer<typeof EvidenceAcceptance>;
+
+// @public
+export const EvidenceCheckResult: z.ZodEnum<{
+    NOT_APPLICABLE: "NOT_APPLICABLE";
+    PASS: "PASS";
+    FAIL: "FAIL";
+    NOT_EVALUATED: "NOT_EVALUATED";
+}>;
+
+// @public (undocumented)
+export type EvidenceCheckResult = z.infer<typeof EvidenceCheckResult>;
+
+// @public
+export const EvidenceMigrationClass: z.ZodEnum<{
+    REUSABLE: "REUSABLE";
+    REQUIRES_ADDITIONAL_VERIFICATION: "REQUIRES_ADDITIONAL_VERIFICATION";
+    INVALID_FOR_TARGET: "INVALID_FOR_TARGET";
+    HISTORICAL_ONLY: "HISTORICAL_ONLY";
+}>;
+
+// @public (undocumented)
+export type EvidenceMigrationClass = z.infer<typeof EvidenceMigrationClass>;
+
+// @public
+export const EvidenceVerificationMethod: z.ZodEnum<{
+    SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+    HUMAN_ATTESTED: "HUMAN_ATTESTED";
+    SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+    NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+}>;
+
+// @public (undocumented)
+export type EvidenceVerificationMethod = z.infer<typeof EvidenceVerificationMethod>;
+
+// @public
+export const ExecutionState: z.ZodEnum<{
+    DRAFT: "DRAFT";
+    READY: "READY";
+    RUNNING: "RUNNING";
+    WAITING: "WAITING";
+    BLOCKED: "BLOCKED";
+    PAUSED: "PAUSED";
+    COMPLETED: "COMPLETED";
+    COMPLETED_WITH_EXCEPTION: "COMPLETED_WITH_EXCEPTION";
+    FAILED: "FAILED";
+    CANCELLED: "CANCELLED";
+    TERMINATED: "TERMINATED";
+}>;
+
+// @public (undocumented)
+export type ExecutionState = z.infer<typeof ExecutionState>;
+
+// @public
+export const ExternalApplicationStatus: z.ZodEnum<{
+    FAILED: "FAILED";
+    UNKNOWN: "UNKNOWN";
+    PENDING: "PENDING";
+    NOT_APPLICABLE: "NOT_APPLICABLE";
+    ACKNOWLEDGED: "ACKNOWLEDGED";
+}>;
+
+// @public (undocumented)
+export type ExternalApplicationStatus = z.infer<typeof ExternalApplicationStatus>;
+
+// @public
+export const ExtractionItemStatus: z.ZodEnum<{
+    ACCEPTED: "ACCEPTED";
+    REJECTED: "REJECTED";
+    PROPOSED: "PROPOSED";
+    EDITED: "EDITED";
+}>;
+
+// @public (undocumented)
+export type ExtractionItemStatus = z.infer<typeof ExtractionItemStatus>;
+
+// @public
+export const FactState: z.ZodEnum<{
+    known: "known";
+    unknown: "unknown";
+    stale: "stale";
+    conflict: "conflict";
+}>;
+
+// @public (undocumented)
+export type FactState = z.infer<typeof FactState>;
+
 // @public (undocumented)
 export type FieldError = {
     path: string;
     code: string;
     message: string;
 };
+
+// @public
+export const FindingApplicability: z.ZodEnum<{
+    NOT_APPLICABLE: "NOT_APPLICABLE";
+    APPLICABLE: "APPLICABLE";
+    UNRESOLVED: "UNRESOLVED";
+}>;
+
+// @public (undocumented)
+export type FindingApplicability = z.infer<typeof FindingApplicability>;
+
+// @public
+export const FindingContainment: z.ZodEnum<{
+    FAILED: "FAILED";
+    IN_PROGRESS: "IN_PROGRESS";
+    NOT_STARTED: "NOT_STARTED";
+    CONTAINED: "CONTAINED";
+}>;
+
+// @public (undocumented)
+export type FindingContainment = z.infer<typeof FindingContainment>;
+
+// @public
+export const FindingCorrectiveAction: z.ZodEnum<{
+    IN_PROGRESS: "IN_PROGRESS";
+    NOT_STARTED: "NOT_STARTED";
+    IMPLEMENTED: "IMPLEMENTED";
+}>;
+
+// @public (undocumented)
+export type FindingCorrectiveAction = z.infer<typeof FindingCorrectiveAction>;
+
+// @public
+export const FindingDisposition: z.ZodEnum<{
+    OPEN: "OPEN";
+    DISPOSITIONED: "DISPOSITIONED";
+    CLOSED: "CLOSED";
+}>;
+
+// @public (undocumented)
+export type FindingDisposition = z.infer<typeof FindingDisposition>;
+
+// @public
+export const FindingEffectiveness: z.ZodEnum<{
+    NOT_REQUIRED: "NOT_REQUIRED";
+    PENDING_VERIFICATION: "PENDING_VERIFICATION";
+    VERIFIED_EFFECTIVE: "VERIFIED_EFFECTIVE";
+    VERIFIED_INEFFECTIVE: "VERIFIED_INEFFECTIVE";
+}>;
+
+// @public (undocumented)
+export type FindingEffectiveness = z.infer<typeof FindingEffectiveness>;
 
 // @public
 export function formatInstant(date: Date): Instant;
@@ -254,12 +706,32 @@ export const GetSystemStatusRequest: z.ZodObject<{
 export type GetSystemStatusRequest = z.infer<typeof GetSystemStatusRequest>;
 
 // @public
+export const GroundingClass: z.ZodEnum<{
+    EXPLICIT_SOURCE: "EXPLICIT_SOURCE";
+    INFERRED_INTERPRETATION: "INFERRED_INTERPRETATION";
+    UNGROUNDED_SUGGESTION: "UNGROUNDED_SUGGESTION";
+}>;
+
+// @public (undocumented)
+export type GroundingClass = z.infer<typeof GroundingClass>;
+
+// @public
 export type HealthStatus = {
     status: 'ok';
     service: 'procedureos-control-plane';
     version: string;
     buildSha: string;
 };
+
+// @public
+export const HoldStatus: z.ZodEnum<{
+    SUPERSEDED: "SUPERSEDED";
+    ACTIVE: "ACTIVE";
+    RELEASED: "RELEASED";
+}>;
+
+// @public (undocumented)
+export type HoldStatus = z.infer<typeof HoldStatus>;
 
 // @public
 export const ID_PREFIXES: readonly ["tnt", "ins", "rol", "rmp", "dlg", "src", "snp", "cls", "clr", "cct", "fsc", "smp", "cob", "ced", "cfa", "css", "crj", "prc", "drf", "pv", "prv", "tst", "trn", "sbx", "rpl", "cmp", "exr", "exi", "rvi", "run", "dec", "obl", "chk", "tmr", "ate", "prj", "stp", "asg", "apr", "frm", "evc", "evd", "eva", "eob", "dev", "wvr", "cap", "dsr", "qsc", "qlr", "qrs", "qfd", "cae", "xap", "rqc", "chg", "imp", "cdp", "hld", "mig", "mga", "ixn", "ijb", "ilk", "agd", "agi", "aud", "obx", "cor", "clm", "vss", "ipp", "ibe", "dlq", "ffl", "aar", "apv", "sod", "rmb", "org", "cfp", "upl", "dly", "eds", "dcm", "pap", "drv", "sbxid", "sin", "ntf", "rms", "eus", "lgh", "ffm", "fae", "rtr", "gco", "tcv", "svw", "mtd", "sim", "arq", "psn", "evp", "dsc", "cev", "rtn", "pur", "tex", "sbn", "dns", "fxm", "ipi"];
@@ -274,6 +746,27 @@ export type IdParseFailure = 'MALFORMED' | 'UNKNOWN_PREFIX' | 'WRONG_PREFIX';
 export type IdPrefix = (typeof ID_PREFIXES)[number];
 
 // @public
+export const ImpactOutcome: z.ZodEnum<{
+    UNCHANGED: "UNCHANGED";
+    AFFECTED: "AFFECTED";
+    UNABLE_TO_DETERMINE: "UNABLE_TO_DETERMINE";
+}>;
+
+// @public (undocumented)
+export type ImpactOutcome = z.infer<typeof ImpactOutcome>;
+
+// @public
+export const ImpactTargetKind: z.ZodEnum<{
+    NEW_EXECUTIONS: "NEW_EXECUTIONS";
+    EXECUTION_IN_PROGRESS: "EXECUTION_IN_PROGRESS";
+    COMPLETED_EXECUTION: "COMPLETED_EXECUTION";
+    CURRENT_QUALIFICATION: "CURRENT_QUALIFICATION";
+}>;
+
+// @public (undocumented)
+export type ImpactTargetKind = z.infer<typeof ImpactTargetKind>;
+
+// @public
 export type Instant = string & {
     readonly __brand: 'Instant';
 };
@@ -283,6 +776,31 @@ export const INSTANT_PATTERN: RegExp;
 
 // @public (undocumented)
 export type InstantParseFailure = 'MALFORMED' | 'INVALID_DATE';
+
+// @public
+export const InstrumentationBoundary: z.ZodEnum<{
+    PROCEDUREOS_EVENTS_ONLY: "PROCEDUREOS_EVENTS_ONLY";
+    NAMED_CONNECTED_SYSTEMS: "NAMED_CONNECTED_SYSTEMS";
+    COMBINED: "COMBINED";
+}>;
+
+// @public (undocumented)
+export type InstrumentationBoundary = z.infer<typeof InstrumentationBoundary>;
+
+// @public
+export const IntegrationJobStatus: z.ZodEnum<{
+    UNKNOWN: "UNKNOWN";
+    INTENT_RECORDED: "INTENT_RECORDED";
+    DISPATCHED: "DISPATCHED";
+    SUCCEEDED: "SUCCEEDED";
+    FAILED_RETRYABLE: "FAILED_RETRYABLE";
+    FAILED_PERMANENT: "FAILED_PERMANENT";
+    RECONCILED: "RECONCILED";
+    DEAD_LETTERED: "DEAD_LETTERED";
+}>;
+
+// @public (undocumented)
+export type IntegrationJobStatus = z.infer<typeof IntegrationJobStatus>;
 
 // @public (undocumented)
 export function isCorrelationId(value: string): value is CorrelationId;
@@ -300,6 +818,96 @@ export const ISO_DURATION_PATTERN: RegExp;
 export type IsoDuration = string & {
     readonly __brand: 'IsoDuration';
 };
+
+// @public
+export const JoinPolicy: z.ZodEnum<{
+    all: "all";
+    any: "any";
+    n_of_m: "n_of_m";
+}>;
+
+// @public (undocumented)
+export type JoinPolicy = z.infer<typeof JoinPolicy>;
+
+// @public
+export const MappingMethod: z.ZodEnum<{
+    STABLE_ID_EXACT: "STABLE_ID_EXACT";
+    REVIEWED_MAPPING: "REVIEWED_MAPPING";
+    UNREVIEWED_CANDIDATE: "UNREVIEWED_CANDIDATE";
+}>;
+
+// @public (undocumented)
+export type MappingMethod = z.infer<typeof MappingMethod>;
+
+// @public
+export const MigrationPlanStatus: z.ZodEnum<{
+    DRAFT: "DRAFT";
+    APPROVED: "APPROVED";
+    REJECTED: "REJECTED";
+    PENDING_APPROVAL: "PENDING_APPROVAL";
+    APPLIED: "APPLIED";
+    INVALIDATED_STALE: "INVALIDATED_STALE";
+}>;
+
+// @public (undocumented)
+export type MigrationPlanStatus = z.infer<typeof MigrationPlanStatus>;
+
+// @public
+export const NodeMappingClass: z.ZodEnum<{
+    UNCHANGED: "UNCHANGED";
+    ADDED: "ADDED";
+    REMOVED: "REMOVED";
+    MODIFIED: "MODIFIED";
+    SPLIT: "SPLIT";
+    MERGED: "MERGED";
+    INCOMPATIBLE: "INCOMPATIBLE";
+}>;
+
+// @public (undocumented)
+export type NodeMappingClass = z.infer<typeof NodeMappingClass>;
+
+// @public
+export const NodeType: z.ZodEnum<{
+    start: "start";
+    human_task: "human_task";
+    approval: "approval";
+    decision: "decision";
+    service_action: "service_action";
+    validation: "validation";
+    evidence_collection: "evidence_collection";
+    wait: "wait";
+    parallel_split: "parallel_split";
+    parallel_join: "parallel_join";
+    subprocedure: "subprocedure";
+    compensation: "compensation";
+    end: "end";
+}>;
+
+// @public (undocumented)
+export type NodeType = z.infer<typeof NodeType>;
+
+// @public
+export const ObligationLifecycle: z.ZodEnum<{
+    EXECUTION_GATE: "EXECUTION_GATE";
+    QUALIFICATION_CONDITION: "QUALIFICATION_CONDITION";
+}>;
+
+// @public (undocumented)
+export type ObligationLifecycle = z.infer<typeof ObligationLifecycle>;
+
+// @public
+export const ObligationStatus: z.ZodEnum<{
+    RETIRED: "RETIRED";
+    WAIVED: "WAIVED";
+    ACTIVE: "ACTIVE";
+    SATISFIED: "SATISFIED";
+    REQUIRES_REVIEW: "REQUIRES_REVIEW";
+    BREACHED: "BREACHED";
+    TRANSFERRED: "TRANSFERRED";
+}>;
+
+// @public (undocumented)
+export type ObligationStatus = z.infer<typeof ObligationStatus>;
 
 // @public
 export type Ok<T> = {
@@ -337,6 +945,56 @@ export type PrefixedId<P extends IdPrefix> = `${P}_${string}`;
 export type PrincipalType = 'USER' | 'AGENT_ON_BEHALF_OF_USER' | 'APP' | 'SYSTEM_JOB';
 
 // @public
+export const ProcedureLifecycleState: z.ZodEnum<{
+    DRAFT: "DRAFT";
+    IN_REVIEW: "IN_REVIEW";
+    APPROVED: "APPROVED";
+    PUBLISHED: "PUBLISHED";
+    SUPERSEDED: "SUPERSEDED";
+    SUSPENDED: "SUSPENDED";
+    RETIRED: "RETIRED";
+}>;
+
+// @public (undocumented)
+export type ProcedureLifecycleState = z.infer<typeof ProcedureLifecycleState>;
+
+// @public
+export const ProvenanceClass: z.ZodEnum<{
+    AUTHORITATIVE_SOURCE: "AUTHORITATIVE_SOURCE";
+    USER_PROVIDED: "USER_PROVIDED";
+    DERIVED: "DERIVED";
+    AI_SUGGESTION: "AI_SUGGESTION";
+    UNVERIFIED_EXTERNAL: "UNVERIFIED_EXTERNAL";
+}>;
+
+// @public (undocumented)
+export type ProvenanceClass = z.infer<typeof ProvenanceClass>;
+
+// @public
+export const QualificationDisposition: z.ZodEnum<{
+    SUSPENDED: "SUSPENDED";
+    PENDING: "PENDING";
+    QUALIFIED: "QUALIFIED";
+    QUALIFIED_WITH_RESTRICTIONS: "QUALIFIED_WITH_RESTRICTIONS";
+    ON_HOLD: "ON_HOLD";
+    EXPIRED: "EXPIRED";
+    REVOKED: "REVOKED";
+}>;
+
+// @public (undocumented)
+export type QualificationDisposition = z.infer<typeof QualificationDisposition>;
+
+// @public
+export const QualificationSubjectKind: z.ZodEnum<{
+    COMPONENT_REVISION: "COMPONENT_REVISION";
+    COMPONENT_FAMILY: "COMPONENT_FAMILY";
+    MANUFACTURING_PROCESS: "MANUFACTURING_PROCESS";
+}>;
+
+// @public (undocumented)
+export type QualificationSubjectKind = z.infer<typeof QualificationSubjectKind>;
+
+// @public
 export type QueryEnvelope<TParams> = {
     query: string;
     schemaVersion: '1';
@@ -346,6 +1004,17 @@ export type QueryEnvelope<TParams> = {
         limit?: number;
     };
 };
+
+// @public
+export const QueryMethod: z.ZodEnum<{
+    TEAMWORK_GRAPH: "TEAMWORK_GRAPH";
+    DIRECT_SOURCE_API: "DIRECT_SOURCE_API";
+    HUMAN_PROVIDED: "HUMAN_PROVIDED";
+    OFFLINE_FIXTURE: "OFFLINE_FIXTURE";
+}>;
+
+// @public (undocumented)
+export type QueryMethod = z.infer<typeof QueryMethod>;
 
 // @public (undocumented)
 export type Remediation = {
@@ -357,6 +1026,25 @@ export type Remediation = {
 
 // @public (undocumented)
 export type Result<T> = Ok<T> | Err;
+
+// @public
+export const StepState: z.ZodEnum<{
+    READY: "READY";
+    BLOCKED: "BLOCKED";
+    COMPLETED: "COMPLETED";
+    FAILED: "FAILED";
+    CANCELLED: "CANCELLED";
+    LOCKED: "LOCKED";
+    ASSIGNED: "ASSIGNED";
+    IN_PROGRESS: "IN_PROGRESS";
+    WAITING_APPROVAL: "WAITING_APPROVAL";
+    WAITING_EXTERNAL: "WAITING_EXTERNAL";
+    SKIPPED: "SKIPPED";
+    WAIVED: "WAIVED";
+}>;
+
+// @public (undocumented)
+export type StepState = z.infer<typeof StepState>;
 
 // @public (undocumented)
 export type Surface = (typeof SURFACES)[number];
@@ -381,6 +1069,29 @@ export type SystemStatus = {
 
 // @public (undocumented)
 export type TenantId = PrefixedId<'tnt'>;
+
+// @public
+export const VerificationStatus: z.ZodEnum<{
+    VERIFIED_BY_AUTHORITATIVE_SOURCE: "VERIFIED_BY_AUTHORITATIVE_SOURCE";
+    DISCOVERED_UNVERIFIED: "DISCOVERED_UNVERIFIED";
+    HUMAN_ASSERTED: "HUMAN_ASSERTED";
+    NOT_VERIFIABLE: "NOT_VERIFIABLE";
+}>;
+
+// @public (undocumented)
+export type VerificationStatus = z.infer<typeof VerificationStatus>;
+
+// @public
+export const WaiverStatus: z.ZodEnum<{
+    APPROVED: "APPROVED";
+    EXPIRED: "EXPIRED";
+    REVOKED: "REVOKED";
+    REJECTED: "REJECTED";
+    REQUESTED: "REQUESTED";
+}>;
+
+// @public (undocumented)
+export type WaiverStatus = z.infer<typeof WaiverStatus>;
 
 // (No @packageDocumentation comment for this package)
 
