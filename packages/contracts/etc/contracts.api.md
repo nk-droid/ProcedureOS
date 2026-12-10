@@ -417,6 +417,9 @@ export type DataOrigin = z.infer<typeof DataOrigin>;
 export function dataSchemaProblems(schema: z.ZodType, path: string): string[];
 
 // @public
+export const DECIMAL_STRING_PATTERN: RegExp;
+
+// @public
 export const DecisionAuthorityMode: z.ZodEnum<{
     INTERNAL_RECORD: "INTERNAL_RECORD";
     EXTERNAL_SYSTEM: "EXTERNAL_SYSTEM";
@@ -1361,6 +1364,9 @@ export type JsonValue = null | boolean | number | string | JsonValue[] | {
 };
 
 // @public
+export const KEY_PATTERN: RegExp;
+
+// @public
 export const MappingMethod: z.ZodEnum<{
     STABLE_ID_EXACT: "STABLE_ID_EXACT";
     REVIEWED_MAPPING: "REVIEWED_MAPPING";
@@ -1830,6 +1836,9 @@ export const VerificationStatus: z.ZodEnum<{
 export type VerificationStatus = z.infer<typeof VerificationStatus>;
 
 // @public
+export const VERSIONED_REF_PATTERN: RegExp;
+
+// @public
 export const WaiverStatus: z.ZodEnum<{
     APPROVED: "APPROVED";
     EXPIRED: "EXPIRED";
@@ -1840,6 +1849,29 @@ export const WaiverStatus: z.ZodEnum<{
 
 // @public (undocumented)
 export type WaiverStatus = z.infer<typeof WaiverStatus>;
+
+// @public
+export const zAnyId: z.ZodType<PrefixedId<IdPrefix>, string>;
+
+// @public (undocumented)
+export function zDecimalString(options?: {
+    maxScale?: number;
+}): z.ZodString;
+
+// @public
+export function zId<P extends IdPrefix>(prefix: P): z.ZodType<PrefixedId<P>, string>;
+
+// @public (undocumented)
+export const zInstant: z.ZodType<Instant, string>;
+
+// @public (undocumented)
+export const zIsoDuration: z.ZodType<IsoDuration, string>;
+
+// @public (undocumented)
+export const zKey: z.ZodString;
+
+// @public (undocumented)
+export function zVersionedRef(kind?: string): z.ZodString;
 
 // (No @packageDocumentation comment for this package)
 
