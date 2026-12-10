@@ -6,7 +6,8 @@ declare module '*/eslint-plugin-pos/index.js' {
       | 'no-raw-sql'
       | 'no-atlassian-url'
       | 'kysely-type-only'
-      | 'event-schema',
+      | 'event-schema'
+      | 'zod-bounded-strings',
       Rule.RuleModule
     >;
   };

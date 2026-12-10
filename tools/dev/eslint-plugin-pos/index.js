@@ -4,6 +4,7 @@
  * without a build step; covered by tools/dev/test/eslint-plugin-pos.test.ts.
  */
 import eventSchema from './rules/event-schema.js';
+import zodBoundedStrings from './rules/zod-bounded-strings.js';
 
 const LOGGER_METHODS = new Set(['trace', 'debug', 'info', 'warn', 'error', 'fatal']);
 const LOGGER_OBJECTS = /(^|\.)(log|logger)$|Logger$/;
@@ -150,6 +151,7 @@ const plugin = {
     'no-atlassian-url': noAtlassianUrl,
     'kysely-type-only': kyselyTypeOnly,
     'event-schema': eventSchema,
+    'zod-bounded-strings': zodBoundedStrings,
   },
 };
 

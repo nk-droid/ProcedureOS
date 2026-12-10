@@ -84,6 +84,19 @@ describe('layer rules', { timeout: 60_000 }, () => {
     );
   });
 
+  it('contracts and module contracts: strings and arrays are bounded', async () => {
+    const code = "import { z } from 'zod';\nexport const S = z.strictObject({ name: z.string() });";
+    for (const path of [
+      'packages/contracts/src/fixture.ts',
+      'apps/control-plane/src/modules/runtime/contracts/fixture.ts',
+    ]) {
+      expect(await ruleIds(code, path)).toContain('pos/zod-bounded-strings');
+    }
+    expect(await ruleIds(code, 'packages/contracts/src/fixture.test.ts')).not.toContain(
+      'pos/zod-bounded-strings',
+    );
+  });
+
   it('modules: JSON.parse is banned', async () => {
     expect(
       await ruleIds(
@@ -216,6 +229,37 @@ describe('eslint-plugin-pos rules (RuleTester)', () => {
         {
           code: define('z.strictObject({ v: z.union([z.number(), z.string().max(n)]) })'),
           errors: [{ messageId: 'unboundedString' }],
+        },
+      ],
+    });
+  });
+
+  it('zod-bounded-strings', () => {
+    tester.run('zod-bounded-strings', pos.rules['zod-bounded-strings'], {
+      valid: [
+        'z.string().max(64);',
+        'z.string().min(1).max(64).regex(/x/).optional();',
+        'z.string().length(26);',
+        'z.array(z.string().max(10)).max(5);',
+        'z.array(item).min(1).length(3);',
+        'z.record(z.string().max(64), z.number());',
+        'zSafeText(500);',
+        'other.string();',
+      ],
+      invalid: [
+        { code: 'z.string();', errors: [{ messageId: 'unbounded', data: { factory: 'string' } }] },
+        { code: 'z.string().min(1).regex(/x/);', errors: [{ messageId: 'unbounded' }] },
+        {
+          code: 'z.array(z.number()).nonempty();',
+          errors: [{ messageId: 'unbounded', data: { factory: 'array' } }],
+        },
+        {
+          code: 'z.record(z.string(), z.number());',
+          errors: [{ messageId: 'unbounded', data: { factory: 'string' } }],
+        },
+        {
+          code: 'z.array(z.string()).max(5);',
+          errors: [{ messageId: 'unbounded', data: { factory: 'string' } }],
         },
       ],
     });
