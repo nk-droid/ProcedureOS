@@ -1,0 +1,21 @@
+# staging: release-candidate tags `rc-*` or manual dispatch (S01-DR-039).
+name: deploy-staging
+
+on:
+  push:
+    tags: ['rc-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/_deploy.reusable.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: staging
+      forge_environment: staging
+    secrets: inherit

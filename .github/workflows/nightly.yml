@@ -1,0 +1,93 @@
+# Nightly at 02:00 PT (S01 design §2.8): full integration suite, gitleaks over full history, OSV
+# dependency scan, live smoke on DEV-1 (S21 harness) and the verify-flags report.
+name: nightly
+
+on:
+  schedule:
+    - cron: '0 10 * * *' # 02:00 PST (UTC-8)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+
+jobs:
+  integration:
+    name: integration (full)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm turbo run test
+      - run: pnpm test:integration
+
+  secrets-history:
+    name: secrets (full history)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install gitleaks (checksum-verified)
+        run: |
+          curl -sSfL -o "${RUNNER_TEMP}/gitleaks.tgz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/gitleaks.tgz" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/gitleaks.tgz" -C "${RUNNER_TEMP}" gitleaks
+      - run: '"${RUNNER_TEMP}/gitleaks" git --config .gitleaks.toml --redact --no-banner --exit-code 1'
+
+  osv:
+    name: osv-scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: OSV scan of pnpm-lock.yaml
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        with:
+          scan-args: |-
+            --lockfile=pnpm-lock.yaml
+
+  live-smoke:
+    name: live smoke (DEV-1)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: e2e-dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Live smoke
+        # The S21 live harness (IF-46) replaces this step; until then the job reports pending
+        # instead of passing silently.
+        run: |
+          echo "::warning::LIVE_SMOKE_PENDING_S21: the DEV-1 live harness does not exist yet"
+
+  verify-flags:
+    name: verify-flags report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: |
+          {
+            echo '### Verify flags'
+            echo '```'
+            pnpm --silent verify-flags --check || true
+            echo '```'
+          } | tee -a "${GITHUB_STEP_SUMMARY}"
