@@ -2,7 +2,7 @@
 id: SPK-01
 title: Forge Remote
 owner: S01
-status: PLANNED # PLANNED | IN_PROGRESS | COMPLETE
+status: IN_PROGRESS # PLANNED | IN_PROGRESS | COMPLETE
 timebox: 1.5d
 start: 2026-12-10
 due: 2026-12-11
@@ -17,10 +17,10 @@ consumers: [S02, S03, S12, S15, S16, S17, S22, S23]
 
 | Outcome      | Count |
 | ------------ | ----- |
-| OPEN         | 14    |
+| OPEN         | 9     |
 | CONFIRMED    | 0     |
 | CONTRADICTED | 0     |
-| PARTIAL      | 0     |
+| PARTIAL      | 5     |
 | UNRESOLVED   | 0     |
 
 SPK-01 verifies how Forge and the remote control plane trust each other: which modules and functions
@@ -28,8 +28,10 @@ can call the remote, what the Forge Invocation Token (FIT) contains, whether use
 reach the remote, how multi-product installs appear, and the platform limits that ADR-001 relies on.
 Questions come from `plans/specs/01-foundation-devex/design.md` §5.4 (task T01-018).
 
-**No live run has happened yet.** Every question is `OPEN`; nothing in this report is an
-observation. ADR-001 was accepted on 2026-12-10 with each dependent item flagged for this spike.
+**First live run on 2026-12-10 (PT):** a `jira:globalPage` Custom UI page reached a local control
+plane through an HTTPS tunnel, and the control plane verified real FITs (three `200` responses).
+Q01, Q04, Q05, Q08 and Q14 are `PARTIAL` from that run; the other questions are still `OPEN`.
+ADR-001 stays `Proposed` until this report is complete.
 
 Contributed sections: S15 adds "remote tokens & FIT claims (S15)" (T15-001) under Q04 and Q06; S16
 adds "Rovo/MCP FIT claims" (T16-001) under Q02.
@@ -43,44 +45,49 @@ adds "Rovo/MCP FIT claims" (T16-001) under Q02.
 
 ## Environment
 
-| Item                     | Value                                                                        |
-| ------------------------ | ---------------------------------------------------------------------------- |
-| Run dates                | Planned 2026-12-10 to 2026-12-11 (PT); not started                           |
-| Sites                    | DEV-1 (primary); DEV-2 (Q07 fallback, second tenant); throwaway site for Q13 |
-| Forge environment        | `development` (Q13 uses `production` through the distribution link)          |
-| Forge CLI version        | Not yet recorded (`forge --version`)                                         |
-| Forge packages           | Not yet recorded (exact versions of `@forge/*` packages used by the probe)   |
-| Forge runtime identifier | Not yet recorded (Q08)                                                       |
-| Local Node               | 22.24.0 (`.nvmrc`, DL-002)                                                   |
-| Control plane            | Dev deployment on the interim host (DL-001); build SHA not yet recorded      |
-| Operator                 | S01, workstream A                                                            |
+| Item                     | Value                                                                      |
+| ------------------------ | -------------------------------------------------------------------------- |
+| Run dates                | 2026-12-10 14:43–14:56 PT (first live run)                                 |
+| Sites                    | Forge CLI demo site standing in for DEV-1; DEV-2 and Q13 site not yet used |
+| Forge environment        | `development` (Q13 uses `production` through the distribution link)        |
+| Forge CLI version        | 16.1.0                                                                     |
+| Forge packages           | @forge/bridge 7.5.0, @forge/api 8.6.0, @forge/resolver 2.0.2               |
+| Forge runtime identifier | `nodejs22.x` (accepted by lint and deploy)                                 |
+| Local Node               | 22.24.0 (`.nvmrc`, DL-002)                                                 |
+| Control plane            | Local process at commit 007ee45 behind an ngrok HTTPS tunnel (not DL-001)  |
+| Operator                 | S01, workstream A                                                          |
 
 ## Questions
 
 <!-- prettier-ignore -->
 | Q | Question | Method | Outcome | Evidence | Decision impact |
 | --- | --- | --- | --- | --- | --- |
-| Q01 | Which modules support Custom UI remote invocation (`jira:globalPage`, `jira:projectPage`, `jira:issuePanel`, `confluence:macro`, admin page), and what is the bridge API shape? | Deploy probe modules on DEV-1; call the remote from each | OPEN | — | D-10; S15 and S17 surfaces |
+| Q01 | Which modules support Custom UI remote invocation (`jira:globalPage`, `jira:projectPage`, `jira:issuePanel`, `confluence:macro`, admin page), and what is the bridge API shape? | Deploy probe modules on DEV-1; call the remote from each | PARTIAL | [q00](evidence/SPK-01/20261210-q00-live-round-trip.json) | D-10; S15 and S17 surfaces |
 | Q02 | Can Forge functions (resolvers, triggers, scheduled triggers, lifecycle, Rovo actions) call the remote with a FIT, and with what API shape? | Probe functions | OPEN | — | S00 §7.2; S15; S16 |
 | Q03 | Can product and lifecycle events be routed directly to remote endpoints, or must a function relay them? | Manifest probe | OPEN | — | S02 event ingress; S15 |
-| Q04 | FIT format: `alg`, `kid`, issuer, audience, expiry/TTL, `jti`, claim paths for installation, app, environment (id/type), cloudId/site, principal accountId, module key, license | Decode real tokens (redacted in this report) | OPEN | — | S02-DR-001 to S02-DR-007; D-14 |
-| Q05 | JWKS URL, key rotation cadence and cache headers | Fetch the JWKS and headers over 24 h | OPEN | — | S02 JWKS cache policy |
+| Q04 | FIT format: `alg`, `kid`, issuer, audience, expiry/TTL, `jti`, claim paths for installation, app, environment (id/type), cloudId/site, principal accountId, module key, license | Decode real tokens (redacted in this report) | PARTIAL | [q00](evidence/SPK-01/20261210-q00-live-round-trip.json) | S02-DR-001 to S02-DR-007; D-14 |
+| Q05 | JWKS URL, key rotation cadence and cache headers | Fetch the JWKS and headers over 24 h | PARTIAL | [q00](evidence/SPK-01/20261210-q00-live-round-trip.json) | S02 JWKS cache policy |
 | Q06 | User/system token forwarding to the remote: headers, TTL, scopes, availability per invocation type | Enable token forwarding on the probe remote | OPEN | — | D-10 transport (b); ADR-008 |
 | Q07 | Jira and Confluence installed on the same site: installation IDs, cloudId equality, lifecycle events per product | Install in both products | OPEN | — | D-14; ADR-010 |
-| Q08 | Current Forge runtime identifier and Node version; Custom UI CSP constraints (inline styles, workers, wasm) and bundle limits | Documentation + probe | OPEN | — | D-16 (CodeMirror, elkjs worker); S17 |
+| Q08 | Current Forge runtime identifier and Node version; Custom UI CSP constraints (inline styles, workers, wasm) and bundle limits | Documentation + probe | PARTIAL | [q00](evidence/SPK-01/20261210-q00-live-round-trip.json) | D-16 (CodeMirror, elkjs worker); S17 |
 | Q09 | Remote invocation timeout and request/response size limits; HTTP status propagation to the UI | Probe with delays and payload sizes | OPEN | — | S02 size limits; S01 OQ-08, OQ-09 |
 | Q10 | Environment-specific remote base URLs | Manifest probe | OPEN | — | S01-DR-038 |
 | Q11 | Non-interactive CI authentication for `forge deploy`, `forge lint` and `forge install` | CI dry run | OPEN | — | S01 deploy pipeline (OQ-07) |
 | Q12 | Developer-site limits: products, user count, Rovo enablement | Site administration + documentation | OPEN | — | S01-DR-041, S01-DR-042 (with SPK-05) |
 | Q13 | Distribution / install-link flow for the production environment on a fresh site | Probe on a throwaway site | OPEN | — | Gate A; S23 |
-| Q14 | Egress / remote declaration syntax and admin consent screen text | Install screens | OPEN | — | NFR-SEC-002 (S15) |
+| Q14 | Egress / remote declaration syntax and admin consent screen text | Install screens | PARTIAL | [q00](evidence/SPK-01/20261210-q00-live-round-trip.json) | NFR-SEC-002 (S15) |
 
 ## Findings
 
 ### Q01 — Custom UI remote invocation per module
 
-- **Observation:** Not yet observed.
-- **Evidence:** —
+- **Observation:** `jira:globalPage` calls the remote with `invokeRemote({ path, method, headers,
+body })` from `@forge/bridge` 7.5.0; the call names no remote. It works only when the module's
+  `resolver.endpoint` points at a `modules.endpoint` entry whose `remote` is the remote key, and the
+  remote declares `operations: [compute]`; with `resolver.function` the page has no route to the
+  remote. Three requests returned `200` after the environment was allow-listed. Other modules were
+  not probed.
+- **Evidence:** [q00](evidence/SPK-01/20261210-q00-live-round-trip.json) (Q01)
 - **Consequence:** Confirmed: the global page calls the control plane directly (S01-DR-044) and
   S15/S17 reuse the pattern. Contradicted for a surface: that surface uses the resolver fallback
   (`apps/forge/src/resolvers/system.ts`) and ADR-001 is amended (T01-016 edge case).
@@ -102,8 +109,14 @@ adds "Rovo/MCP FIT claims" (T16-001) under Q02.
 
 ### Q04 — FIT format and claim paths
 
-- **Observation:** Not yet observed.
-- **Evidence:** —
+- **Observation:** Real FITs passed every verifier check with the current claim adapter: algorithm
+  `RS256`, a `kid` header, issuer `forge/invocation-token`, audience equal to the app ARI, and the
+  claim paths `app.installationId`, `app.id` (the app ARI), `app.environment.type`,
+  `app.environment.id`, `context.cloudId`, `iat` and `exp`, with `exp − iat` ≤ 3600 s. The
+  environment ID is a full ARI, `ari:cloud:ecosystem::environment/<app uuid>/<environment uuid>`,
+  not the bare UUID in the Jira page URL. Tokens were not decoded or stored, so `jti`, the principal
+  format, module claims, license and the exact TTL are still unobserved.
+- **Evidence:** [q00](evidence/SPK-01/20261210-q00-live-round-trip.json) (Q04)
 - **Consequence:** Fills `apps/control-plane/src/kernel/fit/claim-paths.ts` and the algorithm
   allow-list (S01-DR-045); S02 hardens the verifier from these claims and D-14 tenant derivation
   depends on them. S15's "remote tokens & FIT claims (S15)" section (extension context such as issue
@@ -111,8 +124,12 @@ adds "Rovo/MCP FIT claims" (T16-001) under Q02.
 
 ### Q05 — JWKS URL, rotation and caching
 
-- **Observation:** Not yet observed.
-- **Evidence:** —
+- **Observation:** The default JWKS URL serves 5 RSA keys (`alg` RS256, `use` sig) with `kid`
+  values of the form `forge/invocation-token/wf-<uuid>`, through CloudFront with
+  `Cache-Control: max-age=3600, s-maxage=3600, stale-while-revalidate=86400` and an `ETag`. When the
+  control plane could not reach the JWKS host (a local DNS fault), it answered `503` with
+  `FIT_JWKS_UNAVAILABLE` as designed. Rotation cadence needs the 24 h watch.
+- **Evidence:** [q00](evidence/SPK-01/20261210-q00-live-round-trip.json) (Q05)
 - **Consequence:** Sets the S02 JWKS cache policy (cache by `kid`, refresh behavior) and the
   `FIT_JWKS_UNAVAILABLE` handling.
 
@@ -133,8 +150,14 @@ adds "Rovo/MCP FIT claims" (T16-001) under Q02.
 
 ### Q08 — Runtime identifier, CSP and bundle limits
 
-- **Observation:** Not yet observed.
-- **Evidence:** —
+- **Observation:** `nodejs22.x` is accepted by `forge lint` and `forge deploy` (CLI 16.1.0). Forge
+  serves the Custom UI page with its own `global-bridge.js` and `iframeResizer.contentWindow.min.js`
+  inserted before the app's module script, which loads. The served CSP allows scripts only from
+  `'self'` and Forge/Atlassian origins (no `'unsafe-inline'`, `'unsafe-eval'` or
+  `'wasm-unsafe-eval'`), has no `'unsafe-inline'` for styles and no `worker-src`, and the frame
+  sandbox includes `allow-same-origin allow-scripts`. Workers, WebAssembly and bundle limits were not
+  exercised.
+- **Evidence:** [q00](evidence/SPK-01/20261210-q00-live-round-trip.json) (Q08)
 - **Consequence:** Pins the manifest `runtime` value and records Forge runtime/CLI versions
   (S01-DR-002). Confirms the D-16 frontend addendum (CodeMirror, `elkjs` worker) and the S06 DD-06
   rationale (WebAssembly in Custom UI). Bundle limits constrain S17.
@@ -178,18 +201,25 @@ adds "Rovo/MCP FIT claims" (T16-001) under Q02.
 
 ### Q14 — Egress declarations and consent text
 
-- **Observation:** Not yet observed.
-- **Evidence:** —
+- **Observation:** `remotes[]` (`key`, `baseUrl`, `operations`), `modules.endpoint[]` and
+  `permissions.external.fetch.backend[].remote` are accepted. Changing the remote base URL makes
+  `forge deploy` stop at the lint approval `MAJOR_VERSION_RULE` ("Change due to data residency or
+  egress modification"); after `--approve`, installations need `forge install --upgrade`, whose CLI
+  prompt lists the new egress hosts. So a changed remote host forces a major version and re-consent
+  (S22 Q1). The admin consent screen in the product UI was not captured.
+- **Evidence:** [q00](evidence/SPK-01/20261210-q00-live-round-trip.json) (Q14)
 - **Consequence:** Feeds the S15 scope explanation (NFR-SEC-002), PC-8, and S22 Q1 (whether changing
   a remote forces admin re-consent, which decides how hard the production hostname is pinned).
 
 ## Contradictions raised
 
-None. No observations have been recorded.
+None so far. The FIT claim adapter, issuer, audience, algorithm allow-list and JWKS URL defaults
+matched the live tokens.
 
 ## Verify-register updates
 
-None. Every SPK-01 entry in the verify register remains `OPEN`.
+Not yet. The register's SPK-01 entries stay `OPEN` until the final report sets each status from
+the outcomes above.
 
 ## Redaction checklist
 
