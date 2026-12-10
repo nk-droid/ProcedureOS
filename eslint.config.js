@@ -94,6 +94,9 @@ export default tseslint.config(
     rules: {
       eqeqeq: ['error', 'always'],
       'no-console': 'error',
+      // S02-DR-144: no code evaluation anywhere.
+      'no-eval': 'error',
+      'no-new-func': 'error',
       'pos/no-atlassian-url': 'error',
     },
   },
@@ -153,6 +156,32 @@ export default tseslint.config(
     rules: {
       'pos/log-literal-message': 'error',
       'pos/no-raw-sql': 'error',
+    },
+  },
+  {
+    files: [
+      'apps/control-plane/**/*.ts',
+      'packages/kernel/**/*.ts',
+      'packages/atlassian-gateway/**/*.ts',
+    ],
+    rules: {
+      // S02-DR-144: no vm or dynamic require in server packages.
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            ...['vm', 'node:vm'].map((name) => ({
+              name,
+              message: 'vm is banned in server packages (S02-DR-144).',
+            })),
+            ...['module', 'node:module'].map((name) => ({
+              name,
+              importNames: ['createRequire'],
+              message: 'Dynamic require is banned in server packages (S02-DR-144).',
+            })),
+          ],
+        },
+      ],
     },
   },
   {
