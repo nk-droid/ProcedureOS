@@ -903,6 +903,9 @@ export function isErrorCode(value: string): value is ErrorCode;
 // @public (undocumented)
 export function isIdPrefix(value: string): value is IdPrefix;
 
+// @public (undocumented)
+export function isMessageKey(value: string): value is MessageKey;
+
 // @public
 export const ISO_DURATION_PATTERN: RegExp;
 
@@ -935,6 +938,62 @@ export const MappingMethod: z.ZodEnum<{
 
 // @public (undocumented)
 export type MappingMethod = z.infer<typeof MappingMethod>;
+
+// @public (undocumented)
+export type MessageKey = keyof typeof MESSAGES_EN;
+
+// @public
+export const MESSAGES_EN: {
+    readonly 'pos.error.validationFailed': "The request is invalid.";
+    readonly 'pos.error.unauthenticated': "The request could not be authenticated.";
+    readonly 'pos.error.forbidden': "You do not have permission to do this.";
+    readonly 'pos.error.notFound': "The requested resource was not found.";
+    readonly 'pos.error.staleRevision': "This item changed since you loaded it. Refresh and try again.";
+    readonly 'pos.error.idempotencyKeyReused': "This request was already submitted with different content.";
+    readonly 'pos.error.preconditionFailed': "This action is not possible right now.";
+    readonly 'pos.error.sodViolation': "Separation-of-duties rules do not allow you to do this.";
+    readonly 'pos.error.delegationInvalid': "The delegation for this action is expired, revoked or out of scope.";
+    readonly 'pos.error.contextIncomplete': "Required context is not yet established.";
+    readonly 'pos.error.contextStale': "Required context is out of date. Refresh it and try again.";
+    readonly 'pos.error.contextConflict': "Required context has conflicting facts that need review.";
+    readonly 'pos.error.scopeAmbiguous': "The scope could not be resolved and needs review.";
+    readonly 'pos.error.decisionSuperseded': "A newer decision replaced the one this action refers to. Review it and try again.";
+    readonly 'pos.error.obligationUnsatisfied': "An applicable obligation is not yet satisfied.";
+    readonly 'pos.error.stepNotActionable': "This step cannot take this action in its current state.";
+    readonly 'pos.error.holdActive': "An operational hold blocks this action.";
+    readonly 'pos.error.evidenceInvalid': "The evidence failed validation.";
+    readonly 'pos.error.evidenceNotApplicable': "The evidence does not match what this step requires.";
+    readonly 'pos.error.evidenceNotAccepted': "The evidence has not been accepted by the required method.";
+    readonly 'pos.error.waiverNotPermitted': "This control cannot be waived as requested.";
+    readonly 'pos.error.dispositionNotPermitted': "This qualification disposition is not allowed.";
+    readonly 'pos.error.adapterCapabilityInsufficient': "The connected system cannot represent this decision.";
+    readonly 'pos.error.externalResultUnknown': "The outcome in the connected system is not known yet. It will be reconciled.";
+    readonly 'pos.error.noEligibleVersion': "No published version applies to this scope and time.";
+    readonly 'pos.error.versionImmutable': "Published versions cannot be changed.";
+    readonly 'pos.error.publicationBlocked': "Publication is blocked by open issues.";
+    readonly 'pos.error.migrationPlanStale': "The migration plan is out of date. Regenerate it.";
+    readonly 'pos.error.migrationNotPermitted': "This execution cannot be migrated.";
+    readonly 'pos.error.draftStale': "The draft is out of date. Prepare it again.";
+    readonly 'pos.error.aiUnavailable': "AI assistance is unavailable. You can continue manually.";
+    readonly 'pos.error.aiOutputRejected': "The AI output could not be used. Try again or continue manually.";
+    readonly 'pos.error.sourceUnavailable': "The source system is unavailable. Try again shortly.";
+    readonly 'pos.error.sourceAccessDenied': "You do not have access to this source.";
+    readonly 'pos.error.rateLimited': "Too many requests. Wait a moment and try again.";
+    readonly 'pos.error.dependencyUnavailable': "A required service is temporarily unavailable. Try again shortly.";
+    readonly 'pos.error.internal': "An unexpected error occurred.";
+    readonly 'pos.error.executionNotActionable': "This execution cannot take this action in its current state.";
+    readonly 'pos.error.holdReleaseConditionsUnmet': "The hold cannot be released until its release conditions are met.";
+    readonly 'pos.error.changeDispositionNotPermitted': "This change disposition is not allowed.";
+    readonly 'pos.error.migrationDecisionsUnresolved': "The migration plan has open decisions.";
+    readonly 'pos.error.legalHoldActive': "A legal hold prevents this action.";
+    readonly 'pos.error.integrationNotConfigured': "The required integration is not configured.";
+    readonly 'pos.error.sourceResponseTooLarge': "The source system returned more data than allowed.";
+    readonly 'pos.error.contention': "The system is busy. Try again shortly.";
+    readonly 'pos.error.timeout': "The request took too long. Try again.";
+    readonly 'pos.remediation.refresh': "Refresh to load the latest version, then try again.";
+    readonly 'pos.remediation.wait': "Wait a moment, then try again.";
+    readonly 'pos.remediation.contactRole': "Contact an administrator for help.";
+};
 
 // @public
 export const MigrationPlanStatus: z.ZodEnum<{
