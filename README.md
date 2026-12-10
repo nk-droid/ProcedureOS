@@ -64,13 +64,13 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for details and troubleshooting.
 nvm use
 pnpm install
 cp .env.example .env.local      # non-secret local defaults
-pnpm doctor                     # checks Node, pnpm, Docker, compose health, .env.local
+pnpm run doctor                     # checks Node, pnpm, Docker, compose health, .env.local
 pnpm dev:up                     # PostgreSQL + S3 gateway; waits until healthy
 pnpm turbo run build typecheck lint test
 pnpm test:integration           # Docker required (Testcontainers)
 ```
 
-`pnpm doctor` reports `FORGE_ALLOWED_ENVIRONMENT_IDS` as missing until you set it; any placeholder works for local development (see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#environment-variables)).
+`pnpm run doctor` reports `FORGE_ALLOWED_ENVIRONMENT_IDS` as missing until you set it; any placeholder works for local development (see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#environment-variables)).
 
 ## Forge dev loop
 
@@ -80,38 +80,39 @@ The Forge app has not been registered, deployed or installed yet. The steps a pe
 
 All root scripts in `package.json`:
 
-| Command                 | What it does                                                                                              |
-| ----------------------- | --------------------------------------------------------------------------------------------------------- |
-| `pnpm build`            | `turbo run build` in every workspace (tsc, esbuild bundle for the control plane, Vite for `apps/web`)     |
-| `pnpm typecheck`        | `turbo run typecheck` (`tsc --noEmit` per workspace)                                                      |
-| `pnpm lint`             | `turbo run lint` (ESLint with `--max-warnings 0` per workspace)                                           |
-| `pnpm lint:root`        | ESLint on the root `eslint.config.js`                                                                     |
-| `pnpm test`             | `turbo run test` (Vitest unit tests)                                                                      |
-| `pnpm test:integration` | `turbo run test:integration --concurrency=1` (Docker required)                                            |
-| `pnpm format`           | Prettier, write mode                                                                                      |
-| `pnpm format:check`     | Prettier, check mode                                                                                      |
-| `pnpm deps:check`       | dependency-cruiser rules R-DEP-01 to R-DEP-11 over `apps`, `packages`, `tools`                            |
-| `pnpm deps:graph`       | Writes the dependency graph to `deps-graph.dot` (gitignored)                                              |
-| `pnpm dev:up`           | Starts `postgres` and `s3`, waits up to 90 s for health, creates the local bucket                         |
-| `pnpm dev:down`         | `docker compose down` (volumes are kept)                                                                  |
-| `pnpm dev:reset`        | Drops and recreates the local database and re-applies roles; refuses non-local targets                    |
-| `pnpm doctor`           | Environment checks with remediation hints; `--forge` adds Forge CLI version and login checks              |
-| `pnpm verify-flags`     | Scans `[VERIFY: SPK-nn]` flags and rewrites `docs/ADR/spikes/verify-register.yaml`; `--check` only checks |
-| `pnpm adr:lint`         | Validates ADR and spike front matter, the ADR index and the decision log                                  |
-| `pnpm glossary:lint`    | Validates `docs/GLOSSARY.md` format, order and duplicates                                                 |
-| `pnpm docs:check`       | Checks relative Markdown links; warns (errors from 20 Dec) on missing SRS §23 deliverables                |
-| `pnpm pr-refs`          | Checks PR title and `Refs:` line from `GITHUB_EVENT_PATH` (CI); skips when no PR event is present         |
-| `pnpm gen:adr`          | `gen:adr "<title>"`: new ADR from the template with the next number                                       |
-| `pnpm gen:spike`        | `gen:spike <nn> <slug>`: new spike report from the template                                               |
-| `pnpm gen:module`       | `gen:module <name>`: control-plane module `index.ts` for a name in the S00 §6 module list                 |
-| `pnpm gen:migration`    | `gen:migration <module> <description>`: next numbered SQL migration file                                  |
-| `pnpm db:check`         | Migration file naming and numbering (S01-DR-028 g); prints `MIGRATION_RUNNER_PENDING_S02` until IF-04     |
-| `pnpm forge:guards`     | `env`: no secret-like Forge variables; `scopes --base <manifest>`: added permissions need `scope-change`  |
-| `pnpm contract-check`   | Contract-check placeholder; prints `CONTRACT_CHECK_PENDING_IF46` until S21 delivers IF-46                 |
-| `pnpm forge:lint`       | `forge lint` in `apps/forge`                                                                              |
-| `pnpm forge:deploy:dev` | `forge deploy -e development --non-interactive` in `apps/forge`                                           |
-| `pnpm forge:tunnel`     | `forge tunnel` in `apps/forge`                                                                            |
-| `pnpm prepare`          | Runs `lefthook install` after `pnpm install` (failure is ignored)                                         |
+| Command                 | What it does                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `pnpm build`            | `turbo run build` in every workspace (tsc, esbuild bundle for the control plane, Vite for `apps/web`)         |
+| `pnpm typecheck`        | `turbo run typecheck` (`tsc --noEmit` per workspace)                                                          |
+| `pnpm lint`             | `turbo run lint` (ESLint with `--max-warnings 0` per workspace)                                               |
+| `pnpm lint:root`        | ESLint on the root `eslint.config.js`                                                                         |
+| `pnpm test`             | `turbo run test` (Vitest unit tests)                                                                          |
+| `pnpm test:integration` | `turbo run test:integration --concurrency=1` (Docker required)                                                |
+| `pnpm format`           | Prettier, write mode                                                                                          |
+| `pnpm format:check`     | Prettier, check mode                                                                                          |
+| `pnpm deps:check`       | dependency-cruiser rules R-DEP-01 to R-DEP-11 over `apps`, `packages`, `tools`                                |
+| `pnpm deps:graph`       | Writes the dependency graph to `deps-graph.dot` (gitignored)                                                  |
+| `pnpm dev:up`           | Starts `postgres` and `s3`, waits up to 90 s for health, creates the local bucket                             |
+| `pnpm dev:down`         | `docker compose down` (volumes are kept)                                                                      |
+| `pnpm dev:reset`        | Drops and recreates the local database and re-applies roles; refuses non-local targets                        |
+| `pnpm run doctor`       | Environment checks with remediation hints; `--forge` adds Forge CLI version and login checks                  |
+| `pnpm verify-flags`     | Scans `[VERIFY: SPK-nn]` flags and rewrites `docs/ADR/spikes/verify-register.yaml`; `--check` only checks     |
+| `pnpm adr:lint`         | Validates ADR and spike front matter, the ADR index and the decision log                                      |
+| `pnpm glossary:lint`    | Validates `docs/GLOSSARY.md` format, order and duplicates                                                     |
+| `pnpm docs:check`       | Checks relative Markdown links; warns (errors from 20 Dec) on missing SRS §23 deliverables                    |
+| `pnpm pr-refs`          | Checks PR title and `Refs:` line from `GITHUB_EVENT_PATH` (CI); skips when no PR event is present             |
+| `pnpm gen:adr`          | `gen:adr "<title>"`: new ADR from the template with the next number                                           |
+| `pnpm gen:spike`        | `gen:spike <nn> <slug>`: new spike report from the template                                                   |
+| `pnpm gen:module`       | `gen:module <name>`: control-plane module `index.ts` for a name in the S00 §6 module list                     |
+| `pnpm gen:migration`    | `gen:migration <module> <description>`: next numbered SQL migration file                                      |
+| `pnpm db:check`         | Migration file naming and numbering (S01-DR-028 g); prints `MIGRATION_RUNNER_PENDING_S02` until IF-04         |
+| `pnpm forge:guards`     | `env`: no secret-like Forge variables; `scopes --base <manifest>`: added permissions need `scope-change`      |
+| `pnpm contract-check`   | Contract-check placeholder; prints `CONTRACT_CHECK_PENDING_IF46` until S21 delivers IF-46                     |
+| `pnpm forge <args>`     | The project's Forge CLI (dev dependency of `apps/forge`; there is no global `forge`), e.g. `pnpm forge login` |
+| `pnpm forge:lint`       | `forge lint` in `apps/forge`                                                                                  |
+| `pnpm forge:deploy:dev` | `forge deploy -e development --non-interactive` in `apps/forge`                                               |
+| `pnpm forge:tunnel`     | `forge tunnel` in `apps/forge`                                                                                |
+| `pnpm prepare`          | Runs `lefthook install` after `pnpm install` (failure is ignored)                                             |
 
 ## Environments
 

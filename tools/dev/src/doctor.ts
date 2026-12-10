@@ -4,7 +4,7 @@ import { isMain, read, repoRoot } from './lib/fs.js';
 import { run } from './lib/proc.js';
 import { ToolchainVersions } from './schemas.js';
 
-/** `pnpm doctor [--forge]` (S01 design §2.5): environment checks with remediation hints. */
+/** `pnpm run doctor [--forge]` (S01 design §2.5): environment checks with remediation hints. */
 type Check = { name: string; status: 'PASS' | 'WARN' | 'FAIL'; detail: string; fix?: string };
 
 export function requiredEnvKeys(example: string): string[] {
@@ -100,7 +100,7 @@ function main(argv: string[]): number {
       name: 'forge login',
       status: who.ok ? 'PASS' : 'FAIL',
       detail: who.ok ? 'logged in' : 'not logged in',
-      fix: 'Run `pnpm --filter @procedureos/forge exec forge login` (Atlassian API token).',
+      fix: 'Run `pnpm forge login` (Atlassian API token).',
     });
   }
   for (const c of checks) {

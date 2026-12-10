@@ -12,7 +12,7 @@ How to set up a machine, run the local stack and tests, and take the Forge app l
 | Forge CLI         | 16.1.0                       | Installed by `pnpm install` as a dev dependency of `apps/forge`                    |
 | Atlassian account | Developer console access     | Forge work only                                                                    |
 
-The expected versions are recorded in `tools/dev/versions.json`, which `pnpm doctor` reads.
+The expected versions are recorded in `tools/dev/versions.json`, which `pnpm run doctor` reads.
 
 ## Toolchain pins
 
@@ -28,7 +28,7 @@ The expected versions are recorded in `tools/dev/versions.json`, which `pnpm doc
 nvm use
 pnpm install                    # CI uses: pnpm install --frozen-lockfile
 cp .env.example .env.local
-pnpm doctor
+pnpm run doctor
 pnpm dev:up
 pnpm turbo run build typecheck lint test
 pnpm test:integration
@@ -36,9 +36,9 @@ pnpm test:integration
 
 `pnpm install` also runs `lefthook install` through the `prepare` script. `lefthook.yml` has no hooks configured yet.
 
-### `pnpm doctor`
+### `pnpm run doctor`
 
-`pnpm doctor` prints one line per check (`PASS`, `WARN` or `FAIL`, with a remediation hint) and exits non-zero on any `FAIL`:
+Use `pnpm run doctor`, not `pnpm doctor`: without `run`, pnpm runs its own built-in `doctor` command instead of this script. It prints one line per check (`PASS`, `WARN` or `FAIL`, with a remediation hint) and exits non-zero on any `FAIL`:
 
 | Check        | Passes when                                                                                                    |
 | ------------ | -------------------------------------------------------------------------------------------------------------- |
@@ -48,7 +48,7 @@ pnpm test:integration
 | `compose`    | Every running compose service is healthy (warning when the stack is not running)                               |
 | `.env.local` | The file exists (warning if missing) and every key marked `# required` in `.env.example` has a non-empty value |
 
-`pnpm doctor --forge` adds two checks: the Forge CLI version (16.1.0) and `forge whoami`.
+`pnpm run doctor --forge` adds two checks: the Forge CLI version (16.1.0) and `forge whoami`.
 
 The keys marked `# required` are `POS_ENV`, `DATABASE_URL`, `DATABASE_MIGRATOR_URL`, `FORGE_APP_ID`, `FORGE_ENVIRONMENT_TYPE` and `FORGE_ALLOWED_ENVIRONMENT_IDS`. `FORGE_ALLOWED_ENVIRONMENT_IDS` is empty in `.env.example`, so `doctor` fails until you set it. For local work any placeholder (for example `local-placeholder`) is enough; the real value comes from the Forge live steps below.
 
@@ -178,13 +178,13 @@ For a production-style build: `pnpm --filter @procedureos/control-plane build` b
 
 ## Forge dev loop and live steps
 
-Status on 10 Dec 2026: none of the steps below has been performed. The app is not registered, the manifest still contains placeholders, nothing is deployed or installed, and every SPK-01 question is `OPEN`. A person with the team's Atlassian account must do them, in this order. Run Forge CLI commands from `apps/forge` with `pnpm exec forge …` (the CLI is a workspace dev dependency).
+Status on 10 Dec 2026: none of the steps below has been performed. The app is not registered, the manifest still contains placeholders, nothing is deployed or installed, and every SPK-01 question is `OPEN`. A person with the team's Atlassian account must do them, in this order. Run Forge CLI commands from the repository root with `pnpm forge …`, which runs the pinned CLI in `apps/forge` (it is a workspace dev dependency, so there is no global `forge` command). On first use the CLI asks whether to share usage analytics; to opt out without the prompt, run `pnpm forge settings set usage-analytics false` or set `FORGE_DISABLE_ANALYTICS=1`.
 
-1. **Log in.** `pnpm exec forge login` with an Atlassian API token for the team account (the app must be owned by the team account, not a person). Check with `pnpm doctor --forge`.
-2. **Register the app.** `pnpm exec forge register`. Make sure `app.id` in `apps/forge/manifest.yml` is the registered ID and no longer the placeholder `ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000`, and commit the change. Use the same ARI for `FORGE_APP_ID`.
+1. **Log in.** `pnpm forge login` with an Atlassian API token for the team account (the app must be owned by the team account, not a person). Check with `pnpm run doctor --forge`.
+2. **Register the app.** `pnpm forge register`. Make sure `app.id` in `apps/forge/manifest.yml` is the registered ID and no longer the placeholder `ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000`, and commit the change. Use the same ARI for `FORGE_APP_ID`.
 3. **Set the remote base URL.** Replace the placeholder `baseUrl: https://cp.dev.procedureos.example` of remote `pos-control-plane` in `manifest.yml` with the HTTPS URL of the development control plane (step 6). How base URLs differ per Forge environment is still open (S01-DR-038, SPK-01 Q10).
 4. **Build, lint and deploy.** `pnpm --filter @procedureos/web build`, `pnpm forge:lint`, then `pnpm forge:deploy:dev` (`forge deploy -e development --non-interactive`).
-5. **Install on DEV-1.** `pnpm exec forge install --site <DEV-1 site> --product jira -e development`. Site keys are listed in [test-estate.yaml](dev/test-estate.yaml); do not commit site URLs.
+5. **Install on DEV-1.** `pnpm forge install --site <DEV-1 site> --product jira -e development`. Site keys are listed in [test-estate.yaml](dev/test-estate.yaml); do not commit site URLs.
 6. **Run the control plane over HTTPS.** Either the interim dev host (decision DL-001: the same image over HTTPS with managed PostgreSQL and secret injection; provider not chosen, no Dockerfile yet), or a local control plane exposed through an HTTPS tunnel together with `pnpm forge:tunnel`. Whether the tunnel flow reaches a local remote this way is part of SPK-01.
 7. **Configure the control plane.** Set `FORGE_APP_ID` to the registered ARI, `FORGE_ENVIRONMENT_TYPE=development`, `FORGE_ALLOWED_ENVIRONMENT_IDS` to the development environment's ID, and a secret `POS_LOG_HASH_SALT` when `POS_ENV` is not `local`. The control plane expects the environment ID in the FIT claim `app.environment.id`; confirming that claim path is SPK-01 Q04.
 8. **Run SPK-01.** Follow [How to run in the SPK-01 report](ADR/spikes/SPK-01-forge-remote.md#how-to-run), record each outcome with redacted evidence, then run `pnpm verify-flags` and commit the register.
@@ -206,7 +206,7 @@ export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 
 The SPK-04 harness sets both automatically when `DOCKER_HOST` is unset and the active Docker context points at a Unix socket other than `/var/run/docker.sock` (as Colima's does). Other Testcontainers suites need the exports.
 
-**Node version differs from 22.24.0.** Because of `devEngines.runtime`, the first `pnpm` script run downloads Node 22.24.0 (network required once; cached afterwards), so `node -v` in your shell can differ from the Node that scripts use. `pnpm doctor` reports the Node it runs under. If the download is not possible, install 22.24.0 with `nvm install` and run `nvm use`. `pnpm install` itself fails on Node outside `>=22.23.4 <23` because `engine-strict` is on.
+**Node version differs from 22.24.0.** Because of `devEngines.runtime`, the first `pnpm` script run downloads Node 22.24.0 (network required once; cached afterwards), so `node -v` in your shell can differ from the Node that scripts use. `pnpm run doctor` reports the Node it runs under. If the download is not possible, install 22.24.0 with `nvm install` and run `nvm use`. `pnpm install` itself fails on Node outside `>=22.23.4 <23` because `engine-strict` is on.
 
 **`dev:up` times out.** Inspect `docker compose ps` and `docker compose logs postgres s3`. Role and password init scripts run only when the `pgdata` volume is empty; after changing `bootstrap-roles.sql`, run `pnpm dev:reset` or recreate the volume with `docker compose down -v`.
 
