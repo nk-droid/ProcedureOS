@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Environment, PrincipalType, Surface } from '../context.js';
 import type { Instant } from '../time.js';
 
 /**
@@ -6,26 +7,6 @@ import type { Instant } from '../time.js';
  * Tenant-data-free: proves the Forge → control plane invocation was verified.
  * Initial version created by S01 on 10 Dec; owned by S02 from 11 Dec (IF-03).
  */
-export const SURFACES = [
-  'UI_GLOBAL_PAGE',
-  'UI_PROJECT_PAGE',
-  'UI_ISSUE_PANEL',
-  'UI_MACRO',
-  'UI_ADMIN',
-  'ROVO_ACTION',
-  'MCP_TOOL',
-  'PRODUCT_TRIGGER',
-  'LIFECYCLE',
-  'SCHEDULED',
-  'WORKER',
-] as const;
-export type Surface = (typeof SURFACES)[number];
-
-export const ENVIRONMENTS = ['development', 'staging', 'production'] as const;
-export type Environment = (typeof ENVIRONMENTS)[number];
-
-export type PrincipalType = 'USER' | 'AGENT_ON_BEHALF_OF_USER' | 'APP' | 'SYSTEM_JOB';
-
 export const GetSystemStatusRequest = z
   .object({
     query: z.literal('getSystemStatus'),
