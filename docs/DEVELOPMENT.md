@@ -194,6 +194,8 @@ A successful round trip shows the ProcedureOS global page in Jira on DEV-1 with 
 
 ## Troubleshooting
 
+**The ProcedureOS page in Jira stays on the grey loading skeleton, with no app errors in the console and no requests at the control plane.** Check that your DNS resolves the page's host. In DevTools → Elements, find the `<iframe>` whose `src` is on `*.cdn.prod.atlassian-dev.net`, then compare `dig +short <host>` with `dig +short @1.1.1.1 <host>`. Some ISP and router resolvers do not answer for these long generated hostnames (seen 11 Dec 2026), and a frame that fails to load logs nothing in the console. Fix: in Chrome, Settings → Privacy and security → Security → Use secure DNS → Cloudflare or Google, or set the system DNS servers to a public resolver, then hard-reload the page.
+
 **Port 5432 or 9000 already in use.** `pnpm dev:up` fails with "port is already allocated" or "address already in use". Find the process with `lsof -nP -iTCP:5432 -sTCP:LISTEN`, or move the stack with `POS_PG_PORT` / `POS_S3_PORT` as described in [Port overrides](#port-overrides) and update the URLs in `.env.local`.
 
 ### Colima and Testcontainers
