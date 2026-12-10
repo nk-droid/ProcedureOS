@@ -24,7 +24,7 @@ export type CommandEnvelope<TPayload> = {
 export const CORRELATION_ID_PATTERN: RegExp;
 
 // @public (undocumented)
-export type CorrelationId = `cor_${string}`;
+export type CorrelationId = PrefixedId<'cor'>;
 
 // @public (undocumented)
 export type Environment = (typeof ENVIRONMENTS)[number];
@@ -262,6 +262,18 @@ export type HealthStatus = {
 };
 
 // @public
+export const ID_PREFIXES: readonly ["tnt", "ins", "rol", "rmp", "dlg", "src", "snp", "cls", "clr", "cct", "fsc", "smp", "cob", "ced", "cfa", "css", "crj", "prc", "drf", "pv", "prv", "tst", "trn", "sbx", "rpl", "cmp", "exr", "exi", "rvi", "run", "dec", "obl", "chk", "tmr", "ate", "prj", "stp", "asg", "apr", "frm", "evc", "evd", "eva", "eob", "dev", "wvr", "cap", "dsr", "qsc", "qlr", "qrs", "qfd", "cae", "xap", "rqc", "chg", "imp", "cdp", "hld", "mig", "mga", "ixn", "ijb", "ilk", "agd", "agi", "aud", "obx", "cor", "clm", "vss", "ipp", "ibe", "dlq", "ffl", "aar", "apv", "sod", "rmb", "org", "cfp", "upl", "dly", "eds", "dcm", "pap", "drv", "sbxid", "sin", "ntf", "rms", "eus", "lgh", "ffm", "fae", "rtr", "gco", "tcv", "svw", "mtd", "sim", "arq", "psn", "evp", "dsc", "cev", "rtn", "pur", "tex", "sbn", "dns", "fxm", "ipi"];
+
+// @public
+export const ID_REGEX: RegExp;
+
+// @public (undocumented)
+export type IdParseFailure = 'MALFORMED' | 'UNKNOWN_PREFIX' | 'WRONG_PREFIX';
+
+// @public (undocumented)
+export type IdPrefix = (typeof ID_PREFIXES)[number];
+
+// @public
 export type Instant = string & {
     readonly __brand: 'Instant';
 };
@@ -277,6 +289,9 @@ export function isCorrelationId(value: string): value is CorrelationId;
 
 // @public (undocumented)
 export function isErrorCode(value: string): value is ErrorCode;
+
+// @public (undocumented)
+export function isIdPrefix(value: string): value is IdPrefix;
 
 // @public
 export const ISO_DURATION_PATTERN: RegExp;
@@ -295,6 +310,12 @@ export type Ok<T> = {
 };
 
 // @public
+export function parseId<P extends IdPrefix>(value: string, expected: P): ParseResult<PrefixedId<P>, IdParseFailure>;
+
+// @public (undocumented)
+export function parseId(value: string): ParseResult<PrefixedId<IdPrefix>, IdParseFailure>;
+
+// @public
 export function parseInstant(value: string): ParseResult<Instant, InstantParseFailure>;
 
 // @public (undocumented)
@@ -308,6 +329,9 @@ export type ParseResult<T, R extends string = string> = {
     ok: false;
     reason: R;
 };
+
+// @public
+export type PrefixedId<P extends IdPrefix> = `${P}_${string}`;
 
 // @public (undocumented)
 export type PrincipalType = 'USER' | 'AGENT_ON_BEHALF_OF_USER' | 'APP' | 'SYSTEM_JOB';
@@ -354,6 +378,9 @@ export type SystemStatus = {
     };
     serverTime: Instant;
 };
+
+// @public (undocumented)
+export type TenantId = PrefixedId<'tnt'>;
 
 // (No @packageDocumentation comment for this package)
 
