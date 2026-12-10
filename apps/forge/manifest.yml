@@ -10,8 +10,13 @@ modules:
     - key: pos-workspace
       title: ProcedureOS
       resource: workspace
+      # Custom UI invokeRemote (@forge/bridge) reaches the remote through an endpoint module
+      # (developer.atlassian.com/platform/forge/custom-ui-bridge/invokeRemote, read 2026-12-11).
       resolver:
-        function: resolver
+        endpoint: pos-control-plane-endpoint
+  endpoint:
+    - key: pos-control-plane-endpoint
+      remote: pos-control-plane
   function:
     - key: resolver
       handler: index.resolver
@@ -23,6 +28,9 @@ remotes:
     # Per-environment base URL (S01-DR-038, SPK-01 Q10): development default; staging and
     # production are bound at deploy time (native per-environment config or template fallback).
     baseUrl: https://cp.dev.procedureos.example
+    # Required for invokeRemote (manifest reference: remotes, read 2026-12-11).
+    operations:
+      - compute
 permissions:
   scopes: [] # S15 owns additions; least privilege (NFR-SEC-002)
   external:
