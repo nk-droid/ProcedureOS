@@ -238,6 +238,12 @@ export const ClauseReviewStatus: z.ZodEnum<{
 export type ClauseReviewStatus = z.infer<typeof ClauseReviewStatus>;
 
 // @public
+export interface Clock {
+    // (undocumented)
+    now(): Instant;
+}
+
+// @public
 export const COMMAND_REJECTION_STAGES: readonly ["S2", "S3", "S4", "S5", "S6", "S8", "S9", "S10", "S11", "S12", "S13", "S14"];
 
 // @public
@@ -1263,6 +1269,12 @@ export const ID_REGEX: RegExp;
 
 // @public (undocumented)
 export const IDEMPOTENCY_KEY_PATTERN: RegExp;
+
+// @public
+export interface IdGenerator {
+    next<P extends IdPrefix>(prefix: P): PrefixedId<P>;
+    nextAt<P extends IdPrefix>(prefix: P, at: Instant): PrefixedId<P>;
+}
 
 // @public (undocumented)
 export type IdParseFailure = 'MALFORMED' | 'UNKNOWN_PREFIX' | 'WRONG_PREFIX';

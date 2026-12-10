@@ -122,6 +122,7 @@ export default tseslint.config(
       'apps/control-plane/src/kernel/**',
       'packages/kernel/src/**',
       'packages/extension-sdk/src/**',
+      'packages/contracts/src/ports.ts',
     ],
     rules: { '@typescript-eslint/consistent-type-definitions': 'off' },
   },
