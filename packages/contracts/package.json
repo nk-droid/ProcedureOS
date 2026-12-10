@@ -1,6 +1,6 @@
 {
   "name": "@procedureos/contracts",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": false,
   "description": "Envelopes, error codes, IDs, enums, events, shared types (IF-03). Owner: S02.",
   "type": "module",
