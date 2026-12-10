@@ -28,6 +28,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@microsoft/api-extractor": "7.61.0"
+    "@microsoft/api-extractor": "7.61.0",
+    "canonicalize": "5.1.0",
+    "fast-check": "4.11.0"
   }
 }
