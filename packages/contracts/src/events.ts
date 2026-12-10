@@ -3,10 +3,10 @@ import { z } from 'zod';
 import { canonicalize } from './canonical-json.js';
 import { DataOrigin } from './enums.js';
 import { AGGREGATE_NAME_PATTERN } from './envelopes.js';
-import { isCorrelationId, parseId } from './ids.js';
-import type { CorrelationId, IdPrefix, PrefixedId, TenantId } from './ids.js';
-import { parseInstant } from './time.js';
+import { isCorrelationId } from './ids.js';
+import type { CorrelationId, PrefixedId, TenantId } from './ids.js';
 import type { Instant } from './time.js';
+import { zAnyId, zId, zInstant } from './validation/index.js';
 
 /**
  * Domain event envelope and definitions (S02-DR-100–102, S00 §11, T02-004). Type-specific fields
@@ -50,27 +50,20 @@ export type DomainEvent<T extends string = string, D = unknown> = {
   data: D;
 };
 
-function zPrefixedId<P extends IdPrefix>(prefix: P) {
-  return z.custom<PrefixedId<P>>(
-    (value) => typeof value === 'string' && parseId(value, prefix).ok,
-    `Expected a ${prefix}_ id`,
-  );
-}
-
 const envelopeShape = {
-  eventId: zPrefixedId('obx'),
-  eventType: z.string().regex(EVENT_TYPE_PATTERN),
-  schemaVersion: z.string().regex(/^[1-9]\d{0,3}$/),
-  tenantId: zPrefixedId('tnt'),
+  eventId: zId('obx'),
+  eventType: z.string().max(64).regex(EVENT_TYPE_PATTERN),
+  schemaVersion: z
+    .string()
+    .max(4)
+    .regex(/^[1-9]\d{0,3}$/),
+  tenantId: zId('tnt'),
   aggregate: z.strictObject({
-    type: z.string().regex(AGGREGATE_NAME_PATTERN),
-    id: z.string().refine((value) => parseId(value).ok, 'Expected a prefixed ULID'),
+    type: z.string().max(64).regex(AGGREGATE_NAME_PATTERN),
+    id: zAnyId,
     revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
   }),
-  occurredAt: z.custom<Instant>(
-    (value) => typeof value === 'string' && parseInstant(value).ok,
-    'Expected an ISO-8601 UTC instant',
-  ),
+  occurredAt: zInstant,
   correlationId: z.custom<CorrelationId>(
     (value) => typeof value === 'string' && isCorrelationId(value),
     'Expected a cor_ id',
