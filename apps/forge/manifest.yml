@@ -1,0 +1,31 @@
+# ProcedureOS Forge manifest — S01 skeleton (S01-DR-043). S15 owns module/scope additions.
+# Module and field names are [VERIFY: SPK-01] against the live manifest reference; `forge lint`
+# (ci / forge-lint) is the gate. app.id is replaced by `forge register` output (T01-010).
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000
+  runtime:
+    name: nodejs22.x # [VERIFY: SPK-01 Q08] supported runtime identifier
+modules:
+  jira:globalPage:
+    - key: pos-workspace
+      title: ProcedureOS
+      resource: workspace
+      resolver:
+        function: resolver
+  function:
+    - key: resolver
+      handler: index.resolver
+resources:
+  - key: workspace
+    path: static/workspace
+remotes:
+  - key: pos-control-plane
+    # Per-environment base URL (S01-DR-038, SPK-01 Q10): development default; staging and
+    # production are bound at deploy time (native per-environment config or template fallback).
+    baseUrl: https://cp.dev.procedureos.example
+permissions:
+  scopes: [] # S15 owns additions; least privilege (NFR-SEC-002)
+  external:
+    fetch:
+      backend:
+        - remote: pos-control-plane # [VERIFY: SPK-01 Q14] egress declaration form

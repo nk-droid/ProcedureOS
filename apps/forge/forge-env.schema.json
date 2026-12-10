@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://procedureos.example/schemas/forge-env.schema.json",
+  "title": "Allowed Forge environment variables (non-secret only, S01-DR-036)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "POS_CP_BASE_URL": {
+      "type": "string",
+      "format": "uri",
+      "description": "Control-plane base URL for this Forge environment (S01-DR-037)."
+    },
+    "POS_PUBLIC_FEATURES": {
+      "type": "string",
+      "description": "Comma-separated public feature switches (presentation only)."
+    }
+  }
+}
