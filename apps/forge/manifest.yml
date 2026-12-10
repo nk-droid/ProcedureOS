@@ -2,7 +2,7 @@
 # Module and field names are [VERIFY: SPK-01] against the live manifest reference; `forge lint`
 # (ci / forge-lint) is the gate. app.id is replaced by `forge register` output (T01-010).
 app:
-  id: ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000
+  id: ari:cloud:ecosystem::app/d586381c-4c00-4d11-95fd-c7f93620c97e
   runtime:
     name: nodejs22.x # [VERIFY: SPK-01 Q08] supported runtime identifier
 modules:
