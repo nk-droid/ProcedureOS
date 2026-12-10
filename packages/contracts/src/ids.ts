@@ -12,7 +12,6 @@ export function isCorrelationId(value: string): value is CorrelationId {
   return CORRELATION_ID_PATTERN.test(value);
 }
 
-/** ISO-8601 UTC instant with milliseconds, e.g. `2026-12-16T09:30:00.000Z` (S00 §8.3). */
-export type Instant = string;
-
-export const INSTANT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+/** Outcome of parsing untrusted input into a branded or narrowed type. */
+export type ParseResult<T, R extends string = string> =
+  { ok: true; value: T } | { ok: false; reason: R };
