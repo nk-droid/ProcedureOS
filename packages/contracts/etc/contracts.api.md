@@ -979,6 +979,9 @@ export type ParseResult<T, R extends string = string> = {
     reason: R;
 };
 
+// @public (undocumented)
+export function parseSha256(value: string): ParseResult<Sha256, 'MALFORMED'>;
+
 // @public
 export type PrefixedId<P extends IdPrefix> = `${P}_${string}`;
 
@@ -1092,6 +1095,20 @@ export type Remediation = {
 
 // @public (undocumented)
 export type Result<T> = Ok<T> | Err;
+
+// @public
+export type Sha256 = `sha256:${string}` & {
+    readonly __brand: 'Sha256';
+};
+
+// @public (undocumented)
+export const SHA256_PATTERN: RegExp;
+
+// @public
+export function sha256Canonical(value: unknown): Sha256;
+
+// @public
+export function sha256Of(data: Uint8Array | string): Sha256;
 
 // @public
 export const StepState: z.ZodEnum<{
