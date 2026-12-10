@@ -1,0 +1,72 @@
+import type { ERROR_CATALOG, ErrorCode } from '../errors.js';
+
+/**
+ * English default texts (S02 design §4.5). `Err.error.message` is the text for its `messageKey`;
+ * texts are static and never carry restricted content. Localization ownership: OQ-06 (S17).
+ */
+export const MESSAGES_EN = {
+  'pos.error.validationFailed': 'The request is invalid.',
+  'pos.error.unauthenticated': 'The request could not be authenticated.',
+  'pos.error.forbidden': 'You do not have permission to do this.',
+  'pos.error.notFound': 'The requested resource was not found.',
+  'pos.error.staleRevision': 'This item changed since you loaded it. Refresh and try again.',
+  'pos.error.idempotencyKeyReused': 'This request was already submitted with different content.',
+  'pos.error.preconditionFailed': 'This action is not possible right now.',
+  'pos.error.sodViolation': 'Separation-of-duties rules do not allow you to do this.',
+  'pos.error.delegationInvalid':
+    'The delegation for this action is expired, revoked or out of scope.',
+  'pos.error.contextIncomplete': 'Required context is not yet established.',
+  'pos.error.contextStale': 'Required context is out of date. Refresh it and try again.',
+  'pos.error.contextConflict': 'Required context has conflicting facts that need review.',
+  'pos.error.scopeAmbiguous': 'The scope could not be resolved and needs review.',
+  'pos.error.decisionSuperseded':
+    'A newer decision replaced the one this action refers to. Review it and try again.',
+  'pos.error.obligationUnsatisfied': 'An applicable obligation is not yet satisfied.',
+  'pos.error.stepNotActionable': 'This step cannot take this action in its current state.',
+  'pos.error.holdActive': 'An operational hold blocks this action.',
+  'pos.error.evidenceInvalid': 'The evidence failed validation.',
+  'pos.error.evidenceNotApplicable': 'The evidence does not match what this step requires.',
+  'pos.error.evidenceNotAccepted': 'The evidence has not been accepted by the required method.',
+  'pos.error.waiverNotPermitted': 'This control cannot be waived as requested.',
+  'pos.error.dispositionNotPermitted': 'This qualification disposition is not allowed.',
+  'pos.error.adapterCapabilityInsufficient': 'The connected system cannot represent this decision.',
+  'pos.error.externalResultUnknown':
+    'The outcome in the connected system is not known yet. It will be reconciled.',
+  'pos.error.noEligibleVersion': 'No published version applies to this scope and time.',
+  'pos.error.versionImmutable': 'Published versions cannot be changed.',
+  'pos.error.publicationBlocked': 'Publication is blocked by open issues.',
+  'pos.error.migrationPlanStale': 'The migration plan is out of date. Regenerate it.',
+  'pos.error.migrationNotPermitted': 'This execution cannot be migrated.',
+  'pos.error.draftStale': 'The draft is out of date. Prepare it again.',
+  'pos.error.aiUnavailable': 'AI assistance is unavailable. You can continue manually.',
+  'pos.error.aiOutputRejected': 'The AI output could not be used. Try again or continue manually.',
+  'pos.error.sourceUnavailable': 'The source system is unavailable. Try again shortly.',
+  'pos.error.sourceAccessDenied': 'You do not have access to this source.',
+  'pos.error.rateLimited': 'Too many requests. Wait a moment and try again.',
+  'pos.error.dependencyUnavailable':
+    'A required service is temporarily unavailable. Try again shortly.',
+  'pos.error.internal': 'An unexpected error occurred.',
+  'pos.error.executionNotActionable':
+    'This execution cannot take this action in its current state.',
+  'pos.error.holdReleaseConditionsUnmet':
+    'The hold cannot be released until its release conditions are met.',
+  'pos.error.changeDispositionNotPermitted': 'This change disposition is not allowed.',
+  'pos.error.migrationDecisionsUnresolved': 'The migration plan has open decisions.',
+  'pos.error.legalHoldActive': 'A legal hold prevents this action.',
+  'pos.error.integrationNotConfigured': 'The required integration is not configured.',
+  'pos.error.sourceResponseTooLarge': 'The source system returned more data than allowed.',
+  // Kernel-specific variants of DEPENDENCY_UNAVAILABLE (S02 design §4.5).
+  'pos.error.contention': 'The system is busy. Try again shortly.',
+  'pos.error.timeout': 'The request took too long. Try again.',
+  // Default remediation texts.
+  'pos.remediation.refresh': 'Refresh to load the latest version, then try again.',
+  'pos.remediation.wait': 'Wait a moment, then try again.',
+  'pos.remediation.contactRole': 'Contact an administrator for help.',
+} as const satisfies Record<(typeof ERROR_CATALOG)[ErrorCode]['messageKey'], string> &
+  Record<`pos.${string}`, string>;
+
+export type MessageKey = keyof typeof MESSAGES_EN;
+
+export function isMessageKey(value: string): value is MessageKey {
+  return Object.prototype.hasOwnProperty.call(MESSAGES_EN, value);
+}
