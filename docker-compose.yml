@@ -1,0 +1,80 @@
+# Local development stack (S01-DR-034, T01-009). All images are digest-pinned; all credentials are
+# fixed NON-SECRET local values documented in .env.example. `pnpm dev:up` waits for health (90 s).
+#
+# Object storage: MinIO community images are no longer published (pull access denied on Docker Hub
+# and quay.io, 10 Dec 2026), so the S3-compatible SeaweedFS gateway stands in on port 9000
+# (decision-log DL-005). Production uses the cloud object store (S22, IF-56).
+name: procedureos
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf # 16.16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres-local
+      POSTGRES_DB: procedureos
+    ports:
+      - '${POS_PG_PORT:-5432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./apps/control-plane/db/bootstrap-roles.sql:/docker-entrypoint-initdb.d/10-bootstrap-roles.sql:ro
+      - ./tools/dev/compose/20-local-passwords.sql:/docker-entrypoint-initdb.d/20-local-passwords.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d procedureos']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  s3:
+    image: chrislusf/seaweedfs@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    command: >-
+      server -dir=/data -ip=s3 -ip.bind=0.0.0.0 -volume.max=0 -master.volumeSizeLimitMB=256
+      -s3 -s3.port=9000 -s3.config=/etc/seaweedfs/s3.json
+    ports:
+      - '${POS_S3_PORT:-9000}:9000'
+    volumes:
+      - s3data:/data
+      - ./tools/dev/compose/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:9000/healthz || exit 1']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  s3-init:
+    image: amazon/aws-cli@sha256:79f6b42c51f4a3666db5f387a68c997e68910d2f1224183381cf6f39e947bbb9
+    depends_on:
+      s3:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: pos-local-access
+      AWS_SECRET_ACCESS_KEY: pos-local-secret-not-secret
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - >-
+        aws --endpoint-url http://s3:9000 s3api head-bucket --bucket pos-local-evidence 2>/dev/null ||
+        aws --endpoint-url http://s3:9000 s3api create-bucket --bucket pos-local-evidence
+    restart: 'no'
+
+  otel-collector:
+    profiles: ['otel']
+    image: otel/opentelemetry-collector-contrib@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
+    command: ['--config=/etc/otelcol/config.yaml']
+    volumes:
+      - ./tools/dev/compose/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - '4317:4317'
+      - '4318:4318'
+    depends_on:
+      - jaeger
+
+  jaeger:
+    profiles: ['otel']
+    image: jaegertracing/jaeger@sha256:3823829974ccfc2485d2e48b165579091f32295022ae80ca49704e2f4834116e
+    ports:
+      - '16686:16686'
+
+volumes:
+  pgdata:
+  s3data:
