@@ -81,3 +81,31 @@ export function zDecimalString(options: { maxScale?: number } = {}) {
       `At most ${String(maxScale)} decimal places`,
     );
 }
+
+const LONE_SURROGATE = /\p{Cs}/u;
+
+/** C0 and C1 control characters and DEL, except tab, line feed and carriage return. */
+function hasUnsafeControl(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) return true;
+    if (code >= 0x7f && code <= 0x9f) return true;
+  }
+  return false;
+}
+
+/**
+ * User-entered text: rejects control characters (except `\t\n\r`) and unpaired surrogates, then
+ * normalizes to NFC. Length limits are re-checked after normalization, which can lengthen text.
+ */
+export function zSafeText(max: number, options: { min?: number } = {}) {
+  const min = options.min ?? 0;
+  return z
+    .string()
+    .min(min)
+    .max(max)
+    .refine((value) => !hasUnsafeControl(value), 'Control characters are not allowed')
+    .refine((value) => !LONE_SURROGATE.test(value), 'Unpaired surrogates are not allowed')
+    .transform((value) => value.normalize('NFC'))
+    .pipe(z.string().min(min).max(max));
+}
