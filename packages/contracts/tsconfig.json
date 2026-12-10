@@ -1,0 +1,11 @@
+{
+  "//": "Type-checks src and tests. Purity of src (no Node or DOM globals) is enforced by tsconfig.build.json (types: []) and the ESLint pure layer.",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true,
+    "rootDir": ".",
+    "types": ["node"]
+  },
+  "include": ["src", "test", "../../types/pure-lib.d.ts"]
+}

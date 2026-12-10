@@ -1,0 +1,26 @@
+{
+  "name": "@procedureos/atlassian-gateway",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Jira/Confluence/JSM/Graph clients, principal policy, backoff, error mapping. Owner: S15.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@procedureos/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@procedureos/contracts": "workspace:*"
+  }
+}

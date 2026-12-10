@@ -1,0 +1,17 @@
+{
+  "name": "@procedureos/spike-spk06",
+  "version": "0.0.0",
+  "private": true,
+  "description": "SPK-06 probe: Anthropic structured extraction against the S07 pass schemas. Live calls are billed and need explicit approval.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "vitest run",
+    "probe": "tsx src/probe.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.19.0",
+    "zod": "4.6.7"
+  }
+}

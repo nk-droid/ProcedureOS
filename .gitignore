@@ -1,0 +1,18 @@
+node_modules/
+dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+apps/forge/static/
+deps-graph.dot
+*.log
+.DS_Store
+.vite/
+docs/ADR/spikes/evidence/**/raw/
+tmp/
+
+# API Extractor scratch
+temp/

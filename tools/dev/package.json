@@ -1,0 +1,17 @@
+{
+  "name": "@procedureos/tool-dev",
+  "version": "0.0.0",
+  "private": true,
+  "description": "S01 developer tooling: doctor, generators, verify-flags, adr/glossary/docs lint, pr-refs, dependency-rule self-tests, eslint-plugin-pos.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "dependency-cruiser": "18.9.1",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "@procedureos/contracts",
+  "version": "0.0.0",
+  "private": false,
+  "description": "Envelopes, error codes, IDs, enums, events, shared types (IF-03). Owner: S02.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@procedureos/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "vitest run --passWithNoTests",
+    "api-report": "api-extractor run",
+    "api-report:update": "api-extractor run --local"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@microsoft/api-extractor": "7.61.0"
+  }
+}
