@@ -1,0 +1,1942 @@
+# ProcedureOS data catalog v0 (T01-021, S01-DR-058). Machine-readable companion of
+# docs/security/DATA-CLASSIFICATION.md. Owner S01 until the hand-off to S22 on 2026-12-11.
+#
+# - Every table in S00 architecture §12, §19.6 and §19.12 appears exactly once.
+# - classification: PUBLIC | INTERNAL | CONFIDENTIAL | RESTRICTED (S01 design §5.8).
+# - mutability: M (mutable), I (immutable / insert-only), A (append-only), as in S00 §12 and §19.6.
+# - schema: kernel marks S02 platform-kernel tables and public marks module tables. Physically,
+#   S02 design §3 places kernel tables in PostgreSQL schema public; only schema_migrations (and
+#   kernel functions) live in schema kernel, and graphile_worker.* lives in the library schema.
+# - columns: required for kernel tables (S02 design §3 and §3.10); optional elsewhere, where only
+#   columns that differ from the table class or hold personal data are listed. Unlisted columns take
+#   the table class. aiAllowed is false for every listed column (none feeds the AI provider);
+#   loggable is true only for non-personal INTERNAL or PUBLIC columns.
+version: 0
+owner: S01
+handoverTo: S22
+tables:
+  # ---------- S02 platform kernel (column level) ----------
+  # Stored command responses (S02 design §3.1); transient plumbing, not part of tenant export.
+  - table: idempotency_records
+    schema: kernel
+    owner: S02
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+    columns:
+      - name: tenant_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: principal_key
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: false
+      - name: command
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: idempotency_key
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: request_hash
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: command_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: response_status
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      # IDs and revisions only (S02-DR-044); treated as personal because results may carry
+      # accountIds
+      - name: response_body
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: false
+      - name: response_bytes
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: retention
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: correlation_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: created_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: expires_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+  # Mutable in status columns only (S00 §12).
+  - table: outbox_events
+    schema: kernel
+    owner: S02
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+    columns:
+      - name: id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: seq
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: tenant_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: event_type
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: schema_version
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: aggregate_type
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: aggregate_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: aggregate_revision
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: partition_key
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: occurred_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      # CONFIDENTIAL per S02 design §3.10, although correlation IDs are log allow-listed elsewhere
+      # (S02 §8.1); S22 to reconcile
+      - name: correlation_id
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: false
+      - name: causation_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: data_origin
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: envelope # envelope.data carries IDs, hashes and enums, never bodies
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: false
+      - name: envelope_bytes
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: status
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: attempts
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: available_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: published_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: last_error_code
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: created_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+  # Dedupe ledger (S02 design §3.3).
+  - table: inbound_events
+    schema: kernel
+    owner: S02
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+    columns:
+      - name: id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: tenant_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: source
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: consumer_key
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: dedupe_key
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: false
+      - name: event_kind
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: status
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: delivery_count
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: ordering_key
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: ordering_revision
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: source_occurred_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: payload # identifiers and compact metadata only
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: false
+      - name: payload_hash
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: correlation_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: data_origin
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: received_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: processed_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: last_error_code
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: dlq_item_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: revision
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+  # No RESTRICTED column is permitted (S02-DR-077); range-partitioned monthly on occurred_at.
+  - table: audit_events
+    schema: kernel
+    owner: S02
+    classification: CONFIDENTIAL
+    mutability: A
+    tenantScoped: true
+    columns:
+      - name: id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: seq
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: tenant_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: occurred_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: recorded_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: kind
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: action
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: result
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: error_code
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: rejection_stage
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: principal_type
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: principal_ref
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: on_behalf_of
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: agent
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: tool_key
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: surface
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: controlled
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: evaluated_principal
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: authz_policy_version_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: via_delegation_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: authz_reasons
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: command
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: command_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: aggregate_type
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: aggregate_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: aggregate_revision
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: before_ref
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: after_ref
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: execution_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: procedure_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: procedure_version_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: subject_refs
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: correlation_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: causation_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: request_hash
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: field_errors # field paths only, never submitted values
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      # catalogued per command; treated as personal because payloads may carry accountIds
+      - name: payload
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: payload_schema
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: data_origin
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: namespace
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: event_hash
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+  # tenant_id is nullable for platform rows, which only pos_kernel reads (S00 §19.6).
+  - table: dead_letter_items
+    schema: kernel
+    owner: S02
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+    columns:
+      - name: id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: tenant_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: source_kind
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: task
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: consumer_key
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: job_key
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: outbox_event_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: inbound_event_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: original_payload
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: false
+      - name: attempts
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: first_failed_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: last_failed_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: last_error_code
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: last_error_class
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: error_fingerprint
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: status
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: replay_count
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: resolution_note # operator free text
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: false
+      - name: resolved_by
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: false
+      - name: resolved_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: correlation_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: data_origin
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: revision
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: created_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: updated_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+  # tenant_id is nullable for global rows, which are read-only to pos_app (S00 §19.6).
+  - table: feature_flags
+    schema: kernel
+    owner: S02
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
+    columns:
+      - name: id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: key
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: tenant_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: value
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: reason # free text
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      # not listed in S02 design §3.10; classified here because it holds a principal ref or
+      # ops:<operator>
+      - name: updated_by
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: expires_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: revision
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: created_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: updated_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+  # Library-managed job tables in PostgreSQL schema graphile_worker (S02 design §3.7). Columns below
+  # are the Graphile Worker job fields that matter for classification; the library owns the DDL. No
+  # RLS: TENANT tasks carry __pos.tenantId in the payload, validated at schedule and run time (S02
+  # design §5.9).
+  - table: 'graphile_worker.*'
+    schema: kernel
+    owner: S02
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: false
+    columns:
+      - name: task_identifier
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      # job payloads carry IDs; treated as personal because continuations may carry onBehalfOf
+      - name: payload
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: false
+      - name: key
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: run_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: attempts
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: max_attempts
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: last_error # error text may echo payload fragments
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: false
+      - name: locked_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: locked_by
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: created_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+  # kernel.schema_migrations (S00 §19.6, R1); created by the migration runner before 0001.
+  - table: schema_migrations
+    schema: kernel
+    owner: S02
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: false
+    columns:
+      - name: version
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: name
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: checksum
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: applied_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: applied_by # CI run or operator
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: false
+      - name: execution_ms
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: build_version
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+  # UNLOGGED GCRA buckets, kernel-only grants. S00 §19.6 lists it as R1; S02 design §9.1 proposes it
+  # for R2 (R1 uses in-process buckets).
+  - table: rate_limit_buckets
+    schema: kernel
+    owner: S02
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: false
+    columns:
+      - name: key # may embed a pseudonymous principal hash; never logged
+        classification: INTERNAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: false
+      - name: tat
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: updated_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+  # R2 hourly hash chain (S02-DR-156). S00 §19.6 class I; S02 design calls it append-only.
+  - table: audit_seals
+    schema: kernel
+    owner: S02
+    classification: INTERNAL
+    mutability: I
+    tenantScoped: true
+    columns:
+      - name: tenant_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: period_start
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: period_end
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: first_seq
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: last_seq
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: event_count
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: seal_hash
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: prev_seal_hash
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: created_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+  # R2 archive manifests (S02-DR-150). Column names are proposed from the manifest fields in S02
+  # design §9.1; S02 design calls the table append-only (A), S00 §19.6 says I.
+  - table: audit_archives
+    schema: kernel
+    owner: S02
+    classification: INTERNAL
+    mutability: I
+    tenantScoped: true
+    columns:
+      - name: id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: tenant_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: partition
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: event_count
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: first_seq
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: last_seq
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: file_sha256
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: prev_manifest_hash
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: seal_hashes
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: created_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+  # R3 export stream checkpoints (S02-DR-170). S00 §19.6 says I, but the S02 design row has revision
+  # and updated_at and advances in place.
+  - table: audit_export_checkpoints
+    schema: kernel
+    owner: S02
+    classification: INTERNAL
+    mutability: I
+    tenantScoped: true
+    columns:
+      - name: sink_key
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: tenant_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: last_seq
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: last_event_hash
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: revision
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: updated_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+  # ---------- S03 ----------
+  - table: tenants # RLS keyed on id
+    schema: public
+    owner: S03
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
+  - table: tenant_installations
+    schema: public
+    owner: S03
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
+  - table: tenant_settings
+    schema: public
+    owner: S03
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
+  - table: tenant_users # accountIds and display-name cache; emails are never stored
+    schema: public
+    owner: S03
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: roles
+    schema: public
+    owner: S03
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
+  - table: role_members
+    schema: public
+    owner: S03
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: role_mappings # binds role keys to accountIds and groups
+    schema: public
+    owner: S03
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: delegations
+    schema: public
+    owner: S03
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: sod_policies
+    schema: public
+    owner: S03
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
+  - table: authorization_policy_versions # snapshot includes members and delegations
+    schema: public
+    owner: S03
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: org_units # R3
+    schema: public
+    owner: S03
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: configuration_profiles # R3
+    schema: public
+    owner: S03
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
+  # ---------- S04 ----------
+  - table: sources
+    schema: public
+    owner: S04
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: source_snapshots # source document bodies
+    schema: public
+    owner: S04
+    classification: RESTRICTED
+    mutability: I
+    tenantScoped: true
+  - table: source_clauses # clause text from source bodies
+    schema: public
+    owner: S04
+    classification: RESTRICTED
+    mutability: I
+    tenantScoped: true
+  - table: source_clause_reviews # history in audit
+    schema: public
+    owner: S04
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: source_sync_state
+    schema: public
+    owner: S04
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: source_uploads # R2; uploaded bytes live in object storage until scanned
+    schema: public
+    owner: S04
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  # ---------- S05 ----------
+  - table: fact_schemas
+    schema: public
+    owner: S05
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: context_contracts
+    schema: public
+    owner: S05
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: subject_mappings # versioned rows
+    schema: public
+    owner: S05
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: context_objects # RESTRICTED handling for objects sourced from restricted records
+    schema: public
+    owner: S05
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: context_edges
+    schema: public
+    owner: S05
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  # value is RESTRICTED at row level when sourced from a restricted record; S05 redacts on read
+  - table: context_facts
+    schema: public
+    owner: S05
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: context_snapshots # RESTRICTED handling for values sourced from restricted records
+    schema: public
+    owner: S05
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: context_snapshot_sources
+    schema: public
+    owner: S05
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: context_refresh_jobs
+    schema: public
+    owner: S05
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
+  - table: graph_query_registry
+    schema: public
+    owner: S05
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
+  - table: context_source_bindings # R2
+    schema: public
+    owner: S05
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  # ---------- S06 ----------
+  - table: compilation_results
+    schema: public
+    owner: S06
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  # ---------- S07 ----------
+  - table: extraction_runs # prompt payload references are RESTRICTED (S01 design §5.8)
+    schema: public
+    owner: S07
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: extraction_items
+    schema: public
+    owner: S07
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: review_items
+    schema: public
+    owner: S07
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  # ---------- S08 ----------
+  - table: designer_layouts
+    schema: public
+    owner: S08
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
+  - table: draft_edit_sessions
+    schema: public
+    owner: S08
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: designer_comments # R3
+    schema: public
+    owner: S08
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  # ---------- S09 ----------
+  - table: procedures
+    schema: public
+    owner: S09
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: procedure_drafts
+    schema: public
+    owner: S09
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: procedure_versions # immutable after publish
+    schema: public
+    owner: S09
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: procedure_dependencies
+    schema: public
+    owner: S09
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: procedure_sources
+    schema: public
+    owner: S09
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: procedure_reviews
+    schema: public
+    owner: S09
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: procedure_approvals
+    schema: public
+    owner: S09
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: procedure_tests
+    schema: public
+    owner: S09
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: procedure_test_runs
+    schema: public
+    owner: S09
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: sandbox_comparisons
+    schema: public
+    owner: S09
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: decision_replays
+    schema: public
+    owner: S09
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: procedure_draft_revisions
+    schema: public
+    owner: S09
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  # ---------- S10 ----------
+  - table: execution_runs
+    schema: public
+    owner: S10
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: execution_variables # variables declared RESTRICTED are never logged or emitted
+    schema: public
+    owner: S10
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: step_executions
+    schema: public
+    owner: S10
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: decision_evaluations
+    schema: public
+    owner: S10
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: execution_obligations # transitions audited
+    schema: public
+    owner: S10
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: execution_checkpoints
+    schema: public
+    owner: S10
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: runtime_timers
+    schema: public
+    owner: S10
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  # ---------- S11 ----------
+  - table: forms # immutable per version
+    schema: public
+    owner: S11
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: assignments
+    schema: public
+    owner: S11
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  # RESTRICTED because restricted_payload holds envelope-encrypted RESTRICTED form fields (S11
+  # design §3.3)
+  - table: step_inputs
+    schema: public
+    owner: S11
+    classification: RESTRICTED
+    mutability: I
+    tenantScoped: true
+    columns:
+      - name: payload # non-restricted form values
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: restricted_payload # exported only through a permission-re-checked dossier
+        classification: RESTRICTED
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: submitted_by_account_id
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: payload_hash
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+  - table: approval_records
+    schema: public
+    owner: S11
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: notifications
+    schema: public
+    owner: S11
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: reminder_schedules
+    schema: public
+    owner: S11
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  # ---------- S12 ----------
+  - table: evidence_contracts # immutable per version
+    schema: public
+    owner: S12
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: evidence_records # immutable per version
+    schema: public
+    owner: S12
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  # file contents in object storage (SSE-KMS); rows hold hash, type and size
+  - table: evidence_objects
+    schema: public
+    owner: S12
+    classification: RESTRICTED
+    mutability: I
+    tenantScoped: true
+  - table: evidence_assessments
+    schema: public
+    owner: S12
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: deviations
+    schema: public
+    owner: S12
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: waivers
+    schema: public
+    owner: S12
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: capa_links
+    schema: public
+    owner: S12
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: dossier_exports
+    schema: public
+    owner: S12
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: legal_holds
+    schema: public
+    owner: S12
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: evidence_upload_sessions # presigned URLs are never stored or logged
+    schema: public
+    owner: S12
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  # ---------- S13 ----------
+  - table: qualification_scopes # immutable per version
+    schema: public
+    owner: S13
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: qualification_scope_members
+    schema: public
+    owner: S13
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: qualification_records # disposition history audited
+    schema: public
+    owner: S13
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: qualification_restrictions
+    schema: public
+    owner: S13
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: quality_findings # versioned by source version
+    schema: public
+    owner: S13
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: corrective_action_effectiveness
+    schema: public
+    owner: S13
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: external_decision_applications
+    schema: public
+    owner: S13
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: requalification_cases
+    schema: public
+    owner: S13
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: finding_field_mappings # immutable per version
+    schema: public
+    owner: S13
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: finding_applicability_evaluations
+    schema: public
+    owner: S13
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: reference_target_records
+    schema: public
+    owner: S13
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  # ---------- S14 ----------
+  - table: source_change_reviews
+    schema: public
+    owner: S14
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: change_impacts
+    schema: public
+    owner: S14
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: change_dispositions
+    schema: public
+    owner: S14
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: operational_holds
+    schema: public
+    owner: S14
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: migration_plans
+    schema: public
+    owner: S14
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: migration_applications
+    schema: public
+    owner: S14
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  # ---------- S15 ----------
+  # configuration and secret references; secrets stay in the secret manager
+  - table: integration_connections
+    schema: public
+    owner: S15
+    classification: RESTRICTED
+    mutability: M
+    tenantScoped: true
+  - table: integration_jobs
+    schema: public
+    owner: S15
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: execution_issue_links
+    schema: public
+    owner: S15
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: adapter_health
+    schema: public
+    owner: S15
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: graph_connector_objects # R3
+    schema: public
+    owner: S15
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  # ---------- S16 ----------
+  - table: agent_drafts
+    schema: public
+    owner: S16
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: agent_invocations
+    schema: public
+    owner: S16
+    classification: CONFIDENTIAL
+    mutability: A
+    tenantScoped: true
+  # global and insert-only; ratified exception to tenant_id (S00 §19.6)
+  - table: tool_catalog_versions
+    schema: public
+    owner: S16
+    classification: INTERNAL
+    mutability: I
+    tenantScoped: false
+  # ---------- S17 ----------
+  - table: user_preferences
+    schema: public
+    owner: S17
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
+  - table: saved_views
+    schema: public
+    owner: S17
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
+  # ---------- S18 ----------
+  - table: trace_projections
+    schema: public
+    owner: S18
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: analytics_snapshots
+    schema: public
+    owner: S18
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: metric_definitions
+    schema: public
+    owner: S18
+    classification: INTERNAL
+    mutability: I
+    tenantScoped: true
+  - table: improvement_proposals
+    schema: public
+    owner: S18
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: simulation_models
+    schema: public
+    owner: S18
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: trace_events # R2
+    schema: public
+    owner: S18
+    classification: CONFIDENTIAL
+    mutability: I
+    tenantScoped: true
+  - table: analytics_projection_state # R2
+    schema: public
+    owner: S18
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
+  - table: analytics_report_requests # R2
+    schema: public
+    owner: S18
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  # ---------- S19 ----------
+  - table: demo_namespaces
+    schema: public
+    owner: S19
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
+  - table: fixture_manifests
+    schema: public
+    owner: S19
+    classification: INTERNAL
+    mutability: I
+    tenantScoped: true
+  - table: industry_package_installations # S00 §19.12
+    schema: public
+    owner: S19
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
+  # ---------- S20 ----------
+  - table: authoring_events # pseudonymous actor
+    schema: public
+    owner: S20
+    classification: CONFIDENTIAL
+    mutability: A
+    tenantScoped: true
+  - table: validation_sessions # participant data
+    schema: public
+    owner: S20
+    classification: RESTRICTED
+    mutability: M
+    tenantScoped: true
+  - table: claim_evidence # history audited
+    schema: public
+    owner: S20
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: discovery_records # participant data
+    schema: public
+    owner: S20
+    classification: RESTRICTED
+    mutability: M
+    tenantScoped: true
+  - table: comparator_evaluations
+    schema: public
+    owner: S20
+    classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: evaluation_protocols # mutable while DRAFT, immutable once LOCKED (S00 §19.6)
+    schema: public
+    owner: S20
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
+  # ---------- S22 ----------
+  - table: retention_policies
+    schema: public
+    owner: S22
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
+  - table: purge_runs
+    schema: public
+    owner: S22
+    classification: INTERNAL
+    mutability: I
+    tenantScoped: true
+  - table: support_bundles # redacted diagnostics; short-lived
+    schema: public
+    owner: S22
+    classification: RESTRICTED
+    mutability: M
+    tenantScoped: true
+  - table: tenant_exports # R2; export archives themselves are RESTRICTED objects in object storage
+    schema: public
+    owner: S22
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
