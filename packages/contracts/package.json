@@ -25,8 +25,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint --max-warnings 0 .",
     "test": "vitest run --passWithNoTests",
-    "api-report": "api-extractor run",
-    "api-report:update": "api-extractor run --local"
+    "api-report": "tsc -b --clean tsconfig.build.json && tsc -b tsconfig.build.json && api-extractor run",
+    "api-report:update": "tsc -b --clean tsconfig.build.json && tsc -b tsconfig.build.json && api-extractor run --local"
   },
   "dependencies": {
     "@noble/hashes": "2.5.0",
