@@ -8,4 +8,5 @@ export * from './envelope.js';
 export * from './ids.js';
 export * from './time.js';
 export * from './enums.js';
+export * from './iam/principal-policy.js';
 export * from './kernel/system.js';
