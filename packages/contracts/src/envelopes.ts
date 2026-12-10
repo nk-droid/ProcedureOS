@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { ERROR_CODES, MAX_FIELD_ERRORS, REMEDIATION_KINDS, isFieldErrorCode } from './errors.js';
 import type { ErrorCode, FieldErrorCode } from './errors.js';
-import { CORRELATION_ID_PATTERN, ULID_PATTERN, parseId } from './ids.js';
+import { CORRELATION_ID_PATTERN, ULID_PATTERN } from './ids.js';
+import { zAnyId, zKey } from './validation/index.js';
 
 /**
  * Command, query and response envelopes (S00 §8.5–8.7, S02-DR-013/014/030). Envelopes are strict:
@@ -17,12 +18,12 @@ export const DEFAULT_PAGE_LIMIT = 50;
 export const MAX_PAGE_LIMIT = 200;
 
 const SchemaVersion = z.literal('1');
-const OperationName = z.string().regex(OPERATION_NAME_PATTERN);
-const JsonObject = z.record(z.string(), z.unknown());
+const OperationName = z.string().max(64).regex(OPERATION_NAME_PATTERN);
+const JsonObject = z.record(z.string().max(128), z.unknown());
 
 export const ExpectedRevision = z.strictObject({
-  aggregate: z.string().regex(AGGREGATE_NAME_PATTERN),
-  id: z.string().refine((value) => parseId(value).ok, 'Expected a prefixed ULID'),
+  aggregate: z.string().max(64).regex(AGGREGATE_NAME_PATTERN),
+  id: zAnyId,
   revision: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
 });
 export type ExpectedRevision = z.infer<typeof ExpectedRevision>;
@@ -40,8 +41,8 @@ const ExpectedRevisions = z
 export const CommandEnvelope = z.strictObject({
   command: OperationName,
   schemaVersion: SchemaVersion,
-  commandId: z.string().regex(ULID_PATTERN),
-  idempotencyKey: z.string().regex(IDEMPOTENCY_KEY_PATTERN),
+  commandId: z.string().length(26).regex(ULID_PATTERN),
+  idempotencyKey: z.string().max(128).regex(IDEMPOTENCY_KEY_PATTERN),
   expected: ExpectedRevisions.optional(),
   payload: JsonObject,
 });
@@ -99,9 +100,12 @@ export type FieldError = z.infer<typeof FieldError>;
 
 export const Remediation = z.strictObject({
   kind: z.enum(REMEDIATION_KINDS),
-  messageKey: z.string().regex(/^pos\./),
-  roleKey: z.string().optional(),
-  deepLink: z.string().optional(),
+  messageKey: z
+    .string()
+    .max(128)
+    .regex(/^pos\./),
+  roleKey: zKey.optional(),
+  deepLink: z.string().max(2048).optional(),
 });
 export type Remediation = z.infer<typeof Remediation>;
 
@@ -111,12 +115,15 @@ export const Err = z.strictObject({
   error: z.strictObject({
     code: z.enum(ERROR_CODES as [ErrorCode, ...ErrorCode[]]),
     /** Default English text for `messageKey`; never restricted content. */
-    message: z.string().min(1),
-    messageKey: z.string().regex(/^pos\./),
+    message: z.string().min(1).max(1000),
+    messageKey: z
+      .string()
+      .max(128)
+      .regex(/^pos\./),
     fieldErrors: z.array(FieldError).max(MAX_FIELD_ERRORS).optional(),
     retryable: z.boolean(),
     retryAfterSeconds: z.number().int().min(0).optional(),
-    correlationId: z.string().regex(CORRELATION_ID_PATTERN),
+    correlationId: z.string().length(30).regex(CORRELATION_ID_PATTERN),
     remediation: Remediation.optional(),
   }),
 });
@@ -134,8 +141,8 @@ export function okEnvelope<R extends z.ZodType>(result: R) {
   return z.strictObject({
     ok: z.literal(true),
     result,
-    correlationId: z.string().regex(CORRELATION_ID_PATTERN),
-    revisions: z.record(z.string(), z.number().int().min(1)).optional(),
+    correlationId: z.string().length(30).regex(CORRELATION_ID_PATTERN),
+    revisions: z.record(z.string().max(64), z.number().int().min(1)).optional(),
   });
 }
 

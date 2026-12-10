@@ -5,8 +5,8 @@ import { ERROR_CODES } from '../errors.js';
 import type { ErrorCode } from '../errors.js';
 import { defineEvent } from '../events.js';
 import type { EventAggregate } from '../events.js';
-import { parseId } from '../ids.js';
 import type { TenantId } from '../ids.js';
+import { zAnyId, zId } from '../validation/index.js';
 
 /** Pipeline stages that can reject a command after authentication (S02 design §5.3). */
 export const COMMAND_REJECTION_STAGES = [
@@ -28,11 +28,6 @@ export type CommandRejectionStage = (typeof COMMAND_REJECTION_STAGES)[number];
 /** PDL node keys (S00 §8.1). */
 const NODE_KEY_PATTERN = /^[a-z][a-zA-Z0-9_]{0,63}$/;
 
-const anyId = z
-  .string()
-  .max(32)
-  .refine((value) => parseId(value).ok, 'Expected a prefixed ULID');
-
 /**
  * The only kernel-produced domain event (S02-DR-103, S00 §19.7). Carries no payload values and no
  * raw principal: `principalPseudonym` is a 16-hex HMAC of the principal key.
@@ -46,14 +41,14 @@ export const CommandRejected = defineEvent({
     code: z.enum(ERROR_CODES as [ErrorCode, ...ErrorCode[]]),
     stage: z.enum(COMMAND_REJECTION_STAGES),
     target: z
-      .strictObject({ type: z.string().max(64).regex(AGGREGATE_NAME_PATTERN), id: anyId })
+      .strictObject({ type: z.string().max(64).regex(AGGREGATE_NAME_PATTERN), id: zAnyId })
       .optional(),
     principalPseudonym: z
       .string()
       .length(16)
       .regex(/^[0-9a-f]{16}$/),
     surface: z.enum(SURFACES),
-    runId: anyId.refine((value) => parseId(value, 'run').ok, 'Expected a run_ id').optional(),
+    runId: zId('run').optional(),
     nodeId: z.string().max(64).regex(NODE_KEY_PATTERN).optional(),
   }),
 });
