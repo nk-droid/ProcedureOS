@@ -1368,6 +1368,12 @@ export type JsonValue = null | boolean | number | string | JsonValue[] | {
     [key: string]: JsonValue;
 };
 
+// @public (undocumented)
+export type JsonValueOptions = {
+    maxDepth?: number;
+    maxBytes?: number;
+};
+
 // @public
 export const KEY_PATTERN: RegExp;
 
@@ -1874,6 +1880,9 @@ export const zInstant: z.ZodType<Instant, string>;
 
 // @public (undocumented)
 export const zIsoDuration: z.ZodType<IsoDuration, string>;
+
+// @public
+export function zJsonValue(options?: JsonValueOptions): z.ZodType<JsonValue, JsonValue>;
 
 // @public (undocumented)
 export const zKey: z.ZodString;

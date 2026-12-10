@@ -1,4 +1,7 @@
+import { utf8ToBytes } from '@noble/hashes/utils.js';
 import { z } from 'zod';
+import { CANONICAL_JSON_MAX_DEPTH, CanonicalJsonError, canonicalize } from '../canonical-json.js';
+import type { JsonValue } from '../canonical-json.js';
 import { parseId } from '../ids.js';
 import type { IdPrefix, PrefixedId } from '../ids.js';
 import { parseInstant, parseIsoDuration } from '../time.js';
@@ -175,4 +178,61 @@ function normalizeHostPattern(pattern: string): string {
 
 function hostMatches(host: string, pattern: string): boolean {
   return pattern.startsWith('*.') ? host.endsWith(pattern.slice(1)) : host === pattern;
+}
+
+export type JsonValueOptions = {
+  /** Container nesting limit; capped at the canonical-JSON limit of 32. */
+  maxDepth?: number;
+  /** Limit on the UTF-8 size of the canonical form; default 64 KiB. */
+  maxBytes?: number;
+};
+
+/**
+ * Free-form JSON (S02-DR-142): plain JSON data only (see `canonicalize`), bounded in depth and
+ * canonical size, with no `__proto__` or `constructor.prototype` keys.
+ */
+export function zJsonValue(options: JsonValueOptions = {}) {
+  const maxDepth = Math.min(options.maxDepth ?? CANONICAL_JSON_MAX_DEPTH, CANONICAL_JSON_MAX_DEPTH);
+  const maxBytes = options.maxBytes ?? 64 * 1024;
+  return z.unknown().superRefine((value, ctx) => {
+    const problem = jsonValueProblem(value, maxDepth, maxBytes);
+    if (problem !== null) ctx.addIssue({ code: 'custom', message: problem });
+  }) as unknown as z.ZodType<JsonValue, JsonValue>;
+}
+
+function jsonValueProblem(value: unknown, maxDepth: number, maxBytes: number): string | null {
+  const structure = structureProblem(value, 0, maxDepth);
+  if (structure !== null) return structure;
+  let canonical: string;
+  try {
+    canonical = canonicalize(value);
+  } catch (error) {
+    if (error instanceof CanonicalJsonError)
+      return `Not plain JSON (${error.reason} at ${error.path})`;
+    throw error;
+  }
+  const bytes = utf8ToBytes(canonical).length;
+  return bytes <= maxBytes
+    ? null
+    : `JSON is ${String(bytes)} bytes; the limit is ${String(maxBytes)}`;
+}
+
+function structureProblem(value: unknown, depth: number, maxDepth: number): string | null {
+  if (value === null || typeof value !== 'object') return null;
+  if (depth >= maxDepth) return `JSON is nested deeper than ${String(maxDepth)} levels`;
+  for (const key of Object.keys(value)) {
+    if (key === '__proto__') return 'Key __proto__ is not allowed';
+    const child = (value as Record<string, unknown>)[key];
+    if (
+      key === 'constructor' &&
+      child !== null &&
+      typeof child === 'object' &&
+      Object.hasOwn(child, 'prototype')
+    ) {
+      return 'Key constructor.prototype is not allowed';
+    }
+    const problem = structureProblem(child, depth + 1, maxDepth);
+    if (problem !== null) return problem;
+  }
+  return null;
 }
