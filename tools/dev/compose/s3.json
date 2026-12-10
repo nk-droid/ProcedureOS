@@ -1,0 +1,11 @@
+{
+  "identities": [
+    {
+      "name": "pos-local",
+      "credentials": [
+        { "accessKey": "pos-local-access", "secretKey": "pos-local-secret-not-secret" }
+      ],
+      "actions": ["Admin", "Read", "List", "Tagging", "Write"]
+    }
+  ]
+}
