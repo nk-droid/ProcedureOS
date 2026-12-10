@@ -139,6 +139,9 @@ export type CorrelationId = PrefixedId<'cor'>;
 const ULID = '[0-7][0-9A-HJKMNP-TV-Z]{25}';
 
 /** Any registered-looking ID: lowercase prefix of 2–5 letters, underscore, canonical ULID. */
+/** Bare 26-character uppercase Crockford ULID, e.g. a client `commandId`. */
+export const ULID_PATTERN = new RegExp(`^${ULID}$`);
+
 export const ID_REGEX = new RegExp(`^([a-z]{2,5})_(${ULID})$`);
 
 export const CORRELATION_ID_PATTERN = new RegExp(`^cor_${ULID}$`);
