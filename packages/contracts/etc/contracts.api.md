@@ -387,188 +387,244 @@ export type Err = {
     };
 };
 
-// @public
+// @public (undocumented)
 export const ERROR_CATALOG: {
     readonly VALIDATION_FAILED: {
-        readonly http: 400;
+        readonly httpStatus: 400;
         readonly retryable: false;
+        readonly messageKey: "pos.error.validationFailed";
     };
     readonly UNAUTHENTICATED: {
-        readonly http: 401;
+        readonly httpStatus: 401;
         readonly retryable: false;
+        readonly messageKey: "pos.error.unauthenticated";
     };
     readonly FORBIDDEN: {
-        readonly http: 403;
+        readonly httpStatus: 403;
         readonly retryable: false;
+        readonly messageKey: "pos.error.forbidden";
     };
     readonly NOT_FOUND: {
-        readonly http: 404;
+        readonly httpStatus: 404;
         readonly retryable: false;
+        readonly messageKey: "pos.error.notFound";
     };
     readonly CONFLICT_STALE_REVISION: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: true;
+        readonly messageKey: "pos.error.staleRevision";
+        readonly remediation: "REFRESH";
     };
     readonly IDEMPOTENCY_KEY_REUSED: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.idempotencyKeyReused";
     };
     readonly PRECONDITION_FAILED: {
-        readonly http: 412;
+        readonly httpStatus: 412;
         readonly retryable: false;
+        readonly messageKey: "pos.error.preconditionFailed";
     };
     readonly SOD_VIOLATION: {
-        readonly http: 403;
+        readonly httpStatus: 403;
         readonly retryable: false;
+        readonly messageKey: "pos.error.sodViolation";
     };
     readonly DELEGATION_INVALID: {
-        readonly http: 403;
+        readonly httpStatus: 403;
         readonly retryable: false;
+        readonly messageKey: "pos.error.delegationInvalid";
     };
     readonly CONTEXT_INCOMPLETE: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: true;
+        readonly messageKey: "pos.error.contextIncomplete";
     };
     readonly CONTEXT_STALE: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: true;
+        readonly messageKey: "pos.error.contextStale";
+        readonly remediation: "REFRESH";
     };
     readonly CONTEXT_CONFLICT: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.contextConflict";
     };
     readonly SCOPE_AMBIGUOUS: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.scopeAmbiguous";
     };
     readonly DECISION_SUPERSEDED: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: true;
+        readonly messageKey: "pos.error.decisionSuperseded";
     };
     readonly OBLIGATION_UNSATISFIED: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.obligationUnsatisfied";
     };
     readonly STEP_NOT_ACTIONABLE: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.stepNotActionable";
     };
     readonly HOLD_ACTIVE: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.holdActive";
     };
     readonly EVIDENCE_INVALID: {
-        readonly http: 422;
+        readonly httpStatus: 422;
         readonly retryable: false;
+        readonly messageKey: "pos.error.evidenceInvalid";
     };
     readonly EVIDENCE_NOT_APPLICABLE: {
-        readonly http: 422;
+        readonly httpStatus: 422;
         readonly retryable: false;
+        readonly messageKey: "pos.error.evidenceNotApplicable";
     };
     readonly EVIDENCE_NOT_ACCEPTED: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.evidenceNotAccepted";
     };
     readonly WAIVER_NOT_PERMITTED: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.waiverNotPermitted";
     };
     readonly DISPOSITION_NOT_PERMITTED: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.dispositionNotPermitted";
     };
     readonly ADAPTER_CAPABILITY_INSUFFICIENT: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.adapterCapabilityInsufficient";
     };
     readonly EXTERNAL_RESULT_UNKNOWN: {
-        readonly http: 202;
+        readonly httpStatus: 202;
         readonly retryable: true;
+        readonly messageKey: "pos.error.externalResultUnknown";
     };
     readonly NO_ELIGIBLE_VERSION: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.noEligibleVersion";
     };
     readonly VERSION_IMMUTABLE: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.versionImmutable";
     };
     readonly PUBLICATION_BLOCKED: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.publicationBlocked";
     };
     readonly MIGRATION_PLAN_STALE: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: true;
+        readonly messageKey: "pos.error.migrationPlanStale";
     };
     readonly MIGRATION_NOT_PERMITTED: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.migrationNotPermitted";
     };
     readonly DRAFT_STALE: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: true;
+        readonly messageKey: "pos.error.draftStale";
     };
     readonly AI_UNAVAILABLE: {
-        readonly http: 503;
+        readonly httpStatus: 503;
         readonly retryable: true;
+        readonly messageKey: "pos.error.aiUnavailable";
     };
     readonly AI_OUTPUT_REJECTED: {
-        readonly http: 422;
+        readonly httpStatus: 422;
         readonly retryable: true;
+        readonly messageKey: "pos.error.aiOutputRejected";
     };
     readonly SOURCE_UNAVAILABLE: {
-        readonly http: 502;
+        readonly httpStatus: 502;
         readonly retryable: true;
+        readonly messageKey: "pos.error.sourceUnavailable";
     };
     readonly SOURCE_ACCESS_DENIED: {
-        readonly http: 403;
+        readonly httpStatus: 403;
         readonly retryable: false;
+        readonly messageKey: "pos.error.sourceAccessDenied";
     };
     readonly RATE_LIMITED: {
-        readonly http: 429;
+        readonly httpStatus: 429;
         readonly retryable: true;
+        readonly messageKey: "pos.error.rateLimited";
+        readonly remediation: "WAIT";
     };
     readonly DEPENDENCY_UNAVAILABLE: {
-        readonly http: 503;
+        readonly httpStatus: 503;
         readonly retryable: true;
+        readonly messageKey: "pos.error.dependencyUnavailable";
+        readonly remediation: "WAIT";
     };
     readonly INTERNAL_ERROR: {
-        readonly http: 500;
+        readonly httpStatus: 500;
         readonly retryable: true;
+        readonly messageKey: "pos.error.internal";
     };
     readonly EXECUTION_NOT_ACTIONABLE: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.executionNotActionable";
     };
     readonly HOLD_RELEASE_CONDITIONS_UNMET: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.holdReleaseConditionsUnmet";
     };
     readonly CHANGE_DISPOSITION_NOT_PERMITTED: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.changeDispositionNotPermitted";
     };
     readonly MIGRATION_DECISIONS_UNRESOLVED: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.migrationDecisionsUnresolved";
     };
     readonly LEGAL_HOLD_ACTIVE: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.legalHoldActive";
     };
     readonly INTEGRATION_NOT_CONFIGURED: {
-        readonly http: 409;
+        readonly httpStatus: 409;
         readonly retryable: false;
+        readonly messageKey: "pos.error.integrationNotConfigured";
     };
     readonly SOURCE_RESPONSE_TOO_LARGE: {
-        readonly http: 502;
+        readonly httpStatus: 502;
         readonly retryable: false;
+        readonly messageKey: "pos.error.sourceResponseTooLarge";
     };
 };
 
 // @public (undocumented)
 export const ERROR_CODES: readonly ErrorCode[];
+
+// @public (undocumented)
+export type ErrorCatalogEntry = {
+    readonly httpStatus: number;
+    readonly retryable: boolean;
+    readonly messageKey: `pos.error.${string}`;
+    readonly remediation?: RemediationKind;
+};
 
 // @public (undocumented)
 export type ErrorCode = keyof typeof ERROR_CATALOG;
@@ -1092,6 +1148,12 @@ export type Remediation = {
     roleKey?: string;
     deepLink?: string;
 };
+
+// @public
+export const REMEDIATION_KINDS: readonly ["ACTION", "CONTACT_ROLE", "REFRESH", "WAIT"];
+
+// @public (undocumented)
+export type RemediationKind = (typeof REMEDIATION_KINDS)[number];
 
 // @public (undocumented)
 export type Result<T> = Ok<T> | Err;

@@ -20,13 +20,13 @@ export function err(
 ): { status: number; body: Err } {
   const entry = ERROR_CATALOG[code];
   return {
-    status: entry.http,
+    status: entry.httpStatus,
     body: {
       ok: false,
       error: {
         code,
         message: DEFAULT_MESSAGES[code] ?? 'The request failed.',
-        messageKey: `errors.${code}`,
+        messageKey: entry.messageKey,
         ...(extra.fieldErrors ? { fieldErrors: extra.fieldErrors } : {}),
         retryable: entry.retryable,
         ...(extra.retryAfterSeconds === undefined

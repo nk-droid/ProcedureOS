@@ -1,0 +1,48 @@
+# Verbatim extract of S00 architecture.md §10 (v1.1, 10 Dec 2026). Changes go through PRG-CC.
+
+| Code | HTTP | Retryable | Meaning | Primary owner |
+|---|---|---|---|---|
+| `VALIDATION_FAILED` | 400 | no | Payload failed schema/semantic validation; `fieldErrors` populated | S02 |
+| `UNAUTHENTICATED` | 401 | no | Missing/invalid FIT | S02 |
+| `FORBIDDEN` | 403 | no | Authorization denied; message never reveals object content (IAM-009) | S03 |
+| `NOT_FOUND` | 404 | no | Not found **or** not visible to the principal (indistinguishable by design) | S02 |
+| `CONFLICT_STALE_REVISION` | 409 | yes (after refresh) | Expected revision mismatch | S02 |
+| `IDEMPOTENCY_KEY_REUSED` | 409 | no | Key reused with different payload | S02 |
+| `PRECONDITION_FAILED` | 412 | no | Generic precondition not met (prefer specific codes below) | S02 |
+| `SOD_VIOLATION` | 403 | no | Separation-of-duties rule prevents this principal | S03 |
+| `DELEGATION_INVALID` | 403 | no | Delegation expired, revoked or out of scope | S03 |
+| `CONTEXT_INCOMPLETE` | 409 | yes (after resolution) | Required context coverage not established | S05 |
+| `CONTEXT_STALE` | 409 | yes (after refresh) | Material context older than contract freshness | S05 |
+| `CONTEXT_CONFLICT` | 409 | no (needs review) | Contradictory facts for a required field | S05 |
+| `SCOPE_AMBIGUOUS` | 409 | no (needs review) | Identity/scope mapping unresolved | S13 |
+| `DECISION_SUPERSEDED` | 409 | yes (after re-review) | Command references an old decision/obligation revision | S10 |
+| `OBLIGATION_UNSATISFIED` | 409 | no | Applicable obligation not satisfied | S10 |
+| `STEP_NOT_ACTIONABLE` | 409 | no | Step state does not allow the command | S10 |
+| `HOLD_ACTIVE` | 409 | no | Effective operational hold blocks the action | S14 |
+| `EVIDENCE_INVALID` | 422 | no | Evidence fails schema/integrity checks | S12 |
+| `EVIDENCE_NOT_APPLICABLE` | 422 | no | Evidence scope/subject/revision does not match contract | S12 |
+| `EVIDENCE_NOT_ACCEPTED` | 409 | no | Required acceptance/verification method not satisfied | S12 |
+| `WAIVER_NOT_PERMITTED` | 409 | no | Control is non-waivable or waiver scope invalid | S12 |
+| `DISPOSITION_NOT_PERMITTED` | 409 | no | Requested qualification disposition not allowed by decision/policy | S13 |
+| `ADAPTER_CAPABILITY_INSUFFICIENT` | 409 | no | External target cannot represent scope/restrictions/expiry (BND-009) | S13 |
+| `EXTERNAL_RESULT_UNKNOWN` | 202 | yes (reconcile) | External effect ambiguous; status `UNKNOWN`/`PENDING` | S13/S15 |
+| `NO_ELIGIBLE_VERSION` | 409 | no | No published version eligible for scope/time (CHG-006) | S09 |
+| `VERSION_IMMUTABLE` | 409 | no | Attempt to modify a published artifact | S09 |
+| `PUBLICATION_BLOCKED` | 409 | no | Diagnostics, tests, unresolved clauses or review gate block publication | S09 |
+| `MIGRATION_PLAN_STALE` | 409 | yes (regenerate) | Bound input changed since preview/approval | S14 |
+| `MIGRATION_NOT_PERMITTED` | 409 | no | Completed execution or incompatible target | S14 |
+| `DRAFT_STALE` | 409 | yes (re-prepare) | Agent draft's bound revisions no longer current | S16 |
+| `AI_UNAVAILABLE` | 503 | yes | AI provider disabled/unavailable; manual path remains | S07 |
+| `AI_OUTPUT_REJECTED` | 422 | yes | AI output failed schema validation or refusal | S07 |
+| `SOURCE_UNAVAILABLE` | 502 | yes | Atlassian/source API unavailable | S15 |
+| `SOURCE_ACCESS_DENIED` | 403 | no | Principal lacks source access (safe message) | S15 |
+| `RATE_LIMITED` | 429 | yes | Upstream or tenant rate limit; `retryAfter` set | S02 |
+| `DEPENDENCY_UNAVAILABLE` | 503 | yes | Internal dependency failure | S02 |
+| `INTERNAL_ERROR` | 500 | yes | Unexpected; sanitized | S02 |
+| `EXECUTION_NOT_ACTIONABLE` | 409 | no | Execution state does not allow the command (paused, cancelled, completed, blocked at run level) | S10 |
+| `HOLD_RELEASE_CONDITIONS_UNMET` | 409 | no | Hold release requested before its declared release conditions are satisfied | S14 |
+| `CHANGE_DISPOSITION_NOT_PERMITTED` | 409 | no | Requested change disposition not allowed by policy/hold/run state | S14 |
+| `MIGRATION_DECISIONS_UNRESOLVED` | 409 | no | Migration plan has open required human decisions | S14 |
+| `LEGAL_HOLD_ACTIVE` | 409 | no | A legal hold prevents deletion/purge/replacement | S12 |
+| `INTEGRATION_NOT_CONFIGURED` | 409 | no | Required integration connection is not configured or disabled | S15 |
+| `SOURCE_RESPONSE_TOO_LARGE` | 502 | no | Upstream Atlassian response exceeds the configured size limit | S15 |
