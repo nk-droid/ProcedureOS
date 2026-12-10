@@ -141,6 +141,20 @@ describe('FitVerifier — rejected tokens (S01-AC-018)', () => {
       app: { environment: { type: 'STAGING', id: OTHER_ENV_ID } },
     });
     expect(await reasonFor(bearer(token))).toBe('FIT_ENVIRONMENT_NOT_ALLOWED');
+    await expect(verifier.verify(bearer(token))).rejects.toMatchObject({
+      detail: { environmentId: OTHER_ENV_ID },
+    });
+  });
+
+  it('carries no claim detail when an earlier check fails', async () => {
+    const token = await signer.sign({
+      iss: 'someone-else',
+      app: { environment: { type: 'STAGING', id: OTHER_ENV_ID } },
+    });
+    await expect(verifier.verify(bearer(token))).rejects.toMatchObject({
+      reason: 'FIT_ISSUER_MISMATCH',
+      detail: {},
+    });
   });
 
   it('rejects missing required claims', async () => {

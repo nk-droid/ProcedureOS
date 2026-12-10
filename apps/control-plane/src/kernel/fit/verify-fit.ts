@@ -116,7 +116,9 @@ export function createFitVerifier(options: FitVerifierOptions): FitVerifier {
         throw new FitVerificationError('FIT_LIFETIME_EXCEEDED');
       }
       if (!allowedEnvironmentIds.has(claims.environment.id)) {
-        throw new FitVerificationError('FIT_ENVIRONMENT_NOT_ALLOWED');
+        throw new FitVerificationError('FIT_ENVIRONMENT_NOT_ALLOWED', {
+          environmentId: claims.environment.id,
+        });
       }
 
       const context: FitDerivedContext = {

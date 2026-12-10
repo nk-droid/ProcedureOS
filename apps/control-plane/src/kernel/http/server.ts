@@ -130,8 +130,14 @@ export function buildServer(deps: ServerDeps): KernelServer {
       request.fit = await fitVerifier.verify(request.headers.authorization);
     } catch (error) {
       const reason = error instanceof FitVerificationError ? error.reason : 'FIT_MALFORMED';
+      const detail = error instanceof FitVerificationError ? error.detail : {};
       request.log.warn(
-        { correlationId: request.correlationId, reason, route: request.routeOptions.url },
+        {
+          correlationId: request.correlationId,
+          reason,
+          route: request.routeOptions.url,
+          ...detail,
+        },
         'fit.rejected',
       );
       const failure =
