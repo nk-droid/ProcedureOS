@@ -3,3 +3,5 @@
  * Owner: S02 (IF-04, IF-05, IF-07).
  */
 export * from './config/secret.js';
+export * from './config/schema.js';
+export * from './config/load.js';

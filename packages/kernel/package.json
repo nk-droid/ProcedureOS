@@ -24,7 +24,8 @@
   "dependencies": {
     "@procedureos/contracts": "workspace:*",
     "graphile-worker": "0.18.1",
-    "pg": "8.23.1"
+    "pg": "8.23.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@testcontainers/postgresql": "12.2.2",
