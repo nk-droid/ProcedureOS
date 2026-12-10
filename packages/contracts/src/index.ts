@@ -14,4 +14,5 @@ export * from './enums.js';
 export * from './iam/principal-policy.js';
 export * from './context.js';
 export * from './events.js';
+export * from './event-registry.js';
 export * from './kernel/system.js';

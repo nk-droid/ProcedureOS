@@ -1,0 +1,58 @@
+# Verbatim extracts of S00 architecture.md §11 and §19.7 (v1.1, 10 Dec 2026). Changes go through PRG-CC.
+
+## §11
+
+| Event | Producer | Key fields | Typical consumers |
+|---|---|---|---|
+| `TenantInstalled` / `TenantUpgraded` / `TenantUninstalled` | S03 | installation, cloudId, appVersion | S15, S22 |
+| `RoleAssignmentChanged`, `DelegationGranted`, `DelegationRevoked` | S03 | role/delegation IDs | S11 (re-evaluate queues) |
+| `SourceImported` | S04 | sourceId, snapshotId, sourceVersion | S07, S20 |
+| `SourceVersionDetected` | S04 | sourceId, priorVersion, newVersion, detectedAt, editedAt | S14 |
+| `SourceSyncFailed` | S04 | sourceId, reason | S17 (admin), S22 |
+| `ClauseReviewRecorded` | S04 | clauseId, status | S09 (publication gate), S20 |
+| `ExtractionCompleted` / `ExtractionFailed` | S07 | runId, draftId, counts | S08, S20 |
+| `DraftCompiled` | S06 | draftId, compilationId, errorCount, hash | S08, S09, S20 |
+| `ProcedureSubmittedForReview`, `ProcedureReviewRecorded`, `ProcedureVersionPublished`, `ProcedureVersionSuspended`, `ProcedureVersionRetired`, `ProcedureVersionSuperseded` | S09 | procedureId, versionId, hash, effectiveFrom | S14, S15, S18, S20 |
+| `TestRunCompleted` | S09 | testRunId, results summary | S09 gate, S20 |
+| `ExecutionStarted`, `ExecutionStateChanged`, `ExecutionCompleted` | S10 | runId, versionId, state | S11, S15, S18 |
+| `StepStateChanged` | S10 | stepId, nodeId, from, to, reasonCode | S11, S18 |
+| `ContextSnapshotRecorded` | S05 | snapshotId, runId?, contractVersion, coverage summary, hash | S10 |
+| `ObligationsEvaluated` | S10 | runId, decisionId, decisionRevision, obligationRevision, activated[] | S11, S12, S13, S17 |
+| `DecisionSuperseded` | S10 | runId, oldDecisionId, newDecisionId | S11, S12, S16 |
+| `ObligationStatusChanged` | S10 | obligationId, from, to | S13, S17 |
+| `CommandRejected` | S02 | command, code, aggregate, principal (pseudonymized in analytics) | S18, S17 (rejected-attempt history) |
+| `TaskAssigned`, `TaskReassigned`, `ApprovalDecided` | S11 | stepId, assignee/actor, outcome | S15 (notifications/Jira), S18 |
+| `EvidenceSubmitted`, `EvidenceAssessmentRecorded`, `EvidenceInvalidated` | S12 | evidenceId, assessmentId, acceptance, method | S10 (gates), S13 |
+| `DeviationRaised`, `DeviationClassified`, `WaiverDecided` | S12 | deviationId, classification, waiverId | S10, S15, S18 |
+| `QualificationScopeResolved` | S13 | scopeVersionId, scopeHash | S05, S10 |
+| `QualificationDecisionRecorded` | S13 | qualificationRecordId, disposition, validFrom/Until | S12 (dossier), S15, S18 |
+| `QualificationApplicationRequested`, `QualificationApplicationConfirmed`, `QualificationApplicationFailed` | S13 | applicationId, status | S17 |
+| `QualificationDispositionChanged` | S13 | recordId, from, to, reason | S14, S17 |
+| `SourceChangeClassified` | S14 | changeReviewId, class, effectiveFrom | S10, S17 |
+| `ChangeImpactAssessed` | S14 | changeReviewId, impacts summary | S17, S16 |
+| `OperationalHoldPlaced` / `OperationalHoldReleased` | S14 | holdId, target, actionKinds, reason | S10, S13, S17 |
+| `ChangeDispositionRecorded` | S14 | impactId, disposition | S10 |
+| `MigrationPlanCreated`, `MigrationPlanApproved`, `MigrationPlanInvalidated`, `MigrationApplied` | S14 | planId, runId, bindings hash | S10, S12, S17 |
+| `IntegrationJobFailed`, `IntegrationJobDeadLettered` | S15 | jobId, adapter, code | S17 admin, S22 |
+| `AgentDraftCreated`, `AgentDraftSubmitted`, `AgentDraftRejectedStale` | S16 | draftId, tool, bound revisions | S17, S20 |
+| `AuthoringEventRecorded` | S20 | eventKind, procedure/version | S20 projections |
+
+## §19.7
+
+| Producer | Events |
+|---|---|
+| S02 | `CommandRejected` (gains `runId`, `nodeId` when applicable) |
+| S03 | `TenantSettingsChanged`, `TenantStatusChanged`, `PrincipalStatusChanged`, `AuthorizationPolicyChanged`, `DelegationExpired` (R2) |
+| S04 | `SourceSyncRecovered`. `SourceVersionDetected` gains `sourceType`, `externalId`, `skippedVersions`, `lastImportedVersion`, `observedVia`/`detectionMethod`, `eventReceivedAt?`, `checkedAt`, `minorEdit?`. `SourceImported` gains `contentHash`, `clauseCount`, `predecessorSnapshotId?`, `procedureId?`, `metrics{…}` |
+| S05 | `ContextStaleDetected`, `SubjectMappingChanged`. `ContextSnapshotRecorded` gains `contractId`, `purpose`, `checkpoint`, `state`, `live`, `dataOrigin`, `previousSnapshotId`, `changedFields` |
+| S07 | `ExtractionItemDecided` (R1; payload `itemId, runId, draftId, decision, kind, groundingClass, targetElementKind, material`; S20 consumes it, replacing client emission for extraction corrections), `ReviewItemResolved`; additive fields on `ExtractionCompleted`/`ExtractionFailed` |
+| S09 | `ProcedureCreated`, `ProcedureSubmissionWithdrawn`, `ProcedureVersionReinstated` (R2). `ProcedureVersionPublished` gains `sourceDraftId`, `changeReviewId?` |
+| S10 | `StepStateChanged` gains `runId`, `outcome`, `attempt`, `activationKind`, `exceptionPath`. `ExecutionStateChanged` gains `blockReasonCodes`. `ExecutionStarted` gains `origin?`, `subjectScope`, `namespace`. `ObligationsEvaluated` gains `selectedEdgeIds` |
+| S11 | `TaskEscalated`, `ApprovalWithdrawn` (R2). Additive fields on `TaskAssigned` (`dueAt`, `roleKey`), `TaskReassigned`, `ApprovalDecided` |
+| S12 | `DeviationStatusChanged`, `WaiverStatusChanged`, `CapaLinkChanged`, `LegalHoldChanged`. `WaiverDecided` gains `runId`, `obligationIds`. `DeviationRaised` gains `originAgentDraftId?` |
+| S13 | `QualificationApplicationUnknown`, `RequalificationCaseOpened`, `QualificationRestrictionBreached` |
+| S14 | `SourceChangeReviewOpened`. `OperationalHoldPlaced` gains `targetKind`, `waivable`, `origin`, `supersedesHoldIds[]` |
+| S15 | `IntegrationJobStatusChanged`, `IntegrationJobSucceeded`, `IntegrationJobOutcomeUnknown`, `IntegrationJobReconciled`, `AtlassianProductEventReceived`, `ExecutionIssueLinkChanged`, `IntegrationConnectionChanged`, `AdapterHealthChanged`, `ExternalActivityObserved` (R2), `GraphConnectorObjectsPublished` (R3) |
+| S16 | `AgentDraftDiscarded`, `AgentDraftExpired` |
+| S18 | `AnalyticsSnapshotRecorded`, `ImprovementProposalSubmitted`, `ImprovementProposalReviewed` (R2) |
+| S22 | Retention, purge, export, deletion and support-bundle lifecycle events, named per S22 design §4 (R2); `NamespacePurged` (R1, IF-57) |

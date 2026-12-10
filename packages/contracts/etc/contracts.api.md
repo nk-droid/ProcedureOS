@@ -81,6 +81,9 @@ export const BlockReasonCode: z.ZodEnum<{
 export type BlockReasonCode = z.infer<typeof BlockReasonCode>;
 
 // @public
+export function buildEventRegistry(definitions: readonly EventDefinition[]): EventRegistry;
+
+// @public
 export const CANONICAL_ENUMS: {
     readonly ProcedureLifecycleState: readonly ["DRAFT", "IN_REVIEW", "APPROVED", "PUBLISHED", "SUPERSEDED", "SUSPENDED", "RETIRED"];
     readonly ExecutionState: readonly ["DRAFT", "READY", "RUNNING", "WAITING", "BLOCKED", "PAUSED", "COMPLETED", "COMPLETED_WITH_EXCEPTION", "FAILED", "CANCELLED", "TERMINATED"];
@@ -156,6 +159,9 @@ export class CanonicalJsonError extends Error {
 
 // @public (undocumented)
 export type CanonicalJsonFailure = 'UNDEFINED' | 'FUNCTION' | 'SYMBOL' | 'BIGINT' | 'NON_FINITE_NUMBER' | 'LONE_SURROGATE' | 'NON_PLAIN_OBJECT' | 'MAX_DEPTH';
+
+// @public (undocumented)
+export type CatalogedEventType = keyof typeof EVENT_CATALOG;
 
 // @public
 export const ChangeClass: z.ZodEnum<{
@@ -771,6 +777,108 @@ export type ErrorCatalogEntry = {
 export type ErrorCode = keyof typeof ERROR_CATALOG;
 
 // @public
+export const EVENT_CATALOG: {
+    readonly TenantInstalled: "S03";
+    readonly TenantUpgraded: "S03";
+    readonly TenantUninstalled: "S03";
+    readonly RoleAssignmentChanged: "S03";
+    readonly DelegationGranted: "S03";
+    readonly DelegationRevoked: "S03";
+    readonly SourceImported: "S04";
+    readonly SourceVersionDetected: "S04";
+    readonly SourceSyncFailed: "S04";
+    readonly ClauseReviewRecorded: "S04";
+    readonly ExtractionCompleted: "S07";
+    readonly ExtractionFailed: "S07";
+    readonly DraftCompiled: "S06";
+    readonly ProcedureSubmittedForReview: "S09";
+    readonly ProcedureReviewRecorded: "S09";
+    readonly ProcedureVersionPublished: "S09";
+    readonly ProcedureVersionSuspended: "S09";
+    readonly ProcedureVersionRetired: "S09";
+    readonly ProcedureVersionSuperseded: "S09";
+    readonly TestRunCompleted: "S09";
+    readonly ExecutionStarted: "S10";
+    readonly ExecutionStateChanged: "S10";
+    readonly ExecutionCompleted: "S10";
+    readonly StepStateChanged: "S10";
+    readonly ContextSnapshotRecorded: "S05";
+    readonly ObligationsEvaluated: "S10";
+    readonly DecisionSuperseded: "S10";
+    readonly ObligationStatusChanged: "S10";
+    readonly CommandRejected: "S02";
+    readonly TaskAssigned: "S11";
+    readonly TaskReassigned: "S11";
+    readonly ApprovalDecided: "S11";
+    readonly EvidenceSubmitted: "S12";
+    readonly EvidenceAssessmentRecorded: "S12";
+    readonly EvidenceInvalidated: "S12";
+    readonly DeviationRaised: "S12";
+    readonly DeviationClassified: "S12";
+    readonly WaiverDecided: "S12";
+    readonly QualificationScopeResolved: "S13";
+    readonly QualificationDecisionRecorded: "S13";
+    readonly QualificationApplicationRequested: "S13";
+    readonly QualificationApplicationConfirmed: "S13";
+    readonly QualificationApplicationFailed: "S13";
+    readonly QualificationDispositionChanged: "S13";
+    readonly SourceChangeClassified: "S14";
+    readonly ChangeImpactAssessed: "S14";
+    readonly OperationalHoldPlaced: "S14";
+    readonly OperationalHoldReleased: "S14";
+    readonly ChangeDispositionRecorded: "S14";
+    readonly MigrationPlanCreated: "S14";
+    readonly MigrationPlanApproved: "S14";
+    readonly MigrationPlanInvalidated: "S14";
+    readonly MigrationApplied: "S14";
+    readonly IntegrationJobFailed: "S15";
+    readonly IntegrationJobDeadLettered: "S15";
+    readonly AgentDraftCreated: "S16";
+    readonly AgentDraftSubmitted: "S16";
+    readonly AgentDraftRejectedStale: "S16";
+    readonly AuthoringEventRecorded: "S20";
+    readonly TenantSettingsChanged: "S03";
+    readonly TenantStatusChanged: "S03";
+    readonly PrincipalStatusChanged: "S03";
+    readonly AuthorizationPolicyChanged: "S03";
+    readonly DelegationExpired: "S03";
+    readonly SourceSyncRecovered: "S04";
+    readonly ContextStaleDetected: "S05";
+    readonly SubjectMappingChanged: "S05";
+    readonly ExtractionItemDecided: "S07";
+    readonly ReviewItemResolved: "S07";
+    readonly ProcedureCreated: "S09";
+    readonly ProcedureSubmissionWithdrawn: "S09";
+    readonly ProcedureVersionReinstated: "S09";
+    readonly TaskEscalated: "S11";
+    readonly ApprovalWithdrawn: "S11";
+    readonly DeviationStatusChanged: "S12";
+    readonly WaiverStatusChanged: "S12";
+    readonly CapaLinkChanged: "S12";
+    readonly LegalHoldChanged: "S12";
+    readonly QualificationApplicationUnknown: "S13";
+    readonly RequalificationCaseOpened: "S13";
+    readonly QualificationRestrictionBreached: "S13";
+    readonly SourceChangeReviewOpened: "S14";
+    readonly IntegrationJobStatusChanged: "S15";
+    readonly IntegrationJobSucceeded: "S15";
+    readonly IntegrationJobOutcomeUnknown: "S15";
+    readonly IntegrationJobReconciled: "S15";
+    readonly AtlassianProductEventReceived: "S15";
+    readonly ExecutionIssueLinkChanged: "S15";
+    readonly IntegrationConnectionChanged: "S15";
+    readonly AdapterHealthChanged: "S15";
+    readonly ExternalActivityObserved: "S15";
+    readonly GraphConnectorObjectsPublished: "S15";
+    readonly AgentDraftDiscarded: "S16";
+    readonly AgentDraftExpired: "S16";
+    readonly AnalyticsSnapshotRecorded: "S18";
+    readonly ImprovementProposalSubmitted: "S18";
+    readonly ImprovementProposalReviewed: "S18";
+    readonly NamespacePurged: "S22";
+};
+
+// @public
 export const EVENT_DEFAULT_MAX_BYTES: number;
 
 // @public
@@ -804,6 +912,16 @@ export type EventDefinition<T extends string = string, D extends z.ZodType = z.Z
 // @public (undocumented)
 export class EventDefinitionError extends Error {
     constructor(eventKey: string, problems: readonly string[]);
+}
+
+// @public
+export type EventRegistry = ReadonlyMap<string, EventDefinition>;
+
+// @public (undocumented)
+export class EventRegistryError extends Error {
+    constructor(problems: readonly string[]);
+    // (undocumented)
+    readonly problems: readonly string[];
 }
 
 // @public (undocumented)
@@ -1103,6 +1221,9 @@ export const IntegrationJobStatus: z.ZodEnum<{
 
 // @public (undocumented)
 export type IntegrationJobStatus = z.infer<typeof IntegrationJobStatus>;
+
+// @public (undocumented)
+export function isCatalogedEventType(type: string): type is CatalogedEventType;
 
 // @public (undocumented)
 export function isCorrelationId(value: string): value is CorrelationId;
