@@ -1,0 +1,342 @@
+# Required checks (S01-DR-025): ci / install, format, lint, typecheck, deps, unit, integration,
+# migrations, build, forge-lint, contract-check, api-report, secrets, docs, pr-refs.
+# ci / verify-flags is report-only. Hardening per S01-DR-027: read-only token, SHA-pinned actions,
+# no pull_request_target, no secrets.
+name: ci
+
+on:
+  pull_request:
+    # edited/labeled re-run pr-refs (title, body) and the scope-change label check.
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  FORCE_COLOR: '1'
+
+jobs:
+  install:
+    name: install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+
+  format:
+    name: format
+    needs: install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm format:check
+
+  lint:
+    name: lint
+    needs: install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm turbo run lint
+      - run: pnpm lint:root
+
+  typecheck:
+    name: typecheck
+    needs: install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm turbo run typecheck
+
+  deps:
+    name: deps
+    needs: install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm deps:check
+
+  unit:
+    name: unit
+    needs: install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # affected filtering compares against the base branch (S01-DR-026)
+      - uses: ./.github/actions/setup-workspace
+      - name: Unit tests (affected packages on PRs, everything on main)
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            pnpm turbo run test --filter="...[origin/${BASE_REF}]"
+          else
+            pnpm turbo run test
+          fi
+
+  integration:
+    name: integration
+    needs: install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - name: Integration tests (Testcontainers, PostgreSQL 16)
+        run: pnpm test:integration
+      - name: Upload spike evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spike-evidence
+          path: docs/ADR/spikes/evidence/**/*.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  migrations:
+    name: migrations
+    needs: install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf
+        env:
+          POSTGRES_PASSWORD: postgres-local
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: postgres-local
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - name: Bootstrap roles twice (idempotency)
+        run: |
+          psql -v ON_ERROR_STOP=1 -f apps/control-plane/db/bootstrap-roles.sql
+          psql -v ON_ERROR_STOP=1 -f apps/control-plane/db/bootstrap-roles.sql
+          psql -At -c "select string_agg(rolname, ',' order by rolname) from pg_roles where rolname like 'pos\_%'"
+      - name: Migration file checks (S01-DR-028 g)
+        run: pnpm db:check
+
+  build:
+    name: build
+    needs: install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm turbo run build
+      - name: Upload Custom UI resources
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: forge-static
+          path: apps/forge/static/
+          retention-days: 7
+
+  forge-lint:
+    name: forge-lint
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-workspace
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: forge-static
+          path: apps/forge/static/
+      - name: Forge env schema has no secret-looking variables (S01-DR-036)
+        run: pnpm forge:guards env
+      - name: Added manifest permissions need label scope-change (S01-DR-031)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          base_manifest="${RUNNER_TEMP}/base-manifest.yml"
+          git show "origin/${BASE_REF}:apps/forge/manifest.yml" > "${base_manifest}" 2>/dev/null || cp apps/forge/manifest.yml "${base_manifest}"
+          git diff --name-only "origin/${BASE_REF}...HEAD" > "${RUNNER_TEMP}/changed-files.txt"
+          pnpm forge:guards scopes --base "${base_manifest}" --labels "${LABELS}" --changed-files "${RUNNER_TEMP}/changed-files.txt"
+      - name: Custom UI resources present, no inline scripts
+        run: pnpm --filter @procedureos/forge build
+      - name: forge lint
+        # [VERIFY: SPK-01] whether `forge lint` runs without authentication (OQ-07). If it needs
+        # credentials, add the `ci-forge` environment with FORGE_EMAIL / FORGE_API_TOKEN here.
+        env:
+          FORGE_DISABLE_ANALYTICS: 'true'
+        run: pnpm forge:lint
+
+  contract-check:
+    name: contract-check
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      # S01-DR-029: until IF-46 lands, the placeholder prints CONTRACT_CHECK_PENDING_IF46 and the
+      # API reports carry the contract check (remove by 14 Dec).
+      - run: pnpm contract-check
+      - run: pnpm turbo run api-report
+
+  api-report:
+    name: api-report
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - name: API Extractor (fails on an unreviewed change to etc/*.api.md, S01-DR-030)
+        run: pnpm turbo run api-report
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install gitleaks (checksum-verified)
+        run: |
+          curl -sSfL -o "${RUNNER_TEMP}/gitleaks.tgz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/gitleaks.tgz" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/gitleaks.tgz" -C "${RUNNER_TEMP}" gitleaks
+      - name: Scan commits in this change (S01-DR-032)
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            range="origin/${BASE_REF}..HEAD"
+          elif [ -n "${BEFORE}" ] && [ "${BEFORE}" != "0000000000000000000000000000000000000000" ]; then
+            range="${BEFORE}..${GITHUB_SHA}"
+          else
+            range="${GITHUB_SHA}"
+          fi
+          "${RUNNER_TEMP}/gitleaks" git --log-opts="${range}" --config .gitleaks.toml --redact --no-banner --exit-code 1
+
+  docs:
+    name: docs
+    needs: install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - name: Links and §23 deliverables (S01-DR-033)
+        run: pnpm docs:check
+      - name: ADR and decision-log lint (S01-DR-052, S01-DR-053)
+        run: pnpm adr:lint
+      - name: Glossary lint (S01-DR-056)
+        run: pnpm glossary:lint
+
+  pr-refs:
+    name: pr-refs
+    needs: install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - name: PR title, Refs line and DONE gate (S01-DR-022, S01-DR-055)
+        run: pnpm pr-refs
+
+  verify-flags:
+    name: verify-flags
+    needs: install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true # report-only (S01-DR-025)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - name: Verify-register report
+        run: |
+          set -o pipefail
+          {
+            echo '### Verify flags'
+            echo '```'
+            pnpm --silent verify-flags --check
+            echo '```'
+          } | tee -a "${GITHUB_STEP_SUMMARY}"
+
+  image:
+    name: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, unit, integration]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the control-plane image (push happens in the deploy workflows)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/control-plane/Dockerfile
+          build-args: |
+            POS_BUILD_SHA=${{ github.sha }}
+          tags: pos-control-plane:${{ github.sha }}
+          push: false

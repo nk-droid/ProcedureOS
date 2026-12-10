@@ -1,0 +1,90 @@
+name: Defect
+description: Something behaves differently from its specification.
+title: 'Defect: '
+labels: ['defect']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste tokens, secrets, raw Atlassian account IDs, real names, email addresses or full site URLs. Use site keys from `docs/dev/test-estate.yaml` (for example DEV-1) and redact logs before attaching them.
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      description: Severity levels from S22 (incident response).
+      options:
+        - SEV1 - production unavailable, data exposure, or judge path broken
+        - SEV2 - major feature degraded, workaround exists
+        - SEV3 - minor
+        - SEV4 - cosmetic
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      options:
+        - local
+        - CI
+        - dev (Forge development)
+        - staging (Forge staging)
+        - prod (Forge production)
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: Git SHA or version, and the Atlassian site key if a site is involved.
+      placeholder: 1a2b3c4 on DEV-1
+    validations:
+      required: false
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      value: |
+        1.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      description: What should happen, with the requirement or acceptance ID if known.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: What happens instead. Include the error code and the correlation ID (`x-pos-correlation-id`) if one was shown.
+    validations:
+      required: true
+  - type: dropdown
+    id: evidence-label
+    attributes:
+      label: Evidence label
+      description: How the defect was observed.
+      options:
+        - LIVE (real Atlassian site and deployed control plane)
+        - OFFLINE_FIXTURE (fakes or fixtures)
+        - SYNTHETIC (generated data)
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Redacted logs, screenshots or test output.
+      render: text
+    validations:
+      required: false
+  - type: input
+    id: refs
+    attributes:
+      label: Related IDs
+      description: Task, requirement or acceptance IDs.
+      placeholder: T02-014, S02-DR-085
+    validations:
+      required: false

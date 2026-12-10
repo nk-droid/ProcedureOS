@@ -1,0 +1,49 @@
+# gitleaks configuration (S01-DR-032). Used by `ci / secrets`, the nightly full-history scan and the
+# lefthook pre-commit hook. Extends the default ruleset, which already covers Atlassian API tokens,
+# AWS keys, Anthropic/OpenAI keys, private keys and JWTs.
+title = "ProcedureOS gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "postgres-url-with-password"
+description = "PostgreSQL connection string with an inline password"
+regex = '''postgres(?:ql)?://[^:\s/'"]+:([^@\s'"]{6,})@[^\s'"]+'''
+secretGroup = 1
+keywords = ["postgres://", "postgresql://"]
+
+[[rules]]
+id = "forge-invocation-token"
+description = "Forge Invocation Token or other Atlassian-issued JWT pasted into a file"
+regex = '''eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}'''
+keywords = ["eyj"]
+
+[[rules]]
+id = "pos-log-hash-salt"
+description = "Non-default POS_LOG_HASH_SALT value committed outside .env.example"
+regex = '''POS_LOG_HASH_SALT\s*[=:]\s*['"]?([A-Za-z0-9+/=_-]{16,})'''
+secretGroup = 1
+keywords = ["pos_log_hash_salt"]
+
+[[rules.allowlists]]
+description = "Fixture salts in unit tests are not production secrets"
+paths = ['''\.test\.tsx?$''']
+
+[allowlist]
+description = "Local-only development credentials and spike harness passwords (never valid outside a developer machine or CI container)"
+# Paths are unanchored at the start: `gitleaks git` reports repo-relative paths, `gitleaks dir`
+# reports absolute ones.
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)tools/dev/compose/''',
+  '''(^|/)docker-compose\.yml$''',
+  '''(^|/)packages/kernel/test/spikes/spk-04/harness\.ts$''',
+  '''(^|/)pnpm-lock\.yaml$''',
+  # Build output and dependencies are git-ignored; they only appear in local `gitleaks dir` scans.
+  '''(^|/)(dist|node_modules|temp|coverage)/''',
+  '''(^|/)apps/forge/static/''',
+]
+regexes = [
+  '''postgres(?:ql)?://[^:]+:(?:postgres-local|[a-z_]+_local|spk04_[a-z_]+)@''',
+]
