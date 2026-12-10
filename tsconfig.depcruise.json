@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "composite": false, "noEmit": true, "allowJs": true, "jsx": "react-jsx" },
+  "files": ["types/pure-lib.d.ts"]
+}
