@@ -203,3 +203,36 @@ export const ERROR_CODES = Object.keys(ERROR_CATALOG) as readonly ErrorCode[];
 export function isErrorCode(value: string): value is ErrorCode {
   return Object.prototype.hasOwnProperty.call(ERROR_CATALOG, value);
 }
+
+/** `fieldErrors[].code` values (S02-DR-014). Module detail codes use `CUSTOM:<UPPER_SNAKE>`. */
+export const FIELD_ERROR_CODES = [
+  'REQUIRED',
+  'INVALID_TYPE',
+  'INVALID_FORMAT',
+  'TOO_SMALL',
+  'TOO_BIG',
+  'UNRECOGNIZED_KEY',
+  'INVALID_ENUM',
+  'COMMAND_MISMATCH',
+  'PAYLOAD_TOO_LARGE',
+  'PROTOTYPE_POLLUTION',
+  'CURSOR_INVALID',
+  'CURSOR_EXPIRED',
+  'CURSOR_MISMATCH',
+  'STALE',
+  'UNKNOWN_FLAG',
+] as const;
+export type StandardFieldErrorCode = (typeof FIELD_ERROR_CODES)[number];
+export type FieldErrorCode = StandardFieldErrorCode | `CUSTOM:${string}`;
+
+export const CUSTOM_FIELD_ERROR_CODE_PATTERN = /^CUSTOM:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
+
+/** `VALIDATION_FAILED` carries at most this many field errors (S02-DR-014). */
+export const MAX_FIELD_ERRORS = 50;
+
+export function isFieldErrorCode(value: string): value is FieldErrorCode {
+  return (
+    (FIELD_ERROR_CODES as readonly string[]).includes(value) ||
+    CUSTOM_FIELD_ERROR_CODE_PATTERN.test(value)
+  );
+}
