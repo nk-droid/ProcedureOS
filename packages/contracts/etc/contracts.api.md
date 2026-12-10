@@ -134,8 +134,25 @@ export const CANONICAL_ENUMS: {
     readonly IntegrationJobStatus: readonly ["INTENT_RECORDED", "DISPATCHED", "SUCCEEDED", "FAILED_RETRYABLE", "FAILED_PERMANENT", "UNKNOWN", "RECONCILED", "DEAD_LETTERED"];
 };
 
+// @public
+export const CANONICAL_JSON_MAX_DEPTH = 32;
+
 // @public (undocumented)
 export type CanonicalEnumName = keyof typeof CANONICAL_ENUMS;
+
+// @public
+export function canonicalize(value: unknown): string;
+
+// @public (undocumented)
+export class CanonicalJsonError extends Error {
+    constructor(reason: CanonicalJsonFailure, path: string);
+    readonly path: string;
+    // (undocumented)
+    readonly reason: CanonicalJsonFailure;
+}
+
+// @public (undocumented)
+export type CanonicalJsonFailure = 'UNDEFINED' | 'FUNCTION' | 'SYMBOL' | 'BIGINT' | 'NON_FINITE_NUMBER' | 'LONE_SURROGATE' | 'NON_PLAIN_OBJECT' | 'MAX_DEPTH';
 
 // @public
 export const ChangeClass: z.ZodEnum<{
@@ -847,6 +864,11 @@ export const JoinPolicy: z.ZodEnum<{
 
 // @public (undocumented)
 export type JoinPolicy = z.infer<typeof JoinPolicy>;
+
+// @public
+export type JsonValue = null | boolean | number | string | JsonValue[] | {
+    [key: string]: JsonValue;
+};
 
 // @public
 export const MappingMethod: z.ZodEnum<{
