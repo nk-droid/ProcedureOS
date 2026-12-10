@@ -28,6 +28,19 @@ export const AgentToolClass: z.ZodEnum<{
 export type AgentToolClass = z.infer<typeof AgentToolClass>;
 
 // @public
+export const AppPrincipalReason: z.ZodEnum<{
+    LIFECYCLE: "LIFECYCLE";
+    PRODUCT_TRIGGER: "PRODUCT_TRIGGER";
+    SCHEDULED_RECONCILIATION: "SCHEDULED_RECONCILIATION";
+    BACKGROUND_CONTEXT_REFRESH: "BACKGROUND_CONTEXT_REFRESH";
+    CONFIGURED_AUTOMATION: "CONFIGURED_AUTOMATION";
+    SOURCE_CHANGE_PROCESSING: "SOURCE_CHANGE_PROCESSING";
+}>;
+
+// @public (undocumented)
+export type AppPrincipalReason = z.infer<typeof AppPrincipalReason>;
+
+// @public
 export const ApprovalOutcome: z.ZodEnum<{
     APPROVE: "APPROVE";
     REJECT: "REJECT";
