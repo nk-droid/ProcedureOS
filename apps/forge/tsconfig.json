@@ -1,8 +1,13 @@
 {
   "extends": "../../tsconfig.base.json",
+  // The Forge CLI bundles functions with ts-loader using this file, so it must emit: no
+  // `noEmit` here (the typecheck script passes --noEmit). outDir only guards against a stray
+  // `tsc -p` writing .js next to the sources; Forge writes its own bundle elsewhere.
   "compilerOptions": {
     "composite": false,
-    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "outDir": "dist",
     "rootDir": ".",
     "module": "ESNext",
     "moduleResolution": "Bundler",
