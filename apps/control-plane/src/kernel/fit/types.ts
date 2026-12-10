@@ -32,8 +32,20 @@ export type FitFailureReason =
   | 'FIT_LIFETIME_EXCEEDED'
   | 'FIT_JWKS_UNAVAILABLE';
 
+/**
+ * Claims that may be logged with a rejection. Set only after the signature, issuer, audience and
+ * app ID checks passed, so the values come from an authentic token (and match what
+ * `fit.verified` logs). Lets an operator read the environment ID to allow-list.
+ */
+export interface FitRejectionDetail {
+  environmentId?: string;
+}
+
 export class FitVerificationError extends Error {
-  constructor(public readonly reason: FitFailureReason) {
+  constructor(
+    public readonly reason: FitFailureReason,
+    public readonly detail: FitRejectionDetail = {},
+  ) {
     super(reason);
     this.name = 'FitVerificationError';
   }

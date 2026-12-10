@@ -242,5 +242,19 @@ describe('logging canaries (S01-DR-046)', () => {
     expect(rejected).toBeDefined();
     expect(rejected).toContain('"reason":"FIT_ALG_NOT_ALLOWED"');
     expect(rejected).not.toContain(TEST_ACCOUNT_ID);
+    expect(rejected).not.toContain('environmentId');
+  });
+
+  it('logs the environment ID of an authentic FIT from a non-allowed environment', async () => {
+    logLines.length = 0;
+    const res = await callStatus(
+      await signer.sign({ app: { environment: { type: 'STAGING', id: 'env-stg-0002' } } }),
+    );
+    expect(res.statusCode).toBe(401);
+    const rejected = logLines.find((l) => l.includes('"fit.rejected"'));
+    expect(rejected).toContain('"reason":"FIT_ENVIRONMENT_NOT_ALLOWED"');
+    expect(rejected).toContain('"environmentId":"env-stg-0002"');
+    expect(rejected).not.toContain(TEST_ACCOUNT_ID);
+    expect(res.body).not.toContain('env-stg-0002');
   });
 });
