@@ -311,6 +311,9 @@ export const DataOrigin: z.ZodEnum<{
 export type DataOrigin = z.infer<typeof DataOrigin>;
 
 // @public
+export function dataSchemaProblems(schema: z.ZodType, path: string): string[];
+
+// @public
 export const DecisionAuthorityMode: z.ZodEnum<{
     INTERNAL_RECORD: "INTERNAL_RECORD";
     EXTERNAL_SYSTEM: "EXTERNAL_SYSTEM";
@@ -332,6 +335,15 @@ export type DecisionRoute = z.infer<typeof DecisionRoute>;
 
 // @public (undocumented)
 export const DEFAULT_PAGE_LIMIT = 50;
+
+// @public (undocumented)
+export function defineEvent<T extends string, D extends z.ZodType>(def: {
+    type: T;
+    schemaVersion: number;
+    producer: SpecId;
+    data: D;
+    maxBytes?: number;
+}): EventDefinition<T, D>;
 
 // @public
 export const DeviationClassification: z.ZodEnum<{
@@ -393,6 +405,45 @@ export const DiffClass: z.ZodEnum<{
 
 // @public (undocumented)
 export type DiffClass = z.infer<typeof DiffClass>;
+
+// @public (undocumented)
+export type DomainEvent<T extends string = string, D = unknown> = {
+    eventId: PrefixedId<'obx'>;
+    eventType: T;
+    schemaVersion: string;
+    tenantId: TenantId;
+    aggregate: EventAggregate;
+    occurredAt: Instant;
+    correlationId: CorrelationId;
+    causationId: string | null;
+    dataOrigin: DataOrigin;
+    namespace?: string;
+    data: D;
+};
+
+// @public
+export const DomainEventEnvelope: z.ZodObject<{
+    data: z.ZodUnknown;
+    eventId: z.ZodCustom<`obx_${string}`, `obx_${string}`>;
+    eventType: z.ZodString;
+    schemaVersion: z.ZodString;
+    tenantId: z.ZodCustom<`tnt_${string}`, `tnt_${string}`>;
+    aggregate: z.ZodObject<{
+        type: z.ZodString;
+        id: z.ZodString;
+        revision: z.ZodNumber;
+    }, z.core.$strict>;
+    occurredAt: z.ZodCustom<Instant, Instant>;
+    correlationId: z.ZodCustom<`cor_${string}`, `cor_${string}`>;
+    causationId: z.ZodNullable<z.ZodString>;
+    dataOrigin: z.ZodEnum<{
+        LIVE: "LIVE";
+        SYNTHETIC: "SYNTHETIC";
+        SANDBOX: "SANDBOX";
+        RETROSPECTIVE: "RETROSPECTIVE";
+    }>;
+    namespace: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
 
 // @public (undocumented)
 export type Environment = (typeof ENVIRONMENTS)[number];
@@ -720,6 +771,47 @@ export type ErrorCatalogEntry = {
 export type ErrorCode = keyof typeof ERROR_CATALOG;
 
 // @public
+export const EVENT_DEFAULT_MAX_BYTES: number;
+
+// @public
+export const EVENT_MAX_BYTES_LIMIT: number;
+
+// @public (undocumented)
+export const EVENT_STRING_MAX_LENGTH = 512;
+
+// @public (undocumented)
+export const EVENT_TYPE_PATTERN: RegExp;
+
+// @public (undocumented)
+export type EventAggregate = {
+    type: string;
+    id: string;
+    revision: number;
+};
+
+// @public (undocumented)
+export type EventDefinition<T extends string = string, D extends z.ZodType = z.ZodType> = {
+    readonly type: T;
+    readonly schemaVersion: number;
+    readonly producer: SpecId;
+    readonly data: D;
+    readonly maxBytes: number;
+    readonly key: string;
+    build(event: Omit<DomainEvent<T, z.input<D>>, 'eventType' | 'schemaVersion'>): DomainEvent<T, z.output<D>>;
+    parse(value: unknown): DomainEvent<T, z.output<D>>;
+};
+
+// @public (undocumented)
+export class EventDefinitionError extends Error {
+    constructor(eventKey: string, problems: readonly string[]);
+}
+
+// @public (undocumented)
+export class EventSizeError extends Error {
+    constructor(eventKey: string, bytes: number, maxBytes: number);
+}
+
+// @public
 export const EvidenceAcceptance: z.ZodEnum<{
     PENDING: "PENDING";
     ACCEPTED: "ACCEPTED";
@@ -895,6 +987,9 @@ export const FindingEffectiveness: z.ZodEnum<{
 
 // @public (undocumented)
 export type FindingEffectiveness = z.infer<typeof FindingEffectiveness>;
+
+// @public (undocumented)
+export const FORBIDDEN_EVENT_FIELD_NAMES: readonly ["body", "content", "html", "email", "displayName", "token", "summary"];
 
 // @public
 export function formatInstant(date: Date): Instant;
@@ -1425,6 +1520,12 @@ export function sha256Canonical(value: unknown): Sha256;
 
 // @public
 export function sha256Of(data: Uint8Array | string): Sha256;
+
+// @public (undocumented)
+export const SPEC_ID_PATTERN: RegExp;
+
+// @public (undocumented)
+export type SpecId = `S${number}`;
 
 // @public (undocumented)
 export type StandardFieldErrorCode = (typeof FIELD_ERROR_CODES)[number];
