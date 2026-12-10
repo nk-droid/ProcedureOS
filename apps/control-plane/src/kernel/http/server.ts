@@ -19,6 +19,7 @@ import { FitVerificationError } from '../fit/types.js';
 import type { FitDerivedContext, FitVerifier } from '../fit/types.js';
 import { CORRELATION_HEADER, resolveCorrelationId } from './correlation.js';
 import { err, ok } from './envelope.js';
+import { fieldError, fieldErrorsFromZod } from './field-errors.js';
 
 /**
  * Kernel HTTP server (S01 bootstrap for IF-02; S02 replaces the hand-written query route with the
@@ -194,11 +195,7 @@ export function buildServer(deps: ServerDeps): KernelServer {
     const parsed = GetSystemStatusRequest.safeParse(body);
     if (!parsed.success) {
       const failure = err('VALIDATION_FAILED', request.correlationId, {
-        fieldErrors: parsed.error.issues.map((i) => ({
-          path: i.path.join('.'),
-          code: i.code.toUpperCase(),
-          message: 'Invalid value.',
-        })),
+        fieldErrors: fieldErrorsFromZod(parsed.error.issues, body),
       });
       return reply.code(failure.status).send(failure.body);
     }
@@ -228,13 +225,13 @@ export function buildServer(deps: ServerDeps): KernelServer {
   app.setErrorHandler(async (error: FastifyError, request, reply) => {
     if (error.code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
       const failure = err('VALIDATION_FAILED', request.correlationId, {
-        fieldErrors: [{ path: '', code: 'PAYLOAD_TOO_LARGE', message: 'Request body too large.' }],
+        fieldErrors: [fieldError([], 'PAYLOAD_TOO_LARGE')],
       });
       return reply.code(failure.status).send(failure.body);
     }
     if (error.statusCode !== undefined && error.statusCode >= 400 && error.statusCode < 500) {
       const failure = err('VALIDATION_FAILED', request.correlationId, {
-        fieldErrors: [{ path: '', code: 'MALFORMED_REQUEST', message: 'Malformed request.' }],
+        fieldErrors: [fieldError([], 'INVALID_FORMAT')],
       });
       return reply.code(failure.status).send(failure.body);
     }
