@@ -1,0 +1,36 @@
+# CODEOWNERS (S01-DR-023, task T01-008)
+#
+# PLACEHOLDERS: the `procedureos` organization and every team handle below are placeholders.
+# Replace them with the real GitHub organization and team handles (each team needs write access to
+# the repository) before branch protection with "Require review from Code Owners" is enabled on main.
+#
+# The S01-DR-023 groups (contracts, kernel, migrations, manifest, .github) need two approving
+# reviews. CODEOWNERS cannot express a review count; set it in the branch protection rules.
+# Paths not matched below have no code owner and need one approving review.
+# When several patterns match a file, the last one wins.
+
+# contracts
+/packages/contracts/                  @procedureos/s02-kernel @procedureos/architecture
+
+# kernel
+/packages/kernel/                     @procedureos/s02-kernel
+/apps/control-plane/src/kernel/       @procedureos/s02-kernel
+
+# migrations (database roles included)
+/apps/control-plane/migrations/       @procedureos/s02-kernel
+/apps/control-plane/db/               @procedureos/s02-kernel
+
+# manifest (S01 skeleton, S15 modules and scopes)
+/apps/forge/manifest.yml              @procedureos/s15-forge @procedureos/s01-foundation
+
+# .github (workflows, templates, this file)
+/.github/                             @procedureos/s01-foundation @procedureos/s22-ops
+
+# Architecture decisions and spikes (S01 owns the process; each ADR's content belongs to its owner spec)
+/docs/ADR/                            @procedureos/architecture @procedureos/s01-foundation
+
+# Security documents (S01 wrote v0; S22 owns them from 11 Dec, S01-DR-057/058)
+/docs/security/                       @procedureos/s22-ops
+
+# Developer tooling
+/tools/dev/                           @procedureos/s01-foundation

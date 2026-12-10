@@ -1,0 +1,111 @@
+name: Task
+description: A spec task (Txx-nnn) copied from a spec's tasks.md.
+title: 'Txx-nnn: '
+labels: ['task']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One issue per task. Copy the fields from the task's section in `plans/specs/<nn>-<name>/tasks.md` (canonical template: S00 tasks.md §1). Cross-spec dependencies reference only `IF-nn` interface milestones.
+  - type: input
+    id: task-id
+    attributes:
+      label: Task ID
+      description: '`Txx-nnn`, where xx is the spec number.'
+      placeholder: T02-014
+    validations:
+      required: true
+  - type: dropdown
+    id: spec
+    attributes:
+      label: Spec
+      options:
+        - S00 program
+        - S01 foundation-devex
+        - S02 platform-kernel
+        - S03 tenancy-identity-authorization
+        - S04 source-ingestion
+        - S05 context-engine
+        - S06 pdl-compiler
+        - S07 ai-extraction
+        - S08 procedure-designer
+        - S09 lifecycle-testing
+        - S10 execution-runtime
+        - S11 human-work
+        - S12 evidence-audit
+        - S13 qualification-authority
+        - S14 change-migration
+        - S15 atlassian-integrations
+        - S16 rovo-mcp
+        - S17 product-experience
+        - S18 process-intelligence
+        - S19 manufacturing-package
+        - S20 validation-claims
+        - S21 quality-engineering
+        - S22 operations-release
+        - S23 codegeist-submission
+    validations:
+      required: true
+  - type: dropdown
+    id: release
+    attributes:
+      label: Release
+      options:
+        - R1
+        - R1-C
+        - R2
+        - R3
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - P0
+        - P1
+        - P2
+        - P3
+    validations:
+      required: true
+  - type: textarea
+    id: requirements
+    attributes:
+      label: Requirements
+      description: SRS IDs and/or derived requirement IDs (`Sxx-DR-nnn`). Every R1 task traces to at least one.
+      placeholder: S02-DR-085, AUD-001
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What and why, in 2 to 5 sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance criteria
+      description: Observable, testable criteria. Reference Sxx-AC-nnn, ACC, INV or other acceptance IDs where they apply.
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Task IDs in the same spec and `IF-nn` milestones from other specs. Write "None" if there are none.
+      placeholder: T02-010; IF-03 (S02)
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: Validation
+      description: Exact test files, commands or manual checks.
+      placeholder: pnpm --filter @procedureos/kernel test -- outbox
+      render: shell
+    validations:
+      required: false
