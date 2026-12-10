@@ -97,6 +97,34 @@ describe('layer rules', { timeout: 60_000 }, () => {
     );
   });
 
+  it.each([
+    ['eval', "export const v: unknown = eval('1');", 'no-eval'],
+    ['new Function', "export const f = new Function('return 1');", 'no-new-func'],
+    [
+      'node:vm',
+      "import vm from 'node:vm';\nexport const c = vm.createContext();",
+      'no-restricted-imports',
+    ],
+    [
+      'vm',
+      "import { runInNewContext } from 'vm';\nexport const r = runInNewContext;",
+      'no-restricted-imports',
+    ],
+    [
+      'createRequire',
+      "import { createRequire } from 'node:module';\nexport const r = createRequire('/');",
+      'no-restricted-imports',
+    ],
+  ])('server: %s is banned (S02-DR-144)', async (_name, code, ruleId) => {
+    for (const path of [
+      'apps/control-plane/src/kernel/fixture.ts',
+      'packages/kernel/src/fixture.ts',
+      'packages/atlassian-gateway/src/fixture.ts',
+    ]) {
+      expect(await ruleIds(code, path)).toContain(ruleId);
+    }
+  });
+
   it('modules: JSON.parse is banned', async () => {
     expect(
       await ruleIds(
