@@ -1,0 +1,215 @@
+# Development guide
+
+How to set up a machine, run the local stack and tests, and take the Forge app live. For contribution rules (branches, commits, PRs, ADRs, secrets) see [CONTRIBUTING.md](../CONTRIBUTING.md); for the system design see [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Prerequisites
+
+| Tool              | Version                      | Notes                                                                              |
+| ----------------- | ---------------------------- | ---------------------------------------------------------------------------------- |
+| Node.js           | 22.24.0                      | Pinned by `.nvmrc` and `devEngines.runtime`; see [Toolchain pins](#toolchain-pins) |
+| pnpm              | 11.17.0                      | Pinned by `packageManager`; for example `corepack enable pnpm`                     |
+| Docker            | 24 or later, with Compose v2 | Docker Desktop or Colima                                                           |
+| Forge CLI         | 16.1.0                       | Installed by `pnpm install` as a dev dependency of `apps/forge`                    |
+| Atlassian account | Developer console access     | Forge work only                                                                    |
+
+The expected versions are recorded in `tools/dev/versions.json`, which `pnpm doctor` reads.
+
+## Toolchain pins
+
+- `.nvmrc` pins Node 22.24.0; run `nvm use` in the repository root.
+- `package.json` `devEngines.runtime` pins Node 22.24.0 with `onFail: download`: when the Node on your `PATH` differs, pnpm downloads Node 22.24.0 and uses it to run package scripts. Commands you run outside pnpm (`node`, editor integrations) still use your local Node, so `nvm use` is still recommended.
+- `engines.node` is `>=22.23.4 <23` and `engine-strict` is on, so `pnpm install` fails on any other Node line. The lower bound comes from `@forge/cli` (`^22.23.4`) and graphile-worker (`>=22.18`); see decision DL-002 in the [decision log](ADR/decision-log.md).
+- `packageManager` is `pnpm@11.17.0`; `engines.pnpm` is `>=11.17.0`.
+- All dependencies use exact versions (`save-exact`). Dependency build scripts are limited by `allowBuilds` in `pnpm-workspace.yaml`.
+
+## First-time setup
+
+```sh
+nvm use
+pnpm install                    # CI uses: pnpm install --frozen-lockfile
+cp .env.example .env.local
+pnpm doctor
+pnpm dev:up
+pnpm turbo run build typecheck lint test
+pnpm test:integration
+```
+
+`pnpm install` also runs `lefthook install` through the `prepare` script. `lefthook.yml` has no hooks configured yet.
+
+### `pnpm doctor`
+
+`pnpm doctor` prints one line per check (`PASS`, `WARN` or `FAIL`, with a remediation hint) and exits non-zero on any `FAIL`:
+
+| Check        | Passes when                                                                                                    |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| `node`       | The Node running the script is 22.24.0 (another 22.x is a warning)                                             |
+| `pnpm`       | `pnpm --version` is 11.17.0 (another version is a warning)                                                     |
+| `docker`     | The Docker daemon answers                                                                                      |
+| `compose`    | Every running compose service is healthy (warning when the stack is not running)                               |
+| `.env.local` | The file exists (warning if missing) and every key marked `# required` in `.env.example` has a non-empty value |
+
+`pnpm doctor --forge` adds two checks: the Forge CLI version (16.1.0) and `forge whoami`.
+
+The keys marked `# required` are `POS_ENV`, `DATABASE_URL`, `DATABASE_MIGRATOR_URL`, `FORGE_APP_ID`, `FORGE_ENVIRONMENT_TYPE` and `FORGE_ALLOWED_ENVIRONMENT_IDS`. `FORGE_ALLOWED_ENVIRONMENT_IDS` is empty in `.env.example`, so `doctor` fails until you set it. For local work any placeholder (for example `local-placeholder`) is enough; the real value comes from the Forge live steps below.
+
+## Local stack
+
+`docker-compose.yml` (project name `procedureos`) defines these services. Every image is pinned by digest. Credentials are fixed, non-secret local values listed in `.env.example`.
+
+| Service          | Image                                  | Host port                | Purpose                                                                              |
+| ---------------- | -------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------ |
+| `postgres`       | `postgres:16-alpine` (16.16)           | `${POS_PG_PORT:-5432}`   | Database `procedureos`; init scripts create the roles and set local passwords        |
+| `s3`             | `chrislusf/seaweedfs` S3 gateway       | `${POS_S3_PORT:-9000}`   | S3-compatible object storage; static local identity from `tools/dev/compose/s3.json` |
+| `s3-init`        | `amazon/aws-cli`                       | none                     | One-shot: creates bucket `pos-local-evidence` if it does not exist                   |
+| `otel-collector` | `otel/opentelemetry-collector-contrib` | 4317 (gRPC), 4318 (HTTP) | Profile `otel` only; config `tools/dev/compose/otel-collector.yaml`                  |
+| `jaeger`         | `jaegertracing/jaeger`                 | 16686 (UI)               | Profile `otel` only                                                                  |
+
+The S3 gateway is SeaweedFS rather than MinIO because the MinIO community images could not be pulled on 10 Dec 2026 (decision DL-005). Hosted environments use the S22 object store.
+
+Commands:
+
+- `pnpm dev:up` runs `docker compose up -d --wait --wait-timeout 90 postgres s3`, then `docker compose run --rm s3-init`, and prints the time to healthy.
+- `pnpm dev:down` runs `docker compose down`. The `pgdata` and `s3data` volumes are kept; `docker compose down -v` removes them.
+- `docker compose --profile otel up -d` starts the collector and Jaeger (UI at `http://localhost:16686`). Point `OTEL_EXPORTER_OTLP_ENDPOINT` at `http://localhost:4318`.
+- `pnpm dev:reset` drops and recreates the `procedureos` database (`DROP DATABASE … WITH (FORCE)`), then re-runs the role bootstrap and local-password scripts. Migrations and the demo seed are not wired yet; the command prints `MIGRATIONS_PENDING_IF04 SEED_PENDING_IF44`.
+
+`pnpm dev:reset` refuses to run (exit code 2) unless `POS_ENV` is `local` (an unset `POS_ENV` counts as `local`) and, when `DATABASE_URL` is set, its host is `localhost`, `127.0.0.1` or `postgres` (S01-DR-035). It checks the variables in your shell environment, not `.env.local`.
+
+### Port overrides
+
+If 5432 or 9000 is already in use (for example by another local PostgreSQL), choose other host ports with `POS_PG_PORT` and `POS_S3_PORT`. Docker Compose reads them from your shell or from a `.env` file in the repository root (gitignored); it does not read `.env.local`.
+
+```sh
+export POS_PG_PORT=55432 POS_S3_PORT=59000
+pnpm dev:up
+```
+
+Then change the ports in `.env.local` to match: `DATABASE_URL`, `DATABASE_MIGRATOR_URL`, `DATABASE_KERNEL_URL` and `S3_ENDPOINT`.
+
+## Database roles
+
+The roles come from `apps/control-plane/db/bootstrap-roles.sql` (owned by S02). The script is idempotent and never sets passwords. In the local stack it runs as a PostgreSQL init script (only when the `pgdata` volume is empty) and again on every `pnpm dev:reset`; `tools/dev/compose/20-local-passwords.sql` then sets the local passwords.
+
+| Role               | Login | Purpose                                                                                                   |
+| ------------------ | ----- | --------------------------------------------------------------------------------------------------------- |
+| `pos_migrator`     | Yes   | Runs migrations; the only role with `CREATE` on schema `public` (locally also `ALL` on the database)      |
+| `pos_app`          | Yes   | Application role for the control plane                                                                    |
+| `pos_kernel`       | Yes   | Kernel role; member of `pos_retention`                                                                    |
+| `pos_analytics_ro` | Yes   | Read-only analytics access                                                                                |
+| `pos_retention`    | No    | R1: purge of `SYNTHETIC` demo namespaces only, reached with `SET ROLE` from `pos_kernel` (T02-061, IF-57) |
+| `pos_qa_readonly`  | Yes   | Test verification on dev and staging only; never granted in production                                    |
+
+Every role is `NOBYPASSRLS`, and every login role has `search_path = public, kernel`. `CREATE` on schema `public` is revoked from `PUBLIC`. Table grants do not exist yet; S02 migrations define them. The superuser is `postgres` (local password in `docker-compose.yml`).
+
+## Environment variables
+
+Copy `.env.example` to `.env.local` (gitignored). The control plane does not load `.env.local` by itself; export it into your shell first:
+
+```sh
+set -a; . ./.env.local; set +a
+```
+
+### Control plane (`apps/control-plane/src/kernel/config.ts`)
+
+The `api` role validates these variables at start-up and exits with code 2 on invalid configuration. Error messages name the keys but never print values. There is no setting that skips FIT verification, in any environment (S01-DR-045).
+
+| Variable                        | Required                     | Default                                                          | Meaning                                                                                               |
+| ------------------------------- | ---------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `POS_ENV`                       | No                           | `local`                                                          | Deployment: `local`, `development`, `staging` or `production`                                         |
+| `HOST`                          | No                           | `0.0.0.0`                                                        | Listen address                                                                                        |
+| `PORT`                          | No                           | `8080`                                                           | Listen port                                                                                           |
+| `LOG_LEVEL`                     | No                           | `info`                                                           | `fatal`, `error`, `warn`, `info`, `debug` or `trace` (also read by the `worker` role)                 |
+| `POS_VERSION`                   | No                           | `0.0.0-dev`                                                      | Version reported by `/v1/health` and `getSystemStatus`                                                |
+| `POS_BUILD_SHA`                 | No                           | 40 zeros                                                         | 40-character hex git SHA of the build                                                                 |
+| `FORGE_APP_ID`                  | Yes                          | none                                                             | Forge app ARI (`ari:cloud:ecosystem::app/<uuid>`); the expected FIT audience and `app.id` claim       |
+| `FORGE_ENVIRONMENT_TYPE`        | Yes                          | none                                                             | Forge environment this deployment is bound to: `development`, `staging` or `production`               |
+| `FORGE_ALLOWED_ENVIRONMENT_IDS` | Yes                          | none                                                             | Comma-separated Forge environment IDs whose FITs are accepted; at least one                           |
+| `FORGE_JWKS_URL`                | No                           | `https://forge.cdn.prod.atlassian-dev.net/.well-known/jwks.json` | JWKS used to verify FIT signatures (unconfirmed until SPK-01 Q05)                                     |
+| `FIT_ISSUER`                    | No                           | `forge/invocation-token`                                         | Expected FIT issuer (unconfirmed until SPK-01 Q04)                                                    |
+| `FIT_ALGORITHMS`                | No                           | `RS256`                                                          | Comma-separated allowed signing algorithms; asymmetric algorithms only (unconfirmed until SPK-01 Q04) |
+| `FIT_CLOCK_TOLERANCE_SECONDS`   | No                           | `60`                                                             | Clock skew tolerance for `exp`, `iat` and `nbf`, 0 to 60                                              |
+| `FIT_MAX_LIFETIME_SECONDS`      | No                           | `3600`                                                           | Upper bound for `exp − iat`; placeholder until SPK-01 Q04 records the real FIT lifetime, 60 to 86400  |
+| `JWKS_TIMEOUT_MS`               | No                           | `5000`                                                           | JWKS fetch timeout, 100 to 30000                                                                      |
+| `POS_LOG_HASH_SALT`             | Yes when `POS_ENV` ≠ `local` | Local-only constant                                              | Salt for hashing account IDs in logs; at least 16 characters; must be a secret outside `local`        |
+| `BODY_LIMIT_BYTES`              | No                           | `262144` (256 KiB)                                               | Maximum request body size, 1 KiB to 10 MiB                                                            |
+
+### Other variables
+
+| Variable                                                                                      | Read by                                      | Meaning                                                                                           |
+| --------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`, `DATABASE_MIGRATOR_URL`, `DATABASE_KERNEL_URL`                                | `pnpm dev:reset` (`DATABASE_URL` host check) | Connection strings for `pos_app`, `pos_migrator`, `pos_kernel`; not yet read by the control plane |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE` | Nothing yet                                  | Local object storage settings for the evidence module                                             |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`                                                                 | Nothing yet                                  | OTLP HTTP endpoint of the `otel` profile collector                                                |
+| `POS_PG_PORT`, `POS_S3_PORT`                                                                  | Docker Compose                               | Host ports for `postgres` and `s3`                                                                |
+| `POS_WEB_ENTRY`                                                                               | `apps/web/vite.config.ts`                    | Custom UI entry to build; default `workspace`                                                     |
+| `SPK04_ADMIN_URL`                                                                             | SPK-04 integration harness                   | Superuser URL of an existing PostgreSQL 16 to use instead of Testcontainers                       |
+| `DOCKER_HOST`, `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE`                                        | Testcontainers                               | Docker socket settings; see [Colima](#colima-and-testcontainers)                                  |
+| `GITHUB_EVENT_PATH`                                                                           | `pnpm pr-refs`                               | Pull-request event file, set by GitHub Actions                                                    |
+
+## Running the control plane locally
+
+```sh
+set -a; . ./.env.local; set +a
+pnpm --filter @procedureos/control-plane dev        # tsx watch src/main-api.ts
+curl -fsS http://localhost:8080/v1/health
+```
+
+| Route                            | Authentication | Purpose                                                               |
+| -------------------------------- | -------------- | --------------------------------------------------------------------- |
+| `GET /v1/health`                 | None           | Liveness: service, version, build SHA                                 |
+| `GET /v1/ready`                  | None           | Readiness; internal only (not routed publicly in hosted environments) |
+| `POST /v1/query/getSystemStatus` | FIT            | IF-02 round-trip query                                                |
+
+Without a real Forge Invocation Token, `getSystemStatus` returns `401 UNAUTHENTICATED`; that is the expected local result. The FIT path is covered offline by unit tests that sign tokens with a local key pair (`apps/control-plane/test/support/fit-signer.ts`).
+
+For a production-style build: `pnpm --filter @procedureos/control-plane build` bundles `dist/main-api.js` and `dist/main-worker.js`; start them with the package scripts `start:api` and `start:worker`. The `worker` role only logs start-up and idles until S02 delivers the Graphile Worker runner.
+
+## Tests
+
+- **Unit:** `pnpm test` runs Vitest in every workspace. Filter one package, for example `pnpm --filter @procedureos/control-plane test -- fit`.
+- **Integration:** `pnpm test:integration` runs `test:integration` scripts one package at a time. Docker is required: Testcontainers starts its own PostgreSQL 16 container, independent of the compose stack. The only suite today is the SPK-04 Graphile Worker spike in `packages/kernel/test/spikes/spk-04/` (180 s test and hook timeouts, files run sequentially). Set `SPK04_ADMIN_URL` to run it against an existing PostgreSQL instead.
+- A run of the SPK-04 suite writes `docs/ADR/spikes/evidence/SPK-04/<yyyymmdd>-qall-offline-observations.json` (label `OFFLINE_FIXTURE`). Commit it only when you are updating the SPK-04 evidence on purpose.
+
+## Custom UI build (web → Forge)
+
+- `pnpm --filter @procedureos/web build` builds the Vite entry `workspace` (or `POS_WEB_ENTRY`) into `apps/forge/static/workspace/`, with relative asset URLs, source maps and no inline scripts. That folder is build output and is gitignored.
+- The `apps/forge` `build` script (`scripts/check-static.mjs`) compiles nothing. It checks that `static/workspace/index.html` exists and contains no inline `<script>` and no inline event-handler attributes, which the Custom UI content security policy blocks. Forge functions are bundled by the Forge CLI at deploy time.
+- `pnpm build` orders these correctly because `apps/forge` depends on `@procedureos/web`.
+
+## Forge dev loop and live steps
+
+Status on 10 Dec 2026: none of the steps below has been performed. The app is not registered, the manifest still contains placeholders, nothing is deployed or installed, and every SPK-01 question is `OPEN`. A person with the team's Atlassian account must do them, in this order. Run Forge CLI commands from `apps/forge` with `pnpm exec forge …` (the CLI is a workspace dev dependency).
+
+1. **Log in.** `pnpm exec forge login` with an Atlassian API token for the team account (the app must be owned by the team account, not a person). Check with `pnpm doctor --forge`.
+2. **Register the app.** `pnpm exec forge register`. Make sure `app.id` in `apps/forge/manifest.yml` is the registered ID and no longer the placeholder `ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000`, and commit the change. Use the same ARI for `FORGE_APP_ID`.
+3. **Set the remote base URL.** Replace the placeholder `baseUrl: https://cp.dev.procedureos.example` of remote `pos-control-plane` in `manifest.yml` with the HTTPS URL of the development control plane (step 6). How base URLs differ per Forge environment is still open (S01-DR-038, SPK-01 Q10).
+4. **Build, lint and deploy.** `pnpm --filter @procedureos/web build`, `pnpm forge:lint`, then `pnpm forge:deploy:dev` (`forge deploy -e development --non-interactive`).
+5. **Install on DEV-1.** `pnpm exec forge install --site <DEV-1 site> --product jira -e development`. Site keys are listed in [test-estate.yaml](dev/test-estate.yaml); do not commit site URLs.
+6. **Run the control plane over HTTPS.** Either the interim dev host (decision DL-001: the same image over HTTPS with managed PostgreSQL and secret injection; provider not chosen, no Dockerfile yet), or a local control plane exposed through an HTTPS tunnel together with `pnpm forge:tunnel`. Whether the tunnel flow reaches a local remote this way is part of SPK-01.
+7. **Configure the control plane.** Set `FORGE_APP_ID` to the registered ARI, `FORGE_ENVIRONMENT_TYPE=development`, `FORGE_ALLOWED_ENVIRONMENT_IDS` to the development environment's ID, and a secret `POS_LOG_HASH_SALT` when `POS_ENV` is not `local`. The control plane expects the environment ID in the FIT claim `app.environment.id`; confirming that claim path is SPK-01 Q04.
+8. **Run SPK-01.** Follow [How to run in the SPK-01 report](ADR/spikes/SPK-01-forge-remote.md#how-to-run), record each outcome with redacted evidence, then run `pnpm verify-flags` and commit the register.
+
+A successful round trip shows the ProcedureOS global page in Jira on DEV-1 with "Invocation verified", the environment, the build SHA and the server time, and the control plane logs one `fit.verified` record. Rejected tokens log `fit.rejected` with a reason code and return `401 UNAUTHENTICATED`.
+
+## Troubleshooting
+
+**Port 5432 or 9000 already in use.** `pnpm dev:up` fails with "port is already allocated" or "address already in use". Find the process with `lsof -nP -iTCP:5432 -sTCP:LISTEN`, or move the stack with `POS_PG_PORT` / `POS_S3_PORT` as described in [Port overrides](#port-overrides) and update the URLs in `.env.local`.
+
+### Colima and Testcontainers
+
+With Colima the `docker` CLI works, but Testcontainers looks for `/var/run/docker.sock` and fails to find a container runtime. Export:
+
+```sh
+export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
+export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
+```
+
+The SPK-04 harness sets both automatically when `DOCKER_HOST` is unset and the active Docker context points at a Unix socket other than `/var/run/docker.sock` (as Colima's does). Other Testcontainers suites need the exports.
+
+**Node version differs from 22.24.0.** Because of `devEngines.runtime`, the first `pnpm` script run downloads Node 22.24.0 (network required once; cached afterwards), so `node -v` in your shell can differ from the Node that scripts use. `pnpm doctor` reports the Node it runs under. If the download is not possible, install 22.24.0 with `nvm install` and run `nvm use`. `pnpm install` itself fails on Node outside `>=22.23.4 <23` because `engine-strict` is on.
+
+**`dev:up` times out.** Inspect `docker compose ps` and `docker compose logs postgres s3`. Role and password init scripts run only when the `pgdata` volume is empty; after changing `bootstrap-roles.sql`, run `pnpm dev:reset` or recreate the volume with `docker compose down -v`.
+
+**Control plane exits with code 2.** The message `Invalid configuration: <KEY>: <reason>` names the variable to fix. The usual cause is an empty `FORGE_ALLOWED_ENVIRONMENT_IDS` or `.env.local` not exported into the shell.
+
+**`apps/forge` build fails with "missing static/workspace/index.html".** Run `pnpm --filter @procedureos/web build` first, or use `pnpm build`, which builds `apps/web` before `apps/forge`.
