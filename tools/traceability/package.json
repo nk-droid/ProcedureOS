@@ -1,0 +1,13 @@
+{
+  "name": "@procedureos/tool-traceability",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Requirement to test to evidence register generator. Owner: S21.",
+  "type": "module",
+  "scripts": {
+    "check": "tsx src/index.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "vitest run --passWithNoTests"
+  }
+}

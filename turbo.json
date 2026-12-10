@@ -1,0 +1,13 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": ["tsconfig.base.json", ".nvmrc", "eslint.config.js"],
+  "tasks": {
+    "build": { "dependsOn": ["^build"], "outputs": ["dist/**", "static/**"] },
+    "typecheck": { "dependsOn": ["^build"], "outputs": [] },
+    "lint": { "dependsOn": ["^build"], "outputs": [] },
+    "test": { "dependsOn": ["^build"], "outputs": [] },
+    "test:integration": { "dependsOn": ["^build"], "cache": false },
+    "api-report": { "dependsOn": ["build"], "outputs": [] },
+    "dev": { "cache": false, "persistent": true }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "@procedureos/extension-sdk",
+  "version": "0.0.0",
+  "private": false,
+  "description": "Extension interfaces (ContextAdapter, ActionProvider, EvidenceVerifier, IndustryModule). Owner: S02.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@procedureos/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "vitest run --passWithNoTests",
+    "api-report": "api-extractor run",
+    "api-report:update": "api-extractor run --local"
+  },
+  "dependencies": {
+    "@procedureos/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@microsoft/api-extractor": "7.61.0"
+  }
+}

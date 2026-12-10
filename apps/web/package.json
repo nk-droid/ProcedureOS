@@ -1,0 +1,26 @@
+{
+  "name": "@procedureos/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "ProcedureOS Custom UI SPA (S17). S01 provides the workspace placeholder entry for IF-02.",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "vitest run --config vitest.config.ts",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "@forge/bridge": "7.5.0",
+    "@procedureos/contracts": "workspace:*",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.32",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.2"
+  }
+}

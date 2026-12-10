@@ -1,0 +1,25 @@
+{
+  "name": "@procedureos/forge",
+  "version": "0.0.0",
+  "private": true,
+  "description": "ProcedureOS Forge app: manifest, thin function handlers, Custom UI resources. Owners: S01 skeleton, S15 modules, S16 Rovo/MCP.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/check-static.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "vitest run --passWithNoTests",
+    "forge:lint": "forge lint",
+    "forge:deploy:dev": "forge deploy -e development --non-interactive",
+    "forge:tunnel": "forge tunnel"
+  },
+  "dependencies": {
+    "@forge/api": "8.6.0",
+    "@forge/resolver": "2.0.2",
+    "@procedureos/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@forge/cli": "16.1.0",
+    "@procedureos/web": "workspace:*"
+  }
+}

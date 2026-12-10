@@ -1,0 +1,13 @@
+{
+  "name": "@procedureos/tool-contract-check",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Contract/compatibility tests (IF-46). Placeholder until 14 Dec (S01-DR-029). Owner: S21.",
+  "type": "module",
+  "scripts": {
+    "check": "tsx src/index.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "vitest run --passWithNoTests"
+  }
+}

@@ -1,0 +1,25 @@
+packages:
+  - apps/*
+  - packages/*
+  - tools/*
+  - tools/spikes/*
+
+# Exact versions for reproducible builds (S01-DR-084).
+saveExact: true
+# Fail installs on engine mismatch (S01-DR-002).
+engineStrict: true
+# Dependency build scripts (pnpm 11): only what the toolchain needs.
+allowBuilds:
+  cpu-features: false
+  esbuild: true
+  iframe-resizer: false
+  lefthook: true
+  protobufjs: false
+  ssh2: false
+minimumReleaseAgeExclude:
+  - '@microsoft/api-extractor-model@7.33.18'
+  - '@microsoft/api-extractor@7.61.0'
+  - '@rushstack/node-core-library@5.25.4'
+  - '@rushstack/terminal@0.24.10'
+  - '@rushstack/ts-command-line@5.3.20'
+  - '@anthropic-ai/sdk@1.19.0'

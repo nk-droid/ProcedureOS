@@ -1,0 +1,33 @@
+{
+  "name": "@procedureos/kernel",
+  "version": "0.0.0",
+  "private": true,
+  "description": "DB, tx, command bus, idempotency, outbox, jobs, audit writer, telemetry. Owner: S02.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@procedureos/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
+  },
+  "dependencies": {
+    "@procedureos/contracts": "workspace:*",
+    "graphile-worker": "0.18.1",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "12.2.2",
+    "@types/pg": "8.23.1"
+  }
+}
