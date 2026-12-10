@@ -5,3 +5,4 @@
 export * from './config/secret.js';
 export * from './config/schema.js';
 export * from './config/load.js';
+export * from './clock/system-clock.js';

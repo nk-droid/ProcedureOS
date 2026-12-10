@@ -1,0 +1,5 @@
+/**
+ * @procedureos/kernel/testing — test kit for kernel consumers (S02 design §2.3).
+ * Never imported by production code.
+ */
+export * from './clock.js';
