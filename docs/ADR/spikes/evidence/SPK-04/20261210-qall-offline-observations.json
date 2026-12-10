@@ -1,0 +1,260 @@
+{
+  "spike": "SPK-04",
+  "label": "OFFLINE_FIXTURE",
+  "environment": {
+    "postgres": "postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf",
+    "graphileWorker": "0.18.1",
+    "graphileWorkerSchemaMigration": "20",
+    "node": "v22.24.0",
+    "hosting": "local Docker (Testcontainers); reference hosting (ECS) repeat pending with S22"
+  },
+  "runAt": "2026-12-10T06:33:03.281Z",
+  "observations": [
+    {
+      "q": "Q01",
+      "question": "Delayed jobs (run_at) honor the schedule, pickup lateness at pollInterval 200 ms, survival across a runner restart",
+      "outcome": "CONFIRMED",
+      "observed": {
+        "latenessMs": 18,
+        "pollIntervalMs": 200,
+        "clock": "database now() (useNodeTime=false)",
+        "survivedRestart": true,
+        "lateAfterRestartMs": 523,
+        "note": "Restart = runner.stop() then a new run() in the same process; a job overdue at startup runs on the first poll. Hosted container restart pending with S22."
+      }
+    },
+    {
+      "q": "Q02",
+      "question": "job_key modes replace / preserve_run_at / unsafe_dedupe on an unlocked job; remove_job",
+      "outcome": "CONFIRMED",
+      "observed": {
+        "replace": "single row; payload and run_at replaced",
+        "preserve_run_at": "payload replaced; run_at kept",
+        "unsafe_dedupe": "existing job left untouched (payload not updated)",
+        "remove_job": "deletes the unlocked keyed job"
+      }
+    },
+    {
+      "q": "Q02b",
+      "question": "Replacing a locked keyed job (S02-DR-085 jobKey semantics)",
+      "outcome": "CONFIRMED",
+      "observed": {
+        "lockedJobKeyBefore": "L1",
+        "afterReplace": "running job keeps executing with key cleared (NULL); a NEW job is created with the key and new payload",
+        "bothExecuted": [
+          1,
+          2
+        ],
+        "consequence": "Handlers must be idempotent: a replace during execution yields a second run (expected by S02 idempotent wrappers)."
+      }
+    },
+    {
+      "q": "Q03",
+      "question": "Can pos_app enqueue with EXECUTE on add_job/remove_job/complete_jobs only (S02 design §3 graphile_worker row)?",
+      "outcome": "CONTRADICTED",
+      "observed": {
+        "error": "permission denied for function add_jobs",
+        "reason": "graphile_worker.add_job is SECURITY INVOKER; it inserts into graphile_worker._private_* tables with the caller privileges.",
+        "remediation": "Q03b: kernel.enqueue_job SECURITY DEFINER wrapper (fixed search_path) granted to pos_app; no direct table grants."
+      }
+    },
+    {
+      "q": "Q03b",
+      "question": "Is enqueue atomic with the caller transaction when called through a definer wrapper (S02-DR-085)?",
+      "outcome": "CONFIRMED",
+      "observed": {
+        "wrapper": "kernel.enqueue_job(...) SECURITY DEFINER, owner pos_kernel, search_path pinned, EXECUTE revoked from PUBLIC and granted to pos_app",
+        "rolledBackJobs": 0,
+        "committedJobs": 1,
+        "executedPayloads": [
+          2
+        ],
+        "directTableAccessForPosApp": "permission denied for table _private_jobs"
+      }
+    },
+    {
+      "q": "Q04",
+      "question": "Which role runs the worker / owns graphile_worker; grants for pos_kernel (S02 design §3 graphile_worker row)",
+      "outcome": "CONTRADICTED",
+      "observed": {
+        "nonOwnerWithFullGrants": "new row violates row-level security policy for table \"_private_tasks\"",
+        "rlsOnPrivateTables": [
+          "_private_job_queues: rls=true force=false",
+          "_private_jobs: rls=true force=false",
+          "_private_known_crontabs: rls=true force=false",
+          "_private_tasks: rls=true force=false",
+          "migrations: rls=false force=false"
+        ],
+        "workingModel": "graphile_worker schema + objects owned by pos_kernel (NOBYPASSRLS; owner bypasses non-forced RLS). Runner installs/upgrades as pos_migrator with SET ROLE pos_kernel (requires GRANT pos_kernel TO pos_migrator).",
+        "upgradeViaSetRole": "runMigrations succeeded through SET ROLE pos_kernel",
+        "designImpact": "S02 design §3 row \"graphile_worker.*\" must change: owner pos_kernel, not pos_migrator; pos_app gets EXECUTE on a kernel SECURITY DEFINER wrapper only (Q03b)."
+      }
+    },
+    {
+      "q": "Q05",
+      "question": "Cron uniqueness per tick across 2 instances (S02-DR-090)",
+      "outcome": "CONFIRMED",
+      "observed": {
+        "ticks": [
+          {
+            "worker": "A",
+            "ts": "2026-12-10T06:33:00.000Z"
+          }
+        ],
+        "executionsPerTick": {
+          "2026-12-10T06:33:00.000Z": 1
+        },
+        "knownCrontabs": [
+          "spk_cron"
+        ]
+      }
+    },
+    {
+      "q": "Q06",
+      "question": "Native retry/backoff shape and configurability (DD-S02-03)",
+      "outcome": "CONFIRMED",
+      "observed": {
+        "attemptsSeen": [
+          1
+        ],
+        "firstRetryDelaySeconds": 2.71,
+        "formula": "run_at = greatest(now(), run_at) + exp(least(attempts, 10)) seconds (hard-coded in failJobs SQL)",
+        "configurable": false,
+        "consequence": "Full-jitter logical retries must be implemented by the kernel (new physical job per attempt), as DD-S02-03 assumes."
+      }
+    },
+    {
+      "q": "Q07",
+      "question": "runner.stop() semantics for SIGTERM handling (S02 design shutdown sequence)",
+      "outcome": "PARTIAL",
+      "observed": {
+        "default": {
+          "completeJobBatchDelay": -1,
+          "stopResolvedAfterMs": 1993,
+          "inFlightJobCompleted": true,
+          "abortSignalFired": false,
+          "jobRowLeftLocked": true
+        },
+        "completeJobBatchDelay0": {
+          "completeJobBatchDelay": 0,
+          "stopResolvedAfterMs": 1996,
+          "inFlightJobCompleted": true,
+          "abortSignalFired": false,
+          "jobRowLeftLocked": false
+        },
+        "note": "stop() stops fetching and waits for the running task function. With the default completeJobBatchDelay (-1) the completion UPDATE is not awaited (worker.js calls completeJob without await), so closing the pool or exiting right after stop() can lose it: the job stays locked and re-runs after recovery. With completeJobBatchDelay >= 0, gracefulShutdown awaits the batcher release, so the completion is flushed before stop() resolves."
+      }
+    },
+    {
+      "q": "Q08",
+      "question": "Crash recovery: locked job after SIGKILL; detection via pg_stat_activity application_name; force_unlock_workers (S02-DR-093)",
+      "outcome": "CONFIRMED",
+      "observed": {
+        "lockedByAfterKill": "worker-<id> (present)",
+        "crashedSessionGoneFromPgStatActivity": "gone",
+        "applicationNameVisibleSessions": 3,
+        "rerunAfterUnlockMs": 26,
+        "builtInStaleLockReset": "4 hours (hard-coded interval in resetLockedAt SQL) — far above the 2-minute target, so the kernel sweeper is required (RK-S02-06)"
+      }
+    },
+    {
+      "q": "Q09",
+      "question": "Is graphile_worker.add_jobs available for the outbox publisher batch path (S02 design publisher row)?",
+      "outcome": "CONFIRMED",
+      "observed": {
+        "inserted": 2,
+        "jobSpecFields": "identifier,payload,queue_name,run_at,max_attempts,job_key,priority,flags"
+      }
+    },
+    {
+      "q": "Q10",
+      "question": "Version pin; schema install/upgrade as pos_migrator; API functions; job view names (S02 design §3, getBackgroundJobHealth)",
+      "outcome": "PARTIAL",
+      "observed": {
+        "schemaOwner": "pos_migrator",
+        "functions": [
+          "add_job",
+          "add_jobs",
+          "complete_jobs",
+          "force_unlock_workers",
+          "permanently_fail_jobs",
+          "remove_job",
+          "reschedule_jobs"
+        ],
+        "views": [
+          "jobs"
+        ],
+        "jobsViewColumns": [
+          "id",
+          "queue_name",
+          "task_identifier",
+          "priority",
+          "run_at",
+          "attempts",
+          "max_attempts",
+          "last_error",
+          "created_at",
+          "updated_at",
+          "key",
+          "locked_at",
+          "locked_by",
+          "revision",
+          "flags"
+        ],
+        "jobsViewHasPayload": false,
+        "designImpact": "getBackgroundJobHealth cannot filter graphile_worker.jobs by payload->>'tenantId' (view has no payload); read _private_jobs as the owner role (pos_kernel) or store tenantId in a kernel job ledger.",
+        "tables": [
+          "_private_job_queues",
+          "_private_jobs",
+          "_private_known_crontabs",
+          "_private_tasks",
+          "migrations"
+        ],
+        "addJobsAvailable": true
+      }
+    },
+    {
+      "q": "Q11",
+      "question": "Throughput (trivial jobs/s) with 1, 2 and 4 runners on local Docker PostgreSQL 16",
+      "outcome": "PARTIAL",
+      "observed": {
+        "jobsPerRound": 4000,
+        "concurrencyPerRunner": 10,
+        "results": [
+          {
+            "runners": 1,
+            "seconds": 1.36,
+            "jobsPerSecond": 2946
+          },
+          {
+            "runners": 2,
+            "seconds": 1.01,
+            "jobsPerSecond": 3964
+          },
+          {
+            "runners": 4,
+            "seconds": 1.11,
+            "jobsPerSecond": 3591
+          }
+        ],
+        "note": "Engineering baseline on a laptop (Colima Docker, runners in one Node process). Not representative of the reference hosting; repeat with S22 (S22-DR-062)."
+      }
+    },
+    {
+      "q": "Q12",
+      "question": "Per-run named queues (queue_name rt:<runId>) at 1,000 active runs (S10 OQ-3, R10-4)",
+      "outcome": "CONFIRMED",
+      "observed": {
+        "runs": 1000,
+        "jobsPerRun": 2,
+        "maxConcurrentPerQueue": 1,
+        "fifoWithinQueue": true,
+        "seconds": 1.61,
+        "jobsPerSecond": 1245,
+        "queueRowsAfterDrain": 1000,
+        "queueRowsAfterGcJobQueues": 0,
+        "note": "Named queues serialize per run without advisory locks. _private_job_queues rows are NOT deleted when a queue drains (one row per run remains); WorkerUtils.cleanup({ tasks: [GC_JOB_QUEUES] }) removes them, so the kernel needs a periodic cleanup cron."
+      }
+    }
+  ]
+}
