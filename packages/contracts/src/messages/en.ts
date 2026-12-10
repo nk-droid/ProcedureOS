@@ -1,4 +1,9 @@
-import type { ERROR_CATALOG, ErrorCode } from '../errors.js';
+import type {
+  ERROR_CATALOG,
+  ErrorCode,
+  FieldErrorCode,
+  StandardFieldErrorCode,
+} from '../errors.js';
 
 /**
  * English default texts (S02 design §4.5). `Err.error.message` is the text for its `messageKey`;
@@ -58,6 +63,23 @@ export const MESSAGES_EN = {
   // Kernel-specific variants of DEPENDENCY_UNAVAILABLE (S02 design §4.5).
   'pos.error.contention': 'The system is busy. Try again shortly.',
   'pos.error.timeout': 'The request took too long. Try again.',
+  // Field error defaults (S02-DR-014); submitted values are never echoed.
+  'pos.validation.required': 'This field is required.',
+  'pos.validation.invalidType': 'This value has the wrong type.',
+  'pos.validation.invalidFormat': 'This value has the wrong format.',
+  'pos.validation.tooSmall': 'This value is too small or too short.',
+  'pos.validation.tooBig': 'This value is too large or too long.',
+  'pos.validation.unrecognizedKey': 'This field is not recognized.',
+  'pos.validation.invalidEnum': 'This value is not one of the allowed options.',
+  'pos.validation.commandMismatch': 'The command name does not match the endpoint.',
+  'pos.validation.payloadTooLarge': 'The request is too large.',
+  'pos.validation.prototypePollution': 'This field name is not allowed.',
+  'pos.validation.cursorInvalid': 'The page cursor is invalid.',
+  'pos.validation.cursorExpired': 'The page cursor has expired. Start again from the first page.',
+  'pos.validation.cursorMismatch': 'The page cursor belongs to a different query.',
+  'pos.validation.stale': 'This value is out of date. Refresh and try again.',
+  'pos.validation.unknownFlag': 'This feature flag is not recognized.',
+  'pos.validation.custom': 'This value is not valid.',
   // Default remediation texts.
   'pos.remediation.refresh': 'Refresh to load the latest version, then try again.',
   'pos.remediation.wait': 'Wait a moment, then try again.',
@@ -69,4 +91,29 @@ export type MessageKey = keyof typeof MESSAGES_EN;
 
 export function isMessageKey(value: string): value is MessageKey {
   return Object.prototype.hasOwnProperty.call(MESSAGES_EN, value);
+}
+
+const FIELD_ERROR_MESSAGE_KEYS = {
+  REQUIRED: 'pos.validation.required',
+  INVALID_TYPE: 'pos.validation.invalidType',
+  INVALID_FORMAT: 'pos.validation.invalidFormat',
+  TOO_SMALL: 'pos.validation.tooSmall',
+  TOO_BIG: 'pos.validation.tooBig',
+  UNRECOGNIZED_KEY: 'pos.validation.unrecognizedKey',
+  INVALID_ENUM: 'pos.validation.invalidEnum',
+  COMMAND_MISMATCH: 'pos.validation.commandMismatch',
+  PAYLOAD_TOO_LARGE: 'pos.validation.payloadTooLarge',
+  PROTOTYPE_POLLUTION: 'pos.validation.prototypePollution',
+  CURSOR_INVALID: 'pos.validation.cursorInvalid',
+  CURSOR_EXPIRED: 'pos.validation.cursorExpired',
+  CURSOR_MISMATCH: 'pos.validation.cursorMismatch',
+  STALE: 'pos.validation.stale',
+  UNKNOWN_FLAG: 'pos.validation.unknownFlag',
+} as const satisfies Record<StandardFieldErrorCode, MessageKey>;
+
+/** Default English text for a field error; `CUSTOM:` codes share a generic text. */
+export function fieldErrorMessage(code: FieldErrorCode): string {
+  return code.startsWith('CUSTOM:')
+    ? MESSAGES_EN['pos.validation.custom']
+    : MESSAGES_EN[FIELD_ERROR_MESSAGE_KEYS[code as StandardFieldErrorCode]];
 }

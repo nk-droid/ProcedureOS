@@ -274,6 +274,9 @@ export const CoverageState: z.ZodEnum<{
 // @public (undocumented)
 export type CoverageState = z.infer<typeof CoverageState>;
 
+// @public (undocumented)
+export const CUSTOM_FIELD_ERROR_CODE_PATTERN: RegExp;
+
 // @public
 export const DataOrigin: z.ZodEnum<{
     LIVE: "LIVE";
@@ -725,12 +728,21 @@ export const FactState: z.ZodEnum<{
 // @public (undocumented)
 export type FactState = z.infer<typeof FactState>;
 
+// @public
+export const FIELD_ERROR_CODES: readonly ["REQUIRED", "INVALID_TYPE", "INVALID_FORMAT", "TOO_SMALL", "TOO_BIG", "UNRECOGNIZED_KEY", "INVALID_ENUM", "COMMAND_MISMATCH", "PAYLOAD_TOO_LARGE", "PROTOTYPE_POLLUTION", "CURSOR_INVALID", "CURSOR_EXPIRED", "CURSOR_MISMATCH", "STALE", "UNKNOWN_FLAG"];
+
 // @public (undocumented)
 export type FieldError = {
     path: string;
     code: string;
     message: string;
 };
+
+// @public (undocumented)
+export type FieldErrorCode = StandardFieldErrorCode | `CUSTOM:${string}`;
+
+// @public
+export function fieldErrorMessage(code: FieldErrorCode): string;
 
 // @public
 export const FindingApplicability: z.ZodEnum<{
@@ -901,6 +913,9 @@ export function isCorrelationId(value: string): value is CorrelationId;
 export function isErrorCode(value: string): value is ErrorCode;
 
 // @public (undocumented)
+export function isFieldErrorCode(value: string): value is FieldErrorCode;
+
+// @public (undocumented)
 export function isIdPrefix(value: string): value is IdPrefix;
 
 // @public (undocumented)
@@ -938,6 +953,9 @@ export const MappingMethod: z.ZodEnum<{
 
 // @public (undocumented)
 export type MappingMethod = z.infer<typeof MappingMethod>;
+
+// @public
+export const MAX_FIELD_ERRORS = 50;
 
 // @public (undocumented)
 export type MessageKey = keyof typeof MESSAGES_EN;
@@ -990,6 +1008,22 @@ export const MESSAGES_EN: {
     readonly 'pos.error.sourceResponseTooLarge': "The source system returned more data than allowed.";
     readonly 'pos.error.contention': "The system is busy. Try again shortly.";
     readonly 'pos.error.timeout': "The request took too long. Try again.";
+    readonly 'pos.validation.required': "This field is required.";
+    readonly 'pos.validation.invalidType': "This value has the wrong type.";
+    readonly 'pos.validation.invalidFormat': "This value has the wrong format.";
+    readonly 'pos.validation.tooSmall': "This value is too small or too short.";
+    readonly 'pos.validation.tooBig': "This value is too large or too long.";
+    readonly 'pos.validation.unrecognizedKey': "This field is not recognized.";
+    readonly 'pos.validation.invalidEnum': "This value is not one of the allowed options.";
+    readonly 'pos.validation.commandMismatch': "The command name does not match the endpoint.";
+    readonly 'pos.validation.payloadTooLarge': "The request is too large.";
+    readonly 'pos.validation.prototypePollution': "This field name is not allowed.";
+    readonly 'pos.validation.cursorInvalid': "The page cursor is invalid.";
+    readonly 'pos.validation.cursorExpired': "The page cursor has expired. Start again from the first page.";
+    readonly 'pos.validation.cursorMismatch': "The page cursor belongs to a different query.";
+    readonly 'pos.validation.stale': "This value is out of date. Refresh and try again.";
+    readonly 'pos.validation.unknownFlag': "This feature flag is not recognized.";
+    readonly 'pos.validation.custom': "This value is not valid.";
     readonly 'pos.remediation.refresh': "Refresh to load the latest version, then try again.";
     readonly 'pos.remediation.wait': "Wait a moment, then try again.";
     readonly 'pos.remediation.contactRole': "Contact an administrator for help.";
@@ -1230,6 +1264,9 @@ export function sha256Canonical(value: unknown): Sha256;
 
 // @public
 export function sha256Of(data: Uint8Array | string): Sha256;
+
+// @public (undocumented)
+export type StandardFieldErrorCode = (typeof FIELD_ERROR_CODES)[number];
 
 // @public
 export const StepState: z.ZodEnum<{
