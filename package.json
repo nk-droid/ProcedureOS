@@ -42,6 +42,7 @@
     "gen:module": "tsx tools/dev/src/gen.ts module",
     "gen:migration": "tsx tools/dev/src/gen.ts migration",
     "contract-check": "pnpm --filter @procedureos/tool-contract-check run check",
+    "forge": "pnpm --dir apps/forge exec forge",
     "forge:lint": "pnpm --filter @procedureos/forge run forge:lint",
     "forge:guards": "tsx tools/dev/src/forge-guards.ts",
     "forge:deploy:dev": "pnpm --filter @procedureos/forge run forge:deploy:dev",
