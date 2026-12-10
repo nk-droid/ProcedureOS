@@ -149,10 +149,11 @@ The `api` role validates these variables at start-up and exits with code 2 on in
 ## Running the control plane locally
 
 ```sh
-set -a; . ./.env.local; set +a
-pnpm --filter @procedureos/control-plane dev        # tsx watch src/main-api.ts
+pnpm --filter @procedureos/control-plane dev
 curl -fsS http://localhost:8080/v1/health
 ```
+
+The `dev` script runs `tsx watch` and loads `.env.local` from the repository root if it exists. Variables already set in the shell take precedence over the file. `start:api`, `start:worker` and the container image read only the process environment.
 
 | Route                            | Authentication | Purpose                                                               |
 | -------------------------------- | -------------- | --------------------------------------------------------------------- |
@@ -210,6 +211,6 @@ The SPK-04 harness sets both automatically when `DOCKER_HOST` is unset and the a
 
 **`dev:up` times out.** Inspect `docker compose ps` and `docker compose logs postgres s3`. Role and password init scripts run only when the `pgdata` volume is empty; after changing `bootstrap-roles.sql`, run `pnpm dev:reset` or recreate the volume with `docker compose down -v`.
 
-**Control plane exits with code 2.** The message `Invalid configuration: <KEY>: <reason>` names the variable to fix. The usual cause is an empty `FORGE_ALLOWED_ENVIRONMENT_IDS` or `.env.local` not exported into the shell.
+**Control plane exits with code 2.** The message `Invalid configuration: <KEY>: <reason>` names the variable to fix. The usual cause is an empty `FORGE_ALLOWED_ENVIRONMENT_IDS`, a missing `.env.local` (the `dev` script prints "not found. Continuing without it."), or, for `start:api` and the image, variables not exported into the process environment.
 
 **`apps/forge` build fails with "missing static/workspace/index.html".** Run `pnpm --filter @procedureos/web build` first, or use `pnpm build`, which builds `apps/web` before `apps/forge`.
