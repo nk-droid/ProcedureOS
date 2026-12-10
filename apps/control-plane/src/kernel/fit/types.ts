@@ -1,0 +1,50 @@
+import type { Instant } from '@procedureos/contracts';
+
+/**
+ * Initial FIT verifier port — created by S01 (10 Dec), owned by S02 from 11 Dec
+ * (S01 design §4.3). `moduleType` is an additive field used for surface derivation.
+ */
+export type FitDerivedContext = {
+  installationId: string;
+  cloudId: string;
+  appId: string;
+  environment: { type: 'development' | 'staging' | 'production'; id: string };
+  principal: { kind: 'USER'; accountId: string } | { kind: 'APP' };
+  moduleKey: string | null;
+  moduleType: string | null;
+  issuedAt: Instant;
+  expiresAt: Instant;
+};
+
+export type FitFailureReason =
+  | 'FIT_MISSING'
+  | 'FIT_MALFORMED'
+  | 'FIT_ALG_NOT_ALLOWED'
+  | 'FIT_SIGNATURE_INVALID'
+  | 'FIT_EXPIRED'
+  | 'FIT_NOT_YET_VALID'
+  | 'FIT_ISSUER_MISMATCH'
+  | 'FIT_AUDIENCE_MISMATCH'
+  | 'FIT_ENVIRONMENT_NOT_ALLOWED'
+  | 'FIT_MISSING_CLAIM'
+  | 'FIT_KID_MISSING'
+  | 'FIT_APP_MISMATCH'
+  | 'FIT_LIFETIME_EXCEEDED'
+  | 'FIT_JWKS_UNAVAILABLE';
+
+export class FitVerificationError extends Error {
+  constructor(public readonly reason: FitFailureReason) {
+    super(reason);
+    this.name = 'FitVerificationError';
+  }
+
+  /** JWKS outages are a dependency failure (503), never an acceptance. */
+  get isDependencyFailure(): boolean {
+    return this.reason === 'FIT_JWKS_UNAVAILABLE';
+  }
+}
+
+export interface FitVerifier {
+  /** @throws FitVerificationError */
+  verify(authorizationHeader: string | undefined): Promise<FitDerivedContext>;
+}
