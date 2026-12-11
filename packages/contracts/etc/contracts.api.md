@@ -620,6 +620,28 @@ export type AuthzTrace = {
     readonly groupFreshnessSeconds?: number;
 };
 
+// @public (undocumented)
+export const BackgroundJobHealth: z.ZodObject<{
+    jobs: z.ZodObject<{
+        pending: z.ZodNumber;
+        running: z.ZodNumber;
+        failedLast24h: z.ZodNumber;
+        oldestPendingAgeSeconds: z.ZodNullable<z.ZodNumber>;
+    }, z.core.$strict>;
+    outbox: z.ZodObject<{
+        pending: z.ZodNumber;
+        oldestPendingAgeSeconds: z.ZodNullable<z.ZodNumber>;
+    }, z.core.$strict>;
+    deadLetters: z.ZodObject<{
+        open: z.ZodNumber;
+        replaying: z.ZodNumber;
+    }, z.core.$strict>;
+    measuredAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type BackgroundJobHealth = z.output<typeof BackgroundJobHealth>;
+
 // @public
 export const BlockReasonCode: z.ZodEnum<{
     PREREQUISITE_INCOMPLETE: "PREREQUISITE_INCOMPLETE";
@@ -1119,6 +1141,92 @@ export const DATE_FORMATS: readonly ["ISO_8601", "DMY", "MDY", "LOCALE_DEFAULT"]
 // @public (undocumented)
 export type DateFormat = (typeof DATE_FORMATS)[number];
 
+// @public (undocumented)
+export const DEAD_LETTER_ERROR_CLASSES: readonly ["TRANSIENT", "PERMANENT", "TIMEOUT", "CRASH"];
+
+// @public
+export const DEAD_LETTER_ITEM_AGGREGATE = "dead_letter_item";
+
+// @public (undocumented)
+export const DEAD_LETTER_SOURCE_KINDS: readonly ["JOB", "EVENT_DELIVERY", "OUTBOX_FANOUT", "INBOUND_EVENT"];
+
+// @public (undocumented)
+export const DEAD_LETTER_STATUSES: readonly ["OPEN", "REPLAYING", "RESOLVED", "DISCARDED"];
+
+// @public (undocumented)
+export type DeadLetterErrorClass = (typeof DEAD_LETTER_ERROR_CLASSES)[number];
+
+// @public
+export const DeadLetterItemChange: z.ZodObject<{
+    dlqId: z.ZodType<`dlq_${string}`, string, z.core.$ZodTypeInternals<`dlq_${string}`, string>>;
+    status: z.ZodEnum<{
+        OPEN: "OPEN";
+        RESOLVED: "RESOLVED";
+        REPLAYING: "REPLAYING";
+        DISCARDED: "DISCARDED";
+    }>;
+    revision: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DeadLetterItemChange = z.output<typeof DeadLetterItemChange>;
+
+// @public
+export const DeadLetterItemView: z.ZodObject<{
+    id: z.ZodType<`dlq_${string}`, string, z.core.$ZodTypeInternals<`dlq_${string}`, string>>;
+    sourceKind: z.ZodEnum<{
+        JOB: "JOB";
+        EVENT_DELIVERY: "EVENT_DELIVERY";
+        OUTBOX_FANOUT: "OUTBOX_FANOUT";
+        INBOUND_EVENT: "INBOUND_EVENT";
+    }>;
+    task: z.ZodString;
+    consumerKey: z.ZodOptional<z.ZodString>;
+    jobKey: z.ZodOptional<z.ZodString>;
+    outboxEventId: z.ZodOptional<z.ZodType<`obx_${string}`, string, z.core.$ZodTypeInternals<`obx_${string}`, string>>>;
+    inboundEventId: z.ZodOptional<z.ZodType<`ibe_${string}`, string, z.core.$ZodTypeInternals<`ibe_${string}`, string>>>;
+    attempts: z.ZodNumber;
+    firstFailedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    lastFailedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    lastErrorCode: z.ZodString;
+    lastErrorClass: z.ZodEnum<{
+        TRANSIENT: "TRANSIENT";
+        PERMANENT: "PERMANENT";
+        TIMEOUT: "TIMEOUT";
+        CRASH: "CRASH";
+    }>;
+    errorFingerprint: z.ZodString;
+    status: z.ZodEnum<{
+        OPEN: "OPEN";
+        RESOLVED: "RESOLVED";
+        REPLAYING: "REPLAYING";
+        DISCARDED: "DISCARDED";
+    }>;
+    replayCount: z.ZodNumber;
+    resolutionNote: z.ZodOptional<z.ZodString>;
+    resolvedBy: z.ZodOptional<z.ZodString>;
+    resolvedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    correlationId: z.ZodType<`cor_${string}`, string, z.core.$ZodTypeInternals<`cor_${string}`, string>>;
+    dataOrigin: z.ZodEnum<{
+        LIVE: "LIVE";
+        SYNTHETIC: "SYNTHETIC";
+        SANDBOX: "SANDBOX";
+        RETROSPECTIVE: "RETROSPECTIVE";
+    }>;
+    revision: z.ZodNumber;
+    createdAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    updatedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DeadLetterItemView = z.output<typeof DeadLetterItemView>;
+
+// @public (undocumented)
+export type DeadLetterSourceKind = (typeof DEAD_LETTER_SOURCE_KINDS)[number];
+
+// @public
+export type DeadLetterStatus = (typeof DEAD_LETTER_STATUSES)[number];
+
 // @public
 export const DECIMAL_STRING_PATTERN: RegExp;
 
@@ -1337,7 +1445,7 @@ export const DEEP_LINK_ROUTES: {
     readonly adminSection: {
         readonly path: string;
         readonly params: {
-            readonly section: DeepLinkEnumSpec<"validation" | "settings" | "installation" | "scopes" | "products" | "graph" | "agents" | "sources" | "jobs" | "health" | "retention" | "audit" | "roles" | "sample-data">;
+            readonly section: DeepLinkEnumSpec<"validation" | "settings" | "jobs" | "installation" | "scopes" | "products" | "graph" | "agents" | "sources" | "health" | "retention" | "audit" | "roles" | "sample-data">;
         };
         readonly query: Readonly<Record<string, never>>;
     };
@@ -1542,6 +1650,15 @@ export const DiffClass: z.ZodEnum<{
 
 // @public (undocumented)
 export type DiffClass = z.infer<typeof DiffClass>;
+
+// @public
+export const DiscardDeadLetterItemPayload: z.ZodObject<{
+    dlqId: z.ZodType<`dlq_${string}`, string, z.core.$ZodTypeInternals<`dlq_${string}`, string>>;
+    reason: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DiscardDeadLetterItemPayload = z.output<typeof DiscardDeadLetterItemPayload>;
 
 // @public (undocumented)
 export type DomainEvent<T extends string = string, D = unknown> = {
@@ -2391,6 +2508,12 @@ export const FORBIDDEN_EVENT_FIELD_NAMES: readonly ["body", "content", "html", "
 export function formatInstant(date: Date): Instant;
 
 // @public
+export const GetBackgroundJobHealthParams: z.ZodObject<{}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetBackgroundJobHealthParams = z.output<typeof GetBackgroundJobHealthParams>;
+
+// @public
 export const GetMyCapabilitiesParams: z.ZodObject<{
     resources: z.ZodArray<z.ZodObject<{
         kind: z.ZodEnum<{
@@ -3071,6 +3194,26 @@ export const LifecycleUpgradedPayload: z.ZodObject<{
 
 // @public (undocumented)
 export type LifecycleUpgradedPayload = z.output<typeof LifecycleUpgradedPayload>;
+
+// @public
+export const ListDeadLetterItemsParams: z.ZodObject<{
+    status: z.ZodOptional<z.ZodEnum<{
+        OPEN: "OPEN";
+        RESOLVED: "RESOLVED";
+        REPLAYING: "REPLAYING";
+        DISCARDED: "DISCARDED";
+    }>>;
+    sourceKind: z.ZodOptional<z.ZodEnum<{
+        JOB: "JOB";
+        EVENT_DELIVERY: "EVENT_DELIVERY";
+        OUTBOX_FANOUT: "OUTBOX_FANOUT";
+        INBOUND_EVENT: "INBOUND_EVENT";
+    }>>;
+    task: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ListDeadLetterItemsParams = z.output<typeof ListDeadLetterItemsParams>;
 
 // @public
 export const ListFeatureFlagsParams: z.ZodObject<{
@@ -4523,6 +4666,14 @@ export const RemoveRoleMappingMemberResult: z.ZodObject<{
 
 // @public (undocumented)
 export type RemoveRoleMappingMemberResult = z.output<typeof RemoveRoleMappingMemberResult>;
+
+// @public
+export const ReplayDeadLetterItemPayload: z.ZodObject<{
+    dlqId: z.ZodType<`dlq_${string}`, string, z.core.$ZodTypeInternals<`dlq_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ReplayDeadLetterItemPayload = z.output<typeof ReplayDeadLetterItemPayload>;
 
 // @public (undocumented)
 export type ResolvedPrincipals = {
@@ -6242,6 +6393,9 @@ export function zDecimalString(options?: {
 
 // @public (undocumented)
 export const zDemoNamespace: z.ZodString;
+
+// @public
+export const zDiscardReason: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
 
 // @public (undocumented)
 export const zFlagKey: z.ZodString;

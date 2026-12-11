@@ -21,5 +21,7 @@ export * from './ports.js';
 export * from './kernel/system.js';
 export * from './kernel/events.js';
 export * from './kernel/flags.js';
+export * from './kernel/dlq.js';
+export * from './kernel/jobs.js';
 export * from './validation/index.js';
 export * from './experience/index.js';
