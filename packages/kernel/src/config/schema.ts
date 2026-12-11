@@ -245,6 +245,12 @@ const migrateSchema = z.object({
   ...common,
   DATABASE_URL_MIGRATOR: postgresUrl(),
   POS_ALLOW_CONTRACT_PHASE: pattern(/^PRG-DEC-\d{2,}$/, 32, 'must be PRG-DEC-nn').optional(),
+  /** CI run or operator recorded in `kernel.schema_migrations`; defaults to the instance ID. */
+  POS_APPLIED_BY: pattern(
+    /^[A-Za-z0-9 ._:@/#-]+$/,
+    128,
+    'must be a run or operator label',
+  ).optional(),
 });
 
 export const ROLE_SCHEMAS = {

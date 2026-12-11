@@ -111,6 +111,12 @@ describe('loadConfig', () => {
     );
     expect(migrate.POS_ROLE).toBe('migrate');
     expect(migrate).not.toHaveProperty('DATABASE_URL_APP');
+    const labelled = loadConfig(
+      'migrate',
+      { ...LOCAL_BASE, DATABASE_URL_MIGRATOR: 'postgres://h/db', POS_APPLIED_BY: 'ci run #42' },
+      opts,
+    );
+    expect(labelled.POS_APPLIED_BY).toBe('ci run #42');
   });
 
   it('lists missing keys, treating empty values as missing', () => {
