@@ -32,3 +32,5 @@ export * from './cql/builder.js';
 export * from './policy/content-access.js';
 export * from './confluence/types.js';
 export * from './confluence/client.js';
+// Jira client and JQL builder (T15-009).
+export * from './jql/builder.js';
