@@ -1,4 +1,5 @@
 import type { GatewayCall } from '../call.js';
+import { isBuilderCql } from '../cql/builder.js';
 import type { Cql } from '../cql/builder.js';
 import { GatewayError } from '../errors/gateway-error.js';
 import { CONFLUENCE_PATHS, CONFLUENCE_QUERY } from './endpoints.js';
@@ -14,12 +15,12 @@ export type ConfluenceSearchQuery = ConfluenceListOptions & {
 
 /** Longest query sent; builder output stays far below it. */
 export const MAX_CQL_LENGTH = 4_000;
-const PAGE_QUERY_PREFIX = 'type = "page"';
 
 /**
  * `searchPages`: CQL search for pages, returning identifying metadata only (no body, no excerpt).
- * Only builder output type-checks; at runtime a string that is not a page query is
- * `VALIDATION_FAILED`, and any non-page hit is dropped.
+ * Only builder output type-checks; at runtime a string `buildCql` could not have written (a cast
+ * or concatenated string, even one starting with the page clause) is `VALIDATION_FAILED`, and any
+ * non-page hit is dropped.
  */
 export async function searchPages(
   core: ConfluenceCore,
@@ -27,11 +28,7 @@ export async function searchPages(
   query: ConfluenceSearchQuery,
 ): Promise<ConfluenceList<ConfluencePageSummary>> {
   const cql: unknown = query.cql;
-  if (
-    typeof cql !== 'string' ||
-    cql.length > MAX_CQL_LENGTH ||
-    !(cql === PAGE_QUERY_PREFIX || cql.startsWith(`${PAGE_QUERY_PREFIX} `))
-  ) {
+  if (typeof cql !== 'string' || cql.length > MAX_CQL_LENGTH || !isBuilderCql(cql)) {
     throw new GatewayError('VALIDATION_FAILED');
   }
   const limits = listLimits(query);

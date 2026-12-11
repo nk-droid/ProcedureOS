@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { intBetween, seededRandom } from '../../test/support/prng.js';
+import { MAX_CQL_LENGTH } from '../confluence/search.js';
 import { GatewayError } from '../errors/gateway-error.js';
-import { buildCql, cql, quoteCqlValue } from './builder.js';
+import { buildCql, cql, isBuilderCql, quoteCqlValue } from './builder.js';
 import type { CqlCondition, CqlOrder } from './builder.js';
 
 /**
@@ -253,6 +254,140 @@ describe('CQL builder escaping properties', () => {
         ...tree.tokens,
         ...order,
       ]);
+    }
+  });
+});
+
+/** Independent reading of the builder's grammar over lexer tokens, whitespace aside. */
+function isBuilderShape(tokens: readonly Token[]): boolean {
+  let at = 0;
+  const next = (kind: Token['kind'], value?: string): Token | null => {
+    const token = tokens[at];
+    if (token?.kind !== kind || (value !== undefined && token.value !== value)) return null;
+    at += 1;
+    return token;
+  };
+  const leaf = (): boolean => {
+    const field = next('word');
+    if (field === null) return false;
+    if (field.value === 'text' || field.value === 'siteSearch') {
+      return next('op', '~') !== null && next('string') !== null;
+    }
+    if (!['space', 'id', 'ancestor'].includes(field.value)) return false;
+    if (next('op', '=') !== null) return next('string') !== null;
+    if (field.value === 'ancestor' || next('word', 'IN') === null || next('punct', '(') === null) {
+      return false;
+    }
+    do {
+      if (next('string') === null) return false;
+    } while (next('punct', ',') !== null);
+    return next('punct', ')') !== null;
+  };
+  const condition = (): boolean => {
+    if (next('punct', '(') === null) return leaf();
+    if (!condition()) return false;
+    const keyword = next('word', 'AND') ?? next('word', 'OR');
+    if (keyword === null) return false;
+    do {
+      if (!condition()) return false;
+    } while (next('word', keyword.value) !== null);
+    return next('punct', ')') !== null;
+  };
+  if (
+    next('word', 'type') === null ||
+    next('op', '=') === null ||
+    next('string', 'page') === null
+  ) {
+    return false;
+  }
+  if (next('word', 'AND') !== null && !condition()) return false;
+  if (next('word', 'ORDER') !== null) {
+    const field = next('word', 'BY') === null ? null : next('word');
+    const direction = next('word');
+    if (
+      field === null ||
+      direction === null ||
+      !['created', 'lastmodified', 'title'].includes(field.value) ||
+      !['ASC', 'DESC'].includes(direction.value)
+    ) {
+      return false;
+    }
+  }
+  return at === tokens.length;
+}
+
+/** One random edit: insert a fragment, delete a few characters, or overwrite one. */
+function mutate(random: () => number, text: string): string {
+  const at = intBetween(random, 0, text.length);
+  const kind = intBetween(random, 0, 2);
+  if (kind === 0) return text.slice(0, at) + pick(random, ALPHABET) + text.slice(at);
+  if (kind === 1) return text.slice(0, at) + text.slice(at + intBetween(random, 1, 3));
+  return text.slice(0, at) + pick(random, ALPHABET) + text.slice(at + 1);
+}
+
+function randomQuery(random: () => number): string {
+  const orderBy = pick(random, ORDERS);
+  return buildCql({
+    type: 'page',
+    ...(random() < 0.9 ? { where: randomTree(random, 3).condition } : {}),
+    ...(orderBy ? { orderBy } : {}),
+  });
+}
+
+describe('isBuilderCql (the searchPages runtime check)', () => {
+  it('accepts every query the builder writes', () => {
+    const random = seededRandom(0xb1d);
+    const refused: string[] = [];
+    for (let run = 0; run < RUNS / 5; run += 1) {
+      const query = randomQuery(random);
+      if (!isBuilderCql(query)) refused.push(query);
+    }
+    expect(refused.slice(0, 3)).toEqual([]);
+  });
+
+  it('accepts builder nesting as deep as the client length limit allows', () => {
+    let where = cql.id('1');
+    let query: string = buildCql({ type: 'page', where });
+    for (;;) {
+      where = cql.or(where, cql.id('1'));
+      const deeper = buildCql({ type: 'page', where });
+      if (deeper.length > MAX_CQL_LENGTH) break;
+      query = deeper;
+    }
+    expect(query.length).toBeGreaterThan(MAX_CQL_LENGTH - 20);
+    expect(isBuilderCql(query)).toBe(true);
+  });
+
+  it('accepts an edited query only when it still lexes to the builder grammar', () => {
+    const random = seededRandom(0xf0e);
+    const violations: string[] = [];
+    let accepted = 0;
+    let rejected = 0;
+    for (let run = 0; run < RUNS; run += 1) {
+      let text = randomQuery(random);
+      for (let edits = intBetween(random, 1, 3); edits > 0; edits -= 1) {
+        text = mutate(random, text);
+      }
+      if (!isBuilderCql(text)) {
+        rejected += 1;
+        continue;
+      }
+      accepted += 1;
+      const outcome = attempt(() => lex(text));
+      if (outcome.tokens === undefined || !isBuilderShape(outcome.tokens)) violations.push(text);
+    }
+    expect(violations.slice(0, 3)).toEqual([]);
+    // Edits inside literals keep some queries valid; most edits must break the shape.
+    expect(accepted).toBeGreaterThan(0);
+    expect(rejected).toBeGreaterThan(RUNS / 2);
+  });
+
+  it('rejects raw CQL spliced after any builder query', () => {
+    const random = seededRandom(0x5911ce);
+    const splices = [' OR type = "blogpost"', ' OR space = "HR"', ') OR (id = "1"', ', id = "1"'];
+    for (let run = 0; run < RUNS / 5; run += 1) {
+      const query = randomQuery(random);
+      expect(isBuilderCql(`${query}${pick(random, splices)}`)).toBe(false);
     }
   });
 });

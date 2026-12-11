@@ -165,6 +165,33 @@ describe('searchPages', () => {
     });
     expect(transport.calls).toEqual([]);
   });
+
+  it.each([
+    ['an OR clause after the page clause', 'type = "page" OR space = "HR"'],
+    ['a spliced clause', 'type = "page" AND space = "QS" OR type = "blogpost"'],
+    ['an unquoted value', 'type = "page" AND space = HR'],
+    ['an invalid space key', 'type = "page" AND space = "Q S"'],
+    ['an invalid page ID', 'type = "page" AND id = "１２３"'],
+    ['an unknown field', 'type = "page" AND creator = "acc-1"'],
+    ['an unknown operator', 'type = "page" AND space != "QS"'],
+    ['mixed keywords in a group', 'type = "page" AND (space = "QS" AND id = "1" OR id = "2")'],
+    ['an unbalanced group', 'type = "page" AND (space = "QS" AND id = "1"'],
+    ['an unescaped quote', 'type = "page" AND text ~ "a" OR "b"'],
+    ['an unknown escape', 'type = "page" AND text ~ "a\\nb"'],
+    ['untrimmed free text', 'type = "page" AND text ~ " torque"'],
+    ['a one-value list', 'type = "page" AND id IN ("1")'],
+    ['an ancestor list', 'type = "page" AND ancestor IN ("1", "2")'],
+    ['an unknown order field', 'type = "page" ORDER BY creator ASC'],
+    ['a lower-case direction', 'type = "page" ORDER BY title asc'],
+    ['a trailing clause', 'type = "page" ORDER BY title ASC, created DESC'],
+    ['a blog post query', 'type = "blogpost"'],
+    ['deep nesting', `type = "page" AND ${'('.repeat(100_000)}`],
+  ])('rejects a forged string with %s before any I/O', async (_name, text) => {
+    const { core, transport, fail } = setup([json(200, v2List([]))]);
+    const error = await fail(picker(core).searchPages({ cql: text as Cql }));
+    expect(error.code).toBe('VALIDATION_FAILED');
+    expect(transport.calls).toEqual([]);
+  });
 });
 
 describe('read-only client (S15-DR-041)', () => {

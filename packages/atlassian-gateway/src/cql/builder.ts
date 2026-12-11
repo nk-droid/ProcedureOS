@@ -126,6 +126,126 @@ const ORDER_DIRECTIONS: Readonly<Record<CqlOrder['direction'], string>> = {
   desc: 'DESC',
 };
 
+/** Reads CQL left to right; every method consumes input only when it matches. */
+class CqlReader {
+  readonly #text: string;
+  #at = 0;
+
+  constructor(text: string) {
+    this.#text = text;
+  }
+
+  get done(): boolean {
+    return this.#at === this.#text.length;
+  }
+
+  eat(token: string): boolean {
+    if (!this.#text.startsWith(token, this.#at)) return false;
+    this.#at += token.length;
+    return true;
+  }
+
+  /** A literal as `quoteCqlValue` writes it, decoded; `null` when there is none here. */
+  literal(): string | null {
+    if (this.#text.charAt(this.#at) !== '"') return null;
+    let value = '';
+    for (let i = this.#at + 1; i < this.#text.length; i += 1) {
+      const char = this.#text.charAt(i);
+      if (char === '"') {
+        this.#at = i + 1;
+        return value;
+      }
+      if (char === '\\') {
+        const escaped = this.#text.charAt(i + 1);
+        if (escaped !== '\\' && escaped !== '"') return null;
+        value += escaped;
+        i += 1;
+      } else {
+        value += char;
+      }
+    }
+    return null;
+  }
+}
+
+const isFreeText = (value: string): boolean => {
+  try {
+    return normalizeCqlFreeText(value) === value;
+  } catch {
+    return false;
+  }
+};
+
+const EQUALITY_FIELDS: readonly (readonly [string, (value: string) => boolean])[] = [
+  ['space', isSpaceKey],
+  ['id', isConfluenceId],
+  ['ancestor', isConfluenceId],
+];
+const LIST_FIELDS = new Set(['space', 'id']);
+const TEXT_FIELDS = ['text', 'siteSearch'];
+
+function readLeaf(reader: CqlReader): boolean {
+  for (const field of TEXT_FIELDS) {
+    if (reader.eat(`${field} ~ `)) {
+      const text = reader.literal();
+      return text !== null && isFreeText(text);
+    }
+  }
+  for (const [field, valid] of EQUALITY_FIELDS) {
+    if (reader.eat(`${field} = `)) {
+      const value = reader.literal();
+      return value !== null && valid(value);
+    }
+    if (LIST_FIELDS.has(field) && reader.eat(`${field} IN (`)) {
+      let count = 0;
+      do {
+        const value = reader.literal();
+        if (value === null || !valid(value)) return false;
+        count += 1;
+      } while (reader.eat(', '));
+      return reader.eat(')') && count >= 2 && count <= CQL_MAX_LIST_VALUES;
+    }
+  }
+  return false;
+}
+
+/**
+ * Deepest group nesting `isBuilderCql` reads. A group costs at least 14 characters, so no query
+ * the Confluence client would send (4,000 characters at most) nests this deep; the bound only
+ * keeps hostile input from exhausting the stack.
+ */
+const MAX_GROUP_DEPTH = 512;
+
+/** A condition as the `cql` functions write it: a leaf, or a parenthesized AND/OR group. */
+function readCondition(reader: CqlReader, depth: number): boolean {
+  if (!reader.eat('(')) return readLeaf(reader);
+  if (depth >= MAX_GROUP_DEPTH || !readCondition(reader, depth + 1)) return false;
+  const keyword = reader.eat(' AND ') ? 'AND' : reader.eat(' OR ') ? 'OR' : null;
+  if (keyword === null || !readCondition(reader, depth + 1)) return false;
+  while (!reader.eat(')')) {
+    if (!reader.eat(` ${keyword} `) || !readCondition(reader, depth + 1)) return false;
+  }
+  return true;
+}
+
+/**
+ * Whether `text` is a query `buildCql` could have written (S15-DR-020). `Cql` is a branded string,
+ * so a cast string type-checks; the Confluence client calls this so that only builder-shaped CQL,
+ * with every value valid for its field, reaches Atlassian.
+ */
+export function isBuilderCql(text: string): boolean {
+  const reader = new CqlReader(text);
+  if (!reader.eat('type = ')) return false;
+  const type = reader.literal();
+  if (type === null || !(CQL_CONTENT_TYPES as readonly string[]).includes(type)) return false;
+  if (reader.eat(' AND ') && !readCondition(reader, 0)) return false;
+  if (reader.eat(' ORDER BY ')) {
+    const field = CQL_ORDER_FIELDS.find((name) => reader.eat(`${name} `));
+    if (field === undefined || !(reader.eat('ASC') || reader.eat('DESC'))) return false;
+  }
+  return reader.done;
+}
+
 /** `type = "<type>" [AND <where>] [ORDER BY <field> <direction>]`. */
 export function buildCql<T extends CqlContentType>(query: CqlQuery<T>): Cql<T> {
   if (!(CQL_CONTENT_TYPES as readonly string[]).includes(query.type)) throw invalid();
