@@ -7,9 +7,13 @@ import {
   DeepLinkError,
   buildDeepLink,
   parseDeepLink,
-} from './deep-links.js';
-import type { DeepLink, DeepLinkRouteName, DeepLinkValueSpec } from './deep-links.js';
-import { DeepLinkPath } from './deep-links.schema.js';
+} from '../src/experience/deep-links.js';
+import type {
+  DeepLink,
+  DeepLinkRouteName,
+  DeepLinkValueSpec,
+} from '../src/experience/deep-links.js';
+import { DeepLinkPath } from '../src/experience/deep-links.schema.js';
 
 /** S02-DR-117: properties run over at least 10,000 generated values. */
 const RUNS = 10_000;
