@@ -38,6 +38,8 @@ export { createJiraClient } from './jira/client.js';
 export type { JiraClient } from './jira/client.js';
 export { JIRA_METHOD_CLASSES } from './jira/operation.js';
 export type { JiraClientDeps, JiraMethod } from './jira/operation.js';
+export { JIRA_PROJECT_LIST_CAP, JIRA_PROJECT_LIST_PAGE_SIZE } from './jira/configuration.js';
+export type { JiraPermissionQuery } from './jira/configuration.js';
 export {
   JIRA_MAX_SELECTED_FIELDS,
   JIRA_STANDARD_FIELDS,

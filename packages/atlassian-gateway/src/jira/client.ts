@@ -1,5 +1,14 @@
 import type { JsonValue } from '@procedureos/contracts';
 import type { GatewayCall, GatewayMeta } from '../call.js';
+import {
+  getFields,
+  getIssueTypesForProject,
+  getMyPermissions,
+  getProject,
+  listProjects,
+  serverInfo,
+} from './configuration.js';
+import type { JiraPermissionQuery } from './configuration.js';
 import type { JiraIssue, JiraSelectableField } from './fields.js';
 import {
   findGroups,
@@ -18,7 +27,16 @@ import { upsertRemoteLink } from './remote-links.js';
 import type { JiraRemoteLink } from './remote-links.js';
 import { searchJql, visibleIssueIds } from './search.js';
 import type { JiraSearchQuery } from './search.js';
-import type { JiraGroup, JiraIssueSummary, JiraPage, JiraUser } from './types.js';
+import type {
+  JiraFieldDef,
+  JiraGroup,
+  JiraIssueSummary,
+  JiraIssueType,
+  JiraPage,
+  JiraProject,
+  JiraProjectPermission,
+  JiraUser,
+} from './types.js';
 
 /**
  * Typed Jira client (S15 design §4.1, T15-009). Every method runs through the request pipeline, so
@@ -38,6 +56,24 @@ export type JiraClient = {
   visibleIssueIds(
     issueIds: readonly string[],
   ): Promise<{ visible: JiraIssueSummary[]; meta: GatewayMeta }>;
+
+  /** By numeric ID or key. */
+  getProject(projectIdOrKey: string): Promise<{ project: JiraProject; meta: GatewayMeta }>;
+  /** Default cap 200, at most 1,000; 50 per page. */
+  listProjects(q: {
+    readonly query?: string;
+    readonly pageSize?: number;
+    readonly maxResults?: number;
+  }): Promise<JiraPage<JiraProject>>;
+  getFields(): Promise<{ fields: JiraFieldDef[]; meta: GatewayMeta }>;
+  getIssueTypesForProject(
+    projectId: string,
+  ): Promise<{ types: JiraIssueType[]; meta: GatewayMeta }>;
+  getMyPermissions<const P extends JiraProjectPermission>(
+    q: JiraPermissionQuery<P>,
+  ): Promise<{ granted: Readonly<Record<P, boolean>>; meta: GatewayMeta }>;
+  /** `HEALTH_PROBE` only. */
+  serverInfo(): Promise<{ ok: true; meta: GatewayMeta }>;
 
   /** 1–200 account IDs; unknown accounts are left out. */
   getUsers(accountIds: readonly string[]): Promise<{ users: JiraUser[]; meta: GatewayMeta }>;
@@ -89,6 +125,13 @@ export function createJiraClient(deps: JiraClientDeps, call: GatewayCall): JiraC
     getIssue: (ref, fields) => run('getIssue', (op) => getIssue(op, ref, fields)),
     searchJql: (q) => run('searchJql', (op) => searchJql(op, q)),
     visibleIssueIds: (issueIds) => run('visibleIssueIds', (op) => visibleIssueIds(op, issueIds)),
+    getProject: (projectIdOrKey) => run('getProject', (op) => getProject(op, projectIdOrKey)),
+    listProjects: (q) => run('listProjects', (op) => listProjects(op, q)),
+    getFields: () => run('getFields', (op) => getFields(op)),
+    getIssueTypesForProject: (projectId) =>
+      run('getIssueTypesForProject', (op) => getIssueTypesForProject(op, projectId)),
+    getMyPermissions: (q) => run('getMyPermissions', (op) => getMyPermissions(op, q)),
+    serverInfo: () => run('serverInfo', (op) => serverInfo(op)),
     getUsers: (accountIds) => run('getUsers', (op) => getUsers(op, accountIds)),
     getUserGroups: (accountId) => run('getUserGroups', (op) => getUserGroups(op, accountId)),
     findGroups: (q) => run('findGroups', (op) => findGroups(op, q)),
