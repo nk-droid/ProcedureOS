@@ -48,6 +48,24 @@ export { KernelAuditReader, MAX_AUDIT_FILTER_VALUES } from './audit/reader.js';
 export type { AuditReaderOptions } from './audit/reader.js';
 export { KernelOutboxWriter } from './outbox/writer.js';
 export type { OutboxWriterOptions } from './outbox/writer.js';
+export {
+  CONSUMER_KEY_PATTERN,
+  DeliveryJobPayload,
+  ORDERED_QUEUE_SHARDS,
+  SUBSCRIPTION_ORDERINGS,
+  SubscriptionDefinitionError,
+  SubscriptionRegistry,
+  defineSubscription,
+  deliveryJob,
+  deliveryJobKey,
+  deliveryQueue,
+} from './outbox/subscriptions.js';
+export type {
+  DeliveredEvent,
+  Subscription,
+  SubscriptionOrdering,
+  SubscriptionSpec,
+} from './outbox/subscriptions.js';
 export { PERMANENT_ERROR_CODE, PermanentError } from './errors/permanent-error.js';
 export {
   DEFAULT_JOB_BACKOFF,
