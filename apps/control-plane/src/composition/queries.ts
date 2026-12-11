@@ -18,6 +18,7 @@ export type QueryCompositionDeps = {
   readonly cursorKeys: Secret<readonly CursorKey[]>;
   readonly clock: Clock;
   readonly onInvariant: (invariant: string, security: boolean) => void;
+  readonly onIdentityFieldsIgnored?: (fields: readonly string[]) => void;
 };
 
 /**
@@ -40,5 +41,8 @@ export function composeQueries(deps: QueryCompositionDeps): RouteDispatcher {
     registry,
     bus,
     maxBodyBytes: new Map([['getSystemStatus', GET_SYSTEM_STATUS_MAX_BODY_BYTES]]),
+    ...(deps.onIdentityFieldsIgnored === undefined
+      ? {}
+      : { onIdentityFieldsIgnored: deps.onIdentityFieldsIgnored }),
   });
 }

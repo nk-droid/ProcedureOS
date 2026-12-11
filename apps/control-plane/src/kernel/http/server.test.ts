@@ -41,6 +41,7 @@ const sink = new Writable({
 
 const lag = { value: 0, lagMs: () => lag.value };
 const invariants: string[] = [];
+const ignoredFields: string[] = [];
 
 /** The composed query bus; `getSystemStatus` opens no transaction and writes no audit. */
 const QUERIES = composeQueries({
@@ -55,6 +56,7 @@ const QUERIES = composeQueries({
   cursorKeys: new Secret([{ kid: 'k1', key: new Uint8Array(32).fill(3) }]),
   clock: fixedClock,
   onInvariant: (invariant) => invariants.push(invariant),
+  onIdentityFieldsIgnored: (fields) => ignoredFields.push(...fields),
 });
 
 /** Answers after `delayMs` unless the deadline aborts first. */
@@ -323,6 +325,7 @@ describe('POST /v1/query/getSystemStatus', () => {
   });
 
   it('ignores identity fields supplied in the body and logs a security signal', async () => {
+    ignoredFields.length = 0;
     const res = await callStatus(await signer.sign(), {
       ...query,
       tenantId: 'tnt_attacker',
@@ -330,6 +333,7 @@ describe('POST /v1/query/getSystemStatus', () => {
     });
     expect(res.statusCode).toBe(200);
     expect(logLines.some((l) => l.includes('"security.client_identity_field"'))).toBe(true);
+    expect(ignoredFields).toEqual(['tenantId', 'accountId']);
   });
 
   it('rejects oversized bodies as VALIDATION_FAILED / PAYLOAD_TOO_LARGE (no 413)', async () => {
