@@ -230,6 +230,12 @@ const apiSchema = z.object({
   FIT_MAX_LIFETIME_SECONDS: int(60, 86_400).default(3_600),
   FIT_CLOCK_SKEW_SECONDS: int(0, 60).default(60),
   CURSOR_HMAC_KEYS: cursorHmacKeys,
+  /** Data residency recorded on tenants this deployment provisions (S03 design §3.1); required outside `local`. */
+  POS_DATA_REGION: pattern(
+    /^[a-z0-9]+:[a-z0-9-]{1,48}$/,
+    64,
+    'must be a provider:region label such as aws:us-west-2',
+  ).optional(),
   RATE_LIMITS_JSON: rateLimitOverrides.optional(),
   REQUEST_MAX_BODY_BYTES: int(1024, 2 * 1024 * 1024).default(262_144),
 });
@@ -291,6 +297,7 @@ export type ConfigProblem = { readonly key: string; readonly reason: 'missing' |
 
 type CommonParsed = z.output<z.ZodObject<typeof common>> & {
   ARTIFACT_SIGNING_KEY_REF?: string | undefined;
+  POS_DATA_REGION?: string | undefined;
 };
 
 /** Rules spanning several variables (S02 design §4.7). */
@@ -307,6 +314,9 @@ export function crossFieldProblems(role: PosRole, cfg: CommonParsed): ConfigProb
       } else if (!isKmsKeyRef(cfg.ARTIFACT_SIGNING_KEY_REF)) {
         problems.push({ key: 'ARTIFACT_SIGNING_KEY_REF', reason: 'invalid' });
       }
+    }
+    if (role === 'api' && cfg.POS_DATA_REGION === undefined) {
+      problems.push({ key: 'POS_DATA_REGION', reason: 'missing' });
     }
   }
   if (cfg.POS_ENV === 'prod') {
