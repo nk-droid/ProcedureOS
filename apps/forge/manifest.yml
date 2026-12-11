@@ -37,7 +37,9 @@ remotes:
     operations:
       - compute
 permissions:
-  scopes: [] # S15 owns additions; least privilege (NFR-SEC-002)
+  # S15 owns additions; least privilege (NFR-SEC-002), purposes in the S15 §2.4 scope catalog.
+  scopes:
+    - read:jira-user # resolve account IDs and group membership for role mappings
   external:
     fetch:
       backend:
