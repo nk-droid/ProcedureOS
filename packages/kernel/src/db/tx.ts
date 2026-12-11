@@ -31,11 +31,22 @@ export type TxOptions = {
   /** Extra attempts after `40001`/`40P01`, with 10–100 ms full-jitter backoff; default 0. */
   readonly retries?: number;
   readonly onRetry?: (attempt: number, error: unknown) => void;
+  /**
+   * Ends the transaction when aborted (job timeouts): the callback's promise is abandoned, the
+   * transaction rejects with the signal's reason and its connection is closed rather than waiting
+   * for a statement still running, so it returns to the pool at once.
+   */
+  readonly signal?: AbortSignal;
 };
 
 export type ReadTxOptions = { readonly timeoutMs?: number };
 
-export type KernelTxOptions = { readonly isolation?: Isolation; readonly timeoutMs?: number };
+export type KernelTxOptions = {
+  readonly isolation?: Isolation;
+  readonly timeoutMs?: number;
+  /** As {@link TxOptions.signal}. */
+  readonly signal?: AbortSignal;
+};
 
 /** Lifecycle-only transaction before a tenant exists (PA-S02-05). */
 export interface UnboundTx {
@@ -106,6 +117,11 @@ export function txTenant(tx: Tx): TenantId {
   return tenantId;
 }
 
+/** Kernel-internal: the tenant a transaction is bound to, or `undefined` (kernel, unbound). */
+export function txBoundTenant(tx: Tx): TenantId | undefined {
+  return openState(tx).tenantId;
+}
+
 /** Kernel-internal: the context the transaction was opened with (audit, S02-DR-071). */
 export function txContext(
   tx: Tx,
@@ -163,9 +179,10 @@ export class Database {
           beginStatement(opts.isolation, false),
           [...contextSettings(ctx.tenantId, ctx), ...timeoutSettings(opts.timeoutMs)],
           (state) => fn(handleFor(state)),
+          opts.signal,
         );
       } catch (error) {
-        if (attempt > retries || !isRetryable(error)) throw error;
+        if (attempt > retries || !isRetryable(error) || opts.signal?.aborted === true) throw error;
         opts.onRetry?.(attempt, error);
         await sleep(10 + Math.floor(Math.random() * 91));
       }
@@ -293,7 +310,43 @@ export async function withKernelTx<T>(
     beginStatement(opts.isolation, false),
     timeoutSettings(opts.timeoutMs),
     (state) => fn(handleFor(state)),
+    opts.signal,
   );
+}
+
+function isAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
+}
+
+/** The reason an aborted signal carries, as an `Error`. */
+export function abortReason(signal: AbortSignal): Error {
+  const reason: unknown = signal.reason;
+  return reason instanceof Error ? reason : new Error('aborted', { cause: reason });
+}
+
+/**
+ * Kernel-internal: `work`, or a rejection with the signal's reason as soon as `signal` aborts.
+ * `work` keeps running unobserved; its later rejection is swallowed.
+ */
+export function untilAborted<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (signal === undefined) return work;
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      reject(abortReason(signal));
+    };
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
+    work.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error instanceof Error ? error : new Error('rejected', { cause: error }));
+      },
+    );
+  });
 }
 
 export function isRetryable(error: unknown): boolean {
@@ -375,7 +428,9 @@ async function runTx<T>(
   begin: string,
   settings: readonly Setting[],
   fn: (state: TxState) => Promise<T>,
+  signal?: AbortSignal,
 ): Promise<T> {
+  if (signal !== undefined && isAborted(signal)) throw abortReason(signal);
   const client = await acquire(pool, name);
   const state: TxState = { client, pool: name, ...bound, locks: new Set(), open: true };
   let broken = false;
@@ -385,10 +440,16 @@ async function runTx<T>(
       `SELECT ${settings.map((_, i) => `set_config($${String(2 * i + 1)}, $${String(2 * i + 2)}, true)`).join(', ')}`,
       settings.flat(),
     );
-    const result = await fn(state);
+    const result = await untilAborted(fn(state), signal);
     await client.query('COMMIT');
     return result;
   } catch (error) {
+    if (isAborted(signal)) {
+      // A statement may still be running: closing the connection rolls the transaction back
+      // without queueing ROLLBACK behind it.
+      broken = true;
+      throw error;
+    }
     try {
       await client.query('ROLLBACK');
     } catch {
