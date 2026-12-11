@@ -34,8 +34,10 @@ import { createLogger } from './kernel/logging.js';
  * Tenant items are replayed and discarded through the admin API only, so `--platform` is required.
  * Output is JSON lines on stdout: `ops.dlq.item` per listed item (never its payload) and, for a
  * change, an `ops.action` record — platform items have no tenant audit trail, so that record is
- * theirs. Exit codes: 0 ok, 1 failure, 2 usage, 3 no such platform item, 4 the item was not
- * changed (not `OPEN`, task unknown, payload no longer valid), 78 invalid configuration.
+ * theirs. These records are the command's result, written as they are; the process logger, which
+ * keeps only allow-listed fields (S02-DR-120), writes its diagnostics to stderr. Exit codes: 0 ok,
+ * 1 failure, 2 usage, 3 no such platform item, 4 the item was not changed (not `OPEN`, task
+ * unknown, payload no longer valid), 78 invalid configuration.
  */
 export const EXIT = { ok: 0, failure: 1, usage: 2, notFound: 3, refused: 4 } as const;
 
@@ -43,6 +45,15 @@ export type CliIo = {
   readonly out: (text: string) => void;
   readonly err: (text: string) => void;
 };
+
+const OPS_SERVICE = 'procedureos-ops';
+
+/** Writes one result record as a JSON line on stdout. */
+function emit(io: CliIo, event: 'ops.dlq.item' | 'ops.action', fields: object): void {
+  io.out(
+    `${JSON.stringify({ ts: new Date().toISOString(), service: OPS_SERVICE, event, ...fields })}\n`,
+  );
+}
 
 /** What the subcommands use; {@link connectOps} opens it over the database. */
 export type OpsPorts = {
@@ -171,21 +182,16 @@ export const connectOps: OpsConnect = (config, logger) => {
   };
 };
 
-async function execute(
-  request: Request,
-  ports: OpsPorts,
-  logger: Logger,
-  io: CliIo,
-): Promise<number> {
+async function execute(request: Request, ports: OpsPorts, io: CliIo): Promise<number> {
   switch (request.kind) {
     case 'list': {
       for (const item of await ports.deadLetters.list(request.filter, request.limit)) {
-        logger.info({ item }, 'ops.dlq.item');
+        emit(io, 'ops.dlq.item', { item });
       }
       return EXIT.ok;
     }
     case 'replay':
-      return reported(request, await ports.deadLetters.replay(request.dlqId), logger, io);
+      return reported(request, await ports.deadLetters.replay(request.dlqId), io);
     case 'discard':
       return reported(
         request,
@@ -193,17 +199,15 @@ async function execute(
           operator: request.operator,
           reason: request.reason,
         }),
-        logger,
         io,
       );
   }
 }
 
-/** Logs a change as `ops.action`; a missing or unchanged item goes to stderr. */
+/** Records a change as `ops.action`; a missing or unchanged item goes to stderr. */
 function reported(
   request: Extract<Request, { kind: 'replay' | 'discard' }>,
   outcome: PlatformDeadLetterOutcome,
-  logger: Logger,
   io: CliIo,
 ): number {
   if (!outcome.found) {
@@ -215,20 +219,17 @@ function reported(
     io.err(`pos-ops: ${request.dlqId} was not changed: ${result.reason}\n`);
     return EXIT.refused;
   }
-  logger.info(
-    {
-      action: request.kind === 'replay' ? 'kernel.dlq.replay' : 'kernel.dlq.discard',
-      principalRef: `ops:${request.operator}`,
-      dlqId: result.dlqId,
-      sourceKind: before.sourceKind,
-      task: before.task,
-      correlationId: before.correlationId,
-      before: { status: before.status, revision: before.revision },
-      after: { status: result.status, revision: result.revision },
-      ...(result.jobKey === undefined ? {} : { jobKey: result.jobKey }),
-    },
-    'ops.action',
-  );
+  emit(io, 'ops.action', {
+    action: request.kind === 'replay' ? 'kernel.dlq.replay' : 'kernel.dlq.discard',
+    principalRef: `ops:${request.operator}`,
+    dlqId: result.dlqId,
+    sourceKind: before.sourceKind,
+    task: before.task,
+    correlationId: before.correlationId,
+    before: { status: before.status, revision: before.revision },
+    after: { status: result.status, revision: result.revision },
+    ...(result.jobKey === undefined ? {} : { jobKey: result.jobKey }),
+  });
   return EXIT.ok;
 }
 
@@ -258,11 +259,10 @@ export async function main(
     },
     writeError: io.err,
   });
-  // `ops.action` stands in for the audit row a platform item cannot have: never filtered out.
-  const logger = createLogger({ level: 'info', service: 'procedureos-ops' }, { write: io.out });
+  const logger = createLogger({ level: 'info', service: OPS_SERVICE }, { write: io.err });
   const ports = connect(config, logger);
   try {
-    return await execute(request, ports, logger, io);
+    return await execute(request, ports, io);
   } finally {
     await ports.close();
   }
