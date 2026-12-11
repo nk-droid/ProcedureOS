@@ -1,7 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { TenantId, TrustedContext, Tx, UnboundContext } from '@procedureos/contracts';
 import { Secret } from '../../src/config/secret.js';
-import { Database, txClient, withKernelTx } from '../../src/db/tx.js';
+import {
+  Database,
+  isLocked,
+  markLocked,
+  txClient,
+  txContext,
+  withKernelTx,
+  withSavepoint,
+} from '../../src/db/tx.js';
 import type { PoolsConfig } from '../../src/db/pools.js';
 import { KernelInvariantError } from '../../src/errors/invariant.js';
 import { KernelError } from '../../src/errors/kernel-error.js';
@@ -274,6 +282,50 @@ describe('fail closed', () => {
   it('shows no rows when the tenant setting is empty or was never set', async () => {
     expect(await db.withTenantTx(ctx('' as TenantId), {}, notes)).toEqual([]);
     expect(await pg.sql('SELECT note FROM tx_probe', [], 'pos_app')).toEqual([]);
+  });
+});
+
+describe('withSavepoint', () => {
+  const insert = (tx: Tx, note: string) =>
+    rows(tx, 'INSERT INTO tx_probe (tenant_id, note) VALUES ($1, $2)', [tenantA, note]);
+
+  it('keeps released work and undoes failed work without ending the transaction', async () => {
+    const outer = ctx(tenantA);
+    const joined = { ...ctx(tenantA), principal: { type: 'APP', reason: 'LIFECYCLE' } as const };
+    const seen: unknown[] = [];
+    // The outer transaction rolls back at the end so the probe rows stay as other tests expect.
+    await expect(
+      db.withTenantTx(outer, {}, async (tx) => {
+        seen.push(
+          await withSavepoint(tx, joined, async (inner) => {
+            markLocked(inner, 'probe', 'kept');
+            await insert(inner, 'sp-kept');
+            return txContext(inner);
+          }),
+        );
+        await expect(
+          withSavepoint(tx, joined, async (inner) => {
+            await insert(inner, 'sp-undone');
+            await rows(inner, 'SELECT 1 / 0');
+          }),
+        ).rejects.toMatchObject({ code: '22012' });
+        seen.push(isLocked(tx, 'probe', 'kept'), txContext(tx), await notes(tx));
+        throw new Error('roll back');
+      }),
+    ).rejects.toThrow('roll back');
+    expect(seen).toEqual([joined, true, outer, ['a1', 'sp-kept']]);
+  });
+
+  it('needs a transaction bound to the same tenant and closes its handle', async () => {
+    await db.withTenantTx(ctx(tenantA), {}, async (tx) => {
+      await expect(withSavepoint(tx, ctx(tenantB), () => Promise.resolve())).rejects.toThrow(
+        expect.objectContaining({ invariant: 'tx.savepoint_tenant' }) as Error,
+      );
+      const leaked = await withSavepoint(tx, ctx(tenantA), (inner) => Promise.resolve(inner));
+      expect(() => txClient(leaked)).toThrow(
+        expect.objectContaining({ invariant: 'tx.closed' }) as Error,
+      );
+    });
   });
 });
 

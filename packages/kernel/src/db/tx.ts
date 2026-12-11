@@ -139,6 +139,56 @@ export function isLocked(tx: Tx, aggregate: string, id: string): boolean {
   return openState(tx).locks.has(`${aggregate}:${id}`);
 }
 
+let savepoints = 0;
+
+/**
+ * Kernel-internal: runs `fn` inside a `SAVEPOINT` of the open tenant transaction `tx` (joined
+ * dispatch, S02 design §5.3). `fn` gets a handle on the same connection and tenant that acts as
+ * `ctx`, so audit rows and events written through it carry that request's principal and
+ * correlation. Success releases the savepoint and keeps the locks taken inside it; a failure rolls
+ * back to it, leaving the outer transaction usable, and rethrows.
+ */
+export async function withSavepoint<T>(
+  tx: Tx,
+  ctx: TrustedContext,
+  fn: (joined: Tx) => Promise<T>,
+): Promise<T> {
+  const outer = openState(tx);
+  if (outer.tenantId === undefined || outer.tenantId !== ctx.tenantId) {
+    throw new KernelInvariantError(
+      'tx.savepoint_tenant',
+      'a savepoint runs in a transaction bound to its tenant',
+    );
+  }
+  savepoints += 1;
+  const name = `cmd_${String(savepoints)}`;
+  const inner: TxState = {
+    client: outer.client,
+    pool: outer.pool,
+    tenantId: outer.tenantId,
+    locks: new Set(outer.locks),
+    context: ctx,
+    open: true,
+  };
+  await outer.client.query(`SAVEPOINT ${name}`);
+  try {
+    const result = await fn(handleFor(inner));
+    await outer.client.query(`RELEASE SAVEPOINT ${name}`);
+    for (const lock of inner.locks) outer.locks.add(lock);
+    return result;
+  } catch (error) {
+    try {
+      await outer.client.query(`ROLLBACK TO SAVEPOINT ${name}`);
+      await outer.client.query(`RELEASE SAVEPOINT ${name}`);
+    } catch {
+      // The connection or the outer transaction failed; its owner rolls it back.
+    }
+    throw error;
+  } finally {
+    inner.open = false;
+  }
+}
+
 /** Kernel-internal: which pool a transaction runs on. */
 export function txPool(tx: Tx): PoolName {
   const state = txStates.get(tx);
