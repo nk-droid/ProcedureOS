@@ -4,6 +4,7 @@ import type { GatewayCall, JiraClient } from '@procedureos/atlassian-gateway';
 import { formatInstant } from '@procedureos/contracts';
 import type { Clock, Instant, Principal, TrustedContext } from '@procedureos/contracts';
 import type { AccountProfile, DirectorySource, GroupListing } from '../app/identity-directory.js';
+import type { PrincipalSearchSource } from '../app/queries/search-principals.js';
 import { MAX_GROUP_MEMBERS } from '../app/role-mapping-resolver.js';
 import type { GroupMemberList, GroupMemberSource } from '../app/role-mapping-resolver.js';
 
@@ -171,5 +172,66 @@ export class GatewayGroupMemberSource implements GroupMemberSource {
       })),
       truncated: page.truncated,
     };
+  }
+}
+
+/** The Jira client methods `searchPrincipals` uses, bound to one call. */
+export type PrincipalSearchJiraClients = (
+  call: GatewayCall,
+) => Pick<JiraClient, 'getUsers' | 'findGroups'>;
+
+/** Every identity method S03 uses: the directory, role-mapping expansion and principal search. */
+export type IdentityJiraClients = (
+  call: GatewayCall,
+) => DirectoryJiraClient & Pick<JiraClient, 'findGroups'>;
+
+/** Time the Atlassian half of a principal search may take (queries have 8 s). */
+export const PRINCIPAL_SEARCH_BUDGET_MS = 3_000;
+
+export type GatewayPrincipalSearchOptions = {
+  readonly jira: PrincipalSearchJiraClients;
+  readonly clock: Clock;
+  readonly budgetMs?: number;
+};
+
+/**
+ * `searchPrincipals`' view of Atlassian (S03 design §4.6): group search and account lookups
+ * through the S15 gateway as the calling user, `IDENTITY_LOOKUP`, so names are what Atlassian
+ * lets that user see [VERIFY: SPK-03]. Needs the invocation's user token (`appUserToken`).
+ */
+export class GatewayPrincipalSearch implements PrincipalSearchSource {
+  readonly #jira: PrincipalSearchJiraClients;
+  readonly #clock: Clock;
+  readonly #budgetMs: number;
+
+  constructor(options: GatewayPrincipalSearchOptions) {
+    this.#jira = options.jira;
+    this.#clock = options.clock;
+    this.#budgetMs = options.budgetMs ?? PRINCIPAL_SEARCH_BUDGET_MS;
+  }
+
+  async findGroups(ctx: TrustedContext, query: string, max: number) {
+    const { groups } = await this.#client(ctx).findGroups({ query, max });
+    return groups.map((group) => ({
+      groupId: group.groupId,
+      ...(group.name === undefined ? {} : { displayName: group.name }),
+    }));
+  }
+
+  async findUser(ctx: TrustedContext, accountId: string) {
+    const { users } = await this.#client(ctx).getUsers([accountId]);
+    const user = users.find((u) => u.accountId === accountId);
+    if (user === undefined) return null;
+    return {
+      accountId: user.accountId,
+      accountType: user.accountType,
+      active: user.active,
+      ...(user.displayName === undefined ? {} : { displayName: user.displayName }),
+    };
+  }
+
+  #client(ctx: TrustedContext) {
+    const deadlineAt = formatInstant(new Date(Date.parse(this.#clock.now()) + this.#budgetMs));
+    return this.#jira(expansionCall(ctx, deadlineAt));
   }
 }
