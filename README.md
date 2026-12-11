@@ -88,6 +88,7 @@ All root scripts in `package.json`:
 | `pnpm lint:root`        | ESLint on the root `eslint.config.js`                                                                         |
 | `pnpm test`             | `turbo run test` (Vitest unit tests)                                                                          |
 | `pnpm test:integration` | `turbo run test:integration --concurrency=1` (Docker required)                                                |
+| `pnpm test:process`     | `turbo run test:process --concurrency=1`: worker process suites (Docker required, about 2 minutes)            |
 | `pnpm format`           | Prettier, write mode                                                                                          |
 | `pnpm format:check`     | Prettier, check mode                                                                                          |
 | `pnpm deps:check`       | dependency-cruiser rules R-DEP-01 to R-DEP-11 over `apps`, `packages`, `tools`                                |
