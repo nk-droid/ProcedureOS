@@ -59,6 +59,25 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
     roles: ['pos_app'],
   },
   {
+    // pos_app inserts and reads; only pos_kernel (kernel_all) updates status columns.
+    table: 'kernel.outbox_events',
+    row: () => ({
+      id: ids.next('obx'),
+      event_type: 'ProcedureCreated',
+      schema_version: '1',
+      aggregate_type: 'procedure',
+      aggregate_id: 'prc_1',
+      aggregate_revision: 1,
+      partition_key: 'procedure:prc_1',
+      occurred_at: new Date(),
+      correlation_id: ids.next('cor'),
+      data_origin: 'LIVE',
+      envelope: { eventType: 'ProcedureCreated' },
+      envelope_bytes: 32,
+    }),
+    roles: ['pos_app'],
+  },
+  {
     table: 'public.kernel_test_rls_ref',
     row: (n) => ({ id: `ref_${String(n)}`, label: `row ${String(n)}` }),
     roles: ['pos_app', 'pos_analytics_ro'],
