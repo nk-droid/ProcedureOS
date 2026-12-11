@@ -4,13 +4,14 @@ import { Registry } from 'prom-client';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { getSystemStatusQuery } from '../kernel/queries/get-system-status.js';
-import { getMyCapabilitiesQuery } from '../modules/iam/index.js';
+import { getMyCapabilitiesQuery, previewRoleMappingQuery } from '../modules/iam/index.js';
 import {
   authzTelemetry,
   capabilitiesTelemetry,
   checkRegistrationConformance,
   composeAuthorization,
   groupTelemetry,
+  roleMappingTelemetry,
 } from './iam.js';
 import { CompositionError } from './ports.js';
 
@@ -87,6 +88,20 @@ describe('groupTelemetry (S03 design §8, T03-015)', () => {
   });
 });
 
+describe('roleMappingTelemetry (S03 design §8, T03-017)', () => {
+  it('counts resolutions by status and expansion', async () => {
+    const metrics = new Registry();
+    const record = roleMappingTelemetry(metrics);
+    record({ status: 'RESOLVED', expanded: false });
+    record({ status: 'PARTIAL', expanded: true });
+    record({ status: 'PARTIAL', expanded: true });
+    expect(await linesOf(metrics, 'pos_role_mapping_resolutions_total{')).toEqual([
+      'pos_role_mapping_resolutions_total{status="RESOLVED",expanded="false"} 1',
+      'pos_role_mapping_resolutions_total{status="PARTIAL",expanded="true"} 2',
+    ]);
+  });
+});
+
 describe('composeAuthorization', () => {
   const noDatabase = {
     withReadTx: () => Promise.reject(new Error('no database in this test')),
@@ -135,6 +150,22 @@ describe('composeAuthorization', () => {
     ).rejects.toThrow('no database in this test');
     expect(counts).toEqual([1]);
   });
+
+  it('refuses a role-mapping key case variant before any read', async () => {
+    const statuses: string[] = [];
+    const { roleMappings } = composeAuthorization({
+      db: noDatabase,
+      clock,
+      onRoleMappingResolution: (event) => statuses.push(event.status),
+    });
+    await expect(
+      roleMappings.resolveRoleMapping(trustedContext(), 'Finance-Approvers', clock.now()),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(
+      roleMappings.resolveRoleMapping(trustedContext(), 'finance-approvers', clock.now()),
+    ).rejects.toThrow('no database in this test');
+    expect(statuses).toEqual([]);
+  });
 });
 
 describe('checkRegistrationConformance (S03-DR-051, S03-AC-029)', () => {
@@ -146,7 +177,12 @@ describe('checkRegistrationConformance (S03-DR-051, S03-AC-029)', () => {
       .registerKernel(
         getSystemStatusQuery({ version: '0', buildSha: 'sha', environment: 'development' }),
       )
-      .registerKernel(getMyCapabilitiesQuery(capabilities));
+      .registerKernel(getMyCapabilitiesQuery(capabilities))
+      .register(
+        previewRoleMappingQuery({
+          previewRoleMapping: () => Promise.reject(new Error('no role mappings in this test')),
+        }),
+      );
   const handler = () => Promise.reject(new Error('not run'));
 
   it('passes the registrations the api serves today', () => {

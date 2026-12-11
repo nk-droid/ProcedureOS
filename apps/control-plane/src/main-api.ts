@@ -17,6 +17,7 @@ import {
   checkRegistrationConformance,
   composeAuthorization,
   groupTelemetry,
+  roleMappingTelemetry,
 } from './composition/iam.js';
 import { CompositionError, NO_FLAGS_YET } from './composition/ports.js';
 import { composeQueries } from './composition/queries.js';
@@ -141,6 +142,7 @@ async function main(): Promise<void> {
     onDecision: authzTelemetry(metrics),
     onCapabilities: capabilitiesTelemetry(metrics),
     onGroupLookup: groupTelemetry(metrics),
+    onRoleMappingResolution: roleMappingTelemetry(metrics),
   });
   // Kinds without a facts loader are omitted from capabilities until their modules register one.
   const { loaded, missing } = authorization.factsLoaders;
@@ -153,6 +155,7 @@ async function main(): Promise<void> {
     flags: NO_FLAGS_YET,
     authz: authorization.authz,
     capabilities: authorization.capabilities,
+    roleMappings: authorization.roleMappings,
     audit: new KernelAuditWriter({
       clock,
       ids: new UlidGenerator(),

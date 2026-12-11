@@ -7,9 +7,11 @@ import {
   ContinuationSource,
   FactsLoaderRegistry,
   GatewayDirectorySource,
+  GatewayGroupMemberSource,
   IamAuthorizationService,
   IdentityDirectory,
   PolicyStore,
+  RoleMappingResolver,
   conformanceViolations,
   describeViolation,
   sodEngine,
@@ -23,6 +25,7 @@ import type {
   FactsLoaderReport,
   GroupLookupEvent,
   OperationRegistries,
+  RoleMappingResolutionEvent,
 } from '../modules/iam/index.js';
 import { CompositionError } from './ports.js';
 
@@ -108,6 +111,21 @@ export function groupTelemetry(metrics: Registry): (event: GroupLookupEvent) => 
   };
 }
 
+/** `pos_role_mapping_resolutions_total` (S03 design §8): resolutions by status and expansion. */
+export function roleMappingTelemetry(
+  metrics: Registry,
+): (event: RoleMappingResolutionEvent) => void {
+  const resolutions = new Counter({
+    name: 'pos_role_mapping_resolutions_total',
+    help: 'Role-mapping resolutions, by status and whether groups were expanded.',
+    labelNames: ['status', 'expanded'],
+    registers: [metrics],
+  });
+  return (event) => {
+    resolutions.inc({ status: event.status, expanded: String(event.expanded) });
+  };
+}
+
 export type AuthorizationDeps = {
   /** Reads for evaluations; the directory writes its caches and JIT rows in their own transaction. */
   readonly db: Pick<Database, 'withReadTx' | 'withTenantTx'>;
@@ -115,7 +133,7 @@ export type AuthorizationDeps = {
   /**
    * The S15 gateway's Jira client (T03-015): accounts are added on their first request and stale
    * groups refreshed through it. Without it the directory only reads, so controlled checks that
-   * need groups older than 60 s fail closed.
+   * need groups older than 60 s fail closed, and role-mapping group expansion is `PARTIAL`.
    */
   readonly jira?: DirectoryJiraClients;
   /** The modules' facts loaders (P-02); a resource kind without one is never visible. */
@@ -128,6 +146,7 @@ export type AuthorizationDeps = {
   readonly onDecision?: (event: AuthzDecisionEvent) => void;
   readonly onCapabilities?: (event: CapabilitiesEvent) => void;
   readonly onGroupLookup?: (event: GroupLookupEvent) => void;
+  readonly onRoleMappingResolution?: (event: RoleMappingResolutionEvent) => void;
 };
 
 export type ComposedAuthorization = {
@@ -135,14 +154,17 @@ export type ComposedAuthorization = {
   readonly authz: Pick<AuthorizationService, 'authorize'>;
   /** IF-09 `getMyCapabilities`, behind the `getMyCapabilities` query. */
   readonly capabilities: Pick<CapabilitiesService, 'getMyCapabilities'>;
+  /** IF-09 `resolveRoleMapping`, and `previewRoleMapping` behind its query (T03-017). */
+  readonly roleMappings: Pick<RoleMappingResolver, 'resolveRoleMapping' | 'previewRoleMapping'>;
   /** The resource kinds with and without a facts loader, for the startup log. */
   readonly factsLoaders: FactsLoaderReport;
 };
 
 /**
- * S03's authorization service (IF-09): `authorize` for the S9 stage and `getMyCapabilities`,
- * sharing the per-tenant policy cache, the principal directory (kept current through the S15
- * gateway when one is given, T03-015), the SoD engine and the sealed facts-loader registry.
+ * S03's authorization service (IF-09): `authorize` for the S9 stage, `getMyCapabilities` and
+ * `resolveRoleMapping`, sharing the per-tenant policy cache, the principal directory (kept
+ * current through the S15 gateway when one is given, T03-015), the SoD engine and the sealed
+ * facts-loader registry. Role-mapping group expansion goes through the same gateway (T03-017).
  */
 export function composeAuthorization(deps: AuthorizationDeps): ComposedAuthorization {
   const policies = new PolicyStore({ clock: deps.clock });
@@ -180,6 +202,16 @@ export function composeAuthorization(deps: AuthorizationDeps): ComposedAuthoriza
       ...shared,
       facts: registry,
       ...(deps.onCapabilities === undefined ? {} : { onCapabilities: deps.onCapabilities }),
+    }),
+    roleMappings: new RoleMappingResolver({
+      db: deps.db,
+      policies,
+      ...(deps.jira === undefined
+        ? {}
+        : { groups: new GatewayGroupMemberSource({ jira: deps.jira, clock: deps.clock }) }),
+      ...(deps.onRoleMappingResolution === undefined
+        ? {}
+        : { onResolution: deps.onRoleMappingResolution }),
     }),
     factsLoaders: registry.report(),
   };
