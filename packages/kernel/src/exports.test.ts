@@ -5,7 +5,18 @@ import * as kernel from './index.js';
 /** S02-DR-051 / T02-007: module code can reach the database only through transaction helpers. */
 describe('kernel public surface', () => {
   it('does not export raw database access', () => {
-    for (const internal of ['txClient', 'txPool', 'withKernelTx', 'createPools', 'poolOptions']) {
+    for (const internal of [
+      'txClient',
+      'txPool',
+      'txTenant',
+      'markLocked',
+      'isLocked',
+      'withKernelTx',
+      'createPools',
+      'poolOptions',
+      'quoteIdent',
+      'quoteTable',
+    ]) {
       expect(kernel).not.toHaveProperty(internal);
     }
   });

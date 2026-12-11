@@ -44,6 +44,10 @@ export interface UnboundTx {
 type TxState = {
   readonly client: pg.PoolClient;
   readonly pool: PoolName;
+  /** The tenant this transaction is bound to; `undefined` on kernel and unbound transactions. */
+  tenantId: TenantId | undefined;
+  /** Aggregates locked in this transaction, as `aggregate:id` (S02-DR-021). */
+  readonly locks: Set<string>;
   open: boolean;
 };
 
@@ -56,12 +60,35 @@ class TxHandle {
 const txStates = new WeakMap<object, TxState>();
 const databasePools = new WeakMap<Database, Pools>();
 
-/** Kernel-internal: the connection behind an open transaction. */
-export function txClient(tx: Tx): pg.PoolClient {
+function openState(tx: Tx): TxState {
   const state = txStates.get(tx);
   if (state === undefined) throw new KernelInvariantError('tx.unknown', 'not a kernel transaction');
   if (!state.open) throw new KernelInvariantError('tx.closed', 'transaction already finished');
-  return state.client;
+  return state;
+}
+
+/** Kernel-internal: the connection behind an open transaction. */
+export function txClient(tx: Tx): pg.PoolClient {
+  return openState(tx).client;
+}
+
+/** Kernel-internal: the tenant a transaction is bound to (the app-side predicate, S02-DR-054). */
+export function txTenant(tx: Tx): TenantId {
+  const { tenantId } = openState(tx);
+  if (tenantId === undefined) {
+    throw new KernelInvariantError('tx.no_tenant', 'transaction is not bound to a tenant');
+  }
+  return tenantId;
+}
+
+/** Kernel-internal: records that `aggregate:id` was locked in this transaction. */
+export function markLocked(tx: Tx, aggregate: string, id: string): void {
+  openState(tx).locks.add(`${aggregate}:${id}`);
+}
+
+/** Kernel-internal: whether `aggregate:id` was locked in this transaction (S02-DR-021). */
+export function isLocked(tx: Tx, aggregate: string, id: string): boolean {
+  return openState(tx).locks.has(`${aggregate}:${id}`);
 }
 
 /** Kernel-internal: which pool a transaction runs on. */
@@ -94,6 +121,7 @@ export class Database {
         return await runTx(
           pools(this).app,
           'app',
+          ctx.tenantId,
           beginStatement(opts.isolation, false),
           [...contextSettings(ctx.tenantId, ctx), ...timeoutSettings(opts.timeoutMs)],
           (state) => fn(handleFor(state)),
@@ -115,6 +143,7 @@ export class Database {
     return runTx(
       pools(this).app,
       'app',
+      ctx.tenantId,
       beginStatement('READ_COMMITTED', true),
       [...contextSettings(ctx.tenantId, ctx), ...timeoutSettings(opts.timeoutMs)],
       (state) => fn(handleFor(state)),
@@ -135,6 +164,7 @@ export class Database {
     return runTx(
       pools(this).app,
       'app',
+      undefined,
       beginStatement('READ_COMMITTED', false),
       [...contextSettings('', ctx), ...timeoutSettings(undefined)],
       (state) => {
@@ -153,6 +183,7 @@ export class Database {
             bound = true;
             const tx = handleFor(state);
             await txClient(tx).query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+            state.tenantId = tenantId;
             return tx;
           },
         });
@@ -178,6 +209,7 @@ export async function withKernelTx<T>(
   return runTx(
     pools(db).kernel,
     'kernel',
+    undefined,
     beginStatement(opts.isolation, false),
     timeoutSettings(opts.timeoutMs),
     (state) => fn(handleFor(state)),
@@ -237,12 +269,13 @@ function timeoutSettings(timeoutMs: number | undefined): Setting[] {
 async function runTx<T>(
   pool: pg.Pool,
   name: PoolName,
+  tenantId: TenantId | undefined,
   begin: string,
   settings: readonly Setting[],
   fn: (state: TxState) => Promise<T>,
 ): Promise<T> {
   const client = await acquire(pool, name);
-  const state: TxState = { client, pool: name, open: true };
+  const state: TxState = { client, pool: name, tenantId, locks: new Set(), open: true };
   let broken = false;
   try {
     await client.query(begin);
