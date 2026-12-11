@@ -9,7 +9,11 @@ export type RequestHashInput = {
   readonly payload: unknown;
 };
 
-const byAggregateThenId = (a: ExpectedRevision, b: ExpectedRevision): number => {
+/** Orders `expected` entries by `(aggregate, id)`: the hash order and the S11 lock order. */
+export const compareExpected = (
+  a: Pick<ExpectedRevision, 'aggregate' | 'id'>,
+  b: Pick<ExpectedRevision, 'aggregate' | 'id'>,
+): number => {
   if (a.aggregate !== b.aggregate) return a.aggregate < b.aggregate ? -1 : 1;
   if (a.id !== b.id) return a.id < b.id ? -1 : 1;
   return 0;
@@ -24,7 +28,7 @@ export function requestHash(input: RequestHashInput): Sha256 {
   return sha256Canonical({
     command: input.command,
     schemaVersion: input.schemaVersion,
-    expected: [...(input.expected ?? [])].sort(byAggregateThenId),
+    expected: [...(input.expected ?? [])].sort(compareExpected),
     payload: input.payload,
   });
 }
