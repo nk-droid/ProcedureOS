@@ -1,9 +1,8 @@
 import { ERROR_CATALOG, MESSAGES_EN } from '@procedureos/contracts';
 import type { Err, ErrorCode, FieldError } from '@procedureos/contracts';
-import { KernelError } from '@procedureos/kernel';
+import { KernelError, fieldError } from '@procedureos/kernel';
 import { FitVerificationError } from '../fit/types.js';
 import { BodyRejection } from './body-guard.js';
-import { fieldError } from './field-errors.js';
 
 export type ErrorResponse = {
   readonly status: number;

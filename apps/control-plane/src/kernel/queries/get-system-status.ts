@@ -1,10 +1,9 @@
 import { GetSystemStatusRequest } from '@procedureos/contracts';
 import type { Clock, Environment, SystemStatus } from '@procedureos/contracts';
-import { stripClientIdentityFields } from '@procedureos/kernel';
+import { fieldErrorsFromZod, stripClientIdentityFields } from '@procedureos/kernel';
 import type { RouteDispatcher } from '../http/dispatch.js';
 import { errorResponse } from '../http/error-mapper.js';
 import { ok } from '../http/envelope.js';
-import { fieldErrorsFromZod } from '../http/field-errors.js';
 
 export type SystemInfo = {
   readonly version: string;

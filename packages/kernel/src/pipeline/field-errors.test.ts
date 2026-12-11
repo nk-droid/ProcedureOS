@@ -54,3 +54,17 @@ describe('formatPath', () => {
     expect(formatPath([0])).toBe('[0]');
   });
 });
+
+describe('fieldErrorsFromZod with a prefix', () => {
+  it('prefixes paths when a nested value was parsed on its own', () => {
+    const payload = z.strictObject({ name: z.string(), items: z.array(z.number()) });
+    const body = { items: [1, 'x'], extra: true };
+    const result = payload.safeParse(body);
+    if (result.success) throw new Error('expected failure');
+    expect(fieldErrorsFromZod(result.error.issues, body, ['payload'])).toEqual([
+      expect.objectContaining({ path: 'payload.name', code: 'REQUIRED' }),
+      expect.objectContaining({ path: 'payload.items[1]', code: 'INVALID_TYPE' }),
+      expect.objectContaining({ path: 'payload.extra', code: 'UNRECOGNIZED_KEY' }),
+    ]);
+  });
+});

@@ -1,30 +1,34 @@
 import { MAX_FIELD_ERRORS, fieldErrorMessage } from '@procedureos/contracts';
-import type { FieldErrorCode } from '@procedureos/contracts';
+import type { FieldError, FieldErrorCode } from '@procedureos/contracts';
 import type { z } from 'zod';
-
-type FieldErrorOut = { path: string; code: FieldErrorCode; message: string };
 
 /**
  * Maps Zod issues to S02-DR-014 field errors: paths in dot/bracket notation from the envelope
- * root, standard codes only, default texts only. Submitted values are never echoed; `root` is read
- * only to tell a missing field (`REQUIRED`) from a wrong one (`INVALID_TYPE`).
+ * root, standard codes only, default texts only, at most 50. Submitted values are never echoed;
+ * `root` (the value that was parsed) is read only to tell a missing field (`REQUIRED`) from a wrong
+ * one (`INVALID_TYPE`). `prefix` is the parsed value's path from the envelope root, e.g.
+ * `['payload']` when a command schema parsed the payload alone.
  */
 export function fieldErrorsFromZod(
   issues: readonly z.core.$ZodIssue[],
   root: unknown,
-): FieldErrorOut[] {
-  const out: FieldErrorOut[] = [];
+  prefix: readonly PropertyKey[] = [],
+): FieldError[] {
+  const out: FieldError[] = [];
   for (const issue of issues) {
+    if (out.length >= MAX_FIELD_ERRORS) break;
     if (issue.code === 'unrecognized_keys') {
-      for (const key of issue.keys) out.push(fieldError([...issue.path, key], 'UNRECOGNIZED_KEY'));
+      for (const key of issue.keys) {
+        out.push(fieldError([...prefix, ...issue.path, key], 'UNRECOGNIZED_KEY'));
+      }
     } else {
-      out.push(fieldError(issue.path, codeFor(issue, root)));
+      out.push(fieldError([...prefix, ...issue.path], codeFor(issue, root)));
     }
   }
   return out.slice(0, MAX_FIELD_ERRORS);
 }
 
-export function fieldError(path: readonly PropertyKey[], code: FieldErrorCode): FieldErrorOut {
+export function fieldError(path: readonly PropertyKey[], code: FieldErrorCode): FieldError {
   return { path: formatPath(path), code, message: fieldErrorMessage(code) };
 }
 

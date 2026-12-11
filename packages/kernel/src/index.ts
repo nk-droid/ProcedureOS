@@ -48,3 +48,4 @@ export {
   jsonLimits,
 } from './limits/json-guard.js';
 export type { JsonLimits, JsonPath, JsonViolation } from './limits/json-guard.js';
+export { fieldError, fieldErrorsFromZod, formatPath } from './pipeline/field-errors.js';
