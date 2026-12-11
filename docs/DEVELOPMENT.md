@@ -50,7 +50,7 @@ Use `pnpm run doctor`, not `pnpm doctor`: without `run`, pnpm runs its own built
 
 `pnpm run doctor --forge` adds two checks: the Forge CLI version (16.1.0) and `forge whoami`.
 
-The keys marked `# required` are `POS_ENV`, `DATABASE_URL`, `DATABASE_MIGRATOR_URL`, `FORGE_APP_ID`, `FORGE_ENVIRONMENT_TYPE` and `FORGE_ALLOWED_ENVIRONMENT_IDS`. `FORGE_ALLOWED_ENVIRONMENT_IDS` is empty in `.env.example`, so `doctor` fails until you set it. For local work any placeholder (for example `local-placeholder`) is enough; the real value comes from the Forge live steps below.
+The keys marked `# required` are `POS_ENV`, `DATABASE_URL`, `DATABASE_URL_MIGRATOR`, `TELEMETRY_PSEUDONYM_SALT`, `FORGE_APP_ID`, `FORGE_ENVIRONMENT_TYPE` and `FORGE_ALLOWED_ENVIRONMENT_IDS`. `FORGE_ALLOWED_ENVIRONMENT_IDS` is empty in `.env.example`, so `doctor` fails until you set it. For local work any placeholder (for example `local-placeholder`) is enough; the real value comes from the Forge live steps below.
 
 ## Local stack
 
@@ -84,7 +84,7 @@ export POS_PG_PORT=55432 POS_S3_PORT=59000
 pnpm dev:up
 ```
 
-Then change the ports in `.env.local` to match: `DATABASE_URL`, `DATABASE_MIGRATOR_URL`, `DATABASE_KERNEL_URL` and `S3_ENDPOINT`.
+Then change the ports in `.env.local` to match: `DATABASE_URL`, `DATABASE_URL_MIGRATOR`, `DATABASE_URL_KERNEL` and `S3_ENDPOINT`.
 
 ## Database roles
 
@@ -99,7 +99,20 @@ The roles come from `apps/control-plane/db/bootstrap-roles.sql` (owned by S02). 
 | `pos_retention`    | No    | R1: purge of `SYNTHETIC` demo namespaces only, reached with `SET ROLE` from `pos_kernel` (T02-061, IF-57) |
 | `pos_qa_readonly`  | Yes   | Test verification on dev and staging only; never granted in production                                    |
 
-Every role is `NOBYPASSRLS`, and every login role has `search_path = public, kernel`. `CREATE` on schema `public` is revoked from `PUBLIC`. Table grants do not exist yet; S02 migrations define them. The superuser is `postgres` (local password in `docker-compose.yml`).
+Every role is `NOBYPASSRLS`, and every login role has `search_path = public, kernel`. `CREATE` on schema `public` is revoked from `PUBLIC`. `pos_migrator` may `SET ROLE pos_kernel` (without inheriting its privileges) so that kernel-owned schemas such as `graphile_worker` get the right owner. Table grants come from the migrations. The superuser is `postgres` (local password in `docker-compose.yml`).
+
+## Migrations
+
+Migrations are forward-only SQL files in `apps/control-plane/migrations`, numbered `NNNN_<module>_<desc>.sql` (`pnpm gen:migration`). The `migrate` role runs them as `pos_migrator` under an advisory lock, records each file's checksum in `kernel.schema_migrations`, and then installs the Graphile Worker schema owned by `pos_kernel`.
+
+| Command           | What it does                                                          |
+| ----------------- | --------------------------------------------------------------------- |
+| `pnpm db:migrate` | Applies pending files, then installs or upgrades Graphile Worker      |
+| `pnpm db:status`  | Lists every file as `applied`, `pending`, `drifted` or `missing-file` |
+| `pnpm db:verify`  | Fails if an applied file changed or is missing                        |
+| `pnpm db:check`   | Offline checks: file names, contiguous numbering                      |
+
+They read `DATABASE_URL_MIGRATOR`, `TELEMETRY_PSEUDONYM_SALT` and `DB_SSL_MODE` from `.env.local`. In the image the same runner is `node migrate.js up|status|verify`. Exit codes: 0 ok, 1 failed, 2 usage, 3 checksum drift, 4 lock wait exceeded, 5 contract-phase migration blocked (set `POS_ALLOW_CONTRACT_PHASE=PRG-DEC-nn`), 78 invalid configuration.
 
 ## Environment variables
 
@@ -135,16 +148,16 @@ The `api` role validates these variables at start-up and exits with code 2 on in
 
 ### Other variables
 
-| Variable                                                                                      | Read by                                      | Meaning                                                                                           |
-| --------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`, `DATABASE_MIGRATOR_URL`, `DATABASE_KERNEL_URL`                                | `pnpm dev:reset` (`DATABASE_URL` host check) | Connection strings for `pos_app`, `pos_migrator`, `pos_kernel`; not yet read by the control plane |
-| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE` | Nothing yet                                  | Local object storage settings for the evidence module                                             |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`                                                                 | Nothing yet                                  | OTLP HTTP endpoint of the `otel` profile collector                                                |
-| `POS_PG_PORT`, `POS_S3_PORT`                                                                  | Docker Compose                               | Host ports for `postgres` and `s3`                                                                |
-| `POS_WEB_ENTRY`                                                                               | `apps/web/vite.config.ts`                    | Custom UI entry to build; default `workspace`                                                     |
-| `SPK04_ADMIN_URL`                                                                             | SPK-04 integration harness                   | Superuser URL of an existing PostgreSQL 16 to use instead of Testcontainers                       |
-| `DOCKER_HOST`, `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE`                                        | Testcontainers                               | Docker socket settings; see [Colima](#colima-and-testcontainers)                                  |
-| `GITHUB_EVENT_PATH`                                                                           | `pnpm pr-refs`                               | Pull-request event file, set by GitHub Actions                                                    |
+| Variable                                                                                      | Read by                                                              | Meaning                                                                                                 |
+| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`, `DATABASE_URL_MIGRATOR`, `DATABASE_URL_KERNEL`                                | `pnpm dev:reset` (`DATABASE_URL` host check), `pnpm db:*` (migrator) | Connection strings for `pos_app`, `pos_migrator`, `pos_kernel`; the api and worker do not read them yet |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE` | Nothing yet                                                          | Local object storage settings for the evidence module                                                   |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`                                                                 | Nothing yet                                                          | OTLP HTTP endpoint of the `otel` profile collector                                                      |
+| `POS_PG_PORT`, `POS_S3_PORT`                                                                  | Docker Compose                                                       | Host ports for `postgres` and `s3`                                                                      |
+| `POS_WEB_ENTRY`                                                                               | `apps/web/vite.config.ts`                                            | Custom UI entry to build; default `workspace`                                                           |
+| `SPK04_ADMIN_URL`                                                                             | SPK-04 integration harness                                           | Superuser URL of an existing PostgreSQL 16 to use instead of Testcontainers                             |
+| `DOCKER_HOST`, `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE`                                        | Testcontainers                                                       | Docker socket settings; see [Colima](#colima-and-testcontainers)                                        |
+| `GITHUB_EVENT_PATH`                                                                           | `pnpm pr-refs`                                                       | Pull-request event file, set by GitHub Actions                                                          |
 
 ## Running the control plane locally
 

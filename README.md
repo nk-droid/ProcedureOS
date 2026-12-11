@@ -105,7 +105,10 @@ All root scripts in `package.json`:
 | `pnpm gen:spike`        | `gen:spike <nn> <slug>`: new spike report from the template                                                   |
 | `pnpm gen:module`       | `gen:module <name>`: control-plane module `index.ts` for a name in the S00 §6 module list                     |
 | `pnpm gen:migration`    | `gen:migration <module> <description>`: next numbered SQL migration file                                      |
-| `pnpm db:check`         | Migration file naming and numbering (S01-DR-028 g); prints `MIGRATION_RUNNER_PENDING_S02` until IF-04         |
+| `pnpm db:check`         | Migration file naming and numbering (S01-DR-028 g); prints `MIGRATION_CI_PENDING_S02` until SQL lint lands    |
+| `pnpm db:migrate`       | Applies pending migrations and installs Graphile Worker as `pos_migrator` (reads `.env.local`)                |
+| `pnpm db:status`        | Lists migrations as `applied`, `pending`, `drifted` or `missing-file`                                         |
+| `pnpm db:verify`        | Exits 3 if an applied migration changed or is missing                                                         |
 | `pnpm forge:guards`     | `env`: no secret-like Forge variables; `scopes --base <manifest>`: added permissions need `scope-change`      |
 | `pnpm contract-check`   | Contract-check placeholder; prints `CONTRACT_CHECK_PENDING_IF46` until S21 delivers IF-46                     |
 | `pnpm forge <args>`     | The project's Forge CLI (dev dependency of `apps/forge`; there is no global `forge`), e.g. `pnpm forge login` |
