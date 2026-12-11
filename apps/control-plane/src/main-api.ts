@@ -1,6 +1,9 @@
 import { systemClock } from './kernel/clock.js';
 import { ConfigError, loadConfig } from './kernel/config.js';
+import { CompositionError, interimTenantResolver } from './composition/ports.js';
+import { ContextBuilder } from './kernel/fit/context-builder.js';
 import { JwksCache } from './kernel/fit/jwks-cache.js';
+import { S01_SURFACES, SurfaceRegistry } from './kernel/fit/surface-registry.js';
 import { createFitVerifier } from './kernel/fit/verify-fit.js';
 import { buildServer } from './kernel/http/server.js';
 import { createLogger } from './kernel/logging.js';
@@ -46,7 +49,22 @@ async function main(): Promise<void> {
     clockSkewSeconds: config.FIT_CLOCK_TOLERANCE_SECONDS,
     maxLifetimeSeconds: config.FIT_MAX_LIFETIME_SECONDS,
   });
-  const app = buildServer({ config, fitVerifier, clock: systemClock, logger });
+  let tenants;
+  try {
+    tenants = interimTenantResolver(config.POS_ENV);
+  } catch (error) {
+    if (error instanceof CompositionError) {
+      process.stderr.write(`${error.message}\n`);
+      process.exit(2);
+    }
+    throw error;
+  }
+  const contextBuilder = new ContextBuilder({
+    surfaces: new SurfaceRegistry(S01_SURFACES),
+    tenants,
+    clock: systemClock,
+  });
+  const app = buildServer({ config, fitVerifier, contextBuilder, clock: systemClock, logger });
 
   let shuttingDown = false;
   const shutdown = (signal: string): void => {

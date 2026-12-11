@@ -1,0 +1,193 @@
+import type { IncomingHttpHeaders } from 'node:http';
+import type {
+  Clock,
+  CorrelationId,
+  Principal,
+  TenantId,
+  TenantResolver,
+  TenantResolverKey,
+  TrustedContext,
+  UnboundContext,
+} from '@procedureos/contracts';
+import { KernelInvariantError } from '@procedureos/kernel';
+import type { SurfaceEntry, SurfaceRegistry } from './surface-registry.js';
+import { TokenVault } from './token-vault.js';
+import { FitVerificationError } from './types.js';
+import type { FitDerivedContext } from './types.js';
+
+/** A request context whose installation is not (yet) bound to a tenant. */
+export type UnboundRequestContext = Omit<TrustedContext, 'tenantId'>;
+
+export type BuiltContext =
+  | { readonly bound: true; readonly context: TrustedContext; readonly tokens: TokenVault }
+  | { readonly bound: false; readonly context: UnboundRequestContext; readonly tokens: TokenVault };
+
+export type BuildContextInput = {
+  readonly fit: FitDerivedContext;
+  readonly correlationId: CorrelationId;
+  readonly headers: IncomingHttpHeaders;
+  /**
+   * `REQUIRED`: an unbound installation is refused (401 `FIT_INSTALLATION_UNKNOWN`). `OPTIONAL`:
+   * lifecycle ingress and kernel diagnostics only; the caller gets an unbound context.
+   */
+  readonly tenantBinding: 'REQUIRED' | 'OPTIONAL';
+};
+
+export type ContextBuilderOptions = {
+  surfaces: SurfaceRegistry;
+  tenants: TenantResolver;
+  clock: Clock;
+  /** Resolver deadline (2 s); a timeout or error fails closed with 503. */
+  resolverTimeoutMs?: number;
+  /** Cache lifetimes: 60 s for a tenant, 10 s for "not bound". */
+  positiveTtlMs?: number;
+  negativeTtlMs?: number;
+  maxCacheEntries?: number;
+};
+
+type CacheEntry = { readonly tenantId: TenantId | null; readonly expiresAtMs: number };
+
+const keyOf = (k: TenantResolverKey): string =>
+  `${k.cloudId}\u0000${k.environmentId}\u0000${k.installationId}`;
+
+/** Lifecycle handlers receive an `UnboundContext`; only a LIFECYCLE surface can produce one. */
+export function asLifecycleContext(context: UnboundRequestContext): UnboundContext {
+  if (context.surface !== 'LIFECYCLE') {
+    throw new KernelInvariantError(
+      'context.unbound_not_lifecycle',
+      'an unbound context outside lifecycle ingress',
+    );
+  }
+  return { ...context, surface: 'LIFECYCLE' };
+}
+
+function principalFor(entry: SurfaceEntry, fit: FitDerivedContext): Principal {
+  const accountId = fit.principal.kind === 'USER' ? fit.principal.accountId : null;
+  switch (entry.principal) {
+    case 'USER':
+      if (accountId === null) throw new FitVerificationError('FIT_MISSING_CLAIM');
+      return { type: 'USER', accountId };
+    case 'AGENT':
+      if (accountId === null) throw new FitVerificationError('FIT_MISSING_CLAIM');
+      return {
+        type: 'AGENT_ON_BEHALF_OF_USER',
+        accountId,
+        agent: entry.agent,
+        toolKey: entry.toolKey,
+      };
+    case 'APP':
+      return { type: 'APP', reason: entry.appReason };
+  }
+}
+
+/**
+ * Derives `TrustedContext` from a verified FIT (S02 design §5.2, S02-DR-007/009). Identity comes
+ * only from the FIT, the surface registry and the tenant resolver; `SYSTEM_JOB` is never derived
+ * from HTTP.
+ */
+export class ContextBuilder {
+  readonly #surfaces: SurfaceRegistry;
+  readonly #tenants: TenantResolver;
+  readonly #clock: Clock;
+  readonly #timeoutMs: number;
+  readonly #positiveTtlMs: number;
+  readonly #negativeTtlMs: number;
+  readonly #maxEntries: number;
+  readonly #cache = new Map<string, CacheEntry>();
+  readonly #inflight = new Map<string, Promise<TenantId | null>>();
+
+  constructor(options: ContextBuilderOptions) {
+    this.#surfaces = options.surfaces;
+    this.#tenants = options.tenants;
+    this.#clock = options.clock;
+    this.#timeoutMs = options.resolverTimeoutMs ?? 2_000;
+    this.#positiveTtlMs = options.positiveTtlMs ?? 60_000;
+    this.#negativeTtlMs = options.negativeTtlMs ?? 10_000;
+    this.#maxEntries = options.maxCacheEntries ?? 10_000;
+  }
+
+  async build(input: BuildContextInput): Promise<BuiltContext> {
+    const { fit } = input;
+    const entry = this.#surfaces.lookup(fit.moduleKey);
+    if (entry === undefined) {
+      throw new FitVerificationError('FIT_MODULE_UNKNOWN', { moduleKey: fit.moduleKey });
+    }
+    const principal = principalFor(entry, fit);
+
+    const tenantId = await this.#resolve({
+      cloudId: fit.cloudId,
+      environmentId: fit.environment.id,
+      installationId: fit.installationId,
+    });
+    if (tenantId === null && input.tenantBinding === 'REQUIRED') {
+      throw new FitVerificationError('FIT_INSTALLATION_UNKNOWN');
+    }
+
+    const tokens = TokenVault.capture(input.headers, {
+      userTokenAllowed: principal.type !== 'APP',
+    });
+    const context: UnboundRequestContext = {
+      installationId: fit.installationId,
+      cloudId: fit.cloudId,
+      environment: fit.environment.type,
+      principal,
+      surface: entry.surface,
+      tokens: tokens.available,
+      correlationId: input.correlationId,
+      // No FIT claim is known for either value [VERIFY: SPK-01 Q04]; presentation only.
+      locale: 'en',
+      timezone: 'UTC',
+      receivedAt: this.#clock.now(),
+    };
+    return tenantId === null
+      ? { bound: false, context, tokens }
+      : { bound: true, context: { ...context, tenantId }, tokens };
+  }
+
+  /** Drops cached resolutions (all, or one installation); S03 calls this on tenant changes. */
+  invalidate(key?: TenantResolverKey): void {
+    if (key === undefined) this.#cache.clear();
+    else this.#cache.delete(keyOf(key));
+  }
+
+  async #resolve(key: TenantResolverKey): Promise<TenantId | null> {
+    const cacheKey = keyOf(key);
+    const now = Date.parse(this.#clock.now());
+    const cached = this.#cache.get(cacheKey);
+    if (cached !== undefined && cached.expiresAtMs > now) return cached.tenantId;
+
+    let pending = this.#inflight.get(cacheKey);
+    if (pending === undefined) {
+      pending = this.#resolveWithDeadline(key).finally(() => {
+        this.#inflight.delete(cacheKey);
+      });
+      this.#inflight.set(cacheKey, pending);
+    }
+    const tenantId = await pending;
+    const ttl = tenantId === null ? this.#negativeTtlMs : this.#positiveTtlMs;
+    this.#cache.delete(cacheKey);
+    this.#cache.set(cacheKey, { tenantId, expiresAtMs: Date.parse(this.#clock.now()) + ttl });
+    if (this.#cache.size > this.#maxEntries) {
+      const oldest = this.#cache.keys().next();
+      if (oldest.done !== true) this.#cache.delete(oldest.value);
+    }
+    return tenantId;
+  }
+
+  async #resolveWithDeadline(key: TenantResolverKey): Promise<TenantId | null> {
+    let timer: NodeJS.Timeout | undefined;
+    const deadline = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        reject(new FitVerificationError('FIT_RESOLVER_UNAVAILABLE'));
+      }, this.#timeoutMs);
+    });
+    try {
+      return await Promise.race([this.#tenants.resolve(key), deadline]);
+    } catch (error) {
+      if (error instanceof FitVerificationError) throw error;
+      throw new FitVerificationError('FIT_RESOLVER_UNAVAILABLE');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}

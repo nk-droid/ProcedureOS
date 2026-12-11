@@ -11,10 +11,11 @@ import type {
 import type { Logger } from 'pino';
 import { GetSystemStatusRequest } from '@procedureos/contracts';
 import type { CorrelationId, HealthStatus, SystemStatus } from '@procedureos/contracts';
+import { stripClientIdentityFields } from '@procedureos/kernel';
 import type { Clock } from '../clock.js';
 import type { Config } from '../config.js';
 import { hashAccountId } from '../logging.js';
-import { surfaceFromModuleType } from '../fit/surface.js';
+import type { BuiltContext, ContextBuilder } from '../fit/context-builder.js';
 import { FitVerificationError } from '../fit/types.js';
 import type { FitDerivedContext, FitVerifier } from '../fit/types.js';
 import { CORRELATION_HEADER, resolveCorrelationId } from './correlation.js';
@@ -36,6 +37,7 @@ export type ServerDeps = {
     | 'BODY_LIMIT_BYTES'
   >;
   fitVerifier: FitVerifier;
+  contextBuilder: ContextBuilder;
   clock: Clock;
   logger: Logger;
 };
@@ -44,39 +46,8 @@ declare module 'fastify' {
   interface FastifyRequest {
     correlationId: CorrelationId;
     fit: FitDerivedContext | null;
+    built: BuiltContext | null;
   }
-}
-
-/** Identity-like fields that are never trusted from a request body (S00 §7.1 step 3). */
-const BODY_IDENTITY_FIELDS = [
-  'tenantId',
-  'accountId',
-  'principal',
-  'installationId',
-  'cloudId',
-  'roles',
-  'permissions',
-] as const;
-
-function stripIdentityFields(body: unknown): { body: unknown; stripped: string[] } {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    return { body, stripped: [] };
-  }
-  const stripped: string[] = [];
-  const strip = (obj: Record<string, unknown>, prefix: string): Record<string, unknown> => {
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(obj)) {
-      if ((BODY_IDENTITY_FIELDS as readonly string[]).includes(k)) stripped.push(prefix + k);
-      else out[k] = v;
-    }
-    return out;
-  };
-  const top = strip(body as Record<string, unknown>, '');
-  const params = top['params'];
-  if (typeof params === 'object' && params !== null && !Array.isArray(params)) {
-    top['params'] = strip(params as Record<string, unknown>, 'params.');
-  }
-  return { body: top, stripped };
 }
 
 export type KernelServer = FastifyInstance<
@@ -87,7 +58,7 @@ export type KernelServer = FastifyInstance<
 >;
 
 export function buildServer(deps: ServerDeps): KernelServer {
-  const { config, fitVerifier, clock, logger } = deps;
+  const { config, fitVerifier, contextBuilder, clock, logger } = deps;
   const app = Fastify({
     loggerInstance: logger,
     // Request logs are emitted by our own allow-listed `http.request.completed` hook.
@@ -100,6 +71,7 @@ export function buildServer(deps: ServerDeps): KernelServer {
 
   app.decorateRequest('correlationId', null as unknown as CorrelationId);
   app.decorateRequest('fit', null);
+  app.decorateRequest('built', null);
 
   app.addHook('onRequest', (request, reply, done) => {
     request.correlationId = request.id as CorrelationId;
@@ -109,6 +81,7 @@ export function buildServer(deps: ServerDeps): KernelServer {
   });
 
   app.addHook('onResponse', (request, reply, done) => {
+    request.built?.tokens.clear();
     request.log.info(
       {
         correlationId: request.correlationId,
@@ -122,52 +95,63 @@ export function buildServer(deps: ServerDeps): KernelServer {
     done();
   });
 
-  /** FIT gate: runs before body parsing; failures never reach a handler (S01-AC-018). */
-  const requireFit = async (
-    request: FastifyRequest,
-    reply: FastifyReply,
-  ): Promise<FastifyReply | undefined> => {
-    try {
-      request.fit = await fitVerifier.verify(request.headers.authorization);
-    } catch (error) {
-      const reason = error instanceof FitVerificationError ? error.reason : 'FIT_MALFORMED';
-      const detail = error instanceof FitVerificationError ? error.detail : {};
-      request.log.warn(
+  /**
+   * FIT gate and context derivation (S1): runs before body parsing, so failures never reach a
+   * handler or the database (S01-AC-018, S02-AC-002).
+   */
+  const authenticate =
+    (tenantBinding: 'REQUIRED' | 'OPTIONAL') =>
+    async (request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply | undefined> => {
+      try {
+        const fit = await fitVerifier.verify(request.headers.authorization);
+        request.fit = fit;
+        request.built = await contextBuilder.build({
+          fit,
+          correlationId: request.correlationId,
+          headers: request.headers,
+          tenantBinding,
+        });
+      } catch (error) {
+        const reason = error instanceof FitVerificationError ? error.reason : 'FIT_MALFORMED';
+        const detail = error instanceof FitVerificationError ? error.detail : {};
+        request.log.warn(
+          {
+            correlationId: request.correlationId,
+            reason,
+            route: request.routeOptions.url,
+            ...detail,
+          },
+          'fit.rejected',
+        );
+        const failure =
+          error instanceof FitVerificationError && error.isDependencyFailure
+            ? err('DEPENDENCY_UNAVAILABLE', request.correlationId, { retryAfterSeconds: 5 })
+            : err('UNAUTHENTICATED', request.correlationId);
+        return reply.code(failure.status).send(failure.body);
+      }
+      const { context, bound } = request.built;
+      request.log.info(
         {
           correlationId: request.correlationId,
-          reason,
-          route: request.routeOptions.url,
-          ...detail,
+          installationId: context.installationId,
+          cloudId: context.cloudId,
+          environment: context.environment,
+          environmentId: request.fit.environment.id,
+          principalType: context.principal.type,
+          accountIdHash:
+            'accountId' in context.principal
+              ? hashAccountId(config.POS_LOG_HASH_SALT, context.principal.accountId)
+              : null,
+          moduleKey: request.fit.moduleKey,
+          moduleType: request.fit.moduleType,
+          surface: context.surface,
+          installationBound: bound,
+          tokens: context.tokens,
         },
-        'fit.rejected',
+        'fit.verified',
       );
-      const failure =
-        error instanceof FitVerificationError && error.isDependencyFailure
-          ? err('DEPENDENCY_UNAVAILABLE', request.correlationId, { retryAfterSeconds: 5 })
-          : err('UNAUTHENTICATED', request.correlationId);
-      return reply.code(failure.status).send(failure.body);
-    }
-    const fit = request.fit;
-    request.log.info(
-      {
-        correlationId: request.correlationId,
-        installationId: fit.installationId,
-        cloudId: fit.cloudId,
-        environment: fit.environment.type,
-        environmentId: fit.environment.id,
-        principalType: fit.principal.kind,
-        accountIdHash:
-          fit.principal.kind === 'USER'
-            ? hashAccountId(config.POS_LOG_HASH_SALT, fit.principal.accountId)
-            : null,
-        moduleKey: fit.moduleKey,
-        moduleType: fit.moduleType,
-        surface: surfaceFromModuleType(fit.moduleType),
-      },
-      'fit.verified',
-    );
-    return undefined;
-  };
+      return undefined;
+    };
 
   app.get('/v1/health', async (_request, reply) => {
     const health: HealthStatus = {
@@ -184,38 +168,44 @@ export function buildServer(deps: ServerDeps): KernelServer {
     return reply.send(ok({ status: 'ready' as const }, request.correlationId));
   });
 
-  app.post('/v1/query/getSystemStatus', { onRequest: requireFit }, async (request, reply) => {
-    const { body, stripped } = stripIdentityFields(request.body);
-    if (stripped.length > 0) {
-      request.log.warn(
-        { correlationId: request.correlationId, fields: stripped },
-        'security.body_identity_ignored',
-      );
-    }
-    const parsed = GetSystemStatusRequest.safeParse(body);
-    if (!parsed.success) {
-      const failure = err('VALIDATION_FAILED', request.correlationId, {
-        fieldErrors: fieldErrorsFromZod(parsed.error.issues, body),
+  app.post(
+    '/v1/query/getSystemStatus',
+    { onRequest: authenticate('OPTIONAL') },
+    async (request, reply) => {
+      const { envelope: body, stripped } = stripClientIdentityFields(request.body, {
+        bodyKey: 'params',
       });
-      return reply.code(failure.status).send(failure.body);
-    }
-    const fit = request.fit;
-    if (fit === null) throw new Error('FIT gate did not run');
-    const status: SystemStatus = {
-      service: 'procedureos-control-plane',
-      version: config.POS_VERSION,
-      buildSha: config.POS_BUILD_SHA,
-      environment: config.FORGE_ENVIRONMENT_TYPE,
-      invocation: {
-        verified: true,
-        surface: surfaceFromModuleType(fit.moduleType),
-        principalType: fit.principal.kind,
-        installationBound: true,
-      },
-      serverTime: clock.now(),
-    };
-    return reply.send(ok(status, request.correlationId));
-  });
+      if (stripped.length > 0) {
+        request.log.warn(
+          { correlationId: request.correlationId, fields: stripped },
+          'security.client_identity_field',
+        );
+      }
+      const parsed = GetSystemStatusRequest.safeParse(body);
+      if (!parsed.success) {
+        const failure = err('VALIDATION_FAILED', request.correlationId, {
+          fieldErrors: fieldErrorsFromZod(parsed.error.issues, body),
+        });
+        return reply.code(failure.status).send(failure.body);
+      }
+      const built = request.built;
+      if (built === null) throw new Error('FIT gate did not run');
+      const status: SystemStatus = {
+        service: 'procedureos-control-plane',
+        version: config.POS_VERSION,
+        buildSha: config.POS_BUILD_SHA,
+        environment: config.FORGE_ENVIRONMENT_TYPE,
+        invocation: {
+          verified: true,
+          surface: built.context.surface,
+          principalType: built.context.principal.type,
+          installationBound: built.bound,
+        },
+        serverTime: clock.now(),
+      };
+      return reply.send(ok(status, request.correlationId));
+    },
+  );
 
   app.setNotFoundHandler(async (request, reply) => {
     const failure = err('NOT_FOUND', request.correlationId);

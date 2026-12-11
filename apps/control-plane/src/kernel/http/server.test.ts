@@ -1,9 +1,12 @@
 import { Writable } from 'node:stream';
 import { formatInstant } from '@procedureos/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FIT_TEST, FitSigner } from '@procedureos/kernel/testing';
+import type { TenantId } from '@procedureos/contracts';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { FIT_TEST, FakeTenantResolver, FitSigner } from '@procedureos/kernel/testing';
 import type { Clock } from '../clock.js';
+import { ContextBuilder } from '../fit/context-builder.js';
 import { JwksCache } from '../fit/jwks-cache.js';
+import { S01_SURFACES, SurfaceRegistry } from '../fit/surface-registry.js';
 import { createFitVerifier } from '../fit/verify-fit.js';
 import { createLogger } from '../logging.js';
 import { buildServer } from './server.js';
@@ -14,6 +17,13 @@ const fixedClock: Clock = {
   nowEpochSeconds: () => 1_797_000_000,
 };
 const BUILD_SHA = 'abc1234'.padEnd(40, '0');
+const TENANT = 'tnt_01JF0000000000000000000000' as TenantId;
+const INSTALLATION = {
+  cloudId: FIT_TEST.cloudId,
+  environmentId: FIT_TEST.environmentId,
+  installationId: FIT_TEST.installationId,
+};
+const tenants = new FakeTenantResolver().bind(INSTALLATION, TENANT);
 
 let signer: FitSigner;
 let app: KernelServer;
@@ -52,10 +62,22 @@ function build(jwks: URL): KernelServer {
       clockSkewSeconds: 60,
       maxLifetimeSeconds: 3_600,
     }),
+    contextBuilder: new ContextBuilder({
+      surfaces: new SurfaceRegistry(S01_SURFACES),
+      tenants,
+      clock: fixedClock,
+      resolverTimeoutMs: 200,
+      positiveTtlMs: 0,
+      negativeTtlMs: 0,
+    }),
     clock: fixedClock,
     logger: createLogger({ level: 'info' }, sink),
   });
 }
+
+afterEach(() => {
+  tenants.fail(null).delay(0).bind(INSTALLATION, TENANT);
+});
 
 beforeAll(async () => {
   signer = await FitSigner.start({ clock: fixedClock });
@@ -187,6 +209,60 @@ describe('POST /v1/query/getSystemStatus', () => {
     });
   });
 
+  it('reports an unbound installation without failing the diagnostics query', async () => {
+    tenants.unbind(INSTALLATION);
+    const res = await callStatus(await signer.sign());
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ result: { invocation: { installationBound: false } } });
+  });
+
+  it('fails closed with 503 when the tenant resolver errors or times out (E-25)', async () => {
+    tenants.fail();
+    const failed = await callStatus(await signer.sign());
+    expect(failed.statusCode).toBe(503);
+    expect(failed.json()).toMatchObject({ error: { code: 'DEPENDENCY_UNAVAILABLE' } });
+    tenants.fail(null).delay(500);
+    const slow = await callStatus(await signer.sign());
+    expect(slow.statusCode).toBe(503);
+    expect(logLines.some((l) => l.includes('"reason":"FIT_RESOLVER_UNAVAILABLE"'))).toBe(true);
+  });
+
+  it('refuses a FIT from an unregistered module with the standard 401', async () => {
+    logLines.length = 0;
+    const res = await callStatus(
+      await signer.sign({ app: { module: { type: 'x', key: 'other' } } }),
+    );
+    expect(res.statusCode).toBe(401);
+    expect(res.json()).toMatchObject({ error: { code: 'UNAUTHENTICATED' } });
+    const rejected = logLines.find((l) => l.includes('"reason":"FIT_MODULE_UNKNOWN"'));
+    expect(rejected).toContain('"moduleKey":"other"');
+    expect(res.body).not.toContain('other');
+  });
+
+  it('refuses a user surface invoked without an account', async () => {
+    const res = await callStatus(await signer.sign({ principal: null }));
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('records token availability and never logs token values', async () => {
+    logLines.length = 0;
+    const token = await signer.sign();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/v1/query/getSystemStatus',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'x-forge-oauth-user': 'Bearer user-token-canary-0001',
+      },
+      payload: query,
+    });
+    expect(res.statusCode).toBe(200);
+    const all = logLines.join('\n');
+    expect(all).toContain('"tokens":{"user":true,"app":false}');
+    expect(all).not.toContain('user-token-canary-0001');
+    expect(res.body).not.toContain('user-token-canary-0001');
+  });
+
   it('validates the query envelope', async () => {
     const res = await callStatus(await signer.sign(), {
       query: 'getSystemStatus',
@@ -204,7 +280,7 @@ describe('POST /v1/query/getSystemStatus', () => {
       params: { accountId: 'someone-else' },
     });
     expect(res.statusCode).toBe(200);
-    expect(logLines.some((l) => l.includes('"security.body_identity_ignored"'))).toBe(true);
+    expect(logLines.some((l) => l.includes('"security.client_identity_field"'))).toBe(true);
   });
 
   it('rejects oversized bodies as VALIDATION_FAILED / PAYLOAD_TOO_LARGE (no 413)', async () => {

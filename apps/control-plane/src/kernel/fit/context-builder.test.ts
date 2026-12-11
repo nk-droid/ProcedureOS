@@ -1,0 +1,224 @@
+import type { CorrelationId, TenantId } from '@procedureos/contracts';
+import { FIT_TEST, FakeTenantResolver, FixedClock } from '@procedureos/kernel/testing';
+import { describe, expect, it } from 'vitest';
+import { ContextBuilder, asLifecycleContext } from './context-builder.js';
+import type { ContextBuilderOptions } from './context-builder.js';
+import { S01_SURFACES, SurfaceRegistry } from './surface-registry.js';
+import { FitVerificationError } from './types.js';
+import type { FitDerivedContext } from './types.js';
+
+const TENANT = 'tnt_01JF0000000000000000000000' as TenantId;
+const CORRELATION = 'cor_01JF0000000000000000000001' as CorrelationId;
+const KEY = {
+  cloudId: FIT_TEST.cloudId,
+  environmentId: FIT_TEST.environmentId,
+  installationId: FIT_TEST.installationId,
+};
+
+const fit = (overrides: Partial<FitDerivedContext> = {}): FitDerivedContext => ({
+  installationId: FIT_TEST.installationId,
+  cloudId: FIT_TEST.cloudId,
+  appId: FIT_TEST.appId,
+  environment: { type: 'development', id: FIT_TEST.environmentId },
+  principal: { kind: 'USER', accountId: FIT_TEST.accountId },
+  moduleKey: FIT_TEST.moduleKey,
+  moduleType: FIT_TEST.moduleType,
+  issuedAt: '2026-12-11T09:00:00.000Z' as FitDerivedContext['issuedAt'],
+  expiresAt: '2026-12-11T09:05:00.000Z' as FitDerivedContext['expiresAt'],
+  ...overrides,
+});
+
+function setup(options: Partial<ContextBuilderOptions> = {}) {
+  const clock = new FixedClock('2026-12-11T09:00:01.000Z');
+  const tenants = new FakeTenantResolver().bind(KEY, TENANT);
+  const surfaces = new SurfaceRegistry([
+    ...S01_SURFACES,
+    {
+      moduleKey: 'pos-rovo-run',
+      surface: 'ROVO_ACTION',
+      principal: 'AGENT',
+      agent: 'ROVO',
+      toolKey: 'run.start',
+    },
+    { moduleKey: 'pos-lifecycle', surface: 'LIFECYCLE', principal: 'APP', appReason: 'LIFECYCLE' },
+    {
+      moduleKey: 'pos-issue-trigger',
+      surface: 'PRODUCT_TRIGGER',
+      principal: 'APP',
+      appReason: 'PRODUCT_TRIGGER',
+    },
+  ]);
+  const builder = new ContextBuilder({ surfaces, tenants, clock, ...options });
+  return { builder, tenants, clock };
+}
+
+async function reasonOf(promise: Promise<unknown>): Promise<string> {
+  try {
+    await promise;
+  } catch (error) {
+    if (error instanceof FitVerificationError) return error.reason;
+    throw error;
+  }
+  throw new Error('expected a failure');
+}
+
+const input = (f: FitDerivedContext, tenantBinding: 'REQUIRED' | 'OPTIONAL' = 'REQUIRED') => ({
+  fit: f,
+  correlationId: CORRELATION,
+  headers: {},
+  tenantBinding,
+});
+
+describe('ContextBuilder (S02 design §5.2, context-builder)', () => {
+  it('derives a complete TrustedContext for a valid FIT (S02-AC-001)', async () => {
+    const { builder } = setup();
+    const built = await builder.build(input(fit()));
+    expect(built.bound).toBe(true);
+    expect(built.context).toEqual({
+      tenantId: TENANT,
+      installationId: FIT_TEST.installationId,
+      cloudId: FIT_TEST.cloudId,
+      environment: 'development',
+      principal: { type: 'USER', accountId: FIT_TEST.accountId },
+      surface: 'UI_GLOBAL_PAGE',
+      tokens: { user: false, app: false },
+      correlationId: CORRELATION,
+      locale: 'en',
+      timezone: 'UTC',
+      receivedAt: '2026-12-11T09:00:01.000Z',
+    });
+  });
+
+  it('derives agent and app principals from the surface entry', async () => {
+    const { builder } = setup();
+    const agent = await builder.build(input(fit({ moduleKey: 'pos-rovo-run' })));
+    expect(agent.context).toMatchObject({
+      surface: 'ROVO_ACTION',
+      principal: {
+        type: 'AGENT_ON_BEHALF_OF_USER',
+        accountId: FIT_TEST.accountId,
+        agent: 'ROVO',
+        toolKey: 'run.start',
+      },
+    });
+    const app = await builder.build(
+      input(fit({ moduleKey: 'pos-issue-trigger', principal: { kind: 'APP' } })),
+    );
+    expect(app.context).toMatchObject({
+      surface: 'PRODUCT_TRIGGER',
+      principal: { type: 'APP', reason: 'PRODUCT_TRIGGER' },
+    });
+  });
+
+  it('refuses unknown modules and user surfaces without an account', async () => {
+    const { builder } = setup();
+    expect(await reasonOf(builder.build(input(fit({ moduleKey: 'nope' }))))).toBe(
+      'FIT_MODULE_UNKNOWN',
+    );
+    expect(await reasonOf(builder.build(input(fit({ moduleKey: null }))))).toBe(
+      'FIT_MODULE_UNKNOWN',
+    );
+    expect(await reasonOf(builder.build(input(fit({ principal: { kind: 'APP' } }))))).toBe(
+      'FIT_MISSING_CLAIM',
+    );
+    expect(
+      await reasonOf(
+        builder.build(input(fit({ moduleKey: 'pos-rovo-run', principal: { kind: 'APP' } }))),
+      ),
+    ).toBe('FIT_MISSING_CLAIM');
+  });
+
+  it('refuses an unknown installation unless the route allows unbound contexts (S02-AC-005)', async () => {
+    const { builder, tenants } = setup();
+    tenants.unbind(KEY);
+    expect(await reasonOf(builder.build(input(fit())))).toBe('FIT_INSTALLATION_UNKNOWN');
+
+    const lifecycle = await builder.build(
+      input(fit({ moduleKey: 'pos-lifecycle', principal: { kind: 'APP' } }), 'OPTIONAL'),
+    );
+    expect(lifecycle.bound).toBe(false);
+    expect(lifecycle.context).not.toHaveProperty('tenantId');
+    expect(asLifecycleContext(lifecycle.context)).toMatchObject({
+      surface: 'LIFECYCLE',
+      principal: { type: 'APP', reason: 'LIFECYCLE' },
+    });
+
+    const page = await builder.build(input(fit(), 'OPTIONAL'));
+    expect(page.bound).toBe(false);
+    expect(() => asLifecycleContext(page.context)).toThrow('outside lifecycle');
+  });
+
+  it('fails closed when the resolver throws or exceeds its deadline (E-25)', async () => {
+    const { builder, tenants } = setup({ resolverTimeoutMs: 50 });
+    tenants.fail();
+    expect(await reasonOf(builder.build(input(fit())))).toBe('FIT_RESOLVER_UNAVAILABLE');
+    tenants.fail(null).delay(200);
+    expect(await reasonOf(builder.build(input(fit(), 'OPTIONAL')))).toBe(
+      'FIT_RESOLVER_UNAVAILABLE',
+    );
+  });
+
+  it('caches tenants for 60 s and unbound answers for 10 s', async () => {
+    const { builder, tenants, clock } = setup();
+    await builder.build(input(fit()));
+    await builder.build(input(fit()));
+    expect(tenants.calls).toBe(1);
+    clock.advance(59_999);
+    await builder.build(input(fit()));
+    expect(tenants.calls).toBe(1);
+    clock.advance(1);
+    await builder.build(input(fit()));
+    expect(tenants.calls).toBe(2);
+
+    const other = fit({ installationId: 'ari:cloud:ecosystem::installation/other' });
+    await builder.build(input(other, 'OPTIONAL'));
+    clock.advance(9_999);
+    await builder.build(input(other, 'OPTIONAL'));
+    expect(tenants.calls).toBe(3);
+    clock.advance(1);
+    await builder.build(input(other, 'OPTIONAL'));
+    expect(tenants.calls).toBe(4);
+  });
+
+  it('never caches failures and drops entries on invalidate', async () => {
+    const { builder, tenants } = setup();
+    tenants.fail();
+    await reasonOf(builder.build(input(fit())));
+    tenants.fail(null);
+    await builder.build(input(fit()));
+    expect(tenants.calls).toBe(2);
+    tenants.unbind(KEY);
+    await builder.build(input(fit()));
+    expect(tenants.calls).toBe(2);
+    builder.invalidate(KEY);
+    expect(await reasonOf(builder.build(input(fit())))).toBe('FIT_INSTALLATION_UNKNOWN');
+    expect(tenants.calls).toBe(3);
+  });
+
+  it('shares one resolver call between concurrent requests', async () => {
+    const { builder, tenants } = setup();
+    tenants.delay(20);
+    await Promise.all(Array.from({ length: 10 }, () => builder.build(input(fit()))));
+    expect(tenants.calls).toBe(1);
+  });
+
+  it('bounds the cache size', async () => {
+    const { builder, tenants } = setup({ maxCacheEntries: 2 });
+    for (const id of ['a', 'b', 'c', 'a']) {
+      await builder.build(input(fit({ installationId: id }), 'OPTIONAL'));
+    }
+    expect(tenants.calls).toBe(4);
+  });
+
+  it('keeps only the app token on APP surfaces', async () => {
+    const { builder } = setup();
+    const headers = { 'x-forge-oauth-user': 'user-token', 'x-forge-oauth-system': 'app-token' };
+    const user = await builder.build({ ...input(fit()), headers });
+    expect(user.context.tokens).toEqual({ user: true, app: true });
+    const app = await builder.build({
+      ...input(fit({ moduleKey: 'pos-issue-trigger', principal: { kind: 'APP' } })),
+      headers,
+    });
+    expect(app.context.tokens).toEqual({ user: false, app: true });
+  });
+});

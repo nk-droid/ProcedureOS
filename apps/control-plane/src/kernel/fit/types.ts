@@ -17,8 +17,9 @@ export type FitDerivedContext = {
 };
 
 /**
- * Why a FIT was refused (S01 union, extended by S02 PA-S02-14). Every reason except
- * `FIT_JWKS_UNAVAILABLE` produces the same 401 body (S02-AC-002); the reason is only logged.
+ * Why a FIT was refused (S01 union, extended by S02 PA-S02-14). The two `_UNAVAILABLE` reasons
+ * are dependency failures (503, E-25); every other reason produces the same 401 body
+ * (S02-AC-002) and is only logged.
  */
 export type FitFailureReason =
   | 'FIT_MISSING'
@@ -36,7 +37,8 @@ export type FitFailureReason =
   | 'FIT_LIFETIME_EXCEEDED'
   | 'FIT_INSTALLATION_UNKNOWN'
   | 'FIT_MODULE_UNKNOWN'
-  | 'FIT_JWKS_UNAVAILABLE';
+  | 'FIT_JWKS_UNAVAILABLE'
+  | 'FIT_RESOLVER_UNAVAILABLE';
 
 /**
  * Claims that may be logged with a rejection. Set only after the signature, issuer, audience and
@@ -45,6 +47,8 @@ export type FitFailureReason =
  */
 export interface FitRejectionDetail {
   environmentId?: string;
+  /** Module key of an authentic FIT whose module is not in the surface registry. */
+  moduleKey?: string | null;
 }
 
 export class FitVerificationError extends Error {
@@ -56,9 +60,9 @@ export class FitVerificationError extends Error {
     this.name = 'FitVerificationError';
   }
 
-  /** JWKS outages are a dependency failure (503), never an acceptance. */
+  /** JWKS and tenant-resolver outages are dependency failures (503), never an acceptance. */
   get isDependencyFailure(): boolean {
-    return this.reason === 'FIT_JWKS_UNAVAILABLE';
+    return this.reason === 'FIT_JWKS_UNAVAILABLE' || this.reason === 'FIT_RESOLVER_UNAVAILABLE';
   }
 }
 
