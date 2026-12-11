@@ -30,6 +30,9 @@ export type TestPostgres = {
     params?: readonly unknown[],
     role?: LoginRole | 'admin',
   ): Promise<T[]>;
+  /** A new, empty database on the same server with the per-database bootstrap grants. */
+  createDatabase(name: string): Promise<TestPostgres>;
+  /** Stops the container, or drops a database made by `createDatabase`. */
   stop(): Promise<void>;
 };
 
@@ -83,9 +86,27 @@ export async function startTestPostgres(): Promise<TestPostgres> {
       .start();
     adminUrl = container.getConnectionUri();
   }
+  const server = handle(adminUrl, async () => {
+    await container?.stop();
+  });
+  await server.sql(readBootstrapRolesSql());
+  for (const role of LOGIN_ROLES) {
+    await server.sql(`ALTER ROLE ${role} PASSWORD '${testPassword(role)}'`);
+  }
+  return server;
+}
+
+const DATABASE_NAME = /^[a-z][a-z0-9_]{0,62}$/;
+
+function handle(adminUrl: string, stop: () => Promise<void>): TestPostgres {
+  const withDatabase = (base: string, database?: string) => {
+    const u = new URL(base);
+    if (database !== undefined) u.pathname = `/${database}`;
+    return u;
+  };
 
   const url = (role: LoginRole) => {
-    const u = new URL(adminUrl);
+    const u = withDatabase(adminUrl);
     u.username = role;
     u.password = testPassword(role);
     return u.toString();
@@ -111,17 +132,15 @@ export async function startTestPostgres(): Promise<TestPostgres> {
     }
   };
 
-  await sql(readBootstrapRolesSql());
-  for (const role of LOGIN_ROLES) {
-    await sql(`ALTER ROLE ${role} PASSWORD '${testPassword(role)}'`);
-  }
-
-  return {
-    adminUrl,
-    url,
-    sql,
-    stop: async () => {
-      await container?.stop();
-    },
+  const createDatabase = async (name: string): Promise<TestPostgres> => {
+    if (!DATABASE_NAME.test(name)) throw new TypeError('database names are lower-case identifiers');
+    await sql(`CREATE DATABASE ${name}`);
+    const child = handle(withDatabase(adminUrl, name).toString(), async () => {
+      await sql(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    });
+    await child.sql(readBootstrapRolesSql());
+    return child;
   };
+
+  return { adminUrl, url, sql, createDatabase, stop };
 }
