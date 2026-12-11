@@ -110,6 +110,17 @@ import {
   revokeAssignment,
   searchTenantUsers,
 } from '../../src/modules/iam/infra/role-assignment-repository.js';
+import {
+  countEffectiveMappingMembers,
+  findActiveMappingMember,
+  insertMappingMember,
+  insertRoleMapping,
+  listMappingMembers,
+  readMappingMember,
+  readRoleMappingByKey,
+  readRoleMappings,
+  writeRoleMapping,
+} from '../../src/modules/iam/infra/role-mapping-repository.js';
 import { GatewaySiteAdminCheck, TenancyTenantResolver } from '../../src/modules/tenancy/index.js';
 import {
   activateTenant,
@@ -848,6 +859,61 @@ const newAssignment = (roleId: string) => ({
 
 const revocation = { revision: 1, revokedBy: BY_ADMIN, reason: 'Cross-tenant probe', now: NOW };
 
+/** The member `principalId` of the tenant's `finance-approvers`. */
+async function mappingMemberIdOf(t: Tenant, principalId: string): Promise<string> {
+  const [row] = await sql<{ id: string }>(
+    `SELECT id FROM public.role_members
+      WHERE tenant_id = $1 AND role_mapping_id = $2 AND principal_id = $3`,
+    [t.tenantId, t.mappingId, principalId],
+  );
+  if (row === undefined) throw new Error(`site ${t.site} has no ${FINANCE} member ${principalId}`);
+  return row.id;
+}
+
+/** A new task mapping under `key`. */
+const newMapping = (key: string) => ({
+  id: ids.next('rmp'),
+  key,
+  name: 'Probe',
+  description: '',
+  purpose: 'TASK' as const,
+  requiredPermissions: [],
+  createdBy: BY_ADMIN,
+  now: NOW,
+});
+
+/** Archives a mapping at the revision both tenants' mappings start at. */
+const archiving = {
+  revision: 1,
+  values: {
+    name: 'Archived',
+    description: '',
+    purpose: 'APPROVAL' as const,
+    requiredPermissions: ['approval.decide'],
+    status: 'ARCHIVED' as const,
+  },
+  now: NOW,
+};
+
+const financeGroup = (mappingId: string) => ({
+  mappingId,
+  principalType: 'GROUP' as const,
+  principalId: G_FINANCE,
+});
+
+/** A new member of `mappingId`: OTHER, whom no mapping has. */
+const newMappingMember = (mappingId: string) => ({
+  id: ids.next('rmb'),
+  mappingId,
+  principalType: 'USER' as const,
+  principalId: OTHER,
+  memberDecisionGrant: false,
+  validFrom: NOW,
+  validUntil: null,
+  grantedBy: BY_ADMIN,
+  now: NOW,
+});
+
 /** A settings update at the revision both tenants' settings start at. */
 const renaming = {
   revision: 1,
@@ -1372,6 +1438,156 @@ function repositoryCases(): readonly RepositoryCase[] {
         expect((await search('557058:only')).map((u) => u.accountId)).toEqual([a.onlyHere]);
         expect(await search('(B)')).toEqual([]);
         expect((await search('(A)')).length).toBe(4);
+      },
+    },
+    {
+      fn: 'iam/infra/role-mapping-repository#readRoleMappingByKey',
+      rls: async ({ b, inA }) => {
+        for (const key of [FINANCE, 'only-b']) {
+          expect(await inA((tx) => readRoleMappingByKey(tx, b.tenantId, key))).toBeNull();
+        }
+      },
+      app: async ({ a, inA }) => {
+        expect(await inA((tx) => readRoleMappingByKey(tx, a.tenantId, 'only-b'))).toBeNull();
+        expect(await inA((tx) => readRoleMappingByKey(tx, a.tenantId, FINANCE))).toMatchObject({
+          id: a.mappingId,
+          name: 'Finance approvers (A)',
+        });
+      },
+    },
+    {
+      fn: 'iam/infra/role-mapping-repository#readRoleMappings',
+      rls: async ({ b, inA }) => {
+        const query = { includeArchived: true };
+        expect(await inA((tx) => readRoleMappings(tx, b.tenantId, query))).toEqual([]);
+      },
+      app: async ({ a, inA }) => {
+        const mappings = await inA((tx) =>
+          readRoleMappings(tx, a.tenantId, { includeArchived: true }),
+        );
+        expect(sorted(mappings.map((m) => m.id))).toEqual(await idsOf('role_mappings', a));
+        expect(sorted(mappings.map((m) => m.key))).toEqual([FINANCE, 'only-a']);
+      },
+    },
+    {
+      fn: 'iam/infra/role-mapping-repository#insertRoleMapping',
+      rls: async ({ b, inA }) => {
+        const row = newMapping('only-a');
+        await expect(inA((tx) => insertRoleMapping(tx, b.tenantId, row))).rejects.toMatchObject(
+          RLS_REFUSAL,
+        );
+      },
+      app: async ({ a, inA }) => {
+        // Keys are the tenant's own: B's key is free in A, A's own key is taken.
+        const row = newMapping('only-b');
+        expect(await inA((tx) => insertRoleMapping(tx, a.tenantId, row))).toBe(true);
+        expect(await idsOf('role_mappings', a, `key = 'only-b'`)).toEqual([row.id]);
+        const taken = newMapping(FINANCE);
+        expect(await inA((tx) => insertRoleMapping(tx, a.tenantId, taken))).toBe(false);
+      },
+    },
+    {
+      fn: 'iam/infra/role-mapping-repository#writeRoleMapping',
+      rls: async ({ b, inA }) => {
+        expect(await inA((tx) => writeRoleMapping(tx, b.tenantId, b.mappingId, archiving))).toBe(
+          false,
+        );
+      },
+      app: async ({ a, b, inA }) => {
+        expect(await inA((tx) => writeRoleMapping(tx, a.tenantId, b.mappingId, archiving))).toBe(
+          false,
+        );
+        expect(await inA((tx) => writeRoleMapping(tx, a.tenantId, a.mappingId, archiving))).toBe(
+          true,
+        );
+        expect(await idsOf('role_mappings', a, `status = 'ARCHIVED'`)).toEqual([a.mappingId]);
+      },
+    },
+    {
+      fn: 'iam/infra/role-mapping-repository#countEffectiveMappingMembers',
+      rls: async ({ b, inA }) => {
+        expect(await inA((tx) => countEffectiveMappingMembers(tx, b.tenantId, NOW))).toEqual(
+          new Map(),
+        );
+      },
+      app: async ({ a, inA }) => {
+        const counted = await inA((tx) => countEffectiveMappingMembers(tx, a.tenantId, NOW));
+        const stored = await sql<{ role_mapping_id: string; n: number }>(
+          `SELECT role_mapping_id, count(*)::int AS n FROM public.role_members
+            WHERE tenant_id = $1 AND role_mapping_id IS NOT NULL GROUP BY role_mapping_id`,
+          [a.tenantId],
+        );
+        expect(counted).toEqual(new Map(stored.map((r) => [r.role_mapping_id, r.n])));
+        expect(counted.get(a.mappingId)).toBe(2);
+      },
+    },
+    {
+      fn: 'iam/infra/role-mapping-repository#readMappingMember',
+      rls: async ({ b, inA }) => {
+        const id = await mappingMemberIdOf(b, SHARED);
+        expect(await inA((tx) => readMappingMember(tx, b.tenantId, id))).toBeNull();
+      },
+      app: async ({ a, b, inA }) => {
+        const ofB = await mappingMemberIdOf(b, SHARED);
+        expect(await inA((tx) => readMappingMember(tx, a.tenantId, ofB))).toBeNull();
+        const ofA = await mappingMemberIdOf(a, SHARED);
+        expect(await inA((tx) => readMappingMember(tx, a.tenantId, ofA))).toMatchObject({
+          mappingId: a.mappingId,
+          mappingKey: FINANCE,
+          principalId: SHARED,
+          displayName: 'Shared (A)',
+        });
+      },
+    },
+    {
+      fn: 'iam/infra/role-mapping-repository#findActiveMappingMember',
+      rls: async ({ b, inA }) => {
+        const target = financeGroup(b.mappingId);
+        expect(await inA((tx) => findActiveMappingMember(tx, b.tenantId, target))).toBeNull();
+      },
+      app: async ({ a, b, inA }) => {
+        const ofB = financeGroup(b.mappingId);
+        expect(await inA((tx) => findActiveMappingMember(tx, a.tenantId, ofB))).toBeNull();
+        const ofA = financeGroup(a.mappingId);
+        expect((await inA((tx) => findActiveMappingMember(tx, a.tenantId, ofA)))?.id).toBe(
+          await mappingMemberIdOf(a, G_FINANCE),
+        );
+      },
+    },
+    {
+      fn: 'iam/infra/role-mapping-repository#insertMappingMember',
+      rls: async ({ b, inA }) => {
+        const row = newMappingMember(b.mappingId);
+        await expect(inA((tx) => insertMappingMember(tx, b.tenantId, row))).rejects.toMatchObject(
+          RLS_REFUSAL,
+        );
+      },
+      app: async ({ a, b, inA }) => {
+        const ofB = newMappingMember(b.mappingId);
+        await expect(inA((tx) => insertMappingMember(tx, a.tenantId, ofB))).rejects.toMatchObject({
+          code: '23503',
+          constraint: 'role_members_mapping_fk',
+        });
+        const row = newMappingMember(a.mappingId);
+        expect(await inA((tx) => insertMappingMember(tx, a.tenantId, row))).toBe(true);
+        expect(await idsOf('role_members', a, `principal_id = ${lit(OTHER)}`)).toEqual([row.id]);
+      },
+    },
+    {
+      fn: 'iam/infra/role-mapping-repository#listMappingMembers',
+      rls: async ({ b, inA }) => {
+        const query = { mappingId: b.mappingId, includeRevoked: true, limit: 100 };
+        expect(await inA((tx) => listMappingMembers(tx, b.tenantId, query))).toEqual([]);
+      },
+      app: async ({ a, b, inA }) => {
+        const ofB = { mappingId: b.mappingId, includeRevoked: true, limit: 100 };
+        expect(await inA((tx) => listMappingMembers(tx, a.tenantId, ofB))).toEqual([]);
+        const ofA = { ...ofB, mappingId: a.mappingId };
+        const listed = await inA((tx) => listMappingMembers(tx, a.tenantId, ofA));
+        expect(listed.map((m) => m.id)).toEqual(
+          await idsOf('role_members', a, `role_mapping_id = ${lit(a.mappingId)}`),
+        );
+        expect(listed.map((m) => m.displayName)).toEqual(['Finance (A)', 'Shared (A)']);
       },
     },
   ];
@@ -2279,6 +2495,38 @@ describe('INV-01 S03-AC-004: identity fields in a request body', () => {
       };
     };
 
+    /** A role mapping command (T03-017) from a site A user, naming tenant B and B's administrator. */
+    const mappingCommand = async (
+      accountId: string,
+      command: string,
+      payload: Record<string, unknown>,
+      expected?: readonly { aggregate: string; id: string; revision: number }[],
+    ) => {
+      keys += 1;
+      const res = await server.inject({
+        method: 'POST',
+        url: `/v1/cmd/${command}`,
+        headers: { authorization: `Bearer ${await fitOf(accountId)}` },
+        payload: {
+          command,
+          schemaVersion: '1',
+          commandId: ids.next('cor').slice(4),
+          idempotencyKey: `cross-tenant-key-${String(keys)}`,
+          tenantId: b.tenantId,
+          ...(expected === undefined ? {} : { expected }),
+          payload: { ...payload, accountId: ADMIN },
+        },
+      });
+      return {
+        status: res.statusCode,
+        body: res.json<{
+          ok: boolean;
+          result?: Record<string, unknown>;
+          error?: { code: string };
+        }>(),
+      };
+    };
+
     try {
       await server.ready();
       const before = await rowsOf(b);
@@ -2365,14 +2613,71 @@ describe('INV-01 S03-AC-004: identity fields in a request body', () => {
         ),
       ).toEqual([{ tenant_id: a.tenantId }]);
 
+      // Role mappings (T03-017): A's administrator lists, creates and fills A's mappings, under a
+      // key only B uses too; B's mapping and members can be neither archived nor removed from A.
+      const listed = await ask(ADMIN, 'listRoleMappings', { includeArchived: true });
+      expect((listed['items'] as { key: string }[]).map((m) => m.key)).toEqual([FINANCE, 'only-a']);
+      const onlyB = { key: 'only-b', name: 'Only B', purpose: 'TASK' };
+      const notAdmin = await mappingCommand(SHARED, 'createRoleMapping', onlyB);
+      expect([notAdmin.status, notAdmin.body.error?.code]).toEqual([403, 'FORBIDDEN']);
+      const created = await mappingCommand(ADMIN, 'createRoleMapping', onlyB);
+      expect(created.status).toBe(200);
+      expect(
+        await sql('SELECT tenant_id, key FROM public.role_mappings WHERE id = $1', [
+          created.body.result?.['roleMappingId'],
+        ]),
+      ).toEqual([{ tenant_id: a.tenantId, key: 'only-b' }]);
+      expect(
+        await sql(`SELECT tenant_id FROM public.authorization_policy_versions WHERE id = $1`, [
+          created.body.result?.['policyVersionId'],
+        ]),
+      ).toEqual([{ tenant_id: a.tenantId }]);
+      const added = await mappingCommand(ADMIN, 'addRoleMappingMember', {
+        mappingKey: FINANCE,
+        principal: { type: 'USER', id: OTHER },
+      });
+      expect(added.status).toBe(200);
+      expect(
+        await sql(
+          'SELECT tenant_id, role_mapping_id, principal_id FROM public.role_members WHERE id = $1',
+          [added.body.result?.['roleMemberId']],
+        ),
+      ).toEqual([{ tenant_id: a.tenantId, role_mapping_id: a.mappingId, principal_id: OTHER }]);
+      expect(
+        await sql(
+          `SELECT tenant_id FROM kernel.outbox_events WHERE event_type = 'RoleAssignmentChanged'`,
+        ),
+      ).toEqual([{ tenant_id: a.tenantId }, { tenant_id: a.tenantId }]);
+      const finance = await ask(ADMIN, 'getRoleMapping', { mappingKey: FINANCE });
+      expect(finance).toMatchObject({ id: a.mappingId, name: 'Finance approvers (A)' });
+      const members = finance['members'] as { displayName?: string }[];
+      expect(sorted(members.map((m) => String(m.displayName)))).toEqual([
+        'Finance (A)',
+        'Other (A)',
+        'Shared (A)',
+      ]);
+      const archiveOfB = await mappingCommand(ADMIN, 'archiveRoleMapping', { key: FINANCE }, [
+        { aggregate: 'role_mapping', id: b.mappingId, revision: 1 },
+      ]);
+      expect([archiveOfB.status, archiveOfB.body.error?.code]).toEqual([404, 'NOT_FOUND']);
+      const memberOfB = await mappingMemberIdOf(b, SHARED);
+      const removeOfB = await mappingCommand(
+        ADMIN,
+        'removeRoleMappingMember',
+        { roleMemberId: memberOfB, reason: 'Cross-tenant probe' },
+        [{ aggregate: 'role_member', id: memberOfB, revision: 1 }],
+      );
+      expect([removeOfB.status, removeOfB.body.error?.code]).toEqual([404, 'NOT_FOUND']);
+      expect(await idsOf('role_mappings', a, `status = 'ARCHIVED'`)).toEqual([]);
+
       const ignored = metrics.getSingleMetric('pos_security_client_identity_field_ignored_total');
       const counted = ignored === undefined ? [] : (await ignored.get()).values;
       expect(Object.fromEntries(counted.map((v) => [String(v.labels['field']), v.value]))).toEqual({
-        tenantId: 8,
-        accountId: 8,
+        tenantId: 15,
+        accountId: 15,
       });
       expect(logLines.filter((l) => l.includes('"security.client_identity_field"'))).toHaveLength(
-        8,
+        15,
       );
       expect(invariants).toEqual([]);
       expect(await rowsOf(b)).toEqual(before);
