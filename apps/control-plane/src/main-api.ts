@@ -5,8 +5,11 @@ import { ContextBuilder } from './kernel/fit/context-builder.js';
 import { JwksCache } from './kernel/fit/jwks-cache.js';
 import { S01_SURFACES, SurfaceRegistry } from './kernel/fit/surface-registry.js';
 import { createFitVerifier } from './kernel/fit/verify-fit.js';
-import { buildServer } from './kernel/http/server.js';
-import { createLogger } from './kernel/logging.js';
+import { NO_ROUTES } from './kernel/http/dispatch.js';
+import { EventLoopMonitor } from './kernel/http/event-loop.js';
+import { DEFAULT_HTTP_LIMITS, buildServer } from './kernel/http/server.js';
+import { createLogger, hashAccountId } from './kernel/logging.js';
+import { interimQueries } from './kernel/queries/get-system-status.js';
 
 /** `api` role entry point (D-21: one image, api + worker roles). */
 async function main(): Promise<void> {
@@ -64,7 +67,20 @@ async function main(): Promise<void> {
     tenants,
     clock: systemClock,
   });
-  const app = buildServer({ config, fitVerifier, contextBuilder, clock: systemClock, logger });
+  const lag = new EventLoopMonitor();
+  lag.start();
+  const build = { version: config.POS_VERSION, buildSha: config.POS_BUILD_SHA };
+  const app = buildServer({
+    build,
+    fitVerifier,
+    contextBuilder,
+    commands: NO_ROUTES,
+    queries: interimQueries({ ...build, environment: config.FORGE_ENVIRONMENT_TYPE }, systemClock),
+    pseudonymize: (accountId) => hashAccountId(config.POS_LOG_HASH_SALT, accountId),
+    lag,
+    logger,
+    limits: { ...DEFAULT_HTTP_LIMITS, commandBodyBytes: config.BODY_LIMIT_BYTES },
+  });
 
   let shuttingDown = false;
   const shutdown = (signal: string): void => {

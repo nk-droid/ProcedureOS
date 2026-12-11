@@ -2,7 +2,7 @@ import Fastify, { LogController } from 'fastify';
 import type { Logger } from 'pino';
 import type { Database } from '@procedureos/kernel';
 import type { JwksCache } from '../fit/jwks-cache.js';
-import type { KernelServer } from './server.js';
+import type { KernelServer } from './types.js';
 
 /** One readiness check; it fails by throwing or returning `false`. */
 export type ReadinessCheck = {

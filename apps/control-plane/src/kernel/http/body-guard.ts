@@ -3,7 +3,14 @@ import type { TransformCallback } from 'node:stream';
 import type { FieldErrorCode } from '@procedureos/contracts';
 import { DEFAULT_JSON_LIMITS, checkJson } from '@procedureos/kernel';
 import type { JsonLimits, JsonPath } from '@procedureos/kernel';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type {
+  FastifyBaseLogger,
+  FastifyInstance,
+  FastifyRequest,
+  RawReplyDefaultExpression,
+  RawRequestDefaultExpression,
+  RawServerDefault,
+} from 'fastify';
 
 /** Absolute body ceiling (S02-DR-141: commands may declare up to 2 MiB). */
 export const BODY_CEILING_BYTES = 2 * 1024 * 1024;
@@ -49,7 +56,10 @@ class ByteLimit extends Transform {
  * Body guard (S0, S02-DR-141): JSON only, per-request size limit enforced while streaming, then
  * depth, array, string and prototype-key limits on the parsed value. Install before routes.
  */
-export function installBodyGuard(app: FastifyInstance, options: BodyGuardOptions): void {
+export function installBodyGuard<L extends FastifyBaseLogger>(
+  app: FastifyInstance<RawServerDefault, RawRequestDefaultExpression, RawReplyDefaultExpression, L>,
+  options: BodyGuardOptions,
+): void {
   app.addHook('preParsing', async (request, _reply, payload) => {
     const limit = Math.min(options.limitFor(request), BODY_CEILING_BYTES);
     const declared = Number(request.headers['content-length'] ?? Number.NaN);

@@ -8,8 +8,11 @@ import { ContextBuilder } from '../fit/context-builder.js';
 import { JwksCache } from '../fit/jwks-cache.js';
 import { S01_SURFACES, SurfaceRegistry } from '../fit/surface-registry.js';
 import { createFitVerifier } from '../fit/verify-fit.js';
-import { createLogger } from '../logging.js';
-import { buildServer } from './server.js';
+import { createLogger, hashAccountId } from '../logging.js';
+import { interimQueries } from '../queries/get-system-status.js';
+import { NO_ROUTES } from './dispatch.js';
+import type { RouteDispatcher } from './dispatch.js';
+import { DEFAULT_HTTP_LIMITS, buildServer } from './server.js';
 import type { KernelServer } from './server.js';
 
 const fixedClock: Clock = {
@@ -17,6 +20,7 @@ const fixedClock: Clock = {
   nowEpochSeconds: () => 1_797_000_000,
 };
 const BUILD_SHA = 'abc1234'.padEnd(40, '0');
+const INFO = { version: '0.0.0-dev', buildSha: BUILD_SHA, environment: 'development' } as const;
 const TENANT = 'tnt_01JF0000000000000000000000' as TenantId;
 const INSTALLATION = {
   cloudId: FIT_TEST.cloudId,
@@ -37,15 +41,30 @@ const sink = new Writable({
   },
 });
 
-function build(jwks: URL): KernelServer {
+const lag = { value: 0, lagMs: () => lag.value };
+
+/** Answers after `delayMs` unless the deadline aborts first. */
+const slowQueries: RouteDispatcher = {
+  describe: (name) => (name === 'slow' ? { tenantBinding: 'OPTIONAL' } : undefined),
+  dispatch: ({ signal }) =>
+    new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        resolve({ status: 200, body: { ok: true } });
+      }, 1_000);
+      signal.addEventListener('abort', () => {
+        clearTimeout(timer);
+        resolve({ status: 200, body: { ok: true, late: true } });
+      });
+    }),
+};
+
+function build(
+  jwks: URL,
+  queries: RouteDispatcher = interimQueries(INFO, fixedClock),
+  limits = DEFAULT_HTTP_LIMITS,
+): KernelServer {
   return buildServer({
-    config: {
-      POS_VERSION: '0.0.0-dev',
-      POS_BUILD_SHA: BUILD_SHA,
-      FORGE_ENVIRONMENT_TYPE: 'development',
-      POS_LOG_HASH_SALT: 'test-salt-0123456789',
-      BODY_LIMIT_BYTES: 4096,
-    },
+    build: { version: INFO.version, buildSha: INFO.buildSha },
     fitVerifier: createFitVerifier({
       keys: new JwksCache({
         url: jwks,
@@ -70,8 +89,12 @@ function build(jwks: URL): KernelServer {
       positiveTtlMs: 0,
       negativeTtlMs: 0,
     }),
-    clock: fixedClock,
+    commands: NO_ROUTES,
+    queries,
+    pseudonymize: (accountId) => hashAccountId('test-salt-0123456789', accountId),
+    lag,
     logger: createLogger({ level: 'info' }, sink),
+    limits,
   });
 }
 
@@ -292,7 +315,7 @@ describe('POST /v1/query/getSystemStatus', () => {
   });
 
   it('returns NOT_FOUND envelopes for unknown routes', async () => {
-    const res = await app.inject({ method: 'POST', url: '/v1/cmd/doesNotExist', payload: {} });
+    const res = await app.inject({ method: 'POST', url: '/v1/nope/doesNotExist', payload: {} });
     expect(res.statusCode).toBe(404);
     expect(res.json()).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
   });
@@ -336,5 +359,90 @@ describe('logging canaries (S01-DR-046)', () => {
     expect(rejected).toContain(`"environmentId":"${FIT_TEST.otherEnvironmentId}"`);
     expect(rejected).not.toContain(FIT_TEST.accountId);
     expect(res.body).not.toContain(FIT_TEST.otherEnvironmentId);
+  });
+});
+
+describe('HTTP surface (T02-014)', () => {
+  /** Body with the correlation ID blanked: NOT_FOUND must be byte-identical everywhere. */
+  const normalized = (res: { body: string }): string => {
+    const body = JSON.parse(res.body) as { error: Record<string, unknown> };
+    return JSON.stringify({ ...body, error: { ...body.error, correlationId: 'X' } });
+  };
+  let NOT_FOUND_BODY = '';
+
+  beforeAll(async () => {
+    NOT_FOUND_BODY = normalized(await app.inject({ method: 'GET', url: '/no/such/path' }));
+  });
+
+  it('answers HEAD and unknown methods with the NOT_FOUND envelope', async () => {
+    expect(JSON.parse(NOT_FOUND_BODY)).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+    expect((await app.inject({ method: 'HEAD', url: '/v1/health' })).statusCode).toBe(404);
+    const get = await app.inject({ method: 'GET', url: '/v1/query/getSystemStatus' });
+    expect(get.statusCode).toBe(404);
+    expect(normalized(get)).toBe(NOT_FOUND_BODY);
+  });
+
+  it('sets the security headers on success and on errors', async () => {
+    for (const res of [
+      await app.inject({ method: 'GET', url: '/v1/health' }),
+      await app.inject({ method: 'GET', url: '/nope' }),
+      await callStatus(undefined),
+    ]) {
+      expect(res.headers).toMatchObject({
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+      });
+    }
+  });
+
+  it('reports 503 on /v1/health while the event loop lags 1 s or more', async () => {
+    lag.value = 1_000;
+    try {
+      const res = await app.inject({ method: 'GET', url: '/v1/health' });
+      expect(res.statusCode).toBe(503);
+      expect(res.body).not.toContain('lag');
+    } finally {
+      lag.value = 0;
+    }
+    expect((await app.inject({ method: 'GET', url: '/v1/health' })).statusCode).toBe(200);
+  });
+
+  it('authenticates before revealing whether a command or query exists', async () => {
+    const anonymous = await app.inject({ method: 'POST', url: '/v1/cmd/anything', payload: {} });
+    expect(anonymous.statusCode).toBe(401);
+    const token = await signer.sign();
+    for (const url of ['/v1/cmd/anything', '/v1/query/nothing']) {
+      const res = await app.inject({
+        method: 'POST',
+        url,
+        headers: { authorization: `Bearer ${token}` },
+        payload: {},
+      });
+      expect(res.statusCode).toBe(404);
+      expect(normalized(res)).toBe(NOT_FOUND_BODY);
+    }
+  });
+
+  it('answers 503 at the request deadline and ignores the late result (S02-DR-029)', async () => {
+    const slowApp = build(signer.jwksUrl, slowQueries, {
+      ...DEFAULT_HTTP_LIMITS,
+      queryDeadlineMs: 100,
+    });
+    try {
+      logLines.length = 0;
+      const res = await slowApp.inject({
+        method: 'POST',
+        url: '/v1/query/slow',
+        headers: { authorization: `Bearer ${await signer.sign()}` },
+        payload: {},
+      });
+      expect(res.statusCode).toBe(503);
+      expect(res.headers['retry-after']).toBe('5');
+      expect(res.json()).toMatchObject({ error: { code: 'DEPENDENCY_UNAVAILABLE' } });
+      expect(logLines.some((l) => l.includes('"http.deadline_exceeded"'))).toBe(true);
+    } finally {
+      await slowApp.close();
+    }
   });
 });
