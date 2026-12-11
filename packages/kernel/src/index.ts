@@ -162,6 +162,7 @@ export type {
   AnyTaskDefinition,
   DeadLetterItem,
   DeadLetterItemBase,
+  DeadLetteredItem,
   JobContext,
   JobContextFor,
   JobErrorClass,
@@ -181,13 +182,37 @@ export {
   errorFingerprint,
 } from './jobs/task-wrapper.js';
 export type {
+  DeadLetterRecord,
   DeadLetterSink,
   JobAttempt,
   JobAttemptOutcome,
   JobAttemptResult,
   JobHooks,
+  ResolvedDeadLetter,
   TaskWrapperDeps,
 } from './jobs/task-wrapper.js';
+export {
+  DEAD_LETTER_VIEW_COLUMNS,
+  DeadLetterStore,
+  OUTBOX_FANOUT_TASK,
+  deadLetterItemLock,
+  deadLetterView,
+  discardDeadLetterItem,
+  lockDeadLetterItem,
+  replayDeadLetterItem,
+  replayJobKey,
+  resolvedByJob,
+  resolvedByOperator,
+} from './jobs/dead-letter.js';
+export type {
+  DeadLetterChangeResult,
+  DeadLetterRefusal,
+  DeadLetterRow,
+  DeadLetterStoreOptions,
+  DiscardOptions,
+  ReplayOptions,
+  StoredDeadLetterItem,
+} from './jobs/dead-letter.js';
 export {
   DEFAULT_POLL_INTERVAL_MS,
   DEFAULT_QUEUE_GC_INTERVAL_MS,

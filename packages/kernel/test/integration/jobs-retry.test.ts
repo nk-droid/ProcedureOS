@@ -205,7 +205,13 @@ describe('logical retries (S02-DR-087)', () => {
     expect(Date.parse(item?.firstFailedAt ?? '')).toBeLessThan(
       Date.parse(item?.lastFailedAt ?? ''),
     );
-    expect(hookItems).toContainEqual(item);
+    // The hook sees the item as recorded.
+    expect(hookItems).toContainEqual({
+      ...item,
+      dlqId: expect.stringMatching(/^dlq_/) as string,
+      revision: 1,
+      reopened: false,
+    });
 
     const audit = await tdb.postgres.sql(
       `SELECT kind, action, result, error_code, principal_type, principal_ref, surface,

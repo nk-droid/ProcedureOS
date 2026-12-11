@@ -11,9 +11,11 @@ import { JobRunner } from '../../../src/jobs/runner.js';
 import type { JobRunnerOptions } from '../../../src/jobs/runner.js';
 import { KernelJobScheduler } from '../../../src/jobs/scheduler.js';
 import type {
+  DeadLetterRecord,
   DeadLetterSink,
   JobAttempt,
   JobAttemptResult,
+  ResolvedDeadLetter,
 } from '../../../src/jobs/task-wrapper.js';
 import type { TestPostgres } from '../../../src/testing/postgres.js';
 
@@ -35,13 +37,17 @@ export const poolsConfig = (
   ...overrides,
 });
 
-/** Records dead-letter hand-offs; T02-035 stores them. */
+/** Records dead-letter hand-offs; `DeadLetterStore` stores them (dlq.test.ts). */
 export class RecordingDeadLetters implements DeadLetterSink {
   readonly items: DeadLetterItem[] = [];
 
-  deadLetter(_tx: Tx, item: DeadLetterItem): Promise<void> {
+  deadLetter(_tx: Tx, item: DeadLetterItem): Promise<DeadLetterRecord> {
     this.items.push(item);
-    return Promise.resolve();
+    return Promise.resolve({ dlqId: ids.next('dlq'), revision: 1, reopened: false });
+  }
+
+  resolveReplay(): Promise<ResolvedDeadLetter | null> {
+    return Promise.resolve(null);
   }
 }
 

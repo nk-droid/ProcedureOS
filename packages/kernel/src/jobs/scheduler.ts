@@ -15,6 +15,7 @@ import type {
   JobKeyMode,
   JobScheduler,
   JobSpec,
+  PrefixedId,
   Principal,
   TenantId,
   Tx,
@@ -50,6 +51,7 @@ export const PHYSICAL_MAX_ATTEMPTS = 3;
 
 const TENANT_ID = /^tnt_[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 const AUDIT_EVENT_ID = /^aud_[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
+const DLQ_ID = /^dlq_[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 
 /** The user decision a job continues (S03-DR-044), as stored in `__pos`. */
 const ContinuationSchema = z.strictObject({
@@ -82,6 +84,8 @@ const JobMetaSchema = z.looseObject({
   onBehalfOf: z.string().min(1).max(128).optional(),
   continuationOf: ContinuationSchema.optional(),
   firstFailedAt: z.string().max(40).optional(),
+  /** A replay of this dead-letter item: its outcome resolves or reopens the item (§5.10). */
+  dlqId: z.string().regex(DLQ_ID).optional(),
 });
 
 export type JobMeta = z.output<typeof JobMetaSchema>;
@@ -126,6 +130,11 @@ export type PreparedJob = {
    * once that decision's `COMMAND` audit event exists.
    */
   readonly continuationOf?: ContinuationRef;
+  /**
+   * The dead-letter item this job replays (S02 design §5.10), carried as `__pos.dlqId` by the job
+   * and its retries; set by the replay of an item only.
+   */
+  readonly replayOf?: PrefixedId<'dlq'>;
 };
 
 /** The next logical attempt of a failed job (task wrapper). */
@@ -284,6 +293,9 @@ export class KernelJobScheduler implements JobScheduler {
     ) {
       throw invalid('invalid_continuation', `${job.definition.key} continuation is malformed`);
     }
+    if (job.replayOf !== undefined && !DLQ_ID.test(job.replayOf)) {
+      throw invalid('invalid_replay', `${job.definition.key} replays no dead-letter item`);
+    }
     const onBehalfOf = job.onBehalfOf ?? actingFor(context?.principal);
     const correlationId = origin?.correlationId ?? context?.correlationId ?? this.#ids.next('cor');
     const causationId =
@@ -308,6 +320,7 @@ export class KernelJobScheduler implements JobScheduler {
         : { installationId: context.installationId, cloudId: context.cloudId }),
       ...(onBehalfOf === undefined ? {} : { onBehalfOf }),
       ...(job.continuationOf === undefined ? {} : { continuationOf: job.continuationOf }),
+      ...(job.replayOf === undefined ? {} : { dlqId: job.replayOf }),
     };
     await insert(tx, {
       task: job.definition.key,

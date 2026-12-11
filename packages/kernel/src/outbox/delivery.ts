@@ -416,7 +416,14 @@ class Delivery {
       job: { eventId, consumerKey },
       envelope: envelope.success ? (envelope.data as DomainEvent) : null,
     };
-    return { ...item, sourceKind: 'EVENT_DELIVERY', consumerKey, outboxEventId: eventId, payload };
+    return {
+      ...item,
+      sourceKind: 'EVENT_DELIVERY',
+      consumerKey,
+      outboxEventId: eventId,
+      payload,
+      ...(envelope.success ? { dataOrigin: envelope.data.dataOrigin } : {}),
+    };
   }
 
   /** One attempt inside the delivery's tenant transaction. */

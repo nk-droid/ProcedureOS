@@ -83,7 +83,10 @@ const runner = new JobRunner({
     payloads: new AuditPayloadRegistry(),
     strictPayloads: true,
   }),
-  deadLetters: { deadLetter: () => Promise.resolve() },
+  deadLetters: {
+    deadLetter: () => Promise.resolve({ dlqId: ids.next('dlq'), revision: 1, reopened: false }),
+    resolveReplay: () => Promise.resolve(null),
+  },
   clock,
   environment: 'development',
   pools,

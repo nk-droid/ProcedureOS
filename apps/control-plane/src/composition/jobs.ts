@@ -14,6 +14,8 @@ export const NO_DEAD_LETTERS_YET: DeadLetterSink = {
     Promise.reject(
       new KernelInvariantError('composition.no_dead_letters', 'no DeadLetterSink is bound'),
     ),
+  // Without items there are no replays to resolve.
+  resolveReplay: () => Promise.resolve(null),
 };
 
 /** The pino levels the job telemetry writes; messages are literal event names. */

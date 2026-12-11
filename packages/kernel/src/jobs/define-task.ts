@@ -1,5 +1,6 @@
 import type {
   CorrelationId,
+  DataOrigin,
   Instant,
   JobBackoff,
   PrefixedId,
@@ -87,9 +88,11 @@ export type JobContextFor<S extends TaskScope> = S extends 'TENANT'
 export type JobErrorClass = 'TRANSIENT' | 'PERMANENT' | 'TIMEOUT' | 'CRASH';
 
 /**
- * A job handed to the dead-letter queue (S02-DR-094). T02-035 stores it as a `dead_letter_items`
- * row. `JOB` items carry the task payload as scheduled; a task may describe its item further with
- * {@link TaskSpec.deadLetterItem}, as event deliveries do (`EVENT_DELIVERY`, S02 design §5.8).
+ * A job handed to the dead-letter queue (S02-DR-094), stored as a `dead_letter_items` row
+ * (`DeadLetterStore`). `JOB` items carry the task payload as scheduled; a task may describe its
+ * item further with {@link TaskSpec.deadLetterItem}, as event deliveries do (`EVENT_DELIVERY`,
+ * S02 design §5.8) and processors of inbound events should (`INBOUND_EVENT`, with
+ * `inboundDeadLetterItem`).
  */
 export type DeadLetterItem = DeadLetterItemBase &
   (
@@ -99,7 +102,20 @@ export type DeadLetterItem = DeadLetterItemBase &
         readonly consumerKey: string;
         readonly outboxEventId: PrefixedId<'obx'>;
       }
+    | {
+        readonly sourceKind: 'INBOUND_EVENT';
+        /** The ledger row the job processed; it is marked `DEAD_LETTERED` with the item. */
+        readonly inboundEventId: PrefixedId<'ibe'>;
+      }
   );
+
+/** A dead-letter item as recorded, for {@link TaskSpec.onDeadLetter}. */
+export type DeadLetteredItem = DeadLetterItem & {
+  readonly dlqId: PrefixedId<'dlq'>;
+  readonly revision: number;
+  /** A replay of the item failed again: the item was reopened rather than created. */
+  readonly reopened: boolean;
+};
 
 /** What every dead-letter item records. */
 export type DeadLetterItemBase = {
@@ -121,6 +137,13 @@ export type DeadLetterItemBase = {
   readonly errorFingerprint: string;
   readonly correlationId: CorrelationId;
   readonly causationId: string | null;
+  /** Default `LIVE`; deliveries take the event's. */
+  readonly dataOrigin?: DataOrigin;
+  /**
+   * Set when the failed job was a replay of this item (`__pos.dlqId`): the item is reopened
+   * instead of a new one being created (S02 design §5.10).
+   */
+  readonly replayOf?: PrefixedId<'dlq'>;
 };
 
 /** What a module declares; {@link defineTask} validates it and applies defaults. */
@@ -145,9 +168,10 @@ export type TaskSpec<P extends z.ZodType, S extends TaskScope> = {
   deadLetterItem?(tx: Tx, item: DeadLetterItem): Promise<DeadLetterItem>;
   /**
    * Runs in the dead-letter transaction after the item is recorded, e.g. to emit the owner's domain
-   * event (S02-DR-094). Throwing fails the hand-off: Graphile retries the job physically.
+   * event (S02-DR-094); also when a replay of the item fails again (`item.reopened`). Throwing
+   * fails the hand-off: Graphile retries the job physically.
    */
-  onDeadLetter?(tx: Tx, item: DeadLetterItem): Promise<void>;
+  onDeadLetter?(tx: Tx, item: DeadLetteredItem): Promise<void>;
 };
 
 /** A validated task with defaults applied. Frozen. */
@@ -162,7 +186,7 @@ export type TaskDefinition<P extends z.ZodType = z.ZodType, S extends TaskScope 
   queueFor(payload: z.output<P>): string | undefined;
   handler(ctx: JobContextFor<S>, payload: z.output<P>): Promise<void>;
   deadLetterItem?(tx: Tx, item: DeadLetterItem): Promise<DeadLetterItem>;
-  onDeadLetter?(tx: Tx, item: DeadLetterItem): Promise<void>;
+  onDeadLetter?(tx: Tx, item: DeadLetteredItem): Promise<void>;
 };
 
 /** Any registered task. */

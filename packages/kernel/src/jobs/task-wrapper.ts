@@ -1,13 +1,15 @@
 import { createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
-import { formatInstant, isErrorCode } from '@procedureos/contracts';
+import { DEAD_LETTER_ITEM_AGGREGATE, formatInstant, isErrorCode } from '@procedureos/contracts';
 import type {
   AuditEventId,
   Clock,
   CorrelationId,
+  DataOrigin,
   Environment,
   ErrorCode,
   Instant,
+  PrefixedId,
   TenantId,
   TrustedContext,
   Tx,
@@ -25,6 +27,7 @@ import type { RandomSource } from './backoff.js';
 import type {
   AnyTaskDefinition,
   DeadLetterItem,
+  DeadLetteredItem,
   JobErrorClass,
   PlatformJobContext,
   TenantJobContext,
@@ -41,13 +44,40 @@ import type { JobMeta, KernelJobScheduler } from './scheduler.js';
  * the same logical attempt again.
  */
 
-/** Where dead-lettered jobs go; T02-035 stores them as `dead_letter_items` (S02-DR-094). */
+/** An item as the sink recorded it. */
+export type DeadLetterRecord = {
+  readonly dlqId: PrefixedId<'dlq'>;
+  readonly revision: number;
+  /** The item of a failed replay (`item.replayOf`), opened again rather than created. */
+  readonly reopened: boolean;
+};
+
+/** An item a successful replay resolved. */
+export type ResolvedDeadLetter = {
+  readonly dlqId: PrefixedId<'dlq'>;
+  readonly tenantId: TenantId | null;
+  readonly revision: number;
+  readonly correlationId: CorrelationId;
+  readonly dataOrigin: DataOrigin;
+};
+
+/** Where dead-lettered jobs go: `dead_letter_items` (`DeadLetterStore`, S02-DR-094). */
 export interface DeadLetterSink {
   /**
    * Records `item` in `tx`: a transaction bound to the item's tenant, or a kernel transaction for
    * platform items. Throwing fails the hand-off, so Graphile retries the job physically.
    */
-  deadLetter(tx: Tx, item: DeadLetterItem): Promise<void>;
+  deadLetter(tx: Tx, item: DeadLetterItem): Promise<DeadLetterRecord>;
+  /**
+   * Resolves the item a replay job (`__pos.dlqId`) replayed, once it succeeded; `null` when the
+   * item is no longer `REPLAYING`. Throwing fails the job's completion, so Graphile retries it.
+   */
+  resolveReplay(
+    tx: Tx,
+    dlqId: PrefixedId<'dlq'>,
+    tenantId: TenantId | null,
+    resolvedBy: string,
+  ): Promise<ResolvedDeadLetter | null>;
 }
 
 export type JobAttemptOutcome =
@@ -77,6 +107,8 @@ export type JobAttemptResult = JobAttempt & {
   readonly errorCode?: string;
   /** `RETRY_SCHEDULED`: the delay before the next logical attempt. */
   readonly retryDelayMs?: number;
+  /** `DEAD_LETTERED`: the item; `SUCCEEDED`: the item the replay resolved. */
+  readonly dlqId?: string;
 };
 
 /** Per-attempt telemetry (S02 design §8): logs and metrics are the composition's choice. */
@@ -119,9 +151,12 @@ export class WorkerShutdownError extends Error {
   }
 }
 
-/** Scheduling the retry or recording the dead letter failed; Graphile retries the physical job. */
+/**
+ * Scheduling the retry, recording the dead letter or resolving the replayed item failed; Graphile
+ * retries the physical job.
+ */
 export class JobHandoffError extends Error {
-  constructor(kind: 'retry' | 'dead-letter', options: { cause: unknown }) {
+  constructor(kind: 'retry' | 'dead-letter' | 'resolution', options: { cause: unknown }) {
     super(`job ${kind} hand-off failed`, options);
     this.name = 'JobHandoffError';
   }
@@ -188,7 +223,20 @@ async function runAttempt(
 
   const failure = await runHandler(definition, deps, meta, envelope.data, now, helpers);
   if (failure === undefined) {
-    finish({ outcome: 'SUCCEEDED' });
+    const dlqId = meta.dlqId as PrefixedId<'dlq'> | undefined;
+    if (dlqId !== undefined) {
+      try {
+        await resolveReplay(deps, meta, dlqId);
+      } catch (cause) {
+        finish({
+          outcome: 'PHYSICAL_RETRY',
+          errorClass: 'TRANSIENT',
+          errorCode: mapPgError(cause).code,
+        });
+        throw new JobHandoffError('resolution', { cause });
+      }
+    }
+    finish({ outcome: 'SUCCEEDED', ...(dlqId === undefined ? {} : { dlqId }) });
     return;
   }
   if (failure instanceof WorkerShutdownError) {
@@ -201,8 +249,16 @@ async function runAttempt(
   const failedAt = deps.clock.now();
   try {
     if (dead) {
-      await deadLetter(definition, deps, meta, envelope.data, failure, classified, failedAt);
-      finish({ outcome: 'DEAD_LETTERED', ...errorFields(classified) });
+      const record = await deadLetter(
+        definition,
+        deps,
+        meta,
+        envelope.data,
+        failure,
+        classified,
+        failedAt,
+      );
+      finish({ outcome: 'DEAD_LETTERED', ...errorFields(classified), dlqId: record.dlqId });
     } else {
       const delayMs = await retry(definition, deps, meta, envelope.data, failedAt);
       finish({ outcome: 'RETRY_SCHEDULED', ...errorFields(classified), retryDelayMs: delayMs });
@@ -338,6 +394,37 @@ async function retry(
   return delayMs;
 }
 
+/**
+ * A replay job succeeded (S02 design §5.10): its item becomes `RESOLVED`, with a `SYSTEM` audit row
+ * `kernel.dlq.resolved` (logged instead for platform items).
+ */
+async function resolveReplay(
+  deps: TaskWrapperDeps,
+  meta: JobMeta,
+  dlqId: PrefixedId<'dlq'>,
+): Promise<void> {
+  const tenantId = meta.tenantId as TenantId | null;
+  await inJobTx(deps, meta, async (tx) => {
+    const resolved = await deps.deadLetters.resolveReplay(
+      tx,
+      dlqId,
+      tenantId,
+      `job:${meta.baseKey}`,
+    );
+    if (resolved === null) return;
+    await deps.audit.appendSystem(tx, {
+      action: 'kernel.dlq.resolved',
+      jobKey: meta.baseKey,
+      correlationId: meta.correlationId as CorrelationId,
+      ...(meta.causationId === null ? {} : { causationId: meta.causationId }),
+      aggregate: { type: DEAD_LETTER_ITEM_AGGREGATE, id: dlqId, revision: resolved.revision },
+      before: { state: 'REPLAYING', revision: resolved.revision - 1 },
+      after: { state: 'RESOLVED', revision: resolved.revision },
+      dataOrigin: resolved.dataOrigin,
+    });
+  });
+}
+
 async function deadLetter(
   definition: AnyTaskDefinition,
   deps: TaskWrapperDeps,
@@ -346,9 +433,10 @@ async function deadLetter(
   failure: unknown,
   classified: Classified,
   failedAt: Instant,
-): Promise<void> {
+): Promise<DeadLetterRecord> {
   const tenantId = meta.tenantId as TenantId | null;
   const correlationId = meta.correlationId as CorrelationId;
+  const replayOf = meta.dlqId as PrefixedId<'dlq'> | undefined;
   const item: DeadLetterItem = {
     sourceKind: 'JOB',
     task: definition.key,
@@ -363,21 +451,30 @@ async function deadLetter(
     errorFingerprint: errorFingerprint(failure, classified.errorCode),
     correlationId,
     causationId: meta.causationId,
+    ...(replayOf === undefined ? {} : { replayOf }),
   };
-  await inJobTx(deps, meta, async (tx) => {
-    const recorded =
+  return inJobTx(deps, meta, async (tx) => {
+    const described =
       definition.deadLetterItem === undefined ? item : await definition.deadLetterItem(tx, item);
-    await deps.deadLetters.deadLetter(tx, recorded);
+    // The replay link is the kernel's: a task's description cannot drop or change it.
+    const linked: DeadLetterItem = replayOf === undefined ? described : { ...described, replayOf };
+    const record = await deps.deadLetters.deadLetter(tx, linked);
+    const recorded: DeadLetteredItem = { ...linked, ...record };
     // Platform items have no tenant: the writer reports them instead of writing a row.
     await deps.audit.appendSystem(tx, {
-      action: deadLetterAction(recorded),
+      action: record.reopened ? 'kernel.dlq.replayFailed' : deadLetterAction(recorded),
       result: 'ERROR',
       errorCode: classified.auditCode,
       jobKey: meta.baseKey,
       correlationId,
       ...(meta.causationId === null ? {} : { causationId: meta.causationId }),
+      aggregate: { type: DEAD_LETTER_ITEM_AGGREGATE, id: record.dlqId, revision: record.revision },
+      before: record.reopened ? { state: 'REPLAYING', revision: record.revision - 1 } : null,
+      after: { state: 'OPEN', revision: record.revision },
+      ...(linked.dataOrigin === undefined ? {} : { dataOrigin: linked.dataOrigin }),
     });
     await definition.onDeadLetter?.(tx, recorded);
+    return record;
   });
 }
 
@@ -388,6 +485,8 @@ function deadLetterAction(item: DeadLetterItem): string {
       return 'kernel.job.deadLettered';
     case 'EVENT_DELIVERY':
       return 'kernel.event.deadLettered';
+    case 'INBOUND_EVENT':
+      return 'kernel.inbound.deadLettered';
   }
 }
 
