@@ -247,8 +247,8 @@ async function main(): Promise<void> {
   });
 
   // S02-DR-092: readiness fails at once; Fastify stops accepting and drains in-flight requests for
-  // up to 10 s, then closes their connections; then the policy listener and the pools close. A
-  // second signal exits 1.
+  // up to 10 s, then closes their connections; then the policy and flag listeners and the pools
+  // close. A second signal exits 1.
   const shutdown = processShutdown({
     steps: [
       {
@@ -261,6 +261,7 @@ async function main(): Promise<void> {
       },
       { name: 'admin', run: () => admin.close() },
       { name: 'policy_listener', run: () => authorization.policyChanges.close() },
+      { name: 'flag_listener', run: () => flags.changes.close() },
       { name: 'database', run: () => db.end() },
     ],
     deadlineMs: API_DRAIN_MS + SHUTDOWN_MARGIN_MS,
