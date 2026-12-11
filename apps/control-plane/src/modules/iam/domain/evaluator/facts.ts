@@ -36,6 +36,7 @@ const DEDICATED_FACTS: ReadonlySet<ResourceKind> = new Set<ResourceKind>([
   'HOLD',
   'MIGRATION_PLAN',
   'ROLE',
+  'ROLE_MAPPING',
 ]);
 
 /** Facts describe the resource: same kind, or `GENERIC` for a kind without its own shape. */
@@ -66,6 +67,7 @@ export function executionOf(facts: AuthzFacts): ExecutionFacts | undefined {
     case 'CHANGE_IMPACT':
     case 'HOLD':
     case 'ROLE':
+    case 'ROLE_MAPPING':
     case 'GENERIC':
       return undefined;
   }
@@ -92,6 +94,7 @@ export function procedureIdsOf(facts: AuthzFacts): readonly string[] {
       return facts.procedureIds ?? [];
     case 'TENANT':
     case 'ROLE':
+    case 'ROLE_MAPPING':
       return [];
     case 'EXECUTION':
     case 'STEP':
@@ -121,6 +124,7 @@ function ownersOf(facts: AuthzFacts): readonly string[] {
     case 'SOURCE':
     case 'HOLD':
     case 'ROLE':
+    case 'ROLE_MAPPING':
       return [];
     case 'EXECUTION':
     case 'STEP':

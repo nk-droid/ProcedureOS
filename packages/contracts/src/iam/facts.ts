@@ -162,6 +162,21 @@ export type AuthzFacts = FactsMeta &
         };
       }
     | {
+        /** A role mapping, as its commands change it (T03-017). */
+        readonly kind: 'ROLE_MAPPING';
+        readonly mappingId: string;
+        readonly mappingKey: string;
+        /** Membership can qualify for a CONTROLLED decision (S03-DR-034, S03-DR-059). */
+        readonly grantsControlled: boolean;
+        /** Set for a member being added (`addRoleMappingMember`): who would join the mapping. */
+        readonly grantee?: {
+          readonly type: 'USER' | 'GROUP';
+          readonly id: string;
+          /** For a group: the evaluated accounts whose cached memberships place them in it. */
+          readonly memberAccountIds: readonly string[];
+        };
+      }
+    | {
         readonly kind: 'GENERIC';
         readonly ownerAccountIds?: readonly string[];
         readonly participantAccountIds?: readonly string[];

@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { zInstant, zKey } from '../validation/index.js';
 import { CAPABILITY_STATES } from './capabilities.js';
+import { zRoleMappingKey } from './mappings.js';
 import { PERMISSION_KEYS, ROLE_TEMPLATE_KEYS } from './permissions.js';
 import { ResourceRef } from './resource.js';
-import { ROLE_MAPPING_KEY_PATTERN, ROLE_MAPPING_STATUSES } from './role-mapping.js';
+import { ROLE_MAPPING_STATUSES } from './role-mapping.js';
 
 /*
  * Params and results of the iam queries (S03 design §4.6). Params are the `params` of the S02
@@ -52,12 +53,6 @@ export const GetMyCapabilitiesResult = z.strictObject({
   omittedCount: z.number().int().min(0).max(MAX_CAPABILITY_RESOURCES),
 });
 export type GetMyCapabilitiesResult = z.output<typeof GetMyCapabilitiesResult>;
-
-/**
- * A role-mapping key in its only form (S03-DR-037): a case variant such as `Finance-Approvers` is
- * `VALIDATION_FAILED`, never folded to another mapping.
- */
-const zRoleMappingKey = z.string().max(64).regex(ROLE_MAPPING_KEY_PATTERN);
 
 /** `previewRoleMapping` — `roles.manage`; group expansion reads Atlassian as the caller. */
 export const PreviewRoleMappingParams = z.strictObject({

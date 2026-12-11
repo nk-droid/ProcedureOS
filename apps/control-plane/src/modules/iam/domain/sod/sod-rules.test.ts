@@ -450,6 +450,24 @@ describe('ADMIN_SELF_GRANT_CONTROLLED (S03-DR-059)', () => {
     expect(grant(role(false, user(REQUESTER)), REQUESTER)).toBe('PASS');
   });
 
+  it('flags a self-grant of a mapping that binds controlled decisions (T03-017)', () => {
+    const mapping = (
+      grantsControlled: boolean,
+      grantee: NonNullable<RoleFacts['grantee']>,
+    ): AuthzFacts => ({
+      kind: 'ROLE_MAPPING',
+      mappingId: 'rmp_1',
+      mappingKey: 'finance-approvers',
+      grantsControlled,
+      grantee,
+      ...LOADED,
+    });
+    expect(grant(mapping(true, user(REQUESTER)), REQUESTER)).toBe('VIOLATION');
+    expect(grant(mapping(true, group([REQUESTER])), REQUESTER)).toBe('VIOLATION');
+    expect(grant(mapping(true, user(OTHER)), REQUESTER)).toBe('PASS');
+    expect(grant(mapping(false, user(REQUESTER)), REQUESTER)).toBe('PASS');
+  });
+
   it('applies only to roles.manage on a role with a grantee', () => {
     expect(grant(role(true), REQUESTER)).toBe('NOT_APPLICABLE');
     expect(

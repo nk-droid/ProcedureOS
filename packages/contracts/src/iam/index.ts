@@ -16,3 +16,4 @@ export * from './policy.js';
 export * from './events.js';
 export * from './commands.js';
 export * from './assignments.js';
+export * from './mappings.js';

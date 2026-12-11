@@ -42,6 +42,34 @@ export const AddAppContextGrantPayload: z.ZodObject<{
 // @public (undocumented)
 export type AddAppContextGrantPayload = z.output<typeof AddAppContextGrantPayload>;
 
+// @public
+export const AddRoleMappingMemberPayload: z.ZodObject<{
+    mappingKey: z.ZodString;
+    principal: z.ZodObject<{
+        type: z.ZodEnum<{
+            USER: "USER";
+            GROUP: "GROUP";
+        }>;
+        id: z.ZodString;
+    }, z.core.$strict>;
+    memberDecisionGrant: z.ZodOptional<z.ZodBoolean>;
+    validFrom: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    validUntil: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type AddRoleMappingMemberPayload = z.output<typeof AddRoleMappingMemberPayload>;
+
+// @public (undocumented)
+export const AddRoleMappingMemberResult: z.ZodObject<{
+    roleMemberId: z.ZodType<`rmb_${string}`, string, z.core.$ZodTypeInternals<`rmb_${string}`, string>>;
+    policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
+    created: z.ZodBoolean;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type AddRoleMappingMemberResult = z.output<typeof AddRoleMappingMemberResult>;
+
 // @public (undocumented)
 export const ADMIN_SECTIONS: readonly ["installation", "scopes", "products", "graph", "agents", "sources", "jobs", "health", "retention", "audit", "settings", "roles", "sample-data", "validation"];
 
@@ -152,6 +180,14 @@ export const ApprovalOutcome: z.ZodEnum<{
 
 // @public (undocumented)
 export type ApprovalOutcome = z.infer<typeof ApprovalOutcome>;
+
+// @public
+export const ArchiveRoleMappingPayload: z.ZodObject<{
+    key: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ArchiveRoleMappingPayload = z.output<typeof ArchiveRoleMappingPayload>;
 
 // @public
 export function assertAllowed(principalType: keyof PrincipalPolicyRow, operationClass: AtlassianOperationClass, mode: AtlassianCallMode): PrincipalPolicyAllowance;
@@ -519,6 +555,16 @@ export type AuthzFacts = FactsMeta & ({
     readonly kind: 'ROLE';
     readonly roleId: string;
     readonly roleKey: string;
+    readonly grantsControlled: boolean;
+    readonly grantee?: {
+        readonly type: 'USER' | 'GROUP';
+        readonly id: string;
+        readonly memberAccountIds: readonly string[];
+    };
+} | {
+    readonly kind: 'ROLE_MAPPING';
+    readonly mappingId: string;
+    readonly mappingKey: string;
     readonly grantsControlled: boolean;
     readonly grantee?: {
         readonly type: 'USER' | 'GROUP';
@@ -983,6 +1029,73 @@ export const CoverageState: z.ZodEnum<{
 // @public (undocumented)
 export type CoverageState = z.infer<typeof CoverageState>;
 
+// @public
+export const CreateRoleMappingPayload: z.ZodObject<{
+    key: z.ZodString;
+    name: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+    description: z.ZodOptional<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>;
+    purpose: z.ZodEnum<{
+        APPROVAL: "APPROVAL";
+        TASK: "TASK";
+        BOTH: "BOTH";
+    }>;
+    requiredPermissions: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+        "tenant.admin": "tenant.admin";
+        "tenant.settings.manage": "tenant.settings.manage";
+        "roles.manage": "roles.manage";
+        "integrations.manage": "integrations.manage";
+        "retention.manage": "retention.manage";
+        "demo.manage": "demo.manage";
+        "procedure.read": "procedure.read";
+        "procedure.create": "procedure.create";
+        "procedure.author": "procedure.author";
+        "procedure.review": "procedure.review";
+        "procedure.publish": "procedure.publish";
+        "procedure.own": "procedure.own";
+        "source.import": "source.import";
+        "source.refresh": "source.refresh";
+        "source.clause.review": "source.clause.review";
+        "test.run": "test.run";
+        "sandbox.compare": "sandbox.compare";
+        "decision.replay": "decision.replay";
+        "execution.start": "execution.start";
+        "execution.read": "execution.read";
+        "execution.manage": "execution.manage";
+        "execution.terminate": "execution.terminate";
+        "approval.decide": "approval.decide";
+        "evidence.submit": "evidence.submit";
+        "evidence.assess": "evidence.assess";
+        "evidence.replace": "evidence.replace";
+        "evidence.delete": "evidence.delete";
+        "deviation.raise": "deviation.raise";
+        "deviation.classify": "deviation.classify";
+        "waiver.request": "waiver.request";
+        "waiver.decide": "waiver.decide";
+        "qualification.read": "qualification.read";
+        "qualification.decide": "qualification.decide";
+        "qualification.apply": "qualification.apply";
+        "qualification.reconcile": "qualification.reconcile";
+        "scope.resolve.override": "scope.resolve.override";
+        "change.classify": "change.classify";
+        "change.assess": "change.assess";
+        "change.dispose": "change.dispose";
+        "hold.place": "hold.place";
+        "hold.release": "hold.release";
+        "migration.plan": "migration.plan";
+        "migration.approve": "migration.approve";
+        "audit.read": "audit.read";
+        "dossier.export": "dossier.export";
+        "analytics.read": "analytics.read";
+        "analytics.propose": "analytics.propose";
+        "validation.manage": "validation.manage";
+        "claims.publish": "claims.publish";
+        "agent.use": "agent.use";
+    }>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type CreateRoleMappingPayload = z.output<typeof CreateRoleMappingPayload>;
+
 // @public (undocumented)
 export const CUSTOM_FIELD_ERROR_CODE_PATTERN: RegExp;
 
@@ -1324,6 +1437,9 @@ export const DEFAULT_PAGE_LIMIT = 50;
 
 // @public (undocumented)
 export const DEFAULT_PUBLICATION_POLICY: PublicationPolicy;
+
+// @public
+export const DEFAULT_REQUIRED_PERMISSIONS: Readonly<Record<RoleMappingPurpose, readonly PermissionKey[]>>;
 
 // @public
 export const DEFAULT_ROLE_TEMPLATES: Readonly<Record<RoleTemplateKey, readonly PermissionGrant[]>>;
@@ -2488,6 +2604,118 @@ export const GetMyCapabilitiesResult: z.ZodObject<{
 export type GetMyCapabilitiesResult = z.output<typeof GetMyCapabilitiesResult>;
 
 // @public
+export const GetRoleMappingParams: z.ZodObject<{
+    mappingKey: z.ZodString;
+    includeRemovedMembers: z.ZodOptional<z.ZodBoolean>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetRoleMappingParams = z.output<typeof GetRoleMappingParams>;
+
+// @public
+export const GetRoleMappingResult: z.ZodObject<{
+    id: z.ZodType<`rmp_${string}`, string, z.core.$ZodTypeInternals<`rmp_${string}`, string>>;
+    key: z.ZodString;
+    name: z.ZodString;
+    description: z.ZodString;
+    purpose: z.ZodEnum<{
+        APPROVAL: "APPROVAL";
+        TASK: "TASK";
+        BOTH: "BOTH";
+    }>;
+    requiredPermissions: z.ZodArray<z.ZodEnum<{
+        "tenant.admin": "tenant.admin";
+        "tenant.settings.manage": "tenant.settings.manage";
+        "roles.manage": "roles.manage";
+        "integrations.manage": "integrations.manage";
+        "retention.manage": "retention.manage";
+        "demo.manage": "demo.manage";
+        "procedure.read": "procedure.read";
+        "procedure.create": "procedure.create";
+        "procedure.author": "procedure.author";
+        "procedure.review": "procedure.review";
+        "procedure.publish": "procedure.publish";
+        "procedure.own": "procedure.own";
+        "source.import": "source.import";
+        "source.refresh": "source.refresh";
+        "source.clause.review": "source.clause.review";
+        "test.run": "test.run";
+        "sandbox.compare": "sandbox.compare";
+        "decision.replay": "decision.replay";
+        "execution.start": "execution.start";
+        "execution.read": "execution.read";
+        "execution.manage": "execution.manage";
+        "execution.terminate": "execution.terminate";
+        "approval.decide": "approval.decide";
+        "evidence.submit": "evidence.submit";
+        "evidence.assess": "evidence.assess";
+        "evidence.replace": "evidence.replace";
+        "evidence.delete": "evidence.delete";
+        "deviation.raise": "deviation.raise";
+        "deviation.classify": "deviation.classify";
+        "waiver.request": "waiver.request";
+        "waiver.decide": "waiver.decide";
+        "qualification.read": "qualification.read";
+        "qualification.decide": "qualification.decide";
+        "qualification.apply": "qualification.apply";
+        "qualification.reconcile": "qualification.reconcile";
+        "scope.resolve.override": "scope.resolve.override";
+        "change.classify": "change.classify";
+        "change.assess": "change.assess";
+        "change.dispose": "change.dispose";
+        "hold.place": "hold.place";
+        "hold.release": "hold.release";
+        "migration.plan": "migration.plan";
+        "migration.approve": "migration.approve";
+        "audit.read": "audit.read";
+        "dossier.export": "dossier.export";
+        "analytics.read": "analytics.read";
+        "analytics.propose": "analytics.propose";
+        "validation.manage": "validation.manage";
+        "claims.publish": "claims.publish";
+        "agent.use": "agent.use";
+    }>>;
+    status: z.ZodEnum<{
+        ACTIVE: "ACTIVE";
+        ARCHIVED: "ARCHIVED";
+    }>;
+    controlled: z.ZodBoolean;
+    activeMemberCount: z.ZodNumber;
+    createdBy: z.ZodString;
+    createdAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    updatedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    revision: z.ZodNumber;
+    members: z.ZodArray<z.ZodObject<{
+        id: z.ZodType<`rmb_${string}`, string, z.core.$ZodTypeInternals<`rmb_${string}`, string>>;
+        principal: z.ZodObject<{
+            type: z.ZodEnum<{
+                USER: "USER";
+                GROUP: "GROUP";
+            }>;
+            id: z.ZodString;
+        }, z.core.$strict>;
+        displayName: z.ZodOptional<z.ZodString>;
+        memberDecisionGrant: z.ZodBoolean;
+        validFrom: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        validUntil: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+        status: z.ZodEnum<{
+            ACTIVE: "ACTIVE";
+            REVOKED: "REVOKED";
+        }>;
+        effective: z.ZodBoolean;
+        grantedBy: z.ZodString;
+        grantedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        revokedBy: z.ZodOptional<z.ZodString>;
+        revokedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+        revision: z.ZodNumber;
+    }, z.core.$strict>>;
+    membersTruncated: z.ZodBoolean;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetRoleMappingResult = z.output<typeof GetRoleMappingResult>;
+
+// @public
 export const GetRoleParams: z.ZodObject<{
     roleKey: z.ZodString;
 }, z.core.$strict>;
@@ -2869,6 +3097,14 @@ export const ListRoleAssignmentsParams: z.ZodObject<{
 export type ListRoleAssignmentsParams = z.output<typeof ListRoleAssignmentsParams>;
 
 // @public
+export const ListRoleMappingsParams: z.ZodObject<{
+    includeArchived: z.ZodOptional<z.ZodBoolean>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ListRoleMappingsParams = z.output<typeof ListRoleMappingsParams>;
+
+// @public
 export const ListRolesParams: z.ZodObject<{
     includeArchived: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>;
@@ -2922,11 +3158,17 @@ export const MAX_PAGE_LIMIT = 200;
 // @public
 export const MAX_PRINCIPAL_SEARCH_RESULTS = 20;
 
+// @public
+export const MAX_ROLE_MAPPING_MEMBERS_LISTED = 500;
+
 // @public (undocumented)
 export const MAX_ROLE_MAPPING_PREVIEW_GROUPS = 1000;
 
 // @public
 export const MAX_ROLE_MAPPING_PREVIEW_USERS = 10000;
+
+// @public
+export const MAX_ROLE_MAPPING_REQUIRED_PERMISSIONS = 50;
 
 // @public (undocumented)
 export type MessageKey = keyof typeof MESSAGES_EN;
@@ -4264,6 +4506,24 @@ export const REMEDIATION_KINDS: readonly ["ACTION", "CONTACT_ROLE", "REFRESH", "
 // @public (undocumented)
 export type RemediationKind = (typeof REMEDIATION_KINDS)[number];
 
+// @public
+export const RemoveRoleMappingMemberPayload: z.ZodObject<{
+    roleMemberId: z.ZodType<`rmb_${string}`, string, z.core.$ZodTypeInternals<`rmb_${string}`, string>>;
+    reason: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RemoveRoleMappingMemberPayload = z.output<typeof RemoveRoleMappingMemberPayload>;
+
+// @public (undocumented)
+export const RemoveRoleMappingMemberResult: z.ZodObject<{
+    roleMemberId: z.ZodType<`rmb_${string}`, string, z.core.$ZodTypeInternals<`rmb_${string}`, string>>;
+    policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RemoveRoleMappingMemberResult = z.output<typeof RemoveRoleMappingMemberResult>;
+
 // @public (undocumented)
 export type ResolvedPrincipals = {
     readonly mappingKey: string;
@@ -4373,10 +4633,34 @@ export const ROLE_ASSIGNMENT_STATUSES: readonly ["ACTIVE", "REVOKED"];
 export const ROLE_KEY_PATTERN: RegExp;
 
 // @public
+export const ROLE_MAPPING_AGGREGATE = "role_mapping";
+
+// @public (undocumented)
+export const ROLE_MAPPING_ARCHIVED_AUDIT_ACTION = "iam.roleMapping.archived";
+
+// @public
+export const ROLE_MAPPING_CREATED_AUDIT_ACTION = "iam.roleMapping.created";
+
+// @public
 export const ROLE_MAPPING_KEY_PATTERN: RegExp;
+
+// @public (undocumented)
+export const ROLE_MAPPING_MEMBER_ADDED_AUDIT_ACTION = "iam.roleMapping.memberAdded";
+
+// @public (undocumented)
+export const ROLE_MAPPING_MEMBER_REMOVED_AUDIT_ACTION = "iam.roleMapping.memberRemoved";
+
+// @public
+export const ROLE_MAPPING_PURPOSES: readonly ["APPROVAL", "TASK", "BOTH"];
 
 // @public
 export const ROLE_MAPPING_STATUSES: readonly ["RESOLVED", "EMPTY", "UNMAPPED", "PARTIAL"];
+
+// @public
+export const ROLE_MAPPING_UPDATABLE_FIELDS: readonly ["name", "description", "purpose", "requiredPermissions"];
+
+// @public (undocumented)
+export const ROLE_MAPPING_UPDATED_AUDIT_ACTION = "iam.roleMapping.updated";
 
 // @public
 export const ROLE_MEMBER_AGGREGATE = "role_member";
@@ -4493,6 +4777,167 @@ export const RoleAssignmentView: z.ZodObject<{
 export type RoleAssignmentView = z.output<typeof RoleAssignmentView>;
 
 // @public
+export const RoleMappingArchivedAuditPayload: z.ZodObject<{
+    roleMappingId: z.ZodType<`rmp_${string}`, string, z.core.$ZodTypeInternals<`rmp_${string}`, string>>;
+    key: z.ZodString;
+    policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RoleMappingArchivedAuditPayload = z.output<typeof RoleMappingArchivedAuditPayload>;
+
+// @public
+export function roleMappingBindsControlled(mapping: {
+    readonly purpose: RoleMappingPurpose;
+    readonly requiredPermissions: readonly string[];
+}): boolean;
+
+// @public
+export const RoleMappingChangeResult: z.ZodObject<{
+    roleMappingId: z.ZodType<`rmp_${string}`, string, z.core.$ZodTypeInternals<`rmp_${string}`, string>>;
+    policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RoleMappingChangeResult = z.output<typeof RoleMappingChangeResult>;
+
+// @public
+export const RoleMappingCreatedAuditPayload: z.ZodObject<{
+    roleMappingId: z.ZodType<`rmp_${string}`, string, z.core.$ZodTypeInternals<`rmp_${string}`, string>>;
+    key: z.ZodString;
+    name: z.ZodString;
+    purpose: z.ZodEnum<{
+        APPROVAL: "APPROVAL";
+        TASK: "TASK";
+        BOTH: "BOTH";
+    }>;
+    requiredPermissions: z.ZodArray<z.ZodEnum<{
+        "tenant.admin": "tenant.admin";
+        "tenant.settings.manage": "tenant.settings.manage";
+        "roles.manage": "roles.manage";
+        "integrations.manage": "integrations.manage";
+        "retention.manage": "retention.manage";
+        "demo.manage": "demo.manage";
+        "procedure.read": "procedure.read";
+        "procedure.create": "procedure.create";
+        "procedure.author": "procedure.author";
+        "procedure.review": "procedure.review";
+        "procedure.publish": "procedure.publish";
+        "procedure.own": "procedure.own";
+        "source.import": "source.import";
+        "source.refresh": "source.refresh";
+        "source.clause.review": "source.clause.review";
+        "test.run": "test.run";
+        "sandbox.compare": "sandbox.compare";
+        "decision.replay": "decision.replay";
+        "execution.start": "execution.start";
+        "execution.read": "execution.read";
+        "execution.manage": "execution.manage";
+        "execution.terminate": "execution.terminate";
+        "approval.decide": "approval.decide";
+        "evidence.submit": "evidence.submit";
+        "evidence.assess": "evidence.assess";
+        "evidence.replace": "evidence.replace";
+        "evidence.delete": "evidence.delete";
+        "deviation.raise": "deviation.raise";
+        "deviation.classify": "deviation.classify";
+        "waiver.request": "waiver.request";
+        "waiver.decide": "waiver.decide";
+        "qualification.read": "qualification.read";
+        "qualification.decide": "qualification.decide";
+        "qualification.apply": "qualification.apply";
+        "qualification.reconcile": "qualification.reconcile";
+        "scope.resolve.override": "scope.resolve.override";
+        "change.classify": "change.classify";
+        "change.assess": "change.assess";
+        "change.dispose": "change.dispose";
+        "hold.place": "hold.place";
+        "hold.release": "hold.release";
+        "migration.plan": "migration.plan";
+        "migration.approve": "migration.approve";
+        "audit.read": "audit.read";
+        "dossier.export": "dossier.export";
+        "analytics.read": "analytics.read";
+        "analytics.propose": "analytics.propose";
+        "validation.manage": "validation.manage";
+        "claims.publish": "claims.publish";
+        "agent.use": "agent.use";
+    }>>;
+    policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RoleMappingCreatedAuditPayload = z.output<typeof RoleMappingCreatedAuditPayload>;
+
+// @public
+export const RoleMappingMemberAddedAuditPayload: z.ZodObject<{
+    roleMemberId: z.ZodType<`rmb_${string}`, string, z.core.$ZodTypeInternals<`rmb_${string}`, string>>;
+    mappingKey: z.ZodString;
+    principal: z.ZodObject<{
+        type: z.ZodEnum<{
+            USER: "USER";
+            GROUP: "GROUP";
+        }>;
+        id: z.ZodString;
+    }, z.core.$strict>;
+    memberDecisionGrant: z.ZodBoolean;
+    validFrom: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    validUntil: z.ZodNullable<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
+    selfGrantOfControlledMapping: z.ZodBoolean;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RoleMappingMemberAddedAuditPayload = z.output<typeof RoleMappingMemberAddedAuditPayload>;
+
+// @public
+export const RoleMappingMemberRemovedAuditPayload: z.ZodObject<{
+    roleMemberId: z.ZodType<`rmb_${string}`, string, z.core.$ZodTypeInternals<`rmb_${string}`, string>>;
+    mappingKey: z.ZodString;
+    principal: z.ZodObject<{
+        type: z.ZodEnum<{
+            USER: "USER";
+            GROUP: "GROUP";
+        }>;
+        id: z.ZodString;
+    }, z.core.$strict>;
+    reason: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+    policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RoleMappingMemberRemovedAuditPayload = z.output<typeof RoleMappingMemberRemovedAuditPayload>;
+
+// @public
+export const RoleMappingMemberView: z.ZodObject<{
+    id: z.ZodType<`rmb_${string}`, string, z.core.$ZodTypeInternals<`rmb_${string}`, string>>;
+    principal: z.ZodObject<{
+        type: z.ZodEnum<{
+            USER: "USER";
+            GROUP: "GROUP";
+        }>;
+        id: z.ZodString;
+    }, z.core.$strict>;
+    displayName: z.ZodOptional<z.ZodString>;
+    memberDecisionGrant: z.ZodBoolean;
+    validFrom: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    validUntil: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    status: z.ZodEnum<{
+        ACTIVE: "ACTIVE";
+        REVOKED: "REVOKED";
+    }>;
+    effective: z.ZodBoolean;
+    grantedBy: z.ZodString;
+    grantedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    revokedBy: z.ZodOptional<z.ZodString>;
+    revokedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    revision: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RoleMappingMemberView = z.output<typeof RoleMappingMemberView>;
+
+// @public
 export type RoleMappingPreview = Omit<ResolvedPrincipals, 'users' | 'groups'> & {
     readonly users: readonly (ResolvedPrincipals['users'][number] & {
         readonly displayName?: string;
@@ -4503,7 +4948,162 @@ export type RoleMappingPreview = Omit<ResolvedPrincipals, 'users' | 'groups'> & 
 };
 
 // @public (undocumented)
+export type RoleMappingPurpose = (typeof ROLE_MAPPING_PURPOSES)[number];
+
+// @public (undocumented)
 export type RoleMappingStatus = (typeof ROLE_MAPPING_STATUSES)[number];
+
+// @public
+export const RoleMappingUpdatedAuditPayload: z.ZodObject<{
+    roleMappingId: z.ZodType<`rmp_${string}`, string, z.core.$ZodTypeInternals<`rmp_${string}`, string>>;
+    key: z.ZodString;
+    changedFields: z.ZodArray<z.ZodEnum<{
+        description: "description";
+        name: "name";
+        requiredPermissions: "requiredPermissions";
+        purpose: "purpose";
+    }>>;
+    name: z.ZodString;
+    purpose: z.ZodEnum<{
+        APPROVAL: "APPROVAL";
+        TASK: "TASK";
+        BOTH: "BOTH";
+    }>;
+    requiredPermissions: z.ZodArray<z.ZodEnum<{
+        "tenant.admin": "tenant.admin";
+        "tenant.settings.manage": "tenant.settings.manage";
+        "roles.manage": "roles.manage";
+        "integrations.manage": "integrations.manage";
+        "retention.manage": "retention.manage";
+        "demo.manage": "demo.manage";
+        "procedure.read": "procedure.read";
+        "procedure.create": "procedure.create";
+        "procedure.author": "procedure.author";
+        "procedure.review": "procedure.review";
+        "procedure.publish": "procedure.publish";
+        "procedure.own": "procedure.own";
+        "source.import": "source.import";
+        "source.refresh": "source.refresh";
+        "source.clause.review": "source.clause.review";
+        "test.run": "test.run";
+        "sandbox.compare": "sandbox.compare";
+        "decision.replay": "decision.replay";
+        "execution.start": "execution.start";
+        "execution.read": "execution.read";
+        "execution.manage": "execution.manage";
+        "execution.terminate": "execution.terminate";
+        "approval.decide": "approval.decide";
+        "evidence.submit": "evidence.submit";
+        "evidence.assess": "evidence.assess";
+        "evidence.replace": "evidence.replace";
+        "evidence.delete": "evidence.delete";
+        "deviation.raise": "deviation.raise";
+        "deviation.classify": "deviation.classify";
+        "waiver.request": "waiver.request";
+        "waiver.decide": "waiver.decide";
+        "qualification.read": "qualification.read";
+        "qualification.decide": "qualification.decide";
+        "qualification.apply": "qualification.apply";
+        "qualification.reconcile": "qualification.reconcile";
+        "scope.resolve.override": "scope.resolve.override";
+        "change.classify": "change.classify";
+        "change.assess": "change.assess";
+        "change.dispose": "change.dispose";
+        "hold.place": "hold.place";
+        "hold.release": "hold.release";
+        "migration.plan": "migration.plan";
+        "migration.approve": "migration.approve";
+        "audit.read": "audit.read";
+        "dossier.export": "dossier.export";
+        "analytics.read": "analytics.read";
+        "analytics.propose": "analytics.propose";
+        "validation.manage": "validation.manage";
+        "claims.publish": "claims.publish";
+        "agent.use": "agent.use";
+    }>>;
+    policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RoleMappingUpdatedAuditPayload = z.output<typeof RoleMappingUpdatedAuditPayload>;
+
+// @public
+export const RoleMappingView: z.ZodObject<{
+    id: z.ZodType<`rmp_${string}`, string, z.core.$ZodTypeInternals<`rmp_${string}`, string>>;
+    key: z.ZodString;
+    name: z.ZodString;
+    description: z.ZodString;
+    purpose: z.ZodEnum<{
+        APPROVAL: "APPROVAL";
+        TASK: "TASK";
+        BOTH: "BOTH";
+    }>;
+    requiredPermissions: z.ZodArray<z.ZodEnum<{
+        "tenant.admin": "tenant.admin";
+        "tenant.settings.manage": "tenant.settings.manage";
+        "roles.manage": "roles.manage";
+        "integrations.manage": "integrations.manage";
+        "retention.manage": "retention.manage";
+        "demo.manage": "demo.manage";
+        "procedure.read": "procedure.read";
+        "procedure.create": "procedure.create";
+        "procedure.author": "procedure.author";
+        "procedure.review": "procedure.review";
+        "procedure.publish": "procedure.publish";
+        "procedure.own": "procedure.own";
+        "source.import": "source.import";
+        "source.refresh": "source.refresh";
+        "source.clause.review": "source.clause.review";
+        "test.run": "test.run";
+        "sandbox.compare": "sandbox.compare";
+        "decision.replay": "decision.replay";
+        "execution.start": "execution.start";
+        "execution.read": "execution.read";
+        "execution.manage": "execution.manage";
+        "execution.terminate": "execution.terminate";
+        "approval.decide": "approval.decide";
+        "evidence.submit": "evidence.submit";
+        "evidence.assess": "evidence.assess";
+        "evidence.replace": "evidence.replace";
+        "evidence.delete": "evidence.delete";
+        "deviation.raise": "deviation.raise";
+        "deviation.classify": "deviation.classify";
+        "waiver.request": "waiver.request";
+        "waiver.decide": "waiver.decide";
+        "qualification.read": "qualification.read";
+        "qualification.decide": "qualification.decide";
+        "qualification.apply": "qualification.apply";
+        "qualification.reconcile": "qualification.reconcile";
+        "scope.resolve.override": "scope.resolve.override";
+        "change.classify": "change.classify";
+        "change.assess": "change.assess";
+        "change.dispose": "change.dispose";
+        "hold.place": "hold.place";
+        "hold.release": "hold.release";
+        "migration.plan": "migration.plan";
+        "migration.approve": "migration.approve";
+        "audit.read": "audit.read";
+        "dossier.export": "dossier.export";
+        "analytics.read": "analytics.read";
+        "analytics.propose": "analytics.propose";
+        "validation.manage": "validation.manage";
+        "claims.publish": "claims.publish";
+        "agent.use": "agent.use";
+    }>>;
+    status: z.ZodEnum<{
+        ACTIVE: "ACTIVE";
+        ARCHIVED: "ARCHIVED";
+    }>;
+    controlled: z.ZodBoolean;
+    activeMemberCount: z.ZodNumber;
+    createdBy: z.ZodString;
+    createdAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    updatedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    revision: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RoleMappingView = z.output<typeof RoleMappingView>;
 
 // @public
 export const RolePrincipal: z.ZodObject<{
@@ -5439,6 +6039,73 @@ export const UNINSTALL_GRACE_DAYS: {
 export type UninstallDetectionSource = (typeof UNINSTALL_DETECTION_SOURCES)[number];
 
 // @public
+export const UpdateRoleMappingPayload: z.ZodObject<{
+    key: z.ZodString;
+    name: z.ZodOptional<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>;
+    description: z.ZodOptional<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>;
+    purpose: z.ZodOptional<z.ZodEnum<{
+        APPROVAL: "APPROVAL";
+        TASK: "TASK";
+        BOTH: "BOTH";
+    }>>;
+    requiredPermissions: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+        "tenant.admin": "tenant.admin";
+        "tenant.settings.manage": "tenant.settings.manage";
+        "roles.manage": "roles.manage";
+        "integrations.manage": "integrations.manage";
+        "retention.manage": "retention.manage";
+        "demo.manage": "demo.manage";
+        "procedure.read": "procedure.read";
+        "procedure.create": "procedure.create";
+        "procedure.author": "procedure.author";
+        "procedure.review": "procedure.review";
+        "procedure.publish": "procedure.publish";
+        "procedure.own": "procedure.own";
+        "source.import": "source.import";
+        "source.refresh": "source.refresh";
+        "source.clause.review": "source.clause.review";
+        "test.run": "test.run";
+        "sandbox.compare": "sandbox.compare";
+        "decision.replay": "decision.replay";
+        "execution.start": "execution.start";
+        "execution.read": "execution.read";
+        "execution.manage": "execution.manage";
+        "execution.terminate": "execution.terminate";
+        "approval.decide": "approval.decide";
+        "evidence.submit": "evidence.submit";
+        "evidence.assess": "evidence.assess";
+        "evidence.replace": "evidence.replace";
+        "evidence.delete": "evidence.delete";
+        "deviation.raise": "deviation.raise";
+        "deviation.classify": "deviation.classify";
+        "waiver.request": "waiver.request";
+        "waiver.decide": "waiver.decide";
+        "qualification.read": "qualification.read";
+        "qualification.decide": "qualification.decide";
+        "qualification.apply": "qualification.apply";
+        "qualification.reconcile": "qualification.reconcile";
+        "scope.resolve.override": "scope.resolve.override";
+        "change.classify": "change.classify";
+        "change.assess": "change.assess";
+        "change.dispose": "change.dispose";
+        "hold.place": "hold.place";
+        "hold.release": "hold.release";
+        "migration.plan": "migration.plan";
+        "migration.approve": "migration.approve";
+        "audit.read": "audit.read";
+        "dossier.export": "dossier.export";
+        "analytics.read": "analytics.read";
+        "analytics.propose": "analytics.propose";
+        "validation.manage": "validation.manage";
+        "claims.publish": "claims.publish";
+        "agent.use": "agent.use";
+    }>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type UpdateRoleMappingPayload = z.output<typeof UpdateRoleMappingPayload>;
+
+// @public
 export const UpdateTenantSettingsPayload: z.ZodObject<{
     patch: z.ZodObject<{
         orgName: z.ZodOptional<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>>;
@@ -5611,6 +6278,9 @@ export const zPrincipalId: z.ZodString;
 
 // @public (undocumented)
 export const zRoleKey: z.ZodString;
+
+// @public
+export const zRoleMappingKey: z.ZodString;
 
 // @public
 export function zSafeText(max: number, options?: {
