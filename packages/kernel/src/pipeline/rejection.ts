@@ -37,6 +37,8 @@ export type AuthzSummary = {
 /** The parsed request a rejection after S3 refers to; recorded in the `REJECTION` audit. */
 export type RejectedRequest = {
   readonly command: string;
+  /** The client's `commandId` of this attempt. */
+  readonly commandId?: string;
   readonly requestHash: Sha256;
   readonly expected: readonly ExpectedRevision[];
 };
