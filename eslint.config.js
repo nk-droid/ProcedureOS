@@ -9,6 +9,7 @@ import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import vitest from '@vitest/eslint-plugin';
+import designSystem from '@atlaskit/eslint-plugin-design-system';
 import globals from 'globals';
 import pos from './tools/dev/eslint-plugin-pos/index.js';
 
@@ -227,6 +228,12 @@ export default tseslint.config(
     rules: {
       'react/no-danger': 'error',
     },
+  },
+  // ui-kit: design tokens only, no hard-coded colors or spacing (S17-DR-057)
+  {
+    files: ['packages/ui-kit/src/**/*.{ts,tsx}'],
+    plugins: { '@atlaskit/design-system': designSystem },
+    rules: { '@atlaskit/design-system/ensure-design-token-usage': 'error' },
   },
   // forge
   {

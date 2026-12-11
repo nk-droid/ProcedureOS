@@ -53,6 +53,7 @@
     "prepare": "lefthook install || true"
   },
   "devDependencies": {
+    "@atlaskit/eslint-plugin-design-system": "16.22.0",
     "@eslint/js": "9.39.5",
     "@types/node": "22.20.7",
     "@vitest/eslint-plugin": "1.6.27",
