@@ -116,6 +116,93 @@ const COMPONENT_MESSAGES_EN = {
   'pos.execution.historical.note':
     'This records what happened in this run. It does not establish current qualification.',
 
+  'pos.fact.value': '{value}',
+  'pos.fact.number': '{value, number}',
+  'pos.fact.numberWithUnit': '{value, number} {unit}',
+  'pos.fact.instant': '{value}',
+  'pos.fact.boolean.true': 'Yes',
+  'pos.fact.boolean.false': 'No',
+  'pos.fact.restricted': 'Restricted — you do not have access to this fact.',
+  'pos.fact.restrictedContact': 'Restricted — contact {role} for access.',
+  'pos.fact.unknown': 'Unknown — {reason}',
+  'pos.fact.stale': 'Stale — checked {checkedAt}',
+  'pos.fact.conflict': 'Conflicting values — the sources disagree and need review',
+  'pos.fact.unrecognized': 'Unknown — unrecognized fact state ({value})',
+
+  'pos.fact.queryMethod': 'Query method',
+  'pos.fact.verificationStatus': 'Verification',
+  'pos.fact.provenanceClass': 'Provenance',
+  'pos.fact.accessContext': 'Retrieved with',
+
+  'pos.list.noneRecordedWithin': 'None recorded within {scope}',
+  'pos.list.notEstablished': 'Not established — coverage: {state}',
+  'pos.list.noCoverage': 'Not established — no source coverage was reported',
+
+  'pos.trace.heading': 'Reasoning',
+  'pos.trace.kind.FACT': 'Fact',
+  'pos.trace.kind.CLAUSE': 'SOP clause',
+  'pos.trace.kind.RULE': 'Rule',
+  'pos.trace.kind.OBLIGATION': 'Obligation',
+  'pos.trace.kind.EVIDENCE_ASSESSMENT': 'Evidence assessment',
+  'pos.trace.kind.DECISION': 'Decision',
+  'pos.trace.kind.unrecognized': 'Unrecognized item ({value})',
+  'pos.trace.kindPrefix': '{kind}:',
+  'pos.trace.restrictedNode': 'Restricted — you do not have access to this item.',
+  'pos.trace.restrictedNodeContact':
+    'Restricted — you do not have access to this item. Contact {role} for details.',
+  'pos.trace.noPermittedNodes':
+    'You do not have access to the sources behind this decision. Ask your ProcedureOS administrator who can review its reasoning.',
+  'pos.trace.noPermittedNodesContact':
+    'You do not have access to the sources behind this decision. Contact {roles} to review its reasoning.',
+  'pos.trace.source': 'Source: {link}',
+  'pos.trace.asOf': 'As of {time}',
+  'pos.trace.evaluatedAt': 'Evaluated {time}',
+  'pos.trace.decisionId': 'Decision ID: {id}',
+  'pos.trace.decisionRevision': 'Decision revision: {revision}',
+  'pos.trace.obligationRevision': 'Obligation revision: {revision}',
+
+  'pos.trace.obligation.listLabel': 'Obligations',
+  'pos.trace.obligation.none': 'No obligations recorded.',
+  'pos.trace.obligation.loading': 'Loading obligations…',
+  'pos.trace.obligation.unavailable':
+    'Obligations are not available right now, or you do not have access to them.',
+  'pos.trace.obligation.lifecycle': 'Applies as',
+  'pos.trace.obligation.lifecycle.EXECUTION_GATE': 'Execution gate',
+  'pos.trace.obligation.lifecycle.QUALIFICATION_CONDITION': 'Qualification condition',
+  'pos.trace.obligation.lifecycle.unrecognized': 'Unrecognized lifecycle ({value})',
+  'pos.trace.obligation.activatingFinding': 'Activated by finding',
+  'pos.trace.obligation.activatingRule': 'Activated by rule',
+  'pos.trace.obligation.requiredEvidence': 'Required evidence',
+  'pos.trace.obligation.id': 'Obligation ID: {id}',
+
+  'pos.coverage.heading': 'Context coverage',
+  'pos.coverage.notEstablished': 'Context not fully established',
+  'pos.coverage.completeWithinScope':
+    'Each source below was searched completely within its declared scope. Nothing outside those scopes was checked.',
+  'pos.coverage.noSources': 'No sources were checked for this context.',
+  'pos.coverage.sources': 'Sources',
+  'pos.coverage.declaredScope': 'Declared scope',
+  'pos.coverage.accessContext': 'Searched with',
+
+  'pos.time.freshness.checked': 'Checked {relative}',
+  'pos.time.freshness.checkedWithLimit': 'Checked {relative} (limit {limit})',
+  'pos.time.freshness.stale': 'Stale',
+  'pos.time.freshness.unknown': 'Freshness unknown',
+  'pos.time.absolute': '({time})',
+  'pos.time.duration.seconds': '{count, plural, one {# second} other {# seconds}}',
+  'pos.time.duration.minutes': '{count, plural, one {# minute} other {# minutes}}',
+  'pos.time.duration.hours': '{count, plural, one {# hour} other {# hours}}',
+  'pos.time.duration.days': '{count, plural, one {# day} other {# days}}',
+
+  'pos.qualification.finding.heading': '{key}: {title}',
+  'pos.qualification.finding.headingFallback': 'Quality finding',
+  'pos.qualification.finding.disposition': 'Disposition',
+  'pos.qualification.finding.containment': 'Containment',
+  'pos.qualification.finding.correctiveAction': 'Corrective action',
+  'pos.qualification.finding.effectiveness': 'Effectiveness',
+  'pos.qualification.finding.applicability': 'Applicability',
+  'pos.qualification.finding.id': 'Finding ID: {id}',
+
   'pos.integration.jiraStatusNote':
     'Jira status (work tracking) for {issueKey}: {status}. This does not complete ProcedureOS controls.',
 } as const satisfies Record<string, string>;

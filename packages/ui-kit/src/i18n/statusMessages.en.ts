@@ -148,4 +148,25 @@ export const STATUS_MESSAGES_EN: Readonly<Record<StatusMessageKey, string>> = {
   'pos.status.findingApplicability.APPLICABLE': 'Applicable',
   'pos.status.findingApplicability.NOT_APPLICABLE': 'Not applicable',
   'pos.status.findingApplicability.UNRESOLVED': 'Unresolved',
+
+  'pos.status.queryMethod.TEAMWORK_GRAPH': 'Teamwork Graph',
+  'pos.status.queryMethod.DIRECT_SOURCE_API': 'Direct source',
+  'pos.status.queryMethod.HUMAN_PROVIDED': 'Human provided',
+  'pos.status.queryMethod.OFFLINE_FIXTURE': 'Offline fixture',
+
+  'pos.status.verificationStatus.VERIFIED_BY_AUTHORITATIVE_SOURCE':
+    'Verified by authoritative source',
+  'pos.status.verificationStatus.DISCOVERED_UNVERIFIED': 'Discovered, not verified',
+  'pos.status.verificationStatus.HUMAN_ASSERTED': 'Asserted by a person',
+  'pos.status.verificationStatus.NOT_VERIFIABLE': 'Not verifiable',
+
+  'pos.status.provenanceClass.AUTHORITATIVE_SOURCE': 'Authoritative source',
+  'pos.status.provenanceClass.USER_PROVIDED': 'Provided by a user',
+  'pos.status.provenanceClass.DERIVED': 'Derived',
+  'pos.status.provenanceClass.AI_SUGGESTION': 'AI suggestion',
+  'pos.status.provenanceClass.UNVERIFIED_EXTERNAL': 'Unverified external',
+
+  'pos.status.accessContext.INVOKING_USER': 'Your access',
+  'pos.status.accessContext.APP_SERVICE_PRINCIPAL': 'ProcedureOS app access',
+  'pos.status.accessContext.SANDBOX_USER': 'Sandbox user access',
 };

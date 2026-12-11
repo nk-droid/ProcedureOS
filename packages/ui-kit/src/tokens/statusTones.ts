@@ -1,5 +1,6 @@
 import { CANONICAL_ENUMS } from '@procedureos/contracts';
 import type {
+  AccessContext,
   CanonicalEnumName,
   ChangeReviewStatus,
   CoverageState,
@@ -19,8 +20,11 @@ import type {
   IntegrationJobStatus,
   ObligationStatus,
   ProcedureLifecycleState,
+  ProvenanceClass,
   QualificationDisposition,
+  QueryMethod,
   StepState,
+  VerificationStatus,
   WaiverStatus,
 } from '@procedureos/contracts';
 
@@ -94,6 +98,10 @@ export type StatusDomainValues = {
   findingCorrectiveAction: FindingCorrectiveAction;
   findingEffectiveness: FindingEffectiveness;
   findingApplicability: FindingApplicability;
+  queryMethod: QueryMethod;
+  verificationStatus: VerificationStatus;
+  provenanceClass: ProvenanceClass;
+  accessContext: AccessContext;
 };
 
 export type StatusDomain = keyof StatusDomainValues;
@@ -127,6 +135,10 @@ export const STATUS_DOMAIN_ENUMS: Readonly<Record<StatusDomain, CanonicalEnumNam
   findingCorrectiveAction: 'FindingCorrectiveAction',
   findingEffectiveness: 'FindingEffectiveness',
   findingApplicability: 'FindingApplicability',
+  queryMethod: 'QueryMethod',
+  verificationStatus: 'VerificationStatus',
+  provenanceClass: 'ProvenanceClass',
+  accessContext: 'AccessContext',
 };
 
 export const STATUS_DOMAINS = Object.keys(STATUS_DOMAIN_ENUMS) as readonly StatusDomain[];
@@ -310,6 +322,31 @@ export const STATUS_TONES: {
     APPLICABLE: spec('information', 'information'),
     NOT_APPLICABLE: spec('neutral', 'skipped'),
     UNRESOLVED: spec('warning', 'unknown'),
+  },
+  // Provenance chips (CTX-005–007): how a fact was retrieved, verified and by whose access.
+  queryMethod: {
+    TEAMWORK_GRAPH: spec('neutral', 'live'),
+    DIRECT_SOURCE_API: spec('neutral', 'information'),
+    HUMAN_PROVIDED: spec('information', 'review'),
+    OFFLINE_FIXTURE: spec('discovery', 'sample'),
+  },
+  verificationStatus: {
+    VERIFIED_BY_AUTHORITATIVE_SOURCE: spec('neutral', 'complete'),
+    DISCOVERED_UNVERIFIED: spec('warning', 'warning'),
+    HUMAN_ASSERTED: spec('information', 'review'),
+    NOT_VERIFIABLE: spec('warning', 'unknown'),
+  },
+  provenanceClass: {
+    AUTHORITATIVE_SOURCE: spec('neutral', 'complete'),
+    USER_PROVIDED: spec('information', 'review'),
+    DERIVED: spec('neutral', 'information'),
+    AI_SUGGESTION: spec('discovery', 'sample'),
+    UNVERIFIED_EXTERNAL: spec('warning', 'warning'),
+  },
+  accessContext: {
+    INVOKING_USER: spec('neutral', 'review'),
+    APP_SERVICE_PRINCIPAL: spec('neutral', 'locked'),
+    SANDBOX_USER: spec('discovery', 'sandbox'),
   },
 };
 

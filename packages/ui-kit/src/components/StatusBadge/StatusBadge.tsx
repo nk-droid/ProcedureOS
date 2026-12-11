@@ -1,4 +1,4 @@
-import { useUiKitText } from '../../i18n/useUiKitText.js';
+import { formatStatusLabel, useUiKitText } from '../../i18n/useUiKitText.js';
 import { resolveStatus } from '../../tokens/statusTones.js';
 import type { StatusDomain } from '../../tokens/statusTones.js';
 import type { Emphasis } from '../../tokens/toneStyles.js';
@@ -20,14 +20,13 @@ export function StatusBadge({
   size = 'medium',
   emphasis = 'subtle',
 }: StatusBadgeProps): React.JSX.Element {
-  const { t } = useUiKitText();
+  const { intl } = useUiKitText();
   const status = resolveStatus(domain, value);
-  const label = status.known ? t(status.messageKey) : t('pos.status.unrecognized', { value });
   return (
     <ToneBadge
       tone={status.tone}
       icon={status.icon}
-      label={label}
+      label={formatStatusLabel(intl, domain, value)}
       size={size}
       emphasis={emphasis}
       testId="pos-status-badge"
