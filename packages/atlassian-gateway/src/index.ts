@@ -27,3 +27,5 @@ export * from './http/request.js';
 export * from './transport/transport.js';
 export * from './transport/token-provider.js';
 export * from './transport/forge-remote.js';
+// Confluence client and CQL builder (T15-010).
+export * from './cql/builder.js';
