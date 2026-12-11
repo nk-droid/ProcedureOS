@@ -6,11 +6,16 @@ import { renderWithIntl } from './render.js';
 import { axeViolations } from './axe.js';
 import * as AuthorityBoundaryPanel from '../src/components/AuthorityBoundaryPanel/AuthorityBoundaryPanel.stories.js';
 import * as CorrelationIdChip from '../src/components/CorrelationIdChip/CorrelationIdChip.stories.js';
+import * as CoverageBanner from '../src/components/CoverageBanner/CoverageBanner.stories.js';
 import * as DataOriginLabel from '../src/components/DataOriginLabel/DataOriginLabel.stories.js';
+import * as DecisionTrace from '../src/components/DecisionTrace/DecisionTrace.stories.js';
 import * as ExecutionVsQualificationPanel from '../src/components/ExecutionVsQualificationPanel/ExecutionVsQualificationPanel.stories.js';
+import * as FindingStateGrid from '../src/components/FindingStateGrid/FindingStateGrid.stories.js';
+import * as FreshnessIndicator from '../src/components/FreshnessIndicator/FreshnessIndicator.stories.js';
 import * as HoldBanner from '../src/components/HoldBanner/HoldBanner.stories.js';
 import * as JiraStatusNote from '../src/components/JiraStatusNote/JiraStatusNote.stories.js';
 import * as NamespaceBanner from '../src/components/NamespaceBanner/NamespaceBanner.stories.js';
+import * as ObligationList from '../src/components/ObligationList/ObligationList.stories.js';
 import * as QualificationStatusSummary from '../src/components/QualificationStatusSummary/QualificationStatusSummary.stories.js';
 import * as RestrictionList from '../src/components/RestrictionList/RestrictionList.stories.js';
 import * as ScopeHeader from '../src/components/ScopeHeader/ScopeHeader.stories.js';
@@ -20,11 +25,16 @@ import * as StatusBadge from '../src/components/StatusBadge/StatusBadge.stories.
 const STORY_MODULES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   AuthorityBoundaryPanel,
   CorrelationIdChip,
+  CoverageBanner,
   DataOriginLabel,
+  DecisionTrace,
   ExecutionVsQualificationPanel,
+  FindingStateGrid,
+  FreshnessIndicator,
   HoldBanner,
   JiraStatusNote,
   NamespaceBanner,
+  ObligationList,
   QualificationStatusSummary,
   RestrictionList,
   ScopeHeader,

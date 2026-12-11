@@ -5,20 +5,30 @@
  */
 export * from './components/AuthorityBoundaryPanel/index.js';
 export * from './components/CorrelationIdChip/index.js';
+export * from './components/CoverageBanner/index.js';
 export * from './components/DataOriginLabel/index.js';
+export * from './components/DecisionTrace/index.js';
 export * from './components/ExecutionVsQualificationPanel/index.js';
+export * from './components/FindingStateGrid/index.js';
+export * from './components/FreshnessIndicator/index.js';
 export * from './components/HoldBanner/index.js';
 export * from './components/JiraStatusNote/index.js';
 export * from './components/NamespaceBanner/index.js';
+export * from './components/ObligationList/index.js';
 export * from './components/QualificationStatusSummary/index.js';
 export * from './components/RestrictionList/index.js';
 export * from './components/ScopeHeader/index.js';
 export * from './components/StatusBadge/index.js';
 export type { BadgeSize } from './components/internal/ToneBadge.js';
 export type { HeadingLevel } from './components/internal/SectionHeading.js';
+export { formatDuration, formatRelative, relativeParts } from './i18n/formatDuration.js';
+export type { RelativeParts, RelativeUnit } from './i18n/formatDuration.js';
+export { formatInstant } from './i18n/formatInstant.js';
+export type { InstantVariant } from './i18n/formatInstant.js';
 export { UI_KIT_MESSAGES_EN } from './i18n/messages.en.js';
 export type { UiKitMessageKey } from './i18n/messages.en.js';
 export { STATUS_MESSAGES_EN } from './i18n/statusMessages.en.js';
+export { formatMessageRef, formatStatusLabel, formatUiKitMessage } from './i18n/useUiKitText.js';
 export type { MessageRef, MessageValues } from './i18n/useUiKitText.js';
 export { selectAuthorityVariant } from './selectors/authorityVariant.js';
 export {
@@ -31,6 +41,12 @@ export type {
   DispositionTone,
   DispositionToneInput,
 } from './selectors/dispositionTone.js';
+export { formatPresentedMessage, listEmpty, renderFact } from './selectors/renderFact.js';
+export type {
+  FactPresentation,
+  ListEmptyPresentation,
+  PresentedMessage,
+} from './selectors/renderFact.js';
 export { isRegionSettled } from './state/regionState.js';
 export type { RegionState } from './state/regionState.js';
 export {
@@ -61,3 +77,4 @@ export type {
 } from './tokens/statusTones.js';
 export type { Emphasis } from './tokens/toneStyles.js';
 export type * from './views/qualification.js';
+export type * from './views/trace.js';
