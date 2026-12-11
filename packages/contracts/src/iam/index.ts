@@ -12,3 +12,5 @@ export * from './facts.js';
 export * from './decision.js';
 export * from './capabilities.js';
 export * from './role-mapping.js';
+export * from './policy.js';
+export * from './events.js';

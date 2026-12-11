@@ -212,6 +212,23 @@ export interface AuditWriter {
 }
 
 // @public
+export const AuthorizationPolicyChanged: EventDefinition<"AuthorizationPolicyChanged", z.ZodObject<{
+policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
+versionNo: z.ZodNumber;
+cause: z.ZodEnum<{
+TENANT_PROVISIONED: "TENANT_PROVISIONED";
+ROLE_CHANGED: "ROLE_CHANGED";
+MEMBER_CHANGED: "MEMBER_CHANGED";
+MAPPING_CHANGED: "MAPPING_CHANGED";
+SOD_CHANGED: "SOD_CHANGED";
+DELEGATION_CHANGED: "DELEGATION_CHANGED";
+APP_CONTEXT_GRANT_CHANGED: "APP_CONTEXT_GRANT_CHANGED";
+TEMPLATE_UPGRADE: "TEMPLATE_UPGRADE";
+PUBLICATION_POLICY_CHANGED: "PUBLICATION_POLICY_CHANGED";
+}>;
+}, z.core.$strict>>;
+
+// @public
 export interface AuthorizationService {
     // (undocumented)
     authorize(ctx: TrustedContext, action: PermissionKey, resource: ResourceRef, facts?: AuthzFacts): Promise<AuthzDecision>;
@@ -846,6 +863,17 @@ export function defineEvent<T extends string, D extends z.ZodType>(def: {
 
 // @public
 export const DELEGABLE_PERMISSIONS: readonly PermissionKey[];
+
+// @public (undocumented)
+export type DelegationScope = {
+    readonly kind: 'TENANT';
+} | {
+    readonly kind: 'PROCEDURE' | 'EXECUTION';
+    readonly ids: readonly string[];
+} | {
+    readonly kind: 'ROLE_MAPPING';
+    readonly keys: readonly string[];
+};
 
 // @public
 export const DEMO_NAMESPACE_PATTERN: RegExp;
@@ -1708,6 +1736,23 @@ export type HoldStatus = z.infer<typeof HoldStatus>;
 export type HttpsUrlOptions = {
     allowedHosts?: readonly string[];
 };
+
+// @public (undocumented)
+export const IAM_EVENTS: readonly [EventDefinition<"AuthorizationPolicyChanged", z.ZodObject<{
+policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
+versionNo: z.ZodNumber;
+cause: z.ZodEnum<{
+TENANT_PROVISIONED: "TENANT_PROVISIONED";
+ROLE_CHANGED: "ROLE_CHANGED";
+MEMBER_CHANGED: "MEMBER_CHANGED";
+MAPPING_CHANGED: "MAPPING_CHANGED";
+SOD_CHANGED: "SOD_CHANGED";
+DELEGATION_CHANGED: "DELEGATION_CHANGED";
+APP_CONTEXT_GRANT_CHANGED: "APP_CONTEXT_GRANT_CHANGED";
+TEMPLATE_UPGRADE: "TEMPLATE_UPGRADE";
+PUBLICATION_POLICY_CHANGED: "PUBLICATION_POLICY_CHANGED";
+}>;
+}, z.core.$strict>>];
 
 // @public
 export const ID_PREFIXES: readonly ["tnt", "ins", "rol", "rmp", "dlg", "src", "snp", "cls", "clr", "cct", "fsc", "smp", "cob", "ced", "cfa", "css", "crj", "prc", "drf", "pv", "prv", "tst", "trn", "sbx", "rpl", "cmp", "exr", "exi", "rvi", "run", "dec", "obl", "chk", "tmr", "ate", "prj", "stp", "asg", "apr", "frm", "evc", "evd", "eva", "eob", "dev", "wvr", "cap", "dsr", "qsc", "qlr", "qrs", "qfd", "cae", "xap", "rqc", "chg", "imp", "cdp", "hld", "mig", "mga", "ixn", "ijb", "ilk", "agd", "agi", "aud", "obx", "cor", "clm", "vss", "ipp", "ibe", "dlq", "ffl", "aar", "apv", "sod", "rmb", "org", "cfp", "upl", "dly", "eds", "dcm", "pap", "drv", "sbxid", "sin", "ntf", "rms", "eus", "lgh", "ffm", "fae", "rtr", "gco", "tcv", "svw", "mtd", "sim", "arq", "psn", "evp", "dsc", "cev", "rtn", "pur", "tex", "sbn", "dns", "fxm", "ipi"];
@@ -2787,6 +2832,103 @@ export type PermissionMeta = {
 
 // @public (undocumented)
 export function permissionMeta(key: PermissionKey): PermissionMeta;
+
+// @public
+export const POLICY_CHANGE_CAUSES: readonly ["TENANT_PROVISIONED", "ROLE_CHANGED", "MEMBER_CHANGED", "MAPPING_CHANGED", "SOD_CHANGED", "DELEGATION_CHANGED", "APP_CONTEXT_GRANT_CHANGED", "TEMPLATE_UPGRADE", "PUBLICATION_POLICY_CHANGED"];
+
+// @public
+export const POLICY_SNAPSHOT_INLINE_MAX_BYTES = 1048576;
+
+// @public (undocumented)
+export const POLICY_SNAPSHOT_SCHEMA_VERSION = "1";
+
+// @public (undocumented)
+export type PolicyChangeCause = (typeof POLICY_CHANGE_CAUSES)[number];
+
+// @public (undocumented)
+export type PolicySnapshotDelegation = {
+    readonly id: PrefixedId<'dlg'>;
+    readonly delegatorAccountId: string;
+    readonly delegateAccountId: string;
+    readonly permissions: readonly PermissionKey[];
+    readonly resourceScope: DelegationScope;
+    readonly validFrom: Instant;
+    readonly validUntil: Instant;
+};
+
+// @public (undocumented)
+export type PolicySnapshotMember = {
+    readonly id: PrefixedId<'rmb'>;
+    readonly target: {
+        readonly kind: 'ROLE';
+        readonly id: PrefixedId<'rol'>;
+    } | {
+        readonly kind: 'ROLE_MAPPING';
+        readonly id: PrefixedId<'rmp'>;
+    };
+    readonly principal: {
+        readonly type: 'USER' | 'GROUP';
+        readonly id: string;
+    };
+    readonly scope: {
+        readonly kind: 'TENANT';
+    } | {
+        readonly kind: 'PROCEDURE' | 'ORG_UNIT';
+        readonly id: string;
+    };
+    readonly validFrom: Instant;
+    readonly validUntil: Instant | null;
+    readonly memberDecisionGrant: boolean;
+};
+
+// @public (undocumented)
+export type PolicySnapshotRole = {
+    readonly id: PrefixedId<'rol'>;
+    readonly key: string;
+    readonly kind: 'TEMPLATE' | 'CUSTOM';
+    readonly status: 'ACTIVE' | 'ARCHIVED';
+    readonly permissions: readonly {
+        readonly key: PermissionKey;
+        readonly constraint: GrantConstraint;
+    }[];
+};
+
+// @public (undocumented)
+export type PolicySnapshotRoleMapping = {
+    readonly id: PrefixedId<'rmp'>;
+    readonly key: string;
+    readonly purpose: 'APPROVAL' | 'TASK' | 'BOTH';
+    readonly requiredPermissions: readonly PermissionKey[];
+    readonly status: 'ACTIVE' | 'ARCHIVED';
+};
+
+// @public (undocumented)
+export type PolicySnapshotSodPolicy = {
+    readonly ruleKey: SodRuleKey;
+    readonly scope: {
+        readonly kind: 'TENANT';
+    } | {
+        readonly kind: 'PROCEDURE';
+        readonly id: string;
+    };
+    readonly mode: SodMode;
+    readonly locked: boolean;
+    readonly parameters: Readonly<Record<string, unknown>>;
+};
+
+// @public
+export type PolicySnapshotV1 = {
+    readonly schemaVersion: typeof POLICY_SNAPSHOT_SCHEMA_VERSION;
+    readonly tenantId: TenantId;
+    readonly templateVersion: number;
+    readonly roles: readonly PolicySnapshotRole[];
+    readonly members: readonly PolicySnapshotMember[];
+    readonly roleMappings: readonly PolicySnapshotRoleMapping[];
+    readonly sodPolicies: readonly PolicySnapshotSodPolicy[];
+    readonly delegations: readonly PolicySnapshotDelegation[];
+    readonly appContextGrants: readonly AppContextGrant[];
+    readonly publicationPolicy: PublicationPolicy;
+};
 
 // @public
 export type PrefixedId<P extends IdPrefix> = `${P}_${string}`;
