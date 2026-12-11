@@ -156,7 +156,43 @@ export {
   DEFAULT_WORKER_CONCURRENCY,
   JobRunner,
 } from './jobs/runner.js';
-export type { JobRunnerOptions, JobRunnerState } from './jobs/runner.js';
+export type {
+  CronHooks,
+  CronOffer,
+  CronSkip,
+  JobRunnerOptions,
+  JobRunnerState,
+} from './jobs/runner.js';
+export {
+  CRON_KEY_PATTERN,
+  CronDefinitionError,
+  CronRegistry,
+  MAX_CRON_BACKFILL_MS,
+  defineCron,
+} from './jobs/cron.js';
+export type { CronDefinition, CronSpec, CronTick } from './jobs/cron.js';
+export { DEFAULT_STALE_LOCK_MS, WorkerSweeper } from './jobs/sweeper.js';
+export type { SweepResult, WorkerSweeperOptions } from './jobs/sweeper.js';
+export { KERNEL_CRONS, kernelMaintenance, registerKernelMaintenance } from './maintenance/tasks.js';
+export type {
+  KernelMaintenance,
+  KernelMaintenanceOptions,
+  MaintenanceHooks,
+} from './maintenance/tasks.js';
+export { OUTBOX_RETENTION_MS, PURGE_BATCH_SIZE, PURGE_TARGETS } from './maintenance/purge.js';
+export type { PurgeResult, PurgeTarget } from './maintenance/purge.js';
+export { AUDIT_FUTURE_MONTHS } from './maintenance/partitions.js';
+export type { PartitionsResult } from './maintenance/partitions.js';
+export { DEFAULT_USAGE_FLUSH_MS, USAGE_COUNTERS, UsageMeter } from './usage/meter.js';
+export type { TenantUsage, UsageCounter, UsageMeterOptions } from './usage/meter.js';
+export { GracefulShutdown, SHUTDOWN_SIGNALS } from './lifecycle/shutdown.js';
+export type {
+  GracefulShutdownOptions,
+  ShutdownEvent,
+  ShutdownSignal,
+  ShutdownStep,
+  SignalSource,
+} from './lifecycle/shutdown.js';
 export { CLIENT_IDENTITY_FIELDS, stripClientIdentityFields } from './pipeline/identity-fields.js';
 export type {
   ClientIdentityField,
