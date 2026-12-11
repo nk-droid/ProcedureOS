@@ -198,14 +198,17 @@ export {
   deadLetterItemLock,
   deadLetterView,
   discardDeadLetterItem,
+  listDeadLetterItems,
   lockDeadLetterItem,
   replayDeadLetterItem,
   replayJobKey,
   resolvedByJob,
   resolvedByOperator,
 } from './jobs/dead-letter.js';
+export { backgroundJobHealth } from './jobs/health.js';
 export type {
   DeadLetterChangeResult,
+  DeadLetterFilter,
   DeadLetterRefusal,
   DeadLetterRow,
   DeadLetterStoreOptions,

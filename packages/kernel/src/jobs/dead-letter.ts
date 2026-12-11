@@ -17,6 +17,8 @@ import { tableAggregateLock } from '../db/aggregate-locks.js';
 import { txClient, txPool, txTenant } from '../db/tx.js';
 import { KernelInvariantError } from '../errors/invariant.js';
 import type { OutboxDeadLetterItem, OutboxDeadLetterSink } from '../outbox/publisher.js';
+import type { ListPage } from '../query/define-query.js';
+import { keysetSql } from '../query/keyset.js';
 import type { DeadLetterItem } from './define-task.js';
 import type { KernelJobScheduler, PreparedJob } from './scheduler.js';
 import type { DeadLetterRecord, DeadLetterSink, ResolvedDeadLetter } from './task-wrapper.js';
@@ -399,6 +401,43 @@ export function deadLetterView(row: DeadLetterRow): DeadLetterItemView {
     createdAt: formatInstant(row.created_at),
     updatedAt: formatInstant(row.updated_at),
   };
+}
+
+/** What `listDeadLetterItems` filters by. */
+export type DeadLetterFilter = {
+  readonly status?: DeadLetterStatus | undefined;
+  readonly sourceKind?: DeadLetterSourceKind | undefined;
+  readonly task?: string | undefined;
+};
+
+/**
+ * One page of the transaction tenant's items, newest first (`created_at`, then `id`), without
+ * their payloads (`listDeadLetterItems`).
+ */
+export async function listDeadLetterItems(
+  tx: Tx,
+  filter: DeadLetterFilter,
+  page: ListPage,
+): Promise<DeadLetterItemView[]> {
+  const keyset = keysetSql(page, ['created_at', 'id'], 5);
+  const limit = `$${String(5 + keyset.params.length)}`;
+  const { rows } = await txClient(tx).query<DeadLetterRow>(
+    `SELECT ${DEAD_LETTER_VIEW_COLUMNS} FROM kernel.dead_letter_items
+      WHERE tenant_id = $1 AND ($2::text IS NULL OR status = $2)
+        AND ($3::text IS NULL OR source_kind = $3) AND ($4::text IS NULL OR task = $4)
+        ${keyset.where === null ? '' : `AND ${keyset.where}`}
+      ORDER BY ${keyset.orderBy}
+      LIMIT ${limit}`,
+    [
+      txTenant(tx),
+      filter.status ?? null,
+      filter.sourceKind ?? null,
+      filter.task ?? null,
+      ...keyset.params,
+      page.fetch,
+    ],
+  );
+  return rows.map(deadLetterView);
 }
 
 /**
