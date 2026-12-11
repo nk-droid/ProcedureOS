@@ -51,7 +51,6 @@ export type PolicyRead = 'LOCKED' | 'CACHED';
  * `getMyCapabilities` many times, through the same path.
  */
 export class EvaluationSession {
-  readonly #tx: Tx;
   readonly #ctx: TrustedContext;
   readonly #deps: EvaluationDeps;
   readonly #tenant: TenantPolicy;
@@ -65,7 +64,6 @@ export class EvaluationSession {
   #refreshed = false;
 
   private constructor(
-    tx: Tx,
     ctx: TrustedContext,
     deps: EvaluationDeps,
     tenant: TenantPolicy,
@@ -73,7 +71,6 @@ export class EvaluationSession {
     entry: DirectoryEntry | null,
     continuation: ContinuationEvidence | undefined,
   ) {
-    this.#tx = tx;
     this.#ctx = ctx;
     this.#deps = deps;
     this.#tenant = tenant;
@@ -99,10 +96,10 @@ export class EvaluationSession {
       principal.type === 'USER' || principal.type === 'AGENT_ON_BEHALF_OF_USER'
         ? principal.accountId
         : null;
-    const entry = accountId === null ? null : await deps.directory.lookup(tx, tenantId, accountId);
+    const entry = accountId === null ? null : await deps.directory.lookup(tx, ctx, accountId);
     const continuation =
       principal.type === 'SYSTEM_JOB' ? await continuationOf(tx, ctx, deps) : undefined;
-    return new EvaluationSession(tx, ctx, deps, tenant, accountId, entry, continuation);
+    return new EvaluationSession(ctx, deps, tenant, accountId, entry, continuation);
   }
 
   /** The policy version every decision of this session names. */
@@ -165,8 +162,7 @@ export class EvaluationSession {
       throw new KernelInvariantError('iam.groups_without_account', 'groups asked without a user');
     }
     const loaded = await this.#deps.directory.groupsFor(
-      this.#tx,
-      this.#ctx.tenantId,
+      this.#ctx,
       this.#accountId,
       this.#latest,
       controlled,

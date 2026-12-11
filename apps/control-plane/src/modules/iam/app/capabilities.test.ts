@@ -183,14 +183,14 @@ function harness(options: HarnessOptions = {}): Harness {
       },
     },
     directory: {
-      lookup: (_tx, _tenantId, accountId) => {
+      lookup: (_tx, _ctx, accountId) => {
         calls.lookups += 1;
         return Promise.resolve({
           standing: { status: 'ACTIVE', accountType: 'atlassian' },
           groups: GROUPS[accountId] ?? null,
         });
       },
-      groupsFor: (_tx, _tenantId, accountId, _cached, controlled) => {
+      groupsFor: (_ctx, accountId, _cached, controlled) => {
         calls.groups.push(controlled);
         if (controlled && options.groupsUnavailable === true) {
           return Promise.reject(new GroupsUnavailableError());

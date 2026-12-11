@@ -110,13 +110,19 @@ export type AuthorizationPolicyVersionsTable = {
   created_at: CreatedAt;
 };
 
-/** The directory columns authorization reads; tenancy owns the table. */
+/**
+ * The directory columns authorization reads and the identity directory keeps (JIT rows, group and
+ * display-name caches, T03-015); tenancy owns the table. Identity columns are never updated.
+ */
 export type TenantUsersTable = {
-  tenant_id: ColumnType<string, never, never>;
-  account_id: ColumnType<string, never, never>;
-  account_type: ColumnType<string, never, never>;
-  status: ColumnType<string, never, never>;
-  group_memberships: ColumnType<unknown, never, never>;
+  tenant_id: ColumnType<string, string, never>;
+  account_id: ColumnType<string, string, never>;
+  account_type: ColumnType<string, string | undefined, string>;
+  status: ColumnType<string, string | undefined, string>;
+  display_name_cache: ColumnType<string | null, string | null | undefined, string | null>;
+  group_memberships: ColumnType<unknown, string | null | undefined, string | null>;
+  status_checked_at: ColumnType<Date | null, Date | string | null | undefined, Date | string>;
+  updated_at: ColumnType<Date, never, Date | string>;
 };
 
 export type IamTables = {

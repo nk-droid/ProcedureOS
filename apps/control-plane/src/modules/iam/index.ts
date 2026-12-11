@@ -31,8 +31,26 @@ export {
   GROUP_FRESHNESS_SECONDS,
   GroupsUnavailableError,
   IdentityDirectory,
+  MAX_CACHED_GROUPS,
 } from './app/identity-directory.js';
-export type { GroupSource, IdentityDirectoryOptions } from './app/identity-directory.js';
+export type {
+  AccountProfile,
+  DirectorySource,
+  DirectorySync,
+  GroupListing,
+  GroupLookupEvent,
+  IdentityDirectoryOptions,
+} from './app/identity-directory.js';
+export {
+  DIRECTORY_LOOKUP_BUDGET_MS,
+  GatewayDirectorySource,
+  RATE_LIMIT_RETRY_BUDGET_MS,
+} from './infra/gateway-directory.js';
+export type {
+  DirectoryJiraClient,
+  DirectoryJiraClients,
+  GatewayDirectorySourceOptions,
+} from './infra/gateway-directory.js';
 export { denialRejection, isVisible, shapeDenialFor } from './app/denials.js';
 export type { DeniedCheck } from './app/denials.js';
 export { FactsLoaderRegistrationError, FactsLoaderRegistry } from './app/facts-registry.js';
