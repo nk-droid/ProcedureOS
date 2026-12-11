@@ -67,7 +67,7 @@ describe('commandDispatcher', () => {
     expect(h.requests).toEqual([
       expect.objectContaining({ routeName: 'setProbe', ctx: context, signal: input.signal }),
     ]);
-    expect(h.warnings).toEqual([{ correlationId: CORRELATION, fields: ['payload.accountId'] }]);
+    expect(h.warnings).toEqual([{ removedFields: ['payload.accountId'] }]);
     expect(h.ignored).toEqual(['accountId']);
   });
 

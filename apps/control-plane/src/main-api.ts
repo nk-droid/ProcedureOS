@@ -51,7 +51,7 @@ import { createFitVerifier } from './kernel/fit/verify-fit.js';
 import { apiReadinessChecks, buildAdminServer } from './kernel/http/admin-server.js';
 import { EventLoopMonitor } from './kernel/http/event-loop.js';
 import { DEFAULT_HTTP_LIMITS, buildServer } from './kernel/http/server.js';
-import { accountPseudonymizer, createLogger } from './kernel/logging.js';
+import { processLogger, telemetryPseudonyms } from './kernel/logging.js';
 
 /** Exit code for a composition the deployment must not run (EX_CONFIG, as for bad config). */
 const EX_CONFIG = 78;
@@ -72,15 +72,15 @@ function composedOrExit<T>(step: () => T): T {
 /** `api` role entry point (D-21: one image, api + worker roles; S02 design §4.7, §8.4). */
 async function main(): Promise<void> {
   const config = loadConfigOrExit('api', process.env);
-  const logger = createLogger({ level: config.LOG_LEVEL });
+  const metrics = new Registry();
+  collectDefaultMetrics({ register: metrics });
+  const logger = processLogger('api', config, metrics);
   const clock = new SystemClock({
     onRegression: (regressionMs) => {
       logger.warn({ regressionMs }, 'clock.regressed');
     },
   });
 
-  const metrics = new Registry();
-  collectDefaultMetrics({ register: metrics });
   const tenancy = tenancyTelemetry(metrics, logger, config.environment);
 
   const db = new Database(config, {
@@ -106,13 +106,13 @@ async function main(): Promise<void> {
     onEvent: (event) => {
       switch (event.type) {
         case 'jwks.refreshed':
-          logger.info({ ...event }, 'jwks.refreshed');
+          logger.info({ trigger: event.trigger, count: event.keys }, 'jwks.refreshed');
           break;
         case 'jwks.refresh_failed':
-          logger.warn({ ...event }, 'jwks.refresh_failed');
+          logger.warn({ trigger: event.trigger, reason: event.reason }, 'jwks.refresh_failed');
           break;
         case 'jwks.expired':
-          logger.warn({ ...event }, 'jwks.expired');
+          logger.warn('jwks.expired');
       }
     },
   });
@@ -256,7 +256,7 @@ async function main(): Promise<void> {
     contextBuilder,
     commands: atlassianTokens.scoped(commandBus.dispatcher),
     queries: atlassianTokens.scoped(queries.dispatcher),
-    pseudonymize: accountPseudonymizer(config.TELEMETRY_PSEUDONYM_SALT),
+    pseudonymize: telemetryPseudonyms(config.TELEMETRY_PSEUDONYM_SALT),
     lag,
     logger,
     limits: { ...DEFAULT_HTTP_LIMITS, commandBodyBytes: config.REQUEST_MAX_BODY_BYTES },
@@ -302,14 +302,19 @@ async function main(): Promise<void> {
   await authorization.policyChanges.start();
   // Changed flags are evicted on `pos_flags` likewise; the 30 s TTL bounds staleness meanwhile.
   await flags.changes.start();
-  await admin.listen({ host: '0.0.0.0', port: config.POS_ADMIN_PORT });
-  await app.listen({ host: '0.0.0.0', port: config.POS_PORT });
+  await admin.listen({
+    host: '0.0.0.0',
+    port: config.POS_ADMIN_PORT,
+    listenTextResolver: () => 'http.listening',
+  });
+  await app.listen({
+    host: '0.0.0.0',
+    port: config.POS_PORT,
+    listenTextResolver: () => 'http.listening',
+  });
   logger.info(
     {
-      env: config.POS_ENV,
-      forgeEnvironment: config.environment,
-      instanceId: config.POS_INSTANCE_ID,
-      version: config.POS_VERSION,
+      environmentType: config.environment,
       buildSha: config.POS_BUILD_SHA,
       port: config.POS_PORT,
       adminPort: config.POS_ADMIN_PORT,

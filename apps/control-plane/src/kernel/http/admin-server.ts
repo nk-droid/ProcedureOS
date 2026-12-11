@@ -141,6 +141,8 @@ export function buildAdminServer(deps: {
   const app = Fastify({
     loggerInstance: deps.logger,
     logController: new LogController({ disableRequestLogging: true }),
+    // Admin requests log through `deps.logger`: no per-request child with Fastify's request ID.
+    childLoggerFactory: (logger) => logger,
     exposeHeadRoutes: false,
   });
 

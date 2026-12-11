@@ -31,7 +31,7 @@ import { IDEMPOTENT_REPLAY_HEADER } from '../../src/kernel/http/command-dispatch
 import { NO_ROUTES } from '../../src/kernel/http/dispatch.js';
 import { DEFAULT_HTTP_LIMITS, buildServer } from '../../src/kernel/http/server.js';
 import type { KernelServer } from '../../src/kernel/http/server.js';
-import { accountPseudonymizer, createLogger } from '../../src/kernel/logging.js';
+import { createLogger, telemetryPseudonyms } from '../../src/kernel/logging.js';
 
 /**
  * T02-018/019: `POST /v1/cmd/{name}` through the composed command bus on a migrated database:
@@ -107,7 +107,7 @@ beforeAll(async () => {
     }),
     commands: commands.dispatcher,
     queries: NO_ROUTES,
-    pseudonymize: accountPseudonymizer(SALT),
+    pseudonymize: telemetryPseudonyms(SALT),
     lag: { lagMs: () => 0 },
     logger: createLogger({ level: 'info' }, sink()),
     limits: DEFAULT_HTTP_LIMITS,
@@ -199,7 +199,7 @@ describe('POST /v1/cmd/{commandName}', () => {
     expect(events.map((event) => event.event_type)).toEqual(['CommandRejected']);
     expect(events[0]?.envelope.data).toMatchObject({ command: 'noteProbe', stage: 'S4' });
     expect(JSON.stringify([audits, events, logLines])).not.toContain(CANARY);
-    expect(logLines.some((line) => line.includes('"event":"command.rejected"'))).toBe(true);
+    expect(logLines.some((line) => line.includes('"msg":"command.rejected"'))).toBe(true);
   });
 
   it("records an unregistered name as an 'unknown' rejection and answers 404", async () => {

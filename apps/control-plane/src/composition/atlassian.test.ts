@@ -28,7 +28,7 @@ import { NO_ROUTES } from '../kernel/http/dispatch.js';
 import type { RouteDispatcher } from '../kernel/http/dispatch.js';
 import { buildServer } from '../kernel/http/server.js';
 import type { KernelServer } from '../kernel/http/server.js';
-import { accountPseudonymizer, createLogger } from '../kernel/logging.js';
+import { createLogger, telemetryPseudonyms } from '../kernel/logging.js';
 import { directoryCall } from '../modules/iam/infra/gateway-directory.js';
 import { composeAtlassianTokens, composeJiraClients } from './atlassian.js';
 
@@ -154,7 +154,7 @@ beforeAll(async () => {
     }),
     commands: tokens.scoped(NO_ROUTES),
     queries: tokens.scoped(probe),
-    pseudonymize: accountPseudonymizer(new Secret(new Uint8Array(32).fill(7))),
+    pseudonymize: telemetryPseudonyms(new Secret(new Uint8Array(32).fill(7))),
     lag: { lagMs: () => 0 },
     logger,
   });
@@ -213,10 +213,10 @@ describe('Forge Remote tokens through a full request (T15-006, S15-DR-018)', () 
     ]);
 
     const logs = logLines.join('');
-    expect(logs).toContain('"event":"test.headers_seen"');
-    expect(logs).toContain('"event":"gateway.request"');
-    expect(logs).toContain('"event":"http.request.completed"');
-    expect(logs).toContain('"tokens":{"user":true,"app":true}');
+    expect(logs).toContain('"msg":"test.headers_seen"');
+    expect(logs).toContain('"msg":"gateway.request"');
+    expect(logs).toContain('"msg":"http.request"');
+    expect(logs).toContain('"forwardedTokens":["user","app"]');
     expect(logs).not.toContain('x-forge-oauth');
     expectNoToken(logs, res.body, JSON.stringify(res.headers));
   });

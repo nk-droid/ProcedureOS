@@ -33,7 +33,7 @@ import {
   publisherHeartbeatGauge,
 } from './composition/outbox.js';
 import { buildAdminServer, workerReadinessChecks } from './kernel/http/admin-server.js';
-import { createLogger } from './kernel/logging.js';
+import { processLogger } from './kernel/logging.js';
 import { composeMaintenance, maintenanceTelemetry } from './kernel/tasks/maintenance.js';
 
 /**
@@ -45,7 +45,9 @@ import { composeMaintenance, maintenanceTelemetry } from './kernel/tasks/mainten
  */
 async function main(): Promise<void> {
   const config = loadConfigOrExit('worker', process.env);
-  const logger = createLogger({ level: config.LOG_LEVEL });
+  const metrics = new Registry();
+  collectDefaultMetrics({ register: metrics });
+  const logger = processLogger('worker', config, metrics);
   const clock = new SystemClock({
     onRegression: (regressionMs) => {
       logger.warn({ regressionMs }, 'clock.regressed');
@@ -53,8 +55,6 @@ async function main(): Promise<void> {
   });
   const ids = new UlidGenerator();
 
-  const metrics = new Registry();
-  collectDefaultMetrics({ register: metrics });
   const invariantViolations = new Counter({
     name: 'pos_kernel_invariant_violations_total',
     help: 'Kernel invariant violations (code defects), by invariant.',
@@ -177,16 +177,17 @@ async function main(): Promise<void> {
     logger,
   });
 
-  await admin.listen({ host: '0.0.0.0', port: config.POS_ADMIN_PORT });
+  await admin.listen({
+    host: '0.0.0.0',
+    port: config.POS_ADMIN_PORT,
+    listenTextResolver: () => 'http.listening',
+  });
   await runner.start();
   await publisher.start();
   usage.start();
   logger.info(
     {
-      env: config.POS_ENV,
-      forgeEnvironment: config.environment,
-      instanceId: config.POS_INSTANCE_ID,
-      version: config.POS_VERSION,
+      environmentType: config.environment,
       buildSha: config.POS_BUILD_SHA,
       adminPort: config.POS_ADMIN_PORT,
       count: tasks.keys().length,

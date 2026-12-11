@@ -69,7 +69,10 @@ export function tenancyTelemetry(
           logger.info({ tenantId }, 'tenancy.resolution_refused');
           return;
         case 'NOT_ACCEPTED':
-          logger.warn({ environment }, 'security.tenancy_installation_not_accepted');
+          logger.warn(
+            { environmentType: environment },
+            'security.tenancy_installation_not_accepted',
+          );
       }
     },
     onIdentityFieldsIgnored: (fields) => {

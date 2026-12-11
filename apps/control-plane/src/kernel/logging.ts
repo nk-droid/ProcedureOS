@@ -1,53 +1,105 @@
-import { createHmac } from 'node:crypto';
-import type { Secret } from '@procedureos/kernel';
-import { pino } from 'pino';
+import { createLogger as createKernelLogger, telemetryPseudonyms } from '@procedureos/kernel';
+import type {
+  KernelLoggerOptions,
+  LogFieldSpecs,
+  LogLevel,
+  PosEnv,
+  PosRole,
+} from '@procedureos/kernel';
 import type { DestinationStream, Logger } from 'pino';
-import { FORGE_TOKEN_HEADERS } from './fit/claim-paths.js';
+import { Counter } from 'prom-client';
+import type { Registry } from 'prom-client';
+
+export { telemetryPseudonyms } from '@procedureos/kernel';
+export type { TelemetryPseudonyms } from '@procedureos/kernel';
 
 /**
- * Redaction backstop for values that must never be logged. The kernel also strips the Forge token
- * headers from every request (S15 design §5.4), so these paths only catch a mistake.
+ * The control plane's logger: the kernel logger (`@procedureos/kernel` telemetry, S02-DR-120) with
+ * this app's service name and the fields its composition logs beyond S02 design §8.1. A field not
+ * allow-listed here or in the kernel is dropped and counted, so tokens, headers, bodies and raw
+ * accountIds never reach a log line; people and installations appear only as `principalHash`,
+ * `installationHash` and `cloudHash`.
  */
-export const REDACTED_LOG_PATHS: readonly string[] = Object.freeze([
-  'authorization',
-  'headers.authorization',
-  'req.headers.authorization',
-  'token',
-  '*.token',
-  'accountId',
-  '*.accountId',
-  ...Object.values(FORGE_TOKEN_HEADERS).flatMap((name) => [
-    `["${name}"]`,
-    `headers["${name}"]`,
-    `*.headers["${name}"]`,
-  ]),
-]);
+export const CONTROL_PLANE_LOG_FIELDS: LogFieldSpecs = Object.freeze({
+  // Process and dependencies
+  buildSha: 'string',
+  port: 'number',
+  adminPort: 'number',
+  pool: 'string',
+  errorName: 'string',
+  regressionMs: 'number',
+  invariant: 'string',
+  checks: 'names',
+  loadedKinds: 'names',
+  missingKinds: 'names',
+  trigger: 'string',
+  // HTTP and FIT verification
+  method: 'string',
+  deadlineMs: 'number',
+  environmentId: 'string',
+  moduleKey: 'string',
+  moduleType: 'string',
+  installationBound: 'boolean',
+  forwardedTokens: 'names',
+  // Tenancy and listeners
+  via: 'string',
+  reconnected: 'boolean',
+  retryInMs: 'number',
+});
 
-/**
- * Structured logging baseline (S01-DR-046; S02 owns the full redaction allow-list).
- * Messages are literal event names (`pos/log-literal-message`); raw tokens and raw accountIds
- * are never logged; account IDs appear only as keyed pseudonyms.
- */
+export const CONTROL_PLANE_SERVICE = 'procedureos-control-plane';
+
+export type ControlPlaneLoggerOptions = Omit<KernelLoggerOptions, 'service' | 'fields'> & {
+  readonly service?: string;
+};
+
 export function createLogger(
-  options: { level: string; service?: string },
+  options: ControlPlaneLoggerOptions,
   destination?: DestinationStream,
 ): Logger {
-  return pino(
+  return createKernelLogger(
+    { service: CONTROL_PLANE_SERVICE, ...options, fields: CONTROL_PLANE_LOG_FIELDS },
+    destination,
+  );
+}
+
+/** What {@link processLogger} reads of the process configuration. */
+export type ProcessLogConfig = {
+  readonly LOG_LEVEL: LogLevel;
+  readonly POS_ENV: PosEnv;
+  readonly POS_VERSION: string;
+  readonly POS_INSTANCE_ID: string;
+};
+
+/**
+ * A process's logger (on stdout unless `destination` is given), with its base fields from the
+ * configuration and dropped fields counted in `pos_log_fields_dropped_total` (S02 design §8.2).
+ */
+export function processLogger(
+  role: PosRole,
+  config: ProcessLogConfig,
+  metrics: Registry,
+  destination?: DestinationStream,
+): Logger {
+  const dropped = new Counter({
+    name: 'pos_log_fields_dropped_total',
+    help: 'Log fields dropped by the allow-list (S02-DR-120).',
+    registers: [metrics],
+  });
+  return createLogger(
     {
-      level: options.level,
-      base: { service: options.service ?? 'procedureos-control-plane' },
-      timestamp: pino.stdTimeFunctions.isoTime,
-      messageKey: 'event',
-      redact: { paths: [...REDACTED_LOG_PATHS], censor: '[REDACTED]' },
+      level: config.LOG_LEVEL,
+      role,
+      env: config.POS_ENV,
+      version: config.POS_VERSION,
+      instanceId: config.POS_INSTANCE_ID,
+      onFieldsDropped: (count) => {
+        dropped.inc(count);
+      },
     },
     destination,
   );
 }
 
-/**
- * Keyed pseudonym for account IDs in logs (S02-DR-120): HMAC-SHA-256 with
- * `TELEMETRY_PSEUDONYM_SALT`, hex. Stable per salt, so log lines correlate without the raw ID.
- */
-export function accountPseudonymizer(salt: Secret<Uint8Array>): (accountId: string) => string {
-  return (accountId) => createHmac('sha256', salt.reveal()).update(accountId).digest('hex');
-}
+/** The pseudonyms of `TELEMETRY_PSEUDONYM_SALT`; the kernel's `telemetryPseudonyms`. */
+export const accountPseudonymizer = telemetryPseudonyms;

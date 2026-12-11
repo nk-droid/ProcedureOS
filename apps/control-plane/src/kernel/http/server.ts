@@ -2,6 +2,7 @@ import Fastify, { LogController } from 'fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 import type { CorrelationId } from '@procedureos/contracts';
+import type { TelemetryPseudonyms } from '@procedureos/kernel';
 import type { ContextBuilder } from '../fit/context-builder.js';
 import { TokenVault, takeForwardedTokens } from '../fit/token-vault.js';
 import type { FitVerifier } from '../fit/types.js';
@@ -29,6 +30,9 @@ export type HttpLimits = {
   readonly queryDeadlineMs: number;
 };
 
+/** Names of the forwarded Atlassian tokens a request carried, for `fit.verified`. */
+const TOKEN_KINDS = ['user', 'app'] as const;
+
 export const DEFAULT_HTTP_LIMITS: HttpLimits = Object.freeze({
   commandBodyBytes: 256 * 1024,
   queryBodyBytes: 64 * 1024,
@@ -42,8 +46,8 @@ export type ServerDeps = {
   readonly contextBuilder: ContextBuilder;
   readonly commands: RouteDispatcher;
   readonly queries: RouteDispatcher;
-  /** Keyed pseudonym for account IDs in logs; raw IDs are never logged. */
-  readonly pseudonymize: (accountId: string) => string;
+  /** Keyed pseudonyms for logs: principals, installations and clouds are never logged raw. */
+  readonly pseudonymize: TelemetryPseudonyms;
   readonly lag: LagProbe;
   readonly logger: Logger;
   readonly limits?: HttpLimits;
@@ -59,8 +63,12 @@ export function buildServer(deps: ServerDeps): KernelServer {
   const limits = deps.limits ?? DEFAULT_HTTP_LIMITS;
   const app = Fastify({
     loggerInstance: logger,
-    // Request logs are emitted by our own allow-listed `http.request.completed` hook.
-    logController: new LogController({ disableRequestLogging: true }),
+    // Request logs are emitted by our own allow-listed `http.request` hook; request loggers carry
+    // the correlation ID.
+    logController: new LogController({
+      disableRequestLogging: true,
+      requestIdLogLabel: 'correlationId',
+    }),
     trustProxy: true,
     exposeHeadRoutes: false,
     // Correlation IDs replace Fastify's numeric request IDs in our logs.
@@ -100,10 +108,7 @@ export function buildServer(deps: ServerDeps): KernelServer {
       const timer = setTimeout(() => {
         request.deadline.abort();
         if (reply.sent) return;
-        request.log.warn(
-          { correlationId: request.correlationId, route: request.routeOptions.url, deadlineMs },
-          'http.deadline_exceeded',
-        );
+        request.log.warn({ route: request.routeOptions.url, deadlineMs }, 'http.deadline_exceeded');
         const failure = errorResponse('DEPENDENCY_UNAVAILABLE', request.correlationId, {
           retryAfterSeconds: DEPENDENCY_RETRY_AFTER_SECONDS,
         });
@@ -120,13 +125,12 @@ export function buildServer(deps: ServerDeps): KernelServer {
     request.forwardedTokens?.clear();
     request.log.info(
       {
-        correlationId: request.correlationId,
         method: request.method,
         route: request.routeOptions.url ?? 'unmatched',
-        statusCode: reply.statusCode,
+        httpStatus: reply.statusCode,
         durationMs: Math.round(reply.elapsedTime),
       },
-      'http.request.completed',
+      'http.request',
     );
     done();
   });
@@ -147,15 +151,7 @@ export function buildServer(deps: ServerDeps): KernelServer {
       } catch (error) {
         const reason = error instanceof FitVerificationError ? error.reason : 'FIT_MALFORMED';
         const detail = error instanceof FitVerificationError ? error.detail : {};
-        request.log.warn(
-          {
-            correlationId: request.correlationId,
-            reason,
-            route: request.routeOptions.url,
-            ...detail,
-          },
-          'fit.rejected',
-        );
+        request.log.warn({ reason, route: request.routeOptions.url, ...detail }, 'fit.rejected');
         if (reply.sent) return reply;
         const { response } = mapError(
           error instanceof FitVerificationError ? error : new FitVerificationError('FIT_MALFORMED'),
@@ -166,21 +162,17 @@ export function buildServer(deps: ServerDeps): KernelServer {
       const { context, bound } = request.built;
       request.log.info(
         {
-          correlationId: request.correlationId,
-          installationId: context.installationId,
-          cloudId: context.cloudId,
-          environment: context.environment,
+          installationHash: deps.pseudonymize.installationHash(context.installationId),
+          cloudHash: deps.pseudonymize.cloudHash(context.cloudId),
+          environmentType: context.environment,
           environmentId: request.fit.environment.id,
           principalType: context.principal.type,
-          accountIdHash:
-            'accountId' in context.principal
-              ? deps.pseudonymize(context.principal.accountId)
-              : null,
+          principalHash: deps.pseudonymize.principalHash(context.principal),
           moduleKey: request.fit.moduleKey,
           moduleType: request.fit.moduleType,
           surface: context.surface,
           installationBound: bound,
-          tokens: context.tokens,
+          forwardedTokens: TOKEN_KINDS.filter((kind) => context.tokens[kind]),
         },
         'fit.verified',
       );
@@ -209,14 +201,7 @@ export function buildServer(deps: ServerDeps): KernelServer {
   app.setErrorHandler(async (error, request, reply) => {
     const { response, unexpected } = mapError(error, request.correlationId);
     if (unexpected) {
-      request.log.error(
-        {
-          correlationId: request.correlationId,
-          errorName: error instanceof Error ? error.name : typeof error,
-          errorCode: (error as { code?: unknown } | null)?.code,
-        },
-        'http.unhandled_error',
-      );
+      request.log.error({ err: error }, 'http.unhandled_error');
     }
     if (reply.sent) return reply;
     return reply.code(response.status).headers(response.headers).send(response.body);

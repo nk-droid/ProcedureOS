@@ -34,14 +34,14 @@ export function queryDispatcher(options: QueryDispatcherOptions): RouteDispatche
       };
     },
 
-    async dispatch({ name, built, body, correlationId, log }) {
+    async dispatch({ name, built, body, log }) {
       const ctx = built.bound ? built.context : { ...built.context, tenantId: null };
       const result = await bus.execute({
         routeName: name,
         body,
         ctx,
         onIdentityFieldsStripped: (fields) => {
-          log.warn({ correlationId, fields }, 'security.client_identity_field');
+          log.warn({ removedFields: fields }, 'security.client_identity_field');
           onIdentityFieldsIgnored?.(fields.map(fieldName));
         },
       });

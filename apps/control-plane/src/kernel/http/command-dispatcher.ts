@@ -32,7 +32,7 @@ export function commandDispatcher(options: CommandDispatcherOptions): RouteDispa
       return { tenantBinding: 'REQUIRED', ...(limit === undefined ? {} : { maxBodyBytes: limit }) };
     },
 
-    async dispatch({ name, built, body, correlationId, signal, log }) {
+    async dispatch({ name, built, body, signal, log }) {
       if (!built.bound) {
         throw new KernelInvariantError('http.command_unbound', 'commands need a bound tenant');
       }
@@ -42,7 +42,7 @@ export function commandDispatcher(options: CommandDispatcherOptions): RouteDispa
         ctx: built.context,
         signal,
         onIdentityFieldsStripped: (fields) => {
-          log.warn({ correlationId, fields }, 'security.client_identity_field');
+          log.warn({ removedFields: fields }, 'security.client_identity_field');
           onIdentityFieldsIgnored?.(fields.map(fieldName));
         },
       });

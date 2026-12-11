@@ -15,14 +15,14 @@ import { ContextBuilder } from '../fit/context-builder.js';
 import { JwksCache } from '../fit/jwks-cache.js';
 import { S01_SURFACES, SurfaceRegistry } from '../fit/surface-registry.js';
 import { createFitVerifier } from '../fit/verify-fit.js';
-import { accountPseudonymizer, createLogger } from '../logging.js';
+import { createLogger, telemetryPseudonyms } from '../logging.js';
 import { NO_ROUTES } from './dispatch.js';
 import type { RouteDispatcher } from './dispatch.js';
 import { DEFAULT_HTTP_LIMITS, buildServer } from './server.js';
 import type { KernelServer } from './server.js';
 
 const fixedClock = new FixedClock('2026-12-10T12:00:00.000Z');
-const pseudonymize = accountPseudonymizer(new Secret(new Uint8Array(32).fill(7)));
+const pseudonymize = telemetryPseudonyms(new Secret(new Uint8Array(32).fill(7)));
 const BUILD_SHA = 'abc1234'.padEnd(40, '0');
 const INFO = { version: '0.0.0-dev', buildSha: BUILD_SHA, environment: 'development' } as const;
 const TENANT = 'tnt_01JF0000000000000000000000' as TenantId;
@@ -322,7 +322,7 @@ describe('POST /v1/query/getSystemStatus', () => {
     });
     expect(res.statusCode).toBe(200);
     const all = logLines.join('\n');
-    expect(all).toContain('"tokens":{"user":true,"app":false}');
+    expect(all).toContain('"forwardedTokens":["user"]');
     expect(all).not.toContain('user-token-canary-0001');
     expect(res.body).not.toContain('user-token-canary-0001');
   });
@@ -365,18 +365,45 @@ describe('POST /v1/query/getSystemStatus', () => {
 });
 
 describe('logging canaries (S01-DR-046)', () => {
-  it('logs fit.verified with hashed accountId and never the token or raw accountId', async () => {
+  it('logs fit.verified with pseudonyms and never the token or a raw identifier', async () => {
     const token = await signer.sign();
     logLines.length = 0;
     await callStatus(token);
     const all = logLines.join('\n');
-    expect(all).toContain('"fit.verified"');
-    expect(all).toMatch(/"accountIdHash":"[0-9a-f]{64}"/);
-    expect(all).toContain('"installationId"');
+    expect(all).toContain('"msg":"fit.verified"');
+    expect(all).toContain(
+      `"principalHash":"${pseudonymize.principalHash({ type: 'USER', accountId: FIT_TEST.accountId })}"`,
+    );
+    expect(all).toMatch(/"principalHash":"[0-9a-f]{16}"/);
+    expect(all).toMatch(/"installationHash":"[0-9a-f]{16}"/);
+    expect(all).toMatch(/"cloudHash":"[0-9a-f]{16}"/);
     expect(all).toContain('"correlationId":"cor_');
     expect(all).not.toContain(token);
     expect(all).not.toContain(token.split('.')[2] ?? '<<none>>');
     expect(all).not.toContain(FIT_TEST.accountId);
+    expect(all).not.toContain(FIT_TEST.installationId);
+    expect(all).not.toContain(FIT_TEST.cloudId);
+  });
+
+  it('logs each request once as http.request with the allow-listed fields only', async () => {
+    logLines.length = 0;
+    await callStatus(await signer.sign());
+    const requests = logLines
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .filter((line) => line['msg'] === 'http.request');
+    expect(requests).toEqual([
+      {
+        ts: expect.any(String) as string,
+        level: 'info',
+        msg: 'http.request',
+        service: 'procedureos-control-plane',
+        correlationId: expect.stringMatching(/^cor_/) as string,
+        method: 'POST',
+        route: '/v1/query/:queryName',
+        httpStatus: 200,
+        durationMs: expect.any(Number) as number,
+      },
+    ]);
   });
 
   it('logs fit.rejected with the reason only', async () => {
