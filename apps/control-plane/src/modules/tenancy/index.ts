@@ -16,6 +16,11 @@ export type {
   ClaimTenantAdministrationDeps,
   SiteAdminCheck,
 } from './app/commands/claim-tenant-administration.js';
+export {
+  TENANT_SETTINGS_LOCK,
+  updateTenantSettingsCommand,
+} from './app/commands/update-tenant-settings.js';
+export type { UpdateTenantSettingsDeps } from './app/commands/update-tenant-settings.js';
 export { GatewaySiteAdminCheck, SITE_ADMIN_CHECK_BUDGET_MS } from './infra/site-admin-check.js';
 export type {
   GatewaySiteAdminCheckOptions,

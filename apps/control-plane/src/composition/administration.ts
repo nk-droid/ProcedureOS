@@ -12,7 +12,9 @@ import {
 import type { IdentityDirectory } from '../modules/iam/index.js';
 import {
   GatewaySiteAdminCheck,
+  TENANT_SETTINGS_LOCK,
   claimTenantAdministrationCommand,
+  updateTenantSettingsCommand,
 } from '../modules/tenancy/index.js';
 import type { SiteAdminJiraClients } from '../modules/tenancy/index.js';
 
@@ -30,10 +32,12 @@ export type AdministrationCommandDeps = {
 };
 
 /**
- * Registers the role-assignment commands (T03-013) and the bootstrap administration claim
- * (T03-016), and the `role_member` lock `revokeRoleAssignment` names in `expected`. The claim's
- * precondition is its authorization, so it is `AUTHENTICATED_ONLY`, which the registry accepts
- * only as a kernel registration; the command still admits `USER` principals alone.
+ * Registers the role-assignment commands (T03-013), the bootstrap administration claim
+ * (T03-016) and the tenant settings update (T03-008), with the `role_member` and
+ * `tenant_settings` locks `revokeRoleAssignment` and `updateTenantSettings` name in `expected`.
+ * The claim's precondition is its authorization, so it is `AUTHENTICATED_ONLY`, which the
+ * registry accepts only as a kernel registration; the command still admits `USER` principals
+ * alone.
  */
 export function registerAdministrationCommands(
   registry: CommandRegistry,
@@ -41,9 +45,11 @@ export function registerAdministrationCommands(
   deps: AdministrationCommandDeps,
 ): CommandRegistry {
   locks.register(ROLE_MEMBER_LOCK);
+  locks.register(TENANT_SETTINGS_LOCK);
   return registry
     .register(assignRoleCommand({ directory: deps.directory, payloads: deps.payloads }))
     .register(revokeRoleAssignmentCommand({ payloads: deps.payloads }))
+    .register(updateTenantSettingsCommand({ payloads: deps.payloads }))
     .registerKernel(
       claimTenantAdministrationCommand({
         directory: deps.directory,
