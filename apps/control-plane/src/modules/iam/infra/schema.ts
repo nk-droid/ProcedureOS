@@ -49,9 +49,16 @@ export type RoleMappingsTable = {
   id: string;
   tenant_id: string;
   key: string;
+  name: string;
+  description: Generated<string>;
   purpose: Generated<'APPROVAL' | 'TASK' | 'BOTH'>;
   required_permissions: string[];
   status: Generated<'ACTIVE' | 'ARCHIVED'>;
+  namespace: Generated<string | null>;
+  created_by: string;
+  created_at: CreatedAt;
+  updated_at: Timestamp;
+  revision: ColumnType<string, number | string | undefined, number | string>;
 };
 
 export type RoleMembersTable = {
