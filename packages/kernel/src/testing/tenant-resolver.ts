@@ -1,17 +1,24 @@
-import type { TenantId, TenantResolver, TenantResolverKey } from '@procedureos/contracts';
+import type {
+  TenantId,
+  TenantResolutionRequest,
+  TenantResolver,
+  TenantResolverKey,
+} from '@procedureos/contracts';
 
 const keyOf = (k: TenantResolverKey): string =>
   `${k.cloudId}\u0000${k.environmentId}\u0000${k.installationId}`;
 
 /**
  * Scripted `TenantResolver` (S02 design §2.3). Unbound installations resolve to `null`; `fail()`
- * makes calls throw; `delay()` makes them slow. `calls` counts every `resolve`.
+ * makes calls throw; `delay()` makes them slow. `calls` counts every `resolve`; `lastRequest`
+ * holds the request of the latest one.
  */
 export class FakeTenantResolver implements TenantResolver {
   readonly #bindings = new Map<string, TenantId>();
   #failure: Error | null = null;
   #delayMs = 0;
   calls = 0;
+  lastRequest: TenantResolutionRequest | null = null;
 
   bind(key: TenantResolverKey, tenantId: TenantId): this {
     this.#bindings.set(keyOf(key), tenantId);
@@ -35,8 +42,12 @@ export class FakeTenantResolver implements TenantResolver {
     return this;
   }
 
-  async resolve(key: TenantResolverKey): Promise<TenantId | null> {
+  async resolve(
+    key: TenantResolverKey,
+    request: TenantResolutionRequest,
+  ): Promise<TenantId | null> {
     this.calls += 1;
+    this.lastRequest = request;
     if (this.#delayMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, this.#delayMs));
     }

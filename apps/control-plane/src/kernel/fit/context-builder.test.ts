@@ -195,6 +195,17 @@ describe('ContextBuilder (S02 design §5.2, context-builder)', () => {
     expect(tenants.calls).toBe(3);
   });
 
+  it('gives the resolver the unbound request context, app and module (S03-DR-005)', async () => {
+    const { builder, tenants } = setup();
+    const built = await builder.build(input(fit({ installationId: 'not-bound' }), 'OPTIONAL'));
+    expect(built.bound).toBe(false);
+    expect(tenants.lastRequest).toEqual({
+      context: built.context,
+      appId: FIT_TEST.appId,
+      moduleType: FIT_TEST.moduleType,
+    });
+  });
+
   it('shares one resolver call between concurrent requests', async () => {
     const { builder, tenants } = setup();
     tenants.delay(20);

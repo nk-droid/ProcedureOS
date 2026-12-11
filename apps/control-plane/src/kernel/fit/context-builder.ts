@@ -4,6 +4,7 @@ import type {
   CorrelationId,
   Principal,
   TenantId,
+  TenantResolutionRequest,
   TenantResolver,
   TenantResolverKey,
   TrustedContext,
@@ -114,15 +115,6 @@ export class ContextBuilder {
     }
     const principal = principalFor(entry, fit);
 
-    const tenantId = await this.#resolve({
-      cloudId: fit.cloudId,
-      environmentId: fit.environment.id,
-      installationId: fit.installationId,
-    });
-    if (tenantId === null && input.tenantBinding === 'REQUIRED') {
-      throw new FitVerificationError('FIT_INSTALLATION_UNKNOWN');
-    }
-
     const tokens = TokenVault.capture(input.headers, {
       userTokenAllowed: principal.type !== 'APP',
     });
@@ -139,6 +131,18 @@ export class ContextBuilder {
       timezone: 'UTC',
       receivedAt: this.#clock.now(),
     };
+
+    const tenantId = await this.#resolve(
+      {
+        cloudId: fit.cloudId,
+        environmentId: fit.environment.id,
+        installationId: fit.installationId,
+      },
+      { context, appId: fit.appId, moduleType: fit.moduleType },
+    );
+    if (tenantId === null && input.tenantBinding === 'REQUIRED') {
+      throw new FitVerificationError('FIT_INSTALLATION_UNKNOWN');
+    }
     return tenantId === null
       ? { bound: false, context, tokens }
       : { bound: true, context: { ...context, tenantId }, tokens };
@@ -150,7 +154,10 @@ export class ContextBuilder {
     else this.#cache.delete(keyOf(key));
   }
 
-  async #resolve(key: TenantResolverKey): Promise<TenantId | null> {
+  async #resolve(
+    key: TenantResolverKey,
+    request: TenantResolutionRequest,
+  ): Promise<TenantId | null> {
     const cacheKey = keyOf(key);
     const now = Date.parse(this.#clock.now());
     const cached = this.#cache.get(cacheKey);
@@ -158,7 +165,7 @@ export class ContextBuilder {
 
     let pending = this.#inflight.get(cacheKey);
     if (pending === undefined) {
-      pending = this.#resolveWithDeadline(key).finally(() => {
+      pending = this.#resolveWithDeadline(key, request).finally(() => {
         this.#inflight.delete(cacheKey);
       });
       this.#inflight.set(cacheKey, pending);
@@ -174,7 +181,10 @@ export class ContextBuilder {
     return tenantId;
   }
 
-  async #resolveWithDeadline(key: TenantResolverKey): Promise<TenantId | null> {
+  async #resolveWithDeadline(
+    key: TenantResolverKey,
+    request: TenantResolutionRequest,
+  ): Promise<TenantId | null> {
     let timer: NodeJS.Timeout | undefined;
     const deadline = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
@@ -182,7 +192,7 @@ export class ContextBuilder {
       }, this.#timeoutMs);
     });
     try {
-      return await Promise.race([this.#tenants.resolve(key), deadline]);
+      return await Promise.race([this.#tenants.resolve(key, request), deadline]);
     } catch (error) {
       if (error instanceof FitVerificationError) throw error;
       throw new FitVerificationError('FIT_RESOLVER_UNAVAILABLE');

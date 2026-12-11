@@ -3520,9 +3520,16 @@ reinstall: z.ZodBoolean;
 }, z.core.$strict>>;
 
 // @public
+export type TenantResolutionRequest = {
+    readonly context: Omit<TrustedContext, 'tenantId'>;
+    readonly appId: string;
+    readonly moduleType: string | null;
+};
+
+// @public
 export interface TenantResolver {
     // (undocumented)
-    resolve(key: TenantResolverKey): Promise<TenantId | null>;
+    resolve(key: TenantResolverKey, request: TenantResolutionRequest): Promise<TenantId | null>;
 }
 
 // @public

@@ -89,12 +89,25 @@ export type TenantResolverKey = {
 };
 
 /**
+ * The rest of a verified request that resolution may need: S03 provisions an unknown
+ * installation lazily (S03-DR-005) and records who and what triggered it.
+ */
+export type TenantResolutionRequest = {
+  /** The request's context without its tenant (correlation, principal, environment type). */
+  readonly context: Omit<TrustedContext, 'tenantId'>;
+  /** FIT `app.id`, the app ARI. */
+  readonly appId: string;
+  /** FIT module type such as `jira:globalPage`, when the token names one. */
+  readonly moduleType: string | null;
+};
+
+/**
  * Maps an installation to its tenant (S02-DR-007, PA-S02-04; S03 implements with IF-08). `null`
- * means the installation is not bound to a tenant. Throwing means the answer is unknown: the
- * kernel fails closed with `DEPENDENCY_UNAVAILABLE`.
+ * means the installation is not bound to an active tenant. Throwing means the answer is unknown:
+ * the kernel fails closed with `DEPENDENCY_UNAVAILABLE`.
  */
 export interface TenantResolver {
-  resolve(key: TenantResolverKey): Promise<TenantId | null>;
+  resolve(key: TenantResolverKey, request: TenantResolutionRequest): Promise<TenantId | null>;
 }
 
 /**
