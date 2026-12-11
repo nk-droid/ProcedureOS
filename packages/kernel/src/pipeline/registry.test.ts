@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { AUTHENTICATED_ONLY, CommandDefinitionError, defineCommand } from './define-command.js';
+import type { CommandPermission } from './define-command.js';
 import { CommandRegistry } from './registry.js';
 
-const command = (name: string, permission: string | typeof AUTHENTICATED_ONLY = 'tenant.admin') =>
+const command = (name: string, permission: CommandPermission = 'tenant.admin') =>
   defineCommand({
     name,
     payload: z.strictObject({ value: z.number() }),

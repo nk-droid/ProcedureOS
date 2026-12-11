@@ -1,5 +1,19 @@
-import { OPERATION_NAME_PATTERN, PRINCIPAL_TYPES, SURFACES } from '@procedureos/contracts';
-import type { PrincipalType, Surface } from '@procedureos/contracts';
+import {
+  CONTROLLED_PERMISSIONS,
+  OPERATION_NAME_PATTERN,
+  PRINCIPAL_TYPES,
+  SURFACES,
+  isPermissionKey,
+} from '@procedureos/contracts';
+import type {
+  AuthzFacts,
+  PermissionKey,
+  PrincipalType,
+  ResourceRef,
+  Surface,
+  TrustedContext,
+  Tx,
+} from '@procedureos/contracts';
 import { z } from 'zod';
 import { DEFAULT_STATEMENT_TIMEOUT_MS, MAX_STATEMENT_TIMEOUT_MS } from '../db/tx.js';
 import type { Isolation } from '../db/tx.js';
@@ -8,14 +22,14 @@ import type { HandlerContext, HandlerResult } from './handler-context.js';
 import { CLIENT_IDENTITY_FIELDS } from './identity-fields.js';
 import type { ClientIdentityField } from './identity-fields.js';
 
-/** Permission keys (S00 §13), e.g. `procedure.publish`; S03 narrows this to its catalog (IF-09). */
-export const PERMISSION_KEY_PATTERN = /^[a-z][a-z0-9]*(?:\.[a-z][a-zA-Z0-9]*)+$/;
-
 /** No permission check beyond a verified caller; registry accepts it for kernel diagnostics only. */
 export const AUTHENTICATED_ONLY = Object.freeze({ authorization: 'AUTHENTICATED_ONLY' } as const);
 export type AuthenticatedOnly = typeof AUTHENTICATED_ONLY;
 
-export type CommandPermission = string | AuthenticatedOnly;
+export type CommandPermission = PermissionKey | AuthenticatedOnly;
+
+/** The target of a command, resolved at S8 for authorization (S02-DR-018). */
+export type ResolvedResource = { readonly ref: ResourceRef; readonly facts?: AuthzFacts };
 
 export const IDEMPOTENCY_RETENTIONS = ['P7D', 'PERMANENT'] as const;
 export type IdempotencyRetention = (typeof IDEMPOTENCY_RETENTIONS)[number];
@@ -35,11 +49,14 @@ export type CommandSpec<P extends StrictPayload, R> = {
   readonly result: z.ZodType<R>;
   readonly permission: CommandPermission;
   /** Without it, a denied caller learns the resource exists; with it denied too → `NOT_FOUND`. */
-  readonly readPermission?: string;
+  readonly readPermission?: PermissionKey;
   /** Default `['USER']`. */
   readonly allowedPrincipals?: readonly PrincipalType[];
   readonly allowedSurfaces?: readonly Surface[];
-  /** A controlled business decision (S00 §7.4): only `USER` principals. */
+  /**
+   * A controlled business decision (S00 §7.4): only `USER` principals. Implied by a controlled
+   * permission (S03-DR-034); set it for other decisions such as suspending a version.
+   */
   readonly controlled?: boolean;
   /** The envelope must name the aggregates it changes in `expected`. */
   readonly requireExpected?: boolean;
@@ -57,6 +74,11 @@ export type CommandSpec<P extends StrictPayload, R> = {
   readonly idempotencyRetention?: IdempotencyRetention;
   /** Schema for the `COMMAND` audit payload, registered as `<name>@1` (≤ 8 KiB). */
   readonly auditPayload?: z.ZodType;
+  /**
+   * S8: the command's target, read-only within the transaction; `null` → `NOT_FOUND`. Without it
+   * the command is authorized against the tenant.
+   */
+  resource?(tx: Tx, payload: z.output<P>, ctx: TrustedContext): Promise<ResolvedResource | null>;
   handler(ctx: HandlerContext, payload: z.output<P>): Promise<HandlerResult<R>>;
 };
 
@@ -66,7 +88,7 @@ export type CommandDefinition<P extends StrictPayload = StrictPayload, R = unkno
   readonly payload: P;
   readonly result: z.ZodType<R>;
   readonly permission: CommandPermission;
-  readonly readPermission: string | undefined;
+  readonly readPermission: PermissionKey | undefined;
   readonly allowedPrincipals: readonly PrincipalType[];
   readonly allowedSurfaces: readonly Surface[] | undefined;
   readonly controlled: boolean;
@@ -78,6 +100,7 @@ export type CommandDefinition<P extends StrictPayload = StrictPayload, R = unkno
   readonly identityFieldAllowList: readonly ClientIdentityField[];
   readonly idempotencyRetention: IdempotencyRetention;
   readonly auditPayload: z.ZodType | undefined;
+  resource?(tx: Tx, payload: z.output<P>, ctx: TrustedContext): Promise<ResolvedResource | null>;
   handler(ctx: HandlerContext, payload: z.output<P>): Promise<HandlerResult<R>>;
 };
 
@@ -132,7 +155,7 @@ function checkInteger(name: string, field: string, value: number, min: number, m
 }
 
 function checkPermission(name: string, permission: unknown): CommandPermission {
-  if (typeof permission === 'string' && PERMISSION_KEY_PATTERN.test(permission)) return permission;
+  if (typeof permission === 'string' && isPermissionKey(permission)) return permission;
   if (
     typeof permission === 'object' &&
     permission !== null &&
@@ -143,7 +166,7 @@ function checkPermission(name: string, permission: unknown): CommandPermission {
   }
   throw new CommandDefinitionError(
     name,
-    'permission must be a permission key or AUTHENTICATED_ONLY',
+    'permission must be a catalog permission key or AUTHENTICATED_ONLY',
   );
 }
 
@@ -169,11 +192,13 @@ export function defineCommand<P extends StrictPayload, R>(
   }
 
   const permission = checkPermission(name, spec.permission);
-  if (spec.readPermission !== undefined && !PERMISSION_KEY_PATTERN.test(spec.readPermission)) {
-    throw new CommandDefinitionError(name, 'readPermission must be a permission key');
+  if (spec.readPermission !== undefined && !isPermissionKey(spec.readPermission)) {
+    throw new CommandDefinitionError(name, 'readPermission must be a catalog permission key');
   }
 
-  const controlled = spec.controlled === true;
+  const controlled =
+    spec.controlled === true ||
+    (!isAuthenticatedOnly(permission) && CONTROLLED_PERMISSIONS.includes(permission));
   const allowedPrincipals = uniqueSubset(
     name,
     'allowedPrincipals',
@@ -231,6 +256,9 @@ export function defineCommand<P extends StrictPayload, R>(
   if (spec.auditPayload !== undefined && !(spec.auditPayload instanceof z.ZodType)) {
     throw new CommandDefinitionError(name, 'auditPayload must be a Zod schema');
   }
+  if (spec.resource !== undefined && typeof spec.resource !== 'function') {
+    throw new CommandDefinitionError(name, 'resource must be a function');
+  }
 
   const handler = spec.handler.bind(spec);
   return Object.freeze({
@@ -250,6 +278,7 @@ export function defineCommand<P extends StrictPayload, R>(
     identityFieldAllowList: Object.freeze([...allowList]),
     idempotencyRetention,
     auditPayload: spec.auditPayload,
+    ...(spec.resource === undefined ? {} : { resource: spec.resource.bind(spec) }),
     handler,
   });
 }

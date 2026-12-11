@@ -80,6 +80,11 @@ describe('defineCommand (S02-DR-028)', () => {
 
   it('forces controlled commands to USER principals with a permission', () => {
     expect(defineCommand({ ...spec, controlled: true }).allowedPrincipals).toEqual(['USER']);
+    const publish = defineCommand({ ...spec, permission: 'procedure.publish' });
+    expect([publish.controlled, publish.allowedPrincipals]).toEqual([true, ['USER']]);
+    expect(
+      invalid({ permission: 'approval.decide', allowedPrincipals: ['USER', 'APP'] }),
+    ).toContain('controlled command allows only USER');
     expect(invalid({ controlled: true, allowedPrincipals: ['USER', 'APP'] })).toContain(
       'controlled command allows only USER',
     );
@@ -99,7 +104,9 @@ describe('defineCommand (S02-DR-028)', () => {
     [{ permission: 'Procedure.Publish' }, 'permission'],
     [{ permission: 'procedure' }, 'permission'],
     [{ permission: { authorization: 'AUTHENTICATED_ONLY', extra: 1 } }, 'permission'],
+    [{ permission: 'procedure.delete' }, 'permission'],
     [{ readPermission: 'read' }, 'readPermission'],
+    [{ resource: 'procedure' }, 'resource'],
     [{ allowedPrincipals: [] }, 'must not be empty'],
     [{ allowedPrincipals: ['USER', 'USER'] }, 'duplicates'],
     [{ allowedPrincipals: ['ROBOT'] }, 'unknown values ROBOT'],

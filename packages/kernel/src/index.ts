@@ -59,7 +59,6 @@ export {
   IDEMPOTENCY_RETENTIONS,
   MAX_COMMAND_BODY_BYTES,
   MIN_COMMAND_BODY_BYTES,
-  PERMISSION_KEY_PATTERN,
   defineCommand,
   isAuthenticatedOnly,
 } from './pipeline/define-command.js';
@@ -69,6 +68,7 @@ export type {
   CommandPermission,
   CommandSpec,
   IdempotencyRetention,
+  ResolvedResource,
   StrictPayload,
 } from './pipeline/define-command.js';
 export { CommandRegistry } from './pipeline/registry.js';
