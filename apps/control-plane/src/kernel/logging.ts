@@ -1,11 +1,12 @@
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
+import type { Secret } from '@procedureos/kernel';
 import { pino } from 'pino';
 import type { DestinationStream, Logger } from 'pino';
 
 /**
  * Structured logging baseline (S01-DR-046; S02 owns the full redaction allow-list).
  * Messages are literal event names (`pos/log-literal-message`); raw tokens and raw accountIds
- * are never logged — accountIds are salted-SHA-256 hashed.
+ * are never logged; account IDs appear only as keyed pseudonyms.
  */
 export function createLogger(
   options: { level: string; service?: string },
@@ -34,6 +35,10 @@ export function createLogger(
   );
 }
 
-export function hashAccountId(salt: string, accountId: string): string {
-  return createHash('sha256').update(`${salt}:${accountId}`).digest('hex');
+/**
+ * Keyed pseudonym for account IDs in logs (S02-DR-120): HMAC-SHA-256 with
+ * `TELEMETRY_PSEUDONYM_SALT`, hex. Stable per salt, so log lines correlate without the raw ID.
+ */
+export function accountPseudonymizer(salt: Secret<Uint8Array>): (accountId: string) => string {
+  return (accountId) => createHmac('sha256', salt.reveal()).update(accountId).digest('hex');
 }

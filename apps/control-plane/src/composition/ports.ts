@@ -1,4 +1,5 @@
 import type { TenantResolver } from '@procedureos/contracts';
+import type { PosEnv } from '@procedureos/kernel';
 
 /**
  * Interim tenant resolver until S03 delivers IF-08: no installation is bound to a tenant, so only
@@ -16,8 +17,8 @@ export class CompositionError extends Error {
   }
 }
 
-export function interimTenantResolver(posEnv: string): TenantResolver {
-  if (posEnv !== 'local' && posEnv !== 'development') {
+export function interimTenantResolver(posEnv: PosEnv): TenantResolver {
+  if (posEnv !== 'local' && posEnv !== 'dev') {
     throw new CompositionError(
       `no TenantResolver is bound (IF-08); refusing to start with POS_ENV=${posEnv}`,
     );

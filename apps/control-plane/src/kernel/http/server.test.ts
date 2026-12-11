@@ -1,24 +1,21 @@
 import { Writable } from 'node:stream';
-import { formatInstant } from '@procedureos/contracts';
 import type { TenantId } from '@procedureos/contracts';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { FIT_TEST, FakeTenantResolver, FitSigner } from '@procedureos/kernel/testing';
-import type { Clock } from '../clock.js';
+import { Secret } from '@procedureos/kernel';
+import { FIT_TEST, FakeTenantResolver, FitSigner, FixedClock } from '@procedureos/kernel/testing';
 import { ContextBuilder } from '../fit/context-builder.js';
 import { JwksCache } from '../fit/jwks-cache.js';
 import { S01_SURFACES, SurfaceRegistry } from '../fit/surface-registry.js';
 import { createFitVerifier } from '../fit/verify-fit.js';
-import { createLogger, hashAccountId } from '../logging.js';
+import { accountPseudonymizer, createLogger } from '../logging.js';
 import { interimQueries } from '../queries/get-system-status.js';
 import { NO_ROUTES } from './dispatch.js';
 import type { RouteDispatcher } from './dispatch.js';
 import { DEFAULT_HTTP_LIMITS, buildServer } from './server.js';
 import type { KernelServer } from './server.js';
 
-const fixedClock: Clock = {
-  now: () => formatInstant(new Date('2026-12-10T12:00:00.000Z')),
-  nowEpochSeconds: () => 1_797_000_000,
-};
+const fixedClock = new FixedClock('2026-12-10T12:00:00.000Z');
+const pseudonymize = accountPseudonymizer(new Secret(new Uint8Array(32).fill(7)));
 const BUILD_SHA = 'abc1234'.padEnd(40, '0');
 const INFO = { version: '0.0.0-dev', buildSha: BUILD_SHA, environment: 'development' } as const;
 const TENANT = 'tnt_01JF0000000000000000000000' as TenantId;
@@ -91,7 +88,7 @@ function build(
     }),
     commands: NO_ROUTES,
     queries,
-    pseudonymize: (accountId) => hashAccountId('test-salt-0123456789', accountId),
+    pseudonymize,
     lag,
     logger: createLogger({ level: 'info' }, sink),
     limits,

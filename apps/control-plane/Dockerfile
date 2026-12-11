@@ -25,8 +25,8 @@ FROM ${NODE_IMAGE} AS runtime
 ARG POS_BUILD_SHA=unknown
 ARG POS_VERSION=0.0.0
 ENV NODE_ENV=production \
-    HOST=0.0.0.0 \
-    PORT=8080 \
+    POS_PORT=8080 \
+    POS_ADMIN_PORT=9091 \
     POS_BUILD_SHA=${POS_BUILD_SHA} \
     POS_VERSION=${POS_VERSION}
 WORKDIR /app
@@ -36,6 +36,6 @@ COPY --from=build --chown=root:root /repo/apps/control-plane/dist/main-*.js* ./
 COPY --from=build --chown=root:root /repo/apps/control-plane/dist/migrate.js* ./
 COPY --from=build --chown=root:root /repo/apps/control-plane/migrations ./migrations
 USER node
-EXPOSE 8080
+EXPOSE 8080 9091
 ENTRYPOINT ["node", "--enable-source-maps"]
 CMD ["main-api.js"]

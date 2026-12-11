@@ -3990,38 +3990,6 @@ entries:
     spikes:
       - SPK-06
     status: OPEN
-  - id: vf_ceb17e846d34
-    spec: S02
-    file: apps/control-plane/src/kernel/config.ts
-    section: code
-    text: "[VERIFY: SPK-01 Q05]"
-    spikes:
-      - SPK-01
-    status: OPEN
-  - id: vf_cc5d9f95608c
-    spec: S02
-    file: apps/control-plane/src/kernel/config.ts
-    section: code
-    text: "[VERIFY: SPK-01 Q04]"
-    spikes:
-      - SPK-01
-    status: OPEN
-  - id: vf_129e63969199
-    spec: S02
-    file: apps/control-plane/src/kernel/config.ts
-    section: code
-    text: "[VERIFY: SPK-01 Q04]"
-    spikes:
-      - SPK-01
-    status: OPEN
-  - id: vf_590332f92d77
-    spec: S02
-    file: apps/control-plane/src/kernel/config.ts
-    section: code
-    text: "[VERIFY: SPK-01 Q04]"
-    spikes:
-      - SPK-01
-    status: OPEN
   - id: vf_907d2a7dd6ec
     spec: S02
     file: apps/control-plane/src/kernel/fit/claim-paths.ts
@@ -4030,15 +3998,31 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
-  - id: vf_af00cb39fcbb
+  - id: vf_a6a3024a8597
     spec: S02
-    file: apps/control-plane/src/kernel/fit/surface.ts
+    file: apps/control-plane/src/kernel/fit/claim-paths.ts
     section: code
-    text: "[VERIFY: SPK-01 Q01/Q02]"
+    text: "[VERIFY: SPK-01 Q06: not yet observed; the manifest requests neither]"
     spikes:
       - SPK-01
     status: OPEN
-  - id: vf_87e11245005b
+  - id: vf_d03ed29459f3
+    spec: S02
+    file: apps/control-plane/src/kernel/fit/context-builder.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q04]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_83ca9dcd689c
+    spec: S02
+    file: apps/control-plane/src/kernel/fit/surface-registry.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q01/Q04: `app.module.key` was not recorded in the 10 Dec run]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_144bf5397b89
     spec: S02
     file: apps/control-plane/src/kernel/fit/verify-fit.ts
     section: code
@@ -4046,9 +4030,9 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
-  - id: vf_f8a8058c0c3e
+  - id: vf_ffa876886b27
     spec: S02
-    file: apps/control-plane/test/support/fit-signer.ts
+    file: apps/control-plane/src/kernel/fit/verify-fit.ts
     section: code
     text: "[VERIFY: SPK-01 Q04]"
     spikes:
@@ -4107,6 +4091,54 @@ entries:
     file: packages/contracts/src/kernel/system.ts
     section: code
     text: "[VERIFY: SPK-01 Q01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_ca6ea0f3f4c0
+    spec: S02
+    file: packages/kernel/src/config/schema.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q04]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_1e63b944e8ae
+    spec: S02
+    file: packages/kernel/src/config/schema.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q04]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_287e64a3b879
+    spec: S02
+    file: packages/kernel/src/config/schema.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q05]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_c38148257fbe
+    spec: S02
+    file: packages/kernel/src/config/schema.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q04]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_acd20336b4d1
+    spec: S02
+    file: packages/kernel/src/config/schema.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q04]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_cf7b852146b8
+    spec: S02
+    file: packages/kernel/src/testing/fit-signer.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q04]"
     spikes:
       - SPK-01
     status: OPEN
@@ -4193,3 +4225,66 @@ archived:
       - SPK-03
     status: OPEN
     archivedAt: 2026-12-10T06:38:19.002Z
+  - id: vf_ceb17e846d34
+    spec: S02
+    file: apps/control-plane/src/kernel/config.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q05]"
+    spikes:
+      - SPK-01
+    status: OPEN
+    archivedAt: 2026-12-11T06:04:25.690Z
+  - id: vf_cc5d9f95608c
+    spec: S02
+    file: apps/control-plane/src/kernel/config.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q04]"
+    spikes:
+      - SPK-01
+    status: OPEN
+    archivedAt: 2026-12-11T06:04:25.690Z
+  - id: vf_129e63969199
+    spec: S02
+    file: apps/control-plane/src/kernel/config.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q04]"
+    spikes:
+      - SPK-01
+    status: OPEN
+    archivedAt: 2026-12-11T06:04:25.690Z
+  - id: vf_590332f92d77
+    spec: S02
+    file: apps/control-plane/src/kernel/config.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q04]"
+    spikes:
+      - SPK-01
+    status: OPEN
+    archivedAt: 2026-12-11T06:04:25.690Z
+  - id: vf_af00cb39fcbb
+    spec: S02
+    file: apps/control-plane/src/kernel/fit/surface.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q01/Q02]"
+    spikes:
+      - SPK-01
+    status: OPEN
+    archivedAt: 2026-12-11T06:04:25.690Z
+  - id: vf_87e11245005b
+    spec: S02
+    file: apps/control-plane/src/kernel/fit/verify-fit.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q04]"
+    spikes:
+      - SPK-01
+    status: OPEN
+    archivedAt: 2026-12-11T06:04:25.690Z
+  - id: vf_f8a8058c0c3e
+    spec: S02
+    file: apps/control-plane/test/support/fit-signer.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q04]"
+    spikes:
+      - SPK-01
+    status: OPEN
+    archivedAt: 2026-12-11T06:04:25.690Z
