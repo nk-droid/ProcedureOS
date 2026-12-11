@@ -3,11 +3,13 @@ import { CursorCodec, QueryBus, QueryRegistry, listFeatureFlagsQuery } from '@pr
 import type { CursorKey, Database, FlagReader, FlagRegistry, Secret } from '@procedureos/kernel';
 import { queryDispatcher } from '../kernel/http/query-dispatcher.js';
 import type { RouteDispatcher } from '../kernel/http/dispatch.js';
+import { getBackgroundJobHealthQuery } from '../kernel/queries/get-background-job-health.js';
 import {
   GET_SYSTEM_STATUS_MAX_BODY_BYTES,
   getSystemStatusQuery,
 } from '../kernel/queries/get-system-status.js';
 import type { SystemInfo } from '../kernel/queries/get-system-status.js';
+import { listDeadLetterItemsQuery } from '../kernel/queries/list-dead-letter-items.js';
 import {
   getMyCapabilitiesQuery,
   getRoleMappingQuery,
@@ -53,9 +55,10 @@ export type ComposedQueries = {
 
 /**
  * The queries the `api` role serves (S02-DR-034): kernel diagnostics, `getMyCapabilities`,
- * `listFeatureFlags` (T02-021), and module queries as their slices land (role mappings and
- * `previewRoleMapping`, T03-017; roles, assignments, the directory and principal search, T03-013;
- * tenant settings, T03-008). The registry is sealed before the server starts.
+ * `listFeatureFlags` (T02-021), `listDeadLetterItems` and `getBackgroundJobHealth` (T02-035),
+ * and module queries as their slices land (role mappings and `previewRoleMapping`, T03-017;
+ * roles, assignments, the directory and principal search, T03-013; tenant settings, T03-008).
+ * The registry is sealed before the server starts.
  * `getMyCapabilities` answers any authenticated principal about itself, and `getTenantSettings`
  * any active principal of the tenant (choosing its projection by `tenant.settings.manage`), so
  * both register as kernel queries: module queries must name a permission.
@@ -66,6 +69,8 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
     .registerKernel(getMyCapabilitiesQuery(deps.capabilities))
     .registerKernel(getTenantSettingsQuery(deps.authz))
     .register(listFeatureFlagsQuery(deps.flagDefinitions))
+    .register(listDeadLetterItemsQuery())
+    .register(getBackgroundJobHealthQuery())
     .register(previewRoleMappingQuery(deps.roleMappings))
     .register(listRoleMappingsQuery())
     .register(getRoleMappingQuery())
