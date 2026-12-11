@@ -1,0 +1,136 @@
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { CrossTenantTable } from '../../src/testing/cross-tenant.js';
+import {
+  CrossTenantIsolationError,
+  checkCrossTenantIsolation,
+  crossTenantHarness,
+} from '../../src/testing/cross-tenant.js';
+import { createTestDatabase } from '../../src/testing/db.js';
+import type { TestDatabase } from '../../src/testing/db.js';
+
+/** T02-011: tenant isolation on every tenant table (S02-AC-021, NFR-SEC-001, INV-01). */
+const REFERENCE_SQL = readFileSync(
+  new URL('../sql/kernel_test_rls_ref.sql', import.meta.url),
+  'utf8',
+);
+
+/**
+ * One entry per tenant table in the migrated schema. A migration that adds a tenant table fails
+ * the coverage test below until the table is listed here.
+ */
+const TENANT_TABLES: readonly CrossTenantTable[] = [
+  {
+    table: 'public.kernel_test_rls_ref',
+    row: (n) => ({ id: `ref_${String(n)}`, label: `row ${String(n)}` }),
+    roles: ['pos_app', 'pos_analytics_ro'],
+  },
+];
+
+let tdb: TestDatabase;
+
+beforeAll(async () => {
+  tdb = await createTestDatabase({ setupSql: [REFERENCE_SQL] });
+});
+
+afterAll(async () => {
+  await tdb.stop();
+});
+
+describe('tenant tables', () => {
+  it('every tenant table in the migrated schema has a harness entry', async () => {
+    const tables = await tdb.postgres.sql<{ name: string }>(
+      `SELECT n.nspname || '.' || c.relname AS name
+         FROM pg_class c
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
+        WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition
+          AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'graphile_worker')
+        ORDER BY 1`,
+    );
+    expect(tables.map((t) => t.name)).toEqual(TENANT_TABLES.map((t) => t.table).sort());
+  });
+
+  it.each(TENANT_TABLES.map((spec) => [spec.table, spec] as const))(
+    '%s is isolated across tenants and without a tenant',
+    async (_table, spec) => {
+      await expect(crossTenantHarness(tdb.postgres, spec)).resolves.toBeUndefined();
+    },
+  );
+});
+
+describe('the harness', () => {
+  it('reports every probe for a leaky table', async () => {
+    const scratch = await createTestDatabase({ setupSql: [REFERENCE_SQL] });
+    try {
+      await scratch.postgres.sql(
+        `CREATE TABLE public.leaky (id text PRIMARY KEY, tenant_id text NOT NULL, label text);
+         GRANT SELECT, INSERT, UPDATE, DELETE ON public.leaky TO pos_app;`,
+        [],
+        'pos_migrator',
+      );
+      const spec = { table: 'public.leaky', row: (n: number) => ({ id: `l_${String(n)}` }) };
+      const failed = (await checkCrossTenantIsolation(scratch.postgres, spec))
+        .filter((check) => !check.ok)
+        .map((check) => check.name);
+      expect(failed).toEqual([
+        'rls_forced',
+        'read_other_tenant',
+        'read_without_tenant',
+        'insert_other_tenant',
+        'insert_without_tenant',
+        'update_other_tenant',
+        'move_row_to_other_tenant',
+        'delete_other_tenant',
+      ]);
+      await expect(crossTenantHarness(scratch.postgres, spec)).rejects.toBeInstanceOf(
+        CrossTenantIsolationError,
+      );
+    } finally {
+      await scratch.stop();
+    }
+  });
+
+  it('flags RLS that is enabled but not forced', async () => {
+    await tdb.postgres.sql(
+      `CREATE TABLE public.unforced (id text PRIMARY KEY, tenant_id text NOT NULL);
+       SELECT kernel.apply_tenant_rls('public.unforced');
+       SELECT kernel.apply_mutable('public.unforced');
+       ALTER TABLE public.unforced NO FORCE ROW LEVEL SECURITY;`,
+      [],
+      'pos_migrator',
+    );
+    try {
+      const checks = await checkCrossTenantIsolation(tdb.postgres, {
+        table: 'public.unforced',
+        row: (n) => ({ id: `u_${String(n)}` }),
+      });
+      expect(checks.filter((c) => !c.ok).map((c) => c.name)).toEqual(['rls_forced']);
+    } finally {
+      await tdb.reset();
+    }
+  });
+});
+
+describe('createTestDatabase', () => {
+  it('applies the migrations and Graphile Worker, and reset restores the template', async () => {
+    const applied = await tdb.postgres.sql<{ name: string }>(
+      'SELECT name FROM kernel.schema_migrations ORDER BY version',
+    );
+    expect(applied.map((r) => r.name)).toContain('0001_kernel_bootstrap');
+    const graphile = await tdb.postgres.sql<{ owner: string }>(
+      "SELECT nspowner::regrole::text AS owner FROM pg_namespace WHERE nspname = 'graphile_worker'",
+    );
+    expect(graphile).toEqual([{ owner: 'pos_kernel' }]);
+
+    await tdb.postgres.sql(
+      `INSERT INTO public.kernel_test_rls_ref (id, tenant_id, label)
+       VALUES ('scratch', 'tnt_01JF0000000000000000000000', 'gone after reset')`,
+    );
+    await tdb.reset();
+    expect(await tdb.postgres.sql('SELECT id FROM public.kernel_test_rls_ref')).toEqual([]);
+    expect(
+      await tdb.postgres.sql('SELECT 1 FROM pg_class WHERE relname = $1', ['unforced']),
+    ).toEqual([]);
+  });
+});
