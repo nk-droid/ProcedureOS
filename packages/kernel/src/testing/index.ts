@@ -10,3 +10,4 @@ export * from './fit-signer.js';
 export * from './tenant-resolver.js';
 export * from './context.js';
 export * from './flags.js';
+export * from './authorization.js';
