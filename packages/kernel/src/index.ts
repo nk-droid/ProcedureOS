@@ -269,6 +269,10 @@ export { CachedFlagReader, FLAG_CACHE_MAX_TENANTS, FLAG_CACHE_TTL_MS } from './f
 export type { CachedFlagReaderOptions } from './flags/cache.js';
 export { FLAGS_CHANNEL, FlagChangeListener } from './flags/listener.js';
 export type { FlagChangeListenerOptions, FlagListenerEvent } from './flags/listener.js';
+export { featureFlagLock } from './flags/store.js';
+export { FLAG_SET_AUDIT_ACTION, setFeatureFlagCommand } from './flags/set-feature-flag.js';
+export type { SetFeatureFlagDeps } from './flags/set-feature-flag.js';
+export { listFeatureFlagsQuery } from './flags/list-feature-flags.js';
 export type { AuthzSummary, RejectedRequest } from './pipeline/rejection.js';
 export { principalPolicyViolation } from './pipeline/principal-policy.js';
 export type { PrincipalPolicyViolation } from './pipeline/principal-policy.js';
