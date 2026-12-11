@@ -1,4 +1,4 @@
-import type { Tx } from '@procedureos/contracts';
+import type { ContinuationRef, Principal, Tx } from '@procedureos/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { txClient, withKernelTx } from '../../src/db/tx.js';
@@ -36,6 +36,11 @@ class FlakyScheduler extends KernelJobScheduler {
 }
 
 const attempts = new Map<string, number[]>();
+const identities: {
+  attempt: number;
+  principal: Principal;
+  continuationOf: ContinuationRef | undefined;
+}[] = [];
 const hookItems: DeadLetterItem[] = [];
 const seen = (label: string, attempt: number) => {
   attempts.set(label, [...(attempts.get(label) ?? []), attempt]);
@@ -88,6 +93,19 @@ const tasks = new TaskRegistry()
       seen(p.label, ctx.attempt);
       return Promise.reject(new PermanentError('CONFLICT', 'never heals'));
     }),
+  )
+  .register(
+    task(
+      'retry.identity',
+      'TENANT',
+      (ctx, p) => {
+        seen(p.label, ctx.attempt);
+        const { principal, continuationOf } = ctx.trusted;
+        identities.push({ attempt: ctx.attempt, principal, continuationOf });
+        return ctx.attempt === 1 ? Promise.reject(new Error('first try fails')) : Promise.resolve();
+      },
+      { maxAttempts: 2 },
+    ),
   )
   .register(
     task(
@@ -271,6 +289,34 @@ describe('logical retries (S02-DR-087)', () => {
       [2, 'SUCCEEDED'],
     ]);
     expect(jobs.deadLetters.items.find((i) => i.jobKey === 'handoff-1')).toBeUndefined();
+  });
+});
+
+describe('job identity (S03-DR-044)', () => {
+  it('acts for the scheduling user and keeps the continuation across logical attempts', async () => {
+    const ctx = context();
+    const continuationOf: ContinuationRef = {
+      command: 'applyMigration',
+      auditEventId: ids.next('aud'),
+      correlationId: ctx.correlationId,
+    };
+    await tdb.db.withTenantTx(ctx, {}, (tx) =>
+      scheduler.schedule(tx, {
+        ...scheduler.prepare({
+          task: 'retry.identity',
+          payload: { label: 'identity' },
+          tenantId: tenant,
+          jobKey: 'identity-1',
+        }),
+        continuationOf,
+      }),
+    );
+    await outcome('identity-1', 'SUCCEEDED');
+    const principal = { type: 'SYSTEM_JOB', jobKey: 'identity-1', onBehalfOf: 'account-0001' };
+    expect(identities).toEqual([
+      { attempt: 1, principal, continuationOf },
+      { attempt: 2, principal, continuationOf },
+    ]);
   });
 });
 

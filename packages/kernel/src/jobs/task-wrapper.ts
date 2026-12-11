@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { formatInstant, isErrorCode } from '@procedureos/contracts';
 import type {
+  AuditEventId,
   Clock,
   CorrelationId,
   Environment,
@@ -274,19 +275,36 @@ function jobContext(
   };
 }
 
-/** `SYSTEM_JOB` on `WORKER` for the job's tenant; the principal is the logical job's key. */
+/**
+ * `SYSTEM_JOB` on `WORKER` for the job's tenant; the principal is the logical job's key, acting
+ * for the user who scheduled it and continuing that user's decision when the job names one.
+ */
 function jobTrustedContext(meta: JobMeta, environment: Environment, now: Instant): TrustedContext {
+  const { onBehalfOf, continuationOf } = meta;
   return {
     tenantId: meta.tenantId as TenantId,
     // Empty when the job was scheduled outside a request (a kernel transaction).
     installationId: meta.installationId ?? '',
     cloudId: meta.cloudId ?? '',
     environment,
-    principal: { type: 'SYSTEM_JOB', jobKey: meta.baseKey },
+    principal: {
+      type: 'SYSTEM_JOB',
+      jobKey: meta.baseKey,
+      ...(onBehalfOf === undefined ? {} : { onBehalfOf }),
+    },
     surface: 'WORKER',
     tokens: { user: false, app: false },
     correlationId: meta.correlationId as CorrelationId,
     ...(meta.causationId === null ? {} : { causationId: meta.causationId }),
+    ...(continuationOf === undefined
+      ? {}
+      : {
+          continuationOf: {
+            command: continuationOf.command,
+            auditEventId: continuationOf.auditEventId as AuditEventId,
+            correlationId: continuationOf.correlationId as CorrelationId,
+          },
+        }),
     locale: 'en',
     timezone: 'UTC',
     receivedAt: now,

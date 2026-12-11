@@ -1,11 +1,13 @@
 import { Buffer } from 'node:buffer';
 import {
   CORRELATION_ID_PATTERN,
+  OPERATION_NAME_PATTERN,
   ULID_PATTERN,
   parseId,
   parseInstant,
 } from '@procedureos/contracts';
 import type {
+  ContinuationRef,
   CorrelationId,
   IdGenerator,
   Instant,
@@ -13,6 +15,7 @@ import type {
   JobKeyMode,
   JobScheduler,
   JobSpec,
+  Principal,
   TenantId,
   Tx,
 } from '@procedureos/contracts';
@@ -46,6 +49,14 @@ export const JOB_KEY_MODES: readonly JobKeyMode[] = ['replace', 'preserve_run_at
 export const PHYSICAL_MAX_ATTEMPTS = 3;
 
 const TENANT_ID = /^tnt_[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
+const AUDIT_EVENT_ID = /^aud_[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
+
+/** The user decision a job continues (S03-DR-044), as stored in `__pos`. */
+const ContinuationSchema = z.strictObject({
+  command: z.string().max(64).regex(OPERATION_NAME_PATTERN),
+  auditEventId: z.string().regex(AUDIT_EVENT_ID),
+  correlationId: z.string().regex(CORRELATION_ID_PATTERN),
+});
 
 /**
  * Job metadata in the stored payload (`__pos`). Unknown fields from a newer kernel are kept, so a
@@ -67,6 +78,9 @@ const JobMetaSchema = z.looseObject({
   priority: z.number().int().nullable(),
   installationId: z.string().max(256).optional(),
   cloudId: z.string().max(256).optional(),
+  /** The accountId the job acts for: the user whose request scheduled it. */
+  onBehalfOf: z.string().min(1).max(128).optional(),
+  continuationOf: ContinuationSchema.optional(),
   firstFailedAt: z.string().max(40).optional(),
 });
 
@@ -102,6 +116,16 @@ export type PreparedJob = {
   readonly queue: string | null;
   readonly backoff: JobBackoff;
   readonly timeoutMs: number;
+  /**
+   * The accountId the job acts for; by default the user of the scheduling request, or the user a
+   * scheduling job acts for.
+   */
+  readonly onBehalfOf?: string;
+  /**
+   * The controlled user decision the job carries out (S03-DR-044); the command pipeline sets it
+   * once that decision's `COMMAND` audit event exists.
+   */
+  readonly continuationOf?: ContinuationRef;
 };
 
 /** The next logical attempt of a failed job (task wrapper). */
@@ -130,6 +154,20 @@ type Insert = {
 
 const invalid = (invariant: string, message: string) =>
   new KernelInvariantError(`jobs.${invariant}`, message);
+
+/** The user a request's principal acts for, if any. */
+function actingFor(principal: Principal | undefined): string | undefined {
+  switch (principal?.type) {
+    case 'USER':
+      return principal.accountId;
+    case 'SYSTEM_JOB':
+      return principal.onBehalfOf;
+    case 'AGENT_ON_BEHALF_OF_USER':
+    case 'APP':
+    case undefined:
+      return undefined;
+  }
+}
 
 export class KernelJobScheduler implements JobScheduler {
   readonly #tasks: TaskRegistry;
@@ -233,12 +271,20 @@ export class KernelJobScheduler implements JobScheduler {
    * Enqueues `spec` in `tx` (see {@link KernelJobScheduler.prepare} for what throws). A `TENANT`
    * job needs a transaction bound to its tenant, or a kernel transaction; a `PLATFORM` job needs a
    * kernel transaction. Correlation and causation come from the transaction's request context;
-   * `origin` supplies them for kernel transactions, which otherwise start a new correlation.
+   * `origin` supplies them for kernel transactions, which otherwise start a new correlation. The
+   * job acts for the request's user (`onBehalfOf`) unless the prepared job names one.
    */
   async schedule(tx: Tx, spec: JobSpec | PreparedJob, origin?: JobOrigin): Promise<void> {
     const job = 'definition' in spec ? spec : this.prepare(spec);
     this.#checkTransaction(tx, job.definition, job.tenantId);
     const context = txContext(tx);
+    if (
+      job.continuationOf !== undefined &&
+      !ContinuationSchema.safeParse(job.continuationOf).success
+    ) {
+      throw invalid('invalid_continuation', `${job.definition.key} continuation is malformed`);
+    }
+    const onBehalfOf = job.onBehalfOf ?? actingFor(context?.principal);
     const correlationId = origin?.correlationId ?? context?.correlationId ?? this.#ids.next('cor');
     const causationId =
       origin === undefined ? (context?.causationId ?? null) : (origin.causationId ?? null);
@@ -260,6 +306,8 @@ export class KernelJobScheduler implements JobScheduler {
       ...(context === undefined
         ? {}
         : { installationId: context.installationId, cloudId: context.cloudId }),
+      ...(onBehalfOf === undefined ? {} : { onBehalfOf }),
+      ...(job.continuationOf === undefined ? {} : { continuationOf: job.continuationOf }),
     };
     await insert(tx, {
       task: job.definition.key,

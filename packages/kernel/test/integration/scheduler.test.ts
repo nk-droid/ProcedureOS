@@ -159,6 +159,42 @@ describe('schedule (S02-DR-085)', () => {
     expect(job?.payload.__pos['chainId']).toMatch(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
   });
 
+  it('records whom the job acts for and the decision it continues (S03-DR-044)', async () => {
+    const user = ctx(tenantA);
+    const job = ctx(tenantA, {
+      principal: { type: 'SYSTEM_JOB', jobKey: 'chain', onBehalfOf: 'acc-9' },
+    });
+    const app = ctx(tenantA, { principal: { type: 'APP', reason: 'PRODUCT_TRIGGER' } });
+    const spec = { task: 'scheduler.tenant', payload: { n: 2 }, tenantId: tenantA } as const;
+    const continuationOf = {
+      command: 'applyMigration',
+      auditEventId: ids.next('aud'),
+      correlationId: user.correlationId,
+    };
+    await inTenant(
+      tenantA,
+      (tx) => scheduler.schedule(tx, { ...scheduler.prepare(spec), continuationOf }),
+      user,
+    );
+    await inTenant(tenantA, (tx) => scheduler.schedule(tx, spec), job);
+    await inTenant(tenantA, (tx) => scheduler.schedule(tx, spec), app);
+    const metas = (await stored()).map((j) => j.payload.__pos);
+    expect(metas[0]).toMatchObject({ onBehalfOf: 'account-0001', continuationOf });
+    expect(metas[1]).toMatchObject({ onBehalfOf: 'acc-9' });
+    expect(metas[1]).not.toHaveProperty('continuationOf');
+    expect(metas[2]).not.toHaveProperty('onBehalfOf');
+
+    const malformed = {
+      ...continuationOf,
+      auditEventId: 'aud_nope' as typeof continuationOf.auditEventId,
+    };
+    await expect(
+      inTenant(tenantA, (tx) =>
+        scheduler.schedule(tx, { ...scheduler.prepare(spec), continuationOf: malformed }),
+      ),
+    ).rejects.toMatchObject(invariant('invalid_continuation'));
+  });
+
   it('leaves no job when the transaction rolls back', async () => {
     await expect(
       inTenant(tenantA, async (tx) => {
