@@ -1805,6 +1805,219 @@ export const FORBIDDEN_EVENT_FIELD_NAMES: readonly ["body", "content", "html", "
 export function formatInstant(date: Date): Instant;
 
 // @public
+export const GetMyCapabilitiesParams: z.ZodObject<{
+    resources: z.ZodArray<z.ZodObject<{
+        kind: z.ZodEnum<{
+            TENANT: "TENANT";
+            PROCEDURE: "PROCEDURE";
+            PROCEDURE_DRAFT: "PROCEDURE_DRAFT";
+            PROCEDURE_VERSION: "PROCEDURE_VERSION";
+            SOURCE: "SOURCE";
+            EXECUTION: "EXECUTION";
+            STEP: "STEP";
+            APPROVAL: "APPROVAL";
+            EVIDENCE: "EVIDENCE";
+            DEVIATION: "DEVIATION";
+            WAIVER: "WAIVER";
+            QUALIFICATION_SCOPE: "QUALIFICATION_SCOPE";
+            QUALIFICATION_RECORD: "QUALIFICATION_RECORD";
+            CHANGE_REVIEW: "CHANGE_REVIEW";
+            CHANGE_IMPACT: "CHANGE_IMPACT";
+            HOLD: "HOLD";
+            MIGRATION_PLAN: "MIGRATION_PLAN";
+            DOSSIER: "DOSSIER";
+            ANALYTICS: "ANALYTICS";
+            CLAIM: "CLAIM";
+            INTEGRATION: "INTEGRATION";
+            ROLE: "ROLE";
+            ROLE_MAPPING: "ROLE_MAPPING";
+            DELEGATION: "DELEGATION";
+            AGENT_DRAFT: "AGENT_DRAFT";
+        }>;
+        id: z.ZodString;
+    }, z.core.$strict>>;
+    includeTenant: z.ZodOptional<z.ZodBoolean>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetMyCapabilitiesParams = z.output<typeof GetMyCapabilitiesParams>;
+
+// @public
+export const GetMyCapabilitiesResult: z.ZodObject<{
+    policyVersionId: z.ZodString;
+    evaluatedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    principal: z.ZodString;
+    tenant: z.ZodRecord<z.ZodEnum<{
+        "tenant.admin": "tenant.admin";
+        "tenant.settings.manage": "tenant.settings.manage";
+        "roles.manage": "roles.manage";
+        "integrations.manage": "integrations.manage";
+        "retention.manage": "retention.manage";
+        "demo.manage": "demo.manage";
+        "procedure.read": "procedure.read";
+        "procedure.create": "procedure.create";
+        "procedure.author": "procedure.author";
+        "procedure.review": "procedure.review";
+        "procedure.publish": "procedure.publish";
+        "procedure.own": "procedure.own";
+        "source.import": "source.import";
+        "source.refresh": "source.refresh";
+        "source.clause.review": "source.clause.review";
+        "test.run": "test.run";
+        "sandbox.compare": "sandbox.compare";
+        "decision.replay": "decision.replay";
+        "execution.start": "execution.start";
+        "execution.read": "execution.read";
+        "execution.manage": "execution.manage";
+        "execution.terminate": "execution.terminate";
+        "approval.decide": "approval.decide";
+        "evidence.submit": "evidence.submit";
+        "evidence.assess": "evidence.assess";
+        "evidence.replace": "evidence.replace";
+        "evidence.delete": "evidence.delete";
+        "deviation.raise": "deviation.raise";
+        "deviation.classify": "deviation.classify";
+        "waiver.request": "waiver.request";
+        "waiver.decide": "waiver.decide";
+        "qualification.read": "qualification.read";
+        "qualification.decide": "qualification.decide";
+        "qualification.apply": "qualification.apply";
+        "qualification.reconcile": "qualification.reconcile";
+        "scope.resolve.override": "scope.resolve.override";
+        "change.classify": "change.classify";
+        "change.assess": "change.assess";
+        "change.dispose": "change.dispose";
+        "hold.place": "hold.place";
+        "hold.release": "hold.release";
+        "migration.plan": "migration.plan";
+        "migration.approve": "migration.approve";
+        "audit.read": "audit.read";
+        "dossier.export": "dossier.export";
+        "analytics.read": "analytics.read";
+        "analytics.propose": "analytics.propose";
+        "validation.manage": "validation.manage";
+        "claims.publish": "claims.publish";
+        "agent.use": "agent.use";
+    }> & z.core.$partial, z.ZodEnum<{
+        DENIED: "DENIED";
+        ALLOWED: "ALLOWED";
+        SOD_BLOCKED: "SOD_BLOCKED";
+        REQUIRES_DELEGATION: "REQUIRES_DELEGATION";
+        INDETERMINATE: "INDETERMINATE";
+    }>>;
+    resources: z.ZodArray<z.ZodObject<{
+        ref: z.ZodObject<{
+            kind: z.ZodEnum<{
+                TENANT: "TENANT";
+                PROCEDURE: "PROCEDURE";
+                PROCEDURE_DRAFT: "PROCEDURE_DRAFT";
+                PROCEDURE_VERSION: "PROCEDURE_VERSION";
+                SOURCE: "SOURCE";
+                EXECUTION: "EXECUTION";
+                STEP: "STEP";
+                APPROVAL: "APPROVAL";
+                EVIDENCE: "EVIDENCE";
+                DEVIATION: "DEVIATION";
+                WAIVER: "WAIVER";
+                QUALIFICATION_SCOPE: "QUALIFICATION_SCOPE";
+                QUALIFICATION_RECORD: "QUALIFICATION_RECORD";
+                CHANGE_REVIEW: "CHANGE_REVIEW";
+                CHANGE_IMPACT: "CHANGE_IMPACT";
+                HOLD: "HOLD";
+                MIGRATION_PLAN: "MIGRATION_PLAN";
+                DOSSIER: "DOSSIER";
+                ANALYTICS: "ANALYTICS";
+                CLAIM: "CLAIM";
+                INTEGRATION: "INTEGRATION";
+                ROLE: "ROLE";
+                ROLE_MAPPING: "ROLE_MAPPING";
+                DELEGATION: "DELEGATION";
+                AGENT_DRAFT: "AGENT_DRAFT";
+            }>;
+            id: z.ZodString;
+        }, z.core.$strict>;
+        actions: z.ZodRecord<z.ZodEnum<{
+            "tenant.admin": "tenant.admin";
+            "tenant.settings.manage": "tenant.settings.manage";
+            "roles.manage": "roles.manage";
+            "integrations.manage": "integrations.manage";
+            "retention.manage": "retention.manage";
+            "demo.manage": "demo.manage";
+            "procedure.read": "procedure.read";
+            "procedure.create": "procedure.create";
+            "procedure.author": "procedure.author";
+            "procedure.review": "procedure.review";
+            "procedure.publish": "procedure.publish";
+            "procedure.own": "procedure.own";
+            "source.import": "source.import";
+            "source.refresh": "source.refresh";
+            "source.clause.review": "source.clause.review";
+            "test.run": "test.run";
+            "sandbox.compare": "sandbox.compare";
+            "decision.replay": "decision.replay";
+            "execution.start": "execution.start";
+            "execution.read": "execution.read";
+            "execution.manage": "execution.manage";
+            "execution.terminate": "execution.terminate";
+            "approval.decide": "approval.decide";
+            "evidence.submit": "evidence.submit";
+            "evidence.assess": "evidence.assess";
+            "evidence.replace": "evidence.replace";
+            "evidence.delete": "evidence.delete";
+            "deviation.raise": "deviation.raise";
+            "deviation.classify": "deviation.classify";
+            "waiver.request": "waiver.request";
+            "waiver.decide": "waiver.decide";
+            "qualification.read": "qualification.read";
+            "qualification.decide": "qualification.decide";
+            "qualification.apply": "qualification.apply";
+            "qualification.reconcile": "qualification.reconcile";
+            "scope.resolve.override": "scope.resolve.override";
+            "change.classify": "change.classify";
+            "change.assess": "change.assess";
+            "change.dispose": "change.dispose";
+            "hold.place": "hold.place";
+            "hold.release": "hold.release";
+            "migration.plan": "migration.plan";
+            "migration.approve": "migration.approve";
+            "audit.read": "audit.read";
+            "dossier.export": "dossier.export";
+            "analytics.read": "analytics.read";
+            "analytics.propose": "analytics.propose";
+            "validation.manage": "validation.manage";
+            "claims.publish": "claims.publish";
+            "agent.use": "agent.use";
+        }> & z.core.$partial, z.ZodObject<{
+            state: z.ZodEnum<{
+                DENIED: "DENIED";
+                ALLOWED: "ALLOWED";
+                SOD_BLOCKED: "SOD_BLOCKED";
+                REQUIRES_DELEGATION: "REQUIRES_DELEGATION";
+                INDETERMINATE: "INDETERMINATE";
+            }>;
+            reasonKey: z.ZodOptional<z.ZodString>;
+            remediationRoleKey: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodEnum<{
+                ORG_ADMIN: "ORG_ADMIN";
+                INTEGRATION_ADMIN: "INTEGRATION_ADMIN";
+                PROCEDURE_OWNER: "PROCEDURE_OWNER";
+                PROCEDURE_AUTHOR: "PROCEDURE_AUTHOR";
+                PROCEDURE_REVIEWER: "PROCEDURE_REVIEWER";
+                PUBLISHER_CONTROL_OWNER: "PUBLISHER_CONTROL_OWNER";
+                OPERATIONS_MANAGER: "OPERATIONS_MANAGER";
+                PARTICIPANT: "PARTICIPANT";
+                APPROVER: "APPROVER";
+                AUDITOR: "AUDITOR";
+                PROCESS_ANALYST: "PROCESS_ANALYST";
+            }>]>>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
+    omittedCount: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetMyCapabilitiesResult = z.output<typeof GetMyCapabilitiesResult>;
+
+// @public
 export const GetSystemStatusRequest: z.ZodObject<{
     query: z.ZodLiteral<"getSystemStatus">;
     schemaVersion: z.ZodLiteral<"1">;
@@ -2115,6 +2328,9 @@ export type MappingMethod = z.infer<typeof MappingMethod>;
 
 // @public (undocumented)
 export const MAX_APP_CONTEXT_GRANTS = 100;
+
+// @public
+export const MAX_CAPABILITY_RESOURCES = 100;
 
 // @public (undocumented)
 export const MAX_DEMO_NAMESPACES = 10;
