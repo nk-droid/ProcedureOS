@@ -16,3 +16,9 @@ export { mapPgError, toKernelError } from './db/pg-errors.js';
 export type { MapPgErrorOptions, PgErrorMapping } from './db/pg-errors.js';
 export { AggregateLockRegistry, tableAggregateLock } from './db/aggregate-locks.js';
 export type { TableLockSpec } from './db/aggregate-locks.js';
+export { TenantRepository } from './db/tenant-repository.js';
+export type {
+  KeysetPage,
+  KeysetPageRequest,
+  TenantRepositorySpec,
+} from './db/tenant-repository.js';
