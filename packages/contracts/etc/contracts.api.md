@@ -2854,20 +2854,45 @@ export type Surface = (typeof SURFACES)[number];
 // @public
 export const SURFACES: readonly ["UI_GLOBAL_PAGE", "UI_PROJECT_PAGE", "UI_ISSUE_PANEL", "UI_MACRO", "UI_ADMIN", "ROVO_ACTION", "MCP_TOOL", "PRODUCT_TRIGGER", "LIFECYCLE", "SCHEDULED", "WORKER"];
 
+// @public
+export const SystemStatus: z.ZodObject<{
+    service: z.ZodLiteral<"procedureos-control-plane">;
+    version: z.ZodString;
+    buildSha: z.ZodString;
+    environment: z.ZodEnum<{
+        development: "development";
+        staging: "staging";
+        production: "production";
+    }>;
+    invocation: z.ZodObject<{
+        verified: z.ZodLiteral<true>;
+        surface: z.ZodEnum<{
+            LIFECYCLE: "LIFECYCLE";
+            PRODUCT_TRIGGER: "PRODUCT_TRIGGER";
+            UI_GLOBAL_PAGE: "UI_GLOBAL_PAGE";
+            UI_PROJECT_PAGE: "UI_PROJECT_PAGE";
+            UI_ISSUE_PANEL: "UI_ISSUE_PANEL";
+            UI_MACRO: "UI_MACRO";
+            UI_ADMIN: "UI_ADMIN";
+            ROVO_ACTION: "ROVO_ACTION";
+            MCP_TOOL: "MCP_TOOL";
+            SCHEDULED: "SCHEDULED";
+            WORKER: "WORKER";
+            UNKNOWN: "UNKNOWN";
+        }>;
+        principalType: z.ZodEnum<{
+            USER: "USER";
+            AGENT_ON_BEHALF_OF_USER: "AGENT_ON_BEHALF_OF_USER";
+            APP: "APP";
+            SYSTEM_JOB: "SYSTEM_JOB";
+        }>;
+        installationBound: z.ZodBoolean;
+    }, z.core.$strict>;
+    serverTime: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+}, z.core.$strict>;
+
 // @public (undocumented)
-export type SystemStatus = {
-    service: 'procedureos-control-plane';
-    version: string;
-    buildSha: string;
-    environment: Environment;
-    invocation: {
-        verified: true;
-        surface: Surface | 'UNKNOWN';
-        principalType: PrincipalType;
-        installationBound: boolean;
-    };
-    serverTime: Instant;
-};
+export type SystemStatus = z.infer<typeof SystemStatus>;
 
 // @public
 export const TENANT_ADMIN_IMPLIES: readonly ["tenant.settings.manage", "roles.manage", "integrations.manage", "retention.manage", "demo.manage"];
