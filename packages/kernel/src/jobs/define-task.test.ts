@@ -1,3 +1,4 @@
+import type { Tx } from '@procedureos/contracts';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { PermanentError } from '../errors/permanent-error.js';
@@ -9,7 +10,7 @@ import {
   TaskRegistry,
   defineTask,
 } from './define-task.js';
-import type { TaskSpec } from './define-task.js';
+import type { DeadLetterItem, TaskSpec } from './define-task.js';
 
 const payload = z.strictObject({ runId: z.string().max(40) });
 const spec = (overrides: Partial<TaskSpec<typeof payload, 'TENANT'>> = {}) =>
@@ -41,6 +42,20 @@ describe('defineTask', () => {
     expect(defineTask(spec({ queue: 'serial' })).queueFor({ runId: 'x' })).toBe('serial');
   });
 
+  it('keeps the dead-letter item description a task declares', async () => {
+    const task = defineTask(
+      spec({
+        deadLetterItem: (_tx, item) => Promise.resolve({ ...item, payload: { described: true } }),
+      }),
+    );
+    expect('deadLetterItem' in defineTask(spec())).toBe(false);
+    const item = { sourceKind: 'JOB', payload: {} } as unknown as DeadLetterItem;
+    await expect(task.deadLetterItem?.(Object.freeze({}) as Tx, item)).resolves.toMatchObject({
+      sourceKind: 'JOB',
+      payload: { described: true },
+    });
+  });
+
   it.each([
     ['key', { key: 'Advance' }],
     ['key', { key: 'runtime' }],
@@ -49,6 +64,7 @@ describe('defineTask', () => {
     ['timeoutMs', { timeoutMs: 900_001 }],
     ['backoff', { backoff: { baseMs: 10, capMs: 1 } }],
     ['queue', { queue: 'has space' }],
+    ['deadLetterItem', { deadLetterItem: 'copy' }],
   ])('rejects an invalid %s', (_field, overrides) => {
     expect(() =>
       defineTask(spec(overrides as Partial<TaskSpec<typeof payload, 'TENANT'>>)),

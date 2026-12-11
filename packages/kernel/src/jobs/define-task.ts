@@ -2,6 +2,7 @@ import type {
   CorrelationId,
   Instant,
   JobBackoff,
+  PrefixedId,
   TenantId,
   TrustedContext,
   Tx,
@@ -87,15 +88,27 @@ export type JobErrorClass = 'TRANSIENT' | 'PERMANENT' | 'TIMEOUT' | 'CRASH';
 
 /**
  * A job handed to the dead-letter queue (S02-DR-094). T02-035 stores it as a `dead_letter_items`
- * row; the payload is the task payload as scheduled.
+ * row. `JOB` items carry the task payload as scheduled; a task may describe its item further with
+ * {@link TaskSpec.deadLetterItem}, as event deliveries do (`EVENT_DELIVERY`, S02 design §5.8).
  */
-export type DeadLetterItem = {
-  readonly sourceKind: 'JOB';
+export type DeadLetterItem = DeadLetterItemBase &
+  (
+    | { readonly sourceKind: 'JOB' }
+    | {
+        readonly sourceKind: 'EVENT_DELIVERY';
+        readonly consumerKey: string;
+        readonly outboxEventId: PrefixedId<'obx'>;
+      }
+  );
+
+/** What every dead-letter item records. */
+export type DeadLetterItemBase = {
   readonly task: string;
   /** `null`: a platform item, visible to operators only. */
   readonly tenantId: TenantId | null;
   /** The logical job's key (see {@link JobContext.jobKey}). */
   readonly jobKey: string;
+  /** Stored as `original_payload` (≤ 32 KiB): what a replay needs. */
   readonly payload: unknown;
   /** Logical attempts consumed. */
   readonly attempts: number;
@@ -125,6 +138,12 @@ export type TaskSpec<P extends z.ZodType, S extends TaskScope> = {
   readonly queue?: string | ((payload: z.output<P>) => string);
   handler(ctx: JobContextFor<S>, payload: z.output<P>): Promise<void>;
   /**
+   * Describes the dead-letter item in the dead-letter transaction before it is recorded, e.g. with
+   * a copy of the data the payload refers to (S02 design §5.8). Receives the `JOB` item the
+   * wrapper built. Throwing fails the hand-off: Graphile retries the job physically.
+   */
+  deadLetterItem?(tx: Tx, item: DeadLetterItem): Promise<DeadLetterItem>;
+  /**
    * Runs in the dead-letter transaction after the item is recorded, e.g. to emit the owner's domain
    * event (S02-DR-094). Throwing fails the hand-off: Graphile retries the job physically.
    */
@@ -142,6 +161,7 @@ export type TaskDefinition<P extends z.ZodType = z.ZodType, S extends TaskScope 
   /** The task's named queue for `payload`, if it declares one. */
   queueFor(payload: z.output<P>): string | undefined;
   handler(ctx: JobContextFor<S>, payload: z.output<P>): Promise<void>;
+  deadLetterItem?(tx: Tx, item: DeadLetterItem): Promise<DeadLetterItem>;
   onDeadLetter?(tx: Tx, item: DeadLetterItem): Promise<void>;
 };
 
@@ -193,6 +213,9 @@ export function defineTask<P extends z.ZodType, S extends TaskScope>(
   if (spec.onDeadLetter !== undefined && typeof spec.onDeadLetter !== 'function') {
     throw fail('onDeadLetter must be a function');
   }
+  if (spec.deadLetterItem !== undefined && typeof spec.deadLetterItem !== 'function') {
+    throw fail('deadLetterItem must be a function');
+  }
   const maxAttempts = spec.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
   const attemptsProblem = maxAttemptsProblem(maxAttempts);
   if (attemptsProblem !== null) throw fail(attemptsProblem);
@@ -220,6 +243,9 @@ export function defineTask<P extends z.ZodType, S extends TaskScope>(
     queueFor: (payload: z.output<P>) =>
       typeof queue === 'function' ? queue.call(spec, payload) : queue,
     handler: spec.handler.bind(spec),
+    ...(spec.deadLetterItem === undefined
+      ? {}
+      : { deadLetterItem: spec.deadLetterItem.bind(spec) }),
     ...(spec.onDeadLetter === undefined ? {} : { onDeadLetter: spec.onDeadLetter.bind(spec) }),
   });
 }

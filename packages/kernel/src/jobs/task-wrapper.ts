@@ -365,18 +365,30 @@ async function deadLetter(
     causationId: meta.causationId,
   };
   await inJobTx(deps, meta, async (tx) => {
-    await deps.deadLetters.deadLetter(tx, item);
+    const recorded =
+      definition.deadLetterItem === undefined ? item : await definition.deadLetterItem(tx, item);
+    await deps.deadLetters.deadLetter(tx, recorded);
     // Platform items have no tenant: the writer reports them instead of writing a row.
     await deps.audit.appendSystem(tx, {
-      action: 'kernel.job.deadLettered',
+      action: deadLetterAction(recorded),
       result: 'ERROR',
       errorCode: classified.auditCode,
       jobKey: meta.baseKey,
       correlationId,
       ...(meta.causationId === null ? {} : { causationId: meta.causationId }),
     });
-    await definition.onDeadLetter?.(tx, item);
+    await definition.onDeadLetter?.(tx, recorded);
   });
+}
+
+/** The `SYSTEM` audit action of a dead-lettered item (S02 design §4.6). */
+function deadLetterAction(item: DeadLetterItem): string {
+  switch (item.sourceKind) {
+    case 'JOB':
+      return 'kernel.job.deadLettered';
+    case 'EVENT_DELIVERY':
+      return 'kernel.event.deadLettered';
+  }
 }
 
 function classify(error: unknown): Classified {
