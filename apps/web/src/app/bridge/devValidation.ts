@@ -2,6 +2,7 @@ import {
   GetMyCapabilitiesResult,
   PreviewRoleMappingResult,
   SystemStatus,
+  TenantSettingsView,
 } from '@procedureos/contracts';
 import type { QueryName } from './operations.js';
 
@@ -14,6 +15,7 @@ const RESULT_SCHEMAS: Readonly<Record<QueryName, { parse(value: unknown): unknow
   getSystemStatus: SystemStatus,
   getMyCapabilities: GetMyCapabilitiesResult,
   previewRoleMapping: PreviewRoleMappingResult,
+  getTenantSettings: TenantSettingsView,
 };
 
 export function validateKnownResult(name: string, result: unknown): void {

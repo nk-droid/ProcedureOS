@@ -40,6 +40,14 @@ describe('command invalidation (S17-DR-010)', () => {
     expect(invalidated(client, KEYS.caps)).toBe(false);
   });
 
+  it('claimTenantAdministration invalidates the settings and the capabilities behind navigation', async () => {
+    const client = seeded();
+    await invalidateAfterCommand(client, 'claimTenantAdministration');
+    expect(invalidated(client, KEYS.settings)).toBe(true);
+    expect(invalidated(client, KEYS.caps)).toBe(true);
+    expect(invalidated(client, KEYS.summary)).toBe(false);
+  });
+
   it('declares only read-model names, never itself or another command', () => {
     for (const [command, queries] of Object.entries(COMMAND_INVALIDATIONS)) {
       expect(queries).not.toContain(command);

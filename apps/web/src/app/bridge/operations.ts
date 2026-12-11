@@ -1,9 +1,11 @@
 import type {
+  ClaimTenantAdministrationResult,
   GetMyCapabilitiesParams,
   GetMyCapabilitiesResult,
   PreviewRoleMappingParams,
   PreviewRoleMappingResult,
   SystemStatus,
+  TenantSettingsView,
   UpdateTenantSettingsPayload,
   UpdateTenantSettingsResult,
 } from '@procedureos/contracts';
@@ -16,6 +18,7 @@ export type QueryCatalog = {
   getSystemStatus: { params: Record<string, never>; result: SystemStatus };
   getMyCapabilities: { params: GetMyCapabilitiesParams; result: GetMyCapabilitiesResult };
   previewRoleMapping: { params: PreviewRoleMappingParams; result: PreviewRoleMappingResult };
+  getTenantSettings: { params: Record<string, never>; result: TenantSettingsView };
 };
 export type QueryName = keyof QueryCatalog;
 export type QueryParams<Q extends QueryName> = QueryCatalog[Q]['params'];
@@ -25,6 +28,10 @@ export type CommandCatalog = {
   updateTenantSettings: {
     payload: UpdateTenantSettingsPayload;
     result: UpdateTenantSettingsResult;
+  };
+  claimTenantAdministration: {
+    payload: Record<string, never>;
+    result: ClaimTenantAdministrationResult;
   };
 };
 export type CommandName = keyof CommandCatalog;

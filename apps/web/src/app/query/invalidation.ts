@@ -10,7 +10,6 @@ import { posKeys } from './keys.js';
  */
 export type PlannedQueryName =
   | 'getUiBootstrap'
-  | 'getTenantSettings'
   | 'getOverviewDashboard'
   | 'listSavedViews'
   | 'listProcedures'
@@ -78,6 +77,8 @@ export const COMMAND_INVALIDATIONS: Readonly<
   Record<CommandName | PlannedCommandName, readonly InvalidatableQuery[]>
 > = {
   updateTenantSettings: ['getTenantSettings', 'getUiBootstrap'],
+  // The claimant becomes an administrator: navigation and the settings view change with it.
+  claimTenantAdministration: ['getTenantSettings', 'getMyCapabilities', 'getUiBootstrap'],
   updateUserPreferences: ['getUiBootstrap'],
   createSavedView: ['listSavedViews'],
   updateSavedView: ['listSavedViews'],
