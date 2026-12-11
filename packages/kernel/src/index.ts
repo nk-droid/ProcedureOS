@@ -53,3 +53,26 @@ export { PIPELINE_STAGES, StageRejection, validationFailed } from './pipeline/re
 export type { PipelineStage, StageRejectionOptions } from './pipeline/rejection.js';
 export { requestHash } from './idempotency/request-hash.js';
 export type { RequestHashInput } from './idempotency/request-hash.js';
+export {
+  AUTHENTICATED_ONLY,
+  CommandDefinitionError,
+  IDEMPOTENCY_RETENTIONS,
+  MAX_COMMAND_BODY_BYTES,
+  MIN_COMMAND_BODY_BYTES,
+  PERMISSION_KEY_PATTERN,
+  defineCommand,
+  isAuthenticatedOnly,
+} from './pipeline/define-command.js';
+export type {
+  AuthenticatedOnly,
+  CommandDefinition,
+  CommandPermission,
+  CommandSpec,
+  IdempotencyRetention,
+  StrictPayload,
+} from './pipeline/define-command.js';
+export { CommandRegistry } from './pipeline/registry.js';
+export type { AnyCommandDefinition, CommandDescriptor } from './pipeline/registry.js';
+export type { HandlerContext, HandlerResult } from './pipeline/handler-context.js';
+export { EMPTY_FLAG_SNAPSHOT, FLAG_KEY_PATTERN } from './flags/snapshot.js';
+export type { FlagReader, FlagSnapshot } from './flags/snapshot.js';
