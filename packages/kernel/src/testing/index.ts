@@ -4,3 +4,4 @@
  */
 export * from './clock.js';
 export * from './postgres.js';
+export * from './db.js';
