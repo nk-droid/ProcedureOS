@@ -1,6 +1,7 @@
 import type { SodRuleKey } from '@procedureos/contracts';
 import { createSodEngine } from '../engine.js';
 import type { SodRule } from '../rule.js';
+import { adminSelfGrantControlled } from './admin-self-grant-controlled.rule.js';
 import { authorSelfPublish } from './author-self-publish.rule.js';
 import { changeDispositionSelfReview } from './change-disposition-self-review.rule.js';
 import { distinctApprovers } from './distinct-approvers.rule.js';
@@ -21,7 +22,7 @@ export const SOD_RULES: Readonly<Record<SodRuleKey, SodRule>> = Object.freeze({
   WAIVER_SELF_DECISION: waiverSelfDecision,
   MIGRATION_SELF_APPROVAL: migrationSelfApproval,
   CHANGE_DISPOSITION_SELF_REVIEW: changeDispositionSelfReview,
-  ADMIN_SELF_GRANT_CONTROLLED: pendingFactsRule('ADMIN_SELF_GRANT_CONTROLLED'),
+  ADMIN_SELF_GRANT_CONTROLLED: adminSelfGrantControlled,
   DESTRUCTIVE_ACTION_SELF_CONFIRM: pendingFactsRule('DESTRUCTIVE_ACTION_SELF_CONFIRM'),
 });
 

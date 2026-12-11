@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import type { MappingMembership } from '../evaluator/sod.js';
 import { createSodEngine, effectiveSod } from './engine.js';
 import type { SodRule } from './rule.js';
+import { adminSelfGrantControlled } from './rules/admin-self-grant-controlled.rule.js';
 import { authorSelfPublish } from './rules/author-self-publish.rule.js';
 import { changeDispositionSelfReview } from './rules/change-disposition-self-review.rule.js';
 import { distinctApprovers } from './rules/distinct-approvers.rule.js';
@@ -413,6 +414,48 @@ describe('WAIVER_SELF_DECISION, MIGRATION_SELF_APPROVAL, CHANGE_DISPOSITION_SELF
     expect(dispose(impact(true), 'acc-classifier')).toBe('VIOLATION');
     expect(dispose(impact(true), OTHER)).toBe('PASS');
     expect(dispose(impact(false), 'acc-classifier')).toBe('NOT_APPLICABLE');
+  });
+});
+
+describe('ADMIN_SELF_GRANT_CONTROLLED (S03-DR-059)', () => {
+  type RoleFacts = Extract<AuthzFacts, { kind: 'ROLE' }>;
+  const role = (
+    grantsControlled: boolean,
+    grantee?: NonNullable<RoleFacts['grantee']>,
+  ): RoleFacts => ({
+    kind: 'ROLE',
+    roleId: 'rol_1',
+    roleKey: 'QUALITY_APPROVER',
+    grantsControlled,
+    ...(grantee === undefined ? {} : { grantee }),
+    ...LOADED,
+  });
+  const user = (id: string) => ({ type: 'USER' as const, id, memberAccountIds: [] });
+  const group = (members: string[]) => ({
+    type: 'GROUP' as const,
+    id: 'grp-quality',
+    memberAccountIds: members,
+  });
+  const grant = (facts: AuthzFacts, subject: string) =>
+    judge(adminSelfGrantControlled, 'roles.manage', facts, [subject]);
+
+  it('flags a self-grant of a controlled role, directly or through a group', () => {
+    expect(grant(role(true, user(REQUESTER)), REQUESTER)).toBe('VIOLATION');
+    expect(grant(role(true, group([OTHER, REQUESTER])), REQUESTER)).toBe('VIOLATION');
+  });
+
+  it('passes a grant to someone else, or of a role without controlled permissions', () => {
+    expect(grant(role(true, user(OTHER)), REQUESTER)).toBe('PASS');
+    expect(grant(role(true, group([OTHER])), REQUESTER)).toBe('PASS');
+    expect(grant(role(false, user(REQUESTER)), REQUESTER)).toBe('PASS');
+  });
+
+  it('applies only to roles.manage on a role with a grantee', () => {
+    expect(grant(role(true), REQUESTER)).toBe('NOT_APPLICABLE');
+    expect(
+      judge(adminSelfGrantControlled, 'tenant.admin', role(true, user(REQUESTER)), [REQUESTER]),
+    ).toBe('NOT_APPLICABLE');
+    expect(grant({ kind: 'GENERIC', ...LOADED }, REQUESTER)).toBe('NOT_APPLICABLE');
   });
 });
 
