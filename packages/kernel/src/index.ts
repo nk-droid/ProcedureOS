@@ -23,3 +23,7 @@ export type {
   TenantRepositorySpec,
 } from './db/tenant-repository.js';
 export { moduleDb } from './db/module-db.js';
+export { AUDIT_PAYLOAD_MAX_BYTES, AuditPayloadRegistry } from './audit/payload-registry.js';
+export type { AuditPayloadCheck, AuditPayloadRejection } from './audit/payload-registry.js';
+export { HASHED_AUDIT_COLUMNS, auditEventHash, storedAuditEventHash } from './audit/event-hash.js';
+export type { AuditHashInput, HashedAuditColumn } from './audit/event-hash.js';
