@@ -110,7 +110,7 @@ All root scripts in `package.json`:
 | `pnpm db:status`        | Lists migrations as `applied`, `pending`, `drifted` or `missing-file`                                         |
 | `pnpm db:verify`        | Exits 3 if an applied migration changed or is missing                                                         |
 | `pnpm forge:guards`     | `env`: no secret-like Forge variables; `scopes --base <manifest>`: added permissions need `scope-change`      |
-| `pnpm contract-check`   | Contract-check placeholder; prints `CONTRACT_CHECK_PENDING_IF46` until S21 delivers IF-46                     |
+| `pnpm contract-check`   | Runs registered provider suites (`-- <suite>` for one); prints `CONTRACT_CHECK_PENDING_IF46` until IF-46      |
 | `pnpm forge <args>`     | The project's Forge CLI (dev dependency of `apps/forge`; there is no global `forge`), e.g. `pnpm forge login` |
 | `pnpm forge:lint`       | `forge lint` in `apps/forge`                                                                                  |
 | `pnpm forge:deploy:dev` | `forge deploy -e development --non-interactive` in `apps/forge`                                               |

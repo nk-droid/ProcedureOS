@@ -258,7 +258,11 @@ importers:
         specifier: workspace:*
         version: link:../contracts
 
-  tools/contract-check: {}
+  tools/contract-check:
+    dependencies:
+      '@procedureos/atlassian-gateway':
+        specifier: workspace:*
+        version: link:../../packages/atlassian-gateway
 
   tools/dev:
     dependencies:
