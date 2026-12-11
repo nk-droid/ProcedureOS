@@ -285,3 +285,69 @@ body {
 .pos-form__status {
   margin: 0;
 }
+
+.pos-roles,
+.pos-role__holders,
+.pos-candidates__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pos-role {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--ds-border, #091e4224);
+  border-radius: 3px;
+}
+
+.pos-role__meta,
+.pos-role__description,
+.pos-role__holder-meta {
+  margin: 4px 0;
+  color: var(--ds-text-subtle, #44546f);
+}
+
+.pos-role__permissions {
+  margin: 8px 0;
+}
+
+.pos-role__tag {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid var(--ds-border, #091e4224);
+  border-radius: 3px;
+  font-size: 12px;
+}
+
+.pos-role__holder {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--ds-border, #091e4224);
+}
+
+.pos-role__holder-name {
+  font-weight: 600;
+}
+
+.pos-confirm {
+  margin: 8px 0;
+  padding: 12px;
+  border-left: 4px solid var(--ds-border-warning, #e56910);
+  background: var(--ds-background-neutral, #091e420f);
+}
+
+.pos-confirm__question {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.pos-candidates {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.pos-candidates__option {
+  display: block;
+  padding: 4px 0;
+}
