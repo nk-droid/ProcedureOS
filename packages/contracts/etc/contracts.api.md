@@ -22,6 +22,26 @@ export const ACCOUNT_TYPES: readonly ["atlassian", "customer", "app", "unknown"]
 // @public (undocumented)
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
 
+// @public
+export const AddAppContextGrantPayload: z.ZodObject<{
+    operationClass: z.ZodEnum<{
+        CONTEXT_REFRESH_BACKGROUND: "CONTEXT_REFRESH_BACKGROUND";
+        JIRA_ISSUE_CREATE_LINK: "JIRA_ISSUE_CREATE_LINK";
+    }>;
+    scope: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        kind: z.ZodLiteral<"CONTEXT_REGISTER">;
+        registerKey: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"JIRA_PROJECT_ISSUE_TYPE">;
+        projectId: z.ZodString;
+        issueTypeId: z.ZodString;
+    }, z.core.$strict>], "kind">;
+    expiresAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type AddAppContextGrantPayload = z.output<typeof AddAppContextGrantPayload>;
+
 // @public (undocumented)
 export const AGENT_KINDS: readonly ["ROVO", "MCP"];
 
@@ -53,6 +73,9 @@ export interface AggregateLock {
 // @public
 export const APP_CONTEXT_GRANT_CLASSES: readonly ["CONTEXT_REFRESH_BACKGROUND", "JIRA_ISSUE_CREATE_LINK"];
 
+// @public
+export const APP_VERSION_PATTERN: RegExp;
+
 // @public (undocumented)
 export const AppContextGrant: z.ZodObject<{
     grantId: z.ZodString;
@@ -78,6 +101,15 @@ export type AppContextGrant = z.output<typeof AppContextGrant>;
 
 // @public (undocumented)
 export type AppContextGrantClass = (typeof APP_CONTEXT_GRANT_CLASSES)[number];
+
+// @public (undocumented)
+export const AppContextGrantResult: z.ZodObject<{
+    grantId: z.ZodString;
+    policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type AppContextGrantResult = z.output<typeof AppContextGrantResult>;
 
 // @public (undocumented)
 export const AppContextScope: z.ZodDiscriminatedUnion<[z.ZodObject<{
@@ -536,6 +568,18 @@ export const ClaimStatus: z.ZodEnum<{
 
 // @public (undocumented)
 export type ClaimStatus = z.infer<typeof ClaimStatus>;
+
+// @public
+export const ClaimTenantAdministrationPayload: z.ZodObject<{}, z.core.$strict>;
+
+// @public (undocumented)
+export const ClaimTenantAdministrationResult: z.ZodObject<{
+    roleMemberId: z.ZodType<`rmb_${string}`, string, z.core.$ZodTypeInternals<`rmb_${string}`, string>>;
+    policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ClaimTenantAdministrationResult = z.output<typeof ClaimTenantAdministrationResult>;
 
 // @public
 export const ClauseReviewStatus: z.ZodEnum<{
@@ -1711,6 +1755,39 @@ export type ImpactTargetKind = z.infer<typeof ImpactTargetKind>;
 export const INSTALLATION_STATUSES: readonly ["ACTIVE", "UNINSTALLED"];
 
 // @public
+export const InstallationDetails: z.ZodObject<{
+    tenantId: z.ZodType<`tnt_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}`, string>>;
+    environment: z.ZodEnum<{
+        development: "development";
+        staging: "staging";
+        production: "production";
+    }>;
+    cloudId: z.ZodString;
+    siteUrl: z.ZodOptional<z.ZodString>;
+    installations: z.ZodArray<z.ZodObject<{
+        installationId: z.ZodType<`ins_${string}`, string, z.core.$ZodTypeInternals<`ins_${string}`, string>>;
+        product: z.ZodEnum<{
+            JIRA: "JIRA";
+            CONFLUENCE: "CONFLUENCE";
+            JSM: "JSM";
+            OTHER: "OTHER";
+        }>;
+        appVersion: z.ZodOptional<z.ZodString>;
+        status: z.ZodEnum<{
+            ACTIVE: "ACTIVE";
+            UNINSTALLED: "UNINSTALLED";
+        }>;
+        installedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+        lastSeenAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    }, z.core.$strict>>;
+    dataRegion: z.ZodString;
+    policyVersionNo: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type InstallationDetails = z.output<typeof InstallationDetails>;
+
+// @public
 export type InstallationId = PrefixedId<'ins'>;
 
 // @public (undocumented)
@@ -1807,6 +1884,63 @@ export type JsonValueOptions = {
 
 // @public
 export const KEY_PATTERN: RegExp;
+
+// @public
+export const LIFECYCLE_EVENT_KINDS: readonly ["installed", "upgraded", "uninstalled"];
+
+// @public (undocumented)
+export const LIFECYCLE_PAYLOADS: {
+    readonly installed: z.ZodObject<{
+        appVersion: z.ZodString;
+        installerAccountId: z.ZodOptional<z.ZodString>;
+        eventId: z.ZodOptional<z.ZodString>;
+        occurredAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    }, z.core.$strict>;
+    readonly upgraded: z.ZodObject<{
+        appVersion: z.ZodString;
+        previousAppVersion: z.ZodOptional<z.ZodString>;
+        eventId: z.ZodOptional<z.ZodString>;
+        occurredAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    }, z.core.$strict>;
+    readonly uninstalled: z.ZodObject<{
+        eventId: z.ZodOptional<z.ZodString>;
+        occurredAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    }, z.core.$strict>;
+};
+
+// @public (undocumented)
+export type LifecycleEventKind = (typeof LIFECYCLE_EVENT_KINDS)[number];
+
+// @public (undocumented)
+export const LifecycleInstalledPayload: z.ZodObject<{
+    appVersion: z.ZodString;
+    installerAccountId: z.ZodOptional<z.ZodString>;
+    eventId: z.ZodOptional<z.ZodString>;
+    occurredAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type LifecycleInstalledPayload = z.output<typeof LifecycleInstalledPayload>;
+
+// @public (undocumented)
+export const LifecycleUninstalledPayload: z.ZodObject<{
+    eventId: z.ZodOptional<z.ZodString>;
+    occurredAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type LifecycleUninstalledPayload = z.output<typeof LifecycleUninstalledPayload>;
+
+// @public (undocumented)
+export const LifecycleUpgradedPayload: z.ZodObject<{
+    appVersion: z.ZodString;
+    previousAppVersion: z.ZodOptional<z.ZodString>;
+    eventId: z.ZodOptional<z.ZodString>;
+    occurredAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type LifecycleUpgradedPayload = z.output<typeof LifecycleUpgradedPayload>;
 
 // @public
 export const MappingMethod: z.ZodEnum<{
@@ -1955,6 +2089,9 @@ export const NodeType: z.ZodEnum<{
 
 // @public (undocumented)
 export type NodeType = z.infer<typeof NodeType>;
+
+// @public
+export const NoTenancyParams: z.ZodObject<{}, z.core.$strict>;
 
 // @public
 export const ObligationLifecycle: z.ZodEnum<{
@@ -2812,6 +2949,39 @@ export type QueryMethod = z.infer<typeof QueryMethod>;
 export const READ_PERMISSION_BY_RESOURCE_KIND: Readonly<Record<ResourceKind, PermissionKey | null>>;
 
 // @public (undocumented)
+export const RecordInstallationUninstalledResult: z.ZodObject<{
+    tenantStatus: z.ZodEnum<{
+        SUSPENDED: "SUSPENDED";
+        ACTIVE: "ACTIVE";
+        PROVISIONING: "PROVISIONING";
+        UNINSTALLED: "UNINSTALLED";
+        PENDING_DELETION: "PENDING_DELETION";
+        DELETED: "DELETED";
+    }>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RecordInstallationUninstalledResult = z.output<typeof RecordInstallationUninstalledResult>;
+
+// @public (undocumented)
+export const RecordInstallationUpgradedResult: z.ZodObject<{
+    tenantId: z.ZodType<`tnt_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RecordInstallationUpgradedResult = z.output<typeof RecordInstallationUpgradedResult>;
+
+// @public (undocumented)
+export const RegisterInstallationResult: z.ZodObject<{
+    tenantId: z.ZodType<`tnt_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}`, string>>;
+    installationId: z.ZodType<`ins_${string}`, string, z.core.$ZodTypeInternals<`ins_${string}`, string>>;
+    created: z.ZodBoolean;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RegisterInstallationResult = z.output<typeof RegisterInstallationResult>;
+
+// @public (undocumented)
 export const Remediation: z.ZodObject<{
     kind: z.ZodEnum<{
         ACTION: "ACTION";
@@ -2904,6 +3074,15 @@ export type Result<T> = Ok<T> | Err;
 export type ReviewOutcome = 'APPROVE' | 'REJECT' | 'REQUEST_CHANGES';
 
 // @public
+export const RevokeAppContextGrantPayload: z.ZodObject<{
+    grantId: z.ZodString;
+    reason: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RevokeAppContextGrantPayload = z.output<typeof RevokeAppContextGrantPayload>;
+
+// @public
 export const ROLE_MAPPING_KEY_PATTERN: RegExp;
 
 // @public
@@ -2920,6 +3099,52 @@ export type RoleMappingStatus = (typeof ROLE_MAPPING_STATUSES)[number];
 
 // @public (undocumented)
 export type RoleTemplateKey = (typeof ROLE_TEMPLATE_KEYS)[number];
+
+// @public
+export const SetDemoDataOptionsPayload: z.ZodObject<{
+    enabled: z.ZodBoolean;
+    namespacesAllowed: z.ZodArray<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SetDemoDataOptionsPayload = z.output<typeof SetDemoDataOptionsPayload>;
+
+// @public
+export const SetEnvironmentOverridesPayload: z.ZodObject<{
+    overrides: z.ZodObject<{
+        notificationsEnabled: z.ZodOptional<z.ZodBoolean>;
+        jiraIssueCreationEnabled: z.ZodOptional<z.ZodBoolean>;
+        externalAdaptersEnabled: z.ZodOptional<z.ZodBoolean>;
+        bannerText: z.ZodOptional<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>;
+    }, z.core.$strict>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SetEnvironmentOverridesPayload = z.output<typeof SetEnvironmentOverridesPayload>;
+
+// @public
+export const SetTenantStatusPayload: z.ZodObject<{
+    status: z.ZodEnum<{
+        SUSPENDED: "SUSPENDED";
+        ACTIVE: "ACTIVE";
+    }>;
+    reason: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+    ticketRef: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SetTenantStatusPayload = z.output<typeof SetTenantStatusPayload>;
+
+// @public (undocumented)
+export const SetTenantStatusResult: z.ZodObject<{
+    status: z.ZodEnum<{
+        SUSPENDED: "SUSPENDED";
+        ACTIVE: "ACTIVE";
+    }>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SetTenantStatusResult = z.output<typeof SetTenantStatusResult>;
 
 // @public
 export type Sha256 = `sha256:${string}` & {
@@ -3037,8 +3262,88 @@ export const SystemStatus: z.ZodObject<{
 // @public (undocumented)
 export type SystemStatus = z.infer<typeof SystemStatus>;
 
+// @public (undocumented)
+export const TENANCY_EVENTS: readonly [EventDefinition<"TenantInstalled", z.ZodObject<{
+installationId: z.ZodType<`ins_${string}`, string, z.core.$ZodTypeInternals<`ins_${string}`, string>>;
+cloudId: z.ZodString;
+environment: z.ZodEnum<{
+development: "development";
+staging: "staging";
+production: "production";
+}>;
+product: z.ZodEnum<{
+JIRA: "JIRA";
+CONFLUENCE: "CONFLUENCE";
+JSM: "JSM";
+OTHER: "OTHER";
+}>;
+appVersion: z.ZodOptional<z.ZodString>;
+provisionedVia: z.ZodEnum<{
+LIFECYCLE_EVENT: "LIFECYCLE_EVENT";
+FIRST_INVOCATION: "FIRST_INVOCATION";
+}>;
+reinstall: z.ZodBoolean;
+}, z.core.$strict>>, EventDefinition<"TenantUpgraded", z.ZodObject<{
+installationId: z.ZodType<`ins_${string}`, string, z.core.$ZodTypeInternals<`ins_${string}`, string>>;
+appVersion: z.ZodString;
+previousAppVersion: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>>, EventDefinition<"TenantUninstalled", z.ZodObject<{
+installationId: z.ZodType<`ins_${string}`, string, z.core.$ZodTypeInternals<`ins_${string}`, string>>;
+tenantStatus: z.ZodEnum<{
+SUSPENDED: "SUSPENDED";
+ACTIVE: "ACTIVE";
+PROVISIONING: "PROVISIONING";
+UNINSTALLED: "UNINSTALLED";
+PENDING_DELETION: "PENDING_DELETION";
+DELETED: "DELETED";
+}>;
+detectedBy: z.ZodEnum<{
+LIFECYCLE_EVENT: "LIFECYCLE_EVENT";
+GATEWAY_REVOCATION: "GATEWAY_REVOCATION";
+OPERATOR: "OPERATOR";
+}>;
+}, z.core.$strict>>, EventDefinition<"TenantSettingsChanged", z.ZodObject<{
+changedFields: z.ZodArray<z.ZodEnum<{
+timezone: "timezone";
+orgName: "orgName";
+defaultLanguage: "defaultLanguage";
+dateFormat: "dateFormat";
+timeFormat: "timeFormat";
+weekStart: "weekStart";
+demoDataEnabled: "demoDataEnabled";
+aiAssistanceEnabled: "aiAssistanceEnabled";
+demoNamespacesAllowed: "demoNamespacesAllowed";
+appContextGrants: "appContextGrants";
+environmentOverrides: "environmentOverrides";
+publicationPolicy: "publicationPolicy";
+uninstallGraceDays: "uninstallGraceDays";
+}>>;
+revision: z.ZodNumber;
+}, z.core.$strict>>, EventDefinition<"TenantStatusChanged", z.ZodObject<{
+from: z.ZodEnum<{
+SUSPENDED: "SUSPENDED";
+ACTIVE: "ACTIVE";
+PROVISIONING: "PROVISIONING";
+UNINSTALLED: "UNINSTALLED";
+PENDING_DELETION: "PENDING_DELETION";
+DELETED: "DELETED";
+}>;
+to: z.ZodEnum<{
+SUSPENDED: "SUSPENDED";
+ACTIVE: "ACTIVE";
+PROVISIONING: "PROVISIONING";
+UNINSTALLED: "UNINSTALLED";
+PENDING_DELETION: "PENDING_DELETION";
+DELETED: "DELETED";
+}>;
+reasonKey: z.ZodString;
+}, z.core.$strict>>];
+
 // @public
 export const TENANT_ADMIN_IMPLIES: readonly ["tenant.settings.manage", "roles.manage", "integrations.manage", "retention.manage", "demo.manage"];
+
+// @public
+export const TENANT_SETTINGS_FIELDS: readonly ["orgName", "timezone", "defaultLanguage", "dateFormat", "timeFormat", "weekStart", "demoDataEnabled", "demoNamespacesAllowed", "aiAssistanceEnabled", "appContextGrants", "environmentOverrides", "publicationPolicy", "uninstallGraceDays"];
 
 // @public
 export const TENANT_STATUSES: readonly ["PROVISIONING", "ACTIVE", "SUSPENDED", "UNINSTALLED", "PENDING_DELETION", "DELETED"];
@@ -3048,6 +3353,29 @@ export const TENANT_USER_STATUSES: readonly ["ACTIVE", "INACTIVE", "UNKNOWN"];
 
 // @public (undocumented)
 export type TenantId = PrefixedId<'tnt'>;
+
+// @public
+export const TenantInstalled: EventDefinition<"TenantInstalled", z.ZodObject<{
+installationId: z.ZodType<`ins_${string}`, string, z.core.$ZodTypeInternals<`ins_${string}`, string>>;
+cloudId: z.ZodString;
+environment: z.ZodEnum<{
+development: "development";
+staging: "staging";
+production: "production";
+}>;
+product: z.ZodEnum<{
+JIRA: "JIRA";
+CONFLUENCE: "CONFLUENCE";
+JSM: "JSM";
+OTHER: "OTHER";
+}>;
+appVersion: z.ZodOptional<z.ZodString>;
+provisionedVia: z.ZodEnum<{
+LIFECYCLE_EVENT: "LIFECYCLE_EVENT";
+FIRST_INVOCATION: "FIRST_INVOCATION";
+}>;
+reinstall: z.ZodBoolean;
+}, z.core.$strict>>;
 
 // @public
 export interface TenantResolver {
@@ -3061,6 +3389,29 @@ export type TenantResolverKey = {
     readonly environmentId: string;
     readonly installationId: string;
 };
+
+// @public
+export const TenantSettingsChanged: EventDefinition<"TenantSettingsChanged", z.ZodObject<{
+changedFields: z.ZodArray<z.ZodEnum<{
+timezone: "timezone";
+orgName: "orgName";
+defaultLanguage: "defaultLanguage";
+dateFormat: "dateFormat";
+timeFormat: "timeFormat";
+weekStart: "weekStart";
+demoDataEnabled: "demoDataEnabled";
+aiAssistanceEnabled: "aiAssistanceEnabled";
+demoNamespacesAllowed: "demoNamespacesAllowed";
+appContextGrants: "appContextGrants";
+environmentOverrides: "environmentOverrides";
+publicationPolicy: "publicationPolicy";
+uninstallGraceDays: "uninstallGraceDays";
+}>>;
+revision: z.ZodNumber;
+}, z.core.$strict>>;
+
+// @public (undocumented)
+export type TenantSettingsField = (typeof TENANT_SETTINGS_FIELDS)[number];
 
 // @public
 export const TenantSettingsFull: z.ZodObject<{
@@ -3177,6 +3528,70 @@ export const TenantSettingsPresentation: z.ZodObject<{
 export type TenantSettingsPresentation = z.output<typeof TenantSettingsPresentation>;
 
 // @public
+export const TenantSettingsResult: z.ZodObject<{
+    settings: z.ZodObject<{
+        weekStart: z.ZodNumber;
+        aiAssistanceEnabled: z.ZodBoolean;
+        demoNamespacesAllowed: z.ZodArray<z.ZodString>;
+        appContextGrants: z.ZodArray<z.ZodObject<{
+            grantId: z.ZodString;
+            operationClass: z.ZodEnum<{
+                CONTEXT_REFRESH_BACKGROUND: "CONTEXT_REFRESH_BACKGROUND";
+                JIRA_ISSUE_CREATE_LINK: "JIRA_ISSUE_CREATE_LINK";
+            }>;
+            scope: z.ZodDiscriminatedUnion<[z.ZodObject<{
+                kind: z.ZodLiteral<"CONTEXT_REGISTER">;
+                registerKey: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                kind: z.ZodLiteral<"JIRA_PROJECT_ISSUE_TYPE">;
+                projectId: z.ZodString;
+                issueTypeId: z.ZodString;
+            }, z.core.$strict>], "kind">;
+            approvedBy: z.ZodString;
+            approvedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+            expiresAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+        }, z.core.$strict>>;
+        environmentOverrides: z.ZodObject<{
+            notificationsEnabled: z.ZodOptional<z.ZodBoolean>;
+            jiraIssueCreationEnabled: z.ZodOptional<z.ZodBoolean>;
+            externalAdaptersEnabled: z.ZodOptional<z.ZodBoolean>;
+            bannerText: z.ZodOptional<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>;
+        }, z.core.$strict>;
+        publicationPolicy: z.ZodObject<{
+            requireIndependentReview: z.ZodBoolean;
+            minIndependentApprovals: z.ZodNumber;
+        }, z.core.$strict>;
+        uninstallGraceDays: z.ZodNumber;
+        revision: z.ZodNumber;
+        orgName: z.ZodString;
+        timezone: z.ZodString;
+        defaultLanguage: z.ZodEnum<{
+            en: "en";
+        }>;
+        dateFormat: z.ZodEnum<{
+            ISO_8601: "ISO_8601";
+            DMY: "DMY";
+            MDY: "MDY";
+            LOCALE_DEFAULT: "LOCALE_DEFAULT";
+        }>;
+        timeFormat: z.ZodEnum<{
+            H24: "H24";
+            H12: "H12";
+        }>;
+        environment: z.ZodEnum<{
+            development: "development";
+            staging: "staging";
+            production: "production";
+        }>;
+        demoDataEnabled: z.ZodBoolean;
+        view: z.ZodLiteral<"FULL">;
+    }, z.core.$strict>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type TenantSettingsResult = z.output<typeof TenantSettingsResult>;
+
+// @public
 export const TenantSettingsView: z.ZodDiscriminatedUnion<[z.ZodObject<{
     orgName: z.ZodString;
     timezone: z.ZodString;
@@ -3264,6 +3679,52 @@ export type TenantSettingsView = z.output<typeof TenantSettingsView>;
 // @public (undocumented)
 export type TenantStatus = (typeof TENANT_STATUSES)[number];
 
+// @public
+export const TenantStatusChanged: EventDefinition<"TenantStatusChanged", z.ZodObject<{
+from: z.ZodEnum<{
+SUSPENDED: "SUSPENDED";
+ACTIVE: "ACTIVE";
+PROVISIONING: "PROVISIONING";
+UNINSTALLED: "UNINSTALLED";
+PENDING_DELETION: "PENDING_DELETION";
+DELETED: "DELETED";
+}>;
+to: z.ZodEnum<{
+SUSPENDED: "SUSPENDED";
+ACTIVE: "ACTIVE";
+PROVISIONING: "PROVISIONING";
+UNINSTALLED: "UNINSTALLED";
+PENDING_DELETION: "PENDING_DELETION";
+DELETED: "DELETED";
+}>;
+reasonKey: z.ZodString;
+}, z.core.$strict>>;
+
+// @public
+export const TenantUninstalled: EventDefinition<"TenantUninstalled", z.ZodObject<{
+installationId: z.ZodType<`ins_${string}`, string, z.core.$ZodTypeInternals<`ins_${string}`, string>>;
+tenantStatus: z.ZodEnum<{
+SUSPENDED: "SUSPENDED";
+ACTIVE: "ACTIVE";
+PROVISIONING: "PROVISIONING";
+UNINSTALLED: "UNINSTALLED";
+PENDING_DELETION: "PENDING_DELETION";
+DELETED: "DELETED";
+}>;
+detectedBy: z.ZodEnum<{
+LIFECYCLE_EVENT: "LIFECYCLE_EVENT";
+GATEWAY_REVOCATION: "GATEWAY_REVOCATION";
+OPERATOR: "OPERATOR";
+}>;
+}, z.core.$strict>>;
+
+// @public
+export const TenantUpgraded: EventDefinition<"TenantUpgraded", z.ZodObject<{
+installationId: z.ZodType<`ins_${string}`, string, z.core.$ZodTypeInternals<`ins_${string}`, string>>;
+appVersion: z.ZodString;
+previousAppVersion: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>>;
+
 // @public (undocumented)
 export type TenantUserStatus = (typeof TENANT_USER_STATUSES)[number];
 
@@ -3319,6 +3780,96 @@ export const UNINSTALL_GRACE_DAYS: {
 export type UninstallDetectionSource = (typeof UNINSTALL_DETECTION_SOURCES)[number];
 
 // @public
+export const UpdateTenantSettingsPayload: z.ZodObject<{
+    patch: z.ZodObject<{
+        orgName: z.ZodOptional<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>>;
+        timezone: z.ZodOptional<z.ZodString>;
+        defaultLanguage: z.ZodOptional<z.ZodEnum<{
+            en: "en";
+        }>>;
+        dateFormat: z.ZodOptional<z.ZodEnum<{
+            ISO_8601: "ISO_8601";
+            DMY: "DMY";
+            MDY: "MDY";
+            LOCALE_DEFAULT: "LOCALE_DEFAULT";
+        }>>;
+        timeFormat: z.ZodOptional<z.ZodEnum<{
+            H24: "H24";
+            H12: "H12";
+        }>>;
+        weekStart: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type UpdateTenantSettingsPayload = z.output<typeof UpdateTenantSettingsPayload>;
+
+// @public (undocumented)
+export const UpdateTenantSettingsResult: z.ZodObject<{
+    settings: z.ZodObject<{
+        weekStart: z.ZodNumber;
+        aiAssistanceEnabled: z.ZodBoolean;
+        demoNamespacesAllowed: z.ZodArray<z.ZodString>;
+        appContextGrants: z.ZodArray<z.ZodObject<{
+            grantId: z.ZodString;
+            operationClass: z.ZodEnum<{
+                CONTEXT_REFRESH_BACKGROUND: "CONTEXT_REFRESH_BACKGROUND";
+                JIRA_ISSUE_CREATE_LINK: "JIRA_ISSUE_CREATE_LINK";
+            }>;
+            scope: z.ZodDiscriminatedUnion<[z.ZodObject<{
+                kind: z.ZodLiteral<"CONTEXT_REGISTER">;
+                registerKey: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                kind: z.ZodLiteral<"JIRA_PROJECT_ISSUE_TYPE">;
+                projectId: z.ZodString;
+                issueTypeId: z.ZodString;
+            }, z.core.$strict>], "kind">;
+            approvedBy: z.ZodString;
+            approvedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+            expiresAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+        }, z.core.$strict>>;
+        environmentOverrides: z.ZodObject<{
+            notificationsEnabled: z.ZodOptional<z.ZodBoolean>;
+            jiraIssueCreationEnabled: z.ZodOptional<z.ZodBoolean>;
+            externalAdaptersEnabled: z.ZodOptional<z.ZodBoolean>;
+            bannerText: z.ZodOptional<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>;
+        }, z.core.$strict>;
+        publicationPolicy: z.ZodObject<{
+            requireIndependentReview: z.ZodBoolean;
+            minIndependentApprovals: z.ZodNumber;
+        }, z.core.$strict>;
+        uninstallGraceDays: z.ZodNumber;
+        revision: z.ZodNumber;
+        orgName: z.ZodString;
+        timezone: z.ZodString;
+        defaultLanguage: z.ZodEnum<{
+            en: "en";
+        }>;
+        dateFormat: z.ZodEnum<{
+            ISO_8601: "ISO_8601";
+            DMY: "DMY";
+            MDY: "MDY";
+            LOCALE_DEFAULT: "LOCALE_DEFAULT";
+        }>;
+        timeFormat: z.ZodEnum<{
+            H24: "H24";
+            H12: "H12";
+        }>;
+        environment: z.ZodEnum<{
+            development: "development";
+            staging: "staging";
+            production: "production";
+        }>;
+        demoDataEnabled: z.ZodBoolean;
+        view: z.ZodLiteral<"FULL">;
+    }, z.core.$strict>;
+    revision: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type UpdateTenantSettingsResult = z.output<typeof UpdateTenantSettingsResult>;
+
+// @public
 export const VerificationStatus: z.ZodEnum<{
     VERIFIED_BY_AUTHORITATIVE_SOURCE: "VERIFIED_BY_AUTHORITATIVE_SOURCE";
     DISCOVERED_UNVERIFIED: "DISCOVERED_UNVERIFIED";
@@ -3349,6 +3900,9 @@ export const zAnyId: z.ZodType<PrefixedId<IdPrefix>, string>;
 
 // @public
 export const zAppContextGrantId: z.ZodString;
+
+// @public (undocumented)
+export const zAppVersion: z.ZodString;
 
 // @public (undocumented)
 export const zAtlassianAccountId: z.ZodString;
