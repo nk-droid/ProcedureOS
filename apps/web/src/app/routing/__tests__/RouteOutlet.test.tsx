@@ -69,7 +69,10 @@ describe('workspace routing (S17-DR-013, S17-DR-017)', () => {
     await waitFor(() => {
       expect(container.textContent).toContain('1.2.3');
     });
-    expect(requests.map((request) => request.path)).toEqual(['/v1/query/getSystemStatus']);
+    expect(requests.map((request) => request.path).sort()).toEqual([
+      '/v1/query/getMyCapabilities',
+      '/v1/query/getSystemStatus',
+    ]);
     expect(document.activeElement).toBe(document.body);
     expect(announcer(container)?.textContent).toBe('');
   });
@@ -109,12 +112,16 @@ describe('workspace routing (S17-DR-013, S17-DR-017)', () => {
   it('renders not-available for malformed IDs and unreleased routes without any query', async () => {
     const { history, container, requests } = await mountShell('/tasks');
     expect(h1(container)?.textContent).toBe('My Tasks');
+    // Only the shell's own capability query; the routes below add nothing.
+    await waitFor(() => {
+      expect(requests.map((request) => request.path)).toEqual(['/v1/query/getMyCapabilities']);
+    });
     for (const route of ['/executions/run_X', `/approvals/${RUN}`, '/intelligence', '/issue']) {
       await go(history, route);
       expect(h1(container)?.textContent).toBe('This item is not available');
       expect(document.activeElement).toBe(h1(container));
     }
-    expect(requests).toEqual([]);
+    expect(requests).toHaveLength(1);
   });
 
   it('navigates through in-app links', async () => {

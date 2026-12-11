@@ -85,7 +85,7 @@ const ROUTE_TITLES: Readonly<Record<Exclude<DeepLinkRouteName, 'adminSection'>, 
   macro: 'pos.route.macro.title',
 };
 
-const ADMIN_SECTION_TITLES: Readonly<
+export const ADMIN_SECTION_TITLES: Readonly<
   Record<DeepLink<'adminSection'>['params']['section'], MessageId>
 > = {
   installation: 'pos.route.admin.installation.title',

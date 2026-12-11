@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
 import { OverviewScreen } from '../features/overview/OverviewScreen.js';
 import { AppDataProvider } from './AppDataProvider.js';
 import type { ShellBoot } from './AppRoot.js';
+import { CapabilitiesProvider } from './capabilities/CapabilitiesProvider.js';
 import { Msg } from './i18n/Msg.js';
+import { GlobalNav } from './nav/GlobalNav.js';
+import type { NavContribution } from './nav/navModel.js';
 import { LANDING_ROUTE, createAppHistory } from './routing/history.js';
 import type { AppHistory } from './routing/history.js';
 import { RouteAnnouncer } from './routing/RouteAnnouncer.js';
@@ -42,32 +44,38 @@ function useAppHistory(boot: ShellBoot): AppHistory | null {
   return history;
 }
 
-/** Shell frame (skip link, header, navigation, routed main region) around a given history. */
+/**
+ * Shell frame around a given history: skip link, header, capability-aware navigation and the
+ * routed main region.
+ */
 export function WorkspaceShell({
   history,
-  nav,
+  contributions,
 }: {
   history: AppHistory;
-  nav?: ReactNode;
+  /** Industry-pack navigation contributions (none installed yet). */
+  contributions?: readonly NavContribution[];
 }): React.JSX.Element {
   return (
     <RouterProvider history={history}>
-      <RouteAnnouncer>
-        <div className="pos-app">
-          <a className="pos-skip-link" href="#pos-main">
-            <Msg id="pos.shell.skipToMain" />
-          </a>
-          <header className="pos-header">
-            <Msg id="pos.shell.productName" />
-          </header>
-          <div className="pos-layout">
-            {nav}
-            <main id="pos-main" className="pos-main" tabIndex={-1}>
-              <RouteOutlet screens={WORKSPACE_SCREENS} />
-            </main>
+      <CapabilitiesProvider>
+        <RouteAnnouncer>
+          <div className="pos-app">
+            <a className="pos-skip-link" href="#pos-main">
+              <Msg id="pos.shell.skipToMain" />
+            </a>
+            <header className="pos-header">
+              <Msg id="pos.shell.productName" />
+            </header>
+            <div className="pos-layout">
+              <GlobalNav {...(contributions === undefined ? {} : { contributions })} />
+              <main id="pos-main" className="pos-main" tabIndex={-1}>
+                <RouteOutlet screens={WORKSPACE_SCREENS} />
+              </main>
+            </div>
           </div>
-        </div>
-      </RouteAnnouncer>
+        </RouteAnnouncer>
+      </CapabilitiesProvider>
     </RouterProvider>
   );
 }
