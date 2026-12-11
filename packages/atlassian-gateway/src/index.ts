@@ -8,3 +8,6 @@ export * from './policy/operation-class.js';
 export * from './policy/principal-policy.js';
 export * from './policy/enforce.js';
 export * from './errors/gateway-error.js';
+export * from './http/scheduler.js';
+export * from './http/backoff.js';
+export * from './http/rate-limiter.js';
