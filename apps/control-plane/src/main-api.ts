@@ -31,6 +31,14 @@ import {
   policyListenerTelemetry,
   roleMappingTelemetry,
 } from './composition/iam.js';
+import {
+  API_DRAIN_MS,
+  apiShutdownTelemetry,
+  SHUTDOWN_MARGIN_MS,
+  drain,
+  processShutdown,
+  shutdownReadinessCheck,
+} from './composition/lifecycle.js';
 import { CompositionError } from './composition/ports.js';
 import { composeQueries } from './composition/queries.js';
 import { composeTenantResolver, tenancyTelemetry } from './composition/tenancy.js';
@@ -238,36 +246,38 @@ async function main(): Promise<void> {
     limits: { ...DEFAULT_HTTP_LIMITS, commandBodyBytes: config.REQUEST_MAX_BODY_BYTES },
   });
 
-  const admin = buildAdminServer({
-    checks: apiReadinessChecks({
-      db,
-      jwks,
-      expectedMigrationHead: config.POS_EXPECTED_MIGRATION_HEAD,
-    }),
-    metrics,
-    logger,
+  // S02-DR-092: readiness fails at once; Fastify stops accepting and drains in-flight requests for
+  // up to 10 s, then closes their connections; then the policy listener and the pools close. A
+  // second signal exits 1.
+  const shutdown = processShutdown({
+    steps: [
+      {
+        name: 'http',
+        run: () => {
+          lag.stop();
+          atlassianTokens.leases.clear();
+          return drain(app, API_DRAIN_MS);
+        },
+      },
+      { name: 'admin', run: () => admin.close() },
+      { name: 'policy_listener', run: () => authorization.policyChanges.close() },
+      { name: 'database', run: () => db.end() },
+    ],
+    deadlineMs: API_DRAIN_MS + SHUTDOWN_MARGIN_MS,
+    onEvent: apiShutdownTelemetry(logger),
   });
 
-  let shuttingDown = false;
-  const shutdown = (signal: string): void => {
-    if (shuttingDown) process.exit(1);
-    shuttingDown = true;
-    logger.info({ signal }, 'process.shutdown.started');
-    lag.stop();
-    atlassianTokens.leases.clear();
-    Promise.all([app.close(), admin.close()])
-      .then(() => authorization.policyChanges.close())
-      .then(() => db.end())
-      .then(
-        () => process.exit(0),
-        () => process.exit(1),
-      );
-  };
-  process.on('SIGTERM', () => {
-    shutdown('SIGTERM');
-  });
-  process.on('SIGINT', () => {
-    shutdown('SIGINT');
+  const admin = buildAdminServer({
+    checks: [
+      ...apiReadinessChecks({
+        db,
+        jwks,
+        expectedMigrationHead: config.POS_EXPECTED_MIGRATION_HEAD,
+      }),
+      shutdownReadinessCheck(shutdown),
+    ],
+    metrics,
+    logger,
   });
 
   // Cached policies are evicted on `pos_policy_changed` from here on; should the first attempt
