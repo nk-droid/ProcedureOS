@@ -162,7 +162,7 @@ describe('first invocation', () => {
     expect(products.map((p) => p.product)).toEqual(['CONFLUENCE', 'JIRA']);
     const installed = await tdb.postgres.sql(
       `SELECT envelope -> 'data' ->> 'product' AS product FROM kernel.outbox_events
-        WHERE event_type = 'TenantInstalled' ORDER BY id`,
+        WHERE event_type = 'TenantInstalled' ORDER BY seq`,
     );
     expect(installed).toEqual([{ product: 'JIRA' }, { product: 'CONFLUENCE' }]);
     expect(await count('public.authorization_policy_versions')).toBe(1);
