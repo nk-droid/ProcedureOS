@@ -8,7 +8,13 @@ import type {
   ResourceKind,
 } from '@procedureos/contracts';
 import { describe, expect, it } from 'vitest';
-import { explainDenial, shapeDenial, templateGranting, visibilityOf } from './safe-denial.js';
+import {
+  explainDenial,
+  readCheckOf,
+  shapeDenial,
+  templateGranting,
+  visibilityOf,
+} from './safe-denial.js';
 
 const NOW = '2026-12-11T10:00:00.000Z' as Instant;
 
@@ -94,6 +100,21 @@ describe('visibility (S03 design §6.3)', () => {
   it('treats a kind without a read mapping as invisible', () => {
     expect(visibilityOf('LEGACY_THING' as ResourceKind)).toEqual({ kind: 'NEVER' });
     expect(visibilityOf('toString' as ResourceKind)).toEqual({ kind: 'NEVER' });
+  });
+
+  it('decides the read check per resource', () => {
+    const tenant = 'tnt_01JF0000000000000000000001';
+    expect(readCheckOf({ kind: 'APPROVAL', id: 'apr_1' }, tenant)).toEqual({
+      kind: 'CHECK',
+      permission: 'execution.read',
+    });
+    expect(readCheckOf({ kind: 'TENANT', id: tenant }, tenant)).toEqual({ kind: 'VISIBLE' });
+    expect(readCheckOf({ kind: 'TENANT', id: 'tnt_01JF0000000000000000000002' }, tenant)).toEqual({
+      kind: 'HIDDEN',
+    });
+    expect(readCheckOf({ kind: 'LEGACY_THING' as ResourceKind, id: 'x' }, tenant)).toEqual({
+      kind: 'HIDDEN',
+    });
   });
 });
 

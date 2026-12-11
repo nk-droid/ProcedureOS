@@ -17,8 +17,8 @@ import type { PolicyStore, TenantPolicy } from './policy-store.js';
 
 export type EvaluationDeps = {
   readonly clock: Clock;
-  readonly policies: PolicyStore;
-  readonly directory: IdentityDirectory;
+  readonly policies: Pick<PolicyStore, 'locked' | 'cached'>;
+  readonly directory: Pick<IdentityDirectory, 'lookup' | 'groupsFor'>;
   readonly sod: SodEvaluator;
 };
 

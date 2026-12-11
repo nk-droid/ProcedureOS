@@ -13,6 +13,7 @@ import type {
   MessageKey,
   PermissionKey,
   ResourceKind,
+  ResourceRef,
   RoleTemplateKey,
   SodRuleKey,
 } from '@procedureos/contracts';
@@ -42,6 +43,30 @@ export function visibilityOf(kind: ResourceKind): Visibility {
   const permission = readPermissions[kind];
   if (permission === undefined) return NEVER;
   return permission === null ? TENANT_MEMBER : { kind: 'PERMISSION', permission };
+}
+
+/** How to decide whether the caller may see one resource. */
+export type ReadCheck =
+  | { readonly kind: 'VISIBLE' }
+  /** Another tenant, or a kind without a read mapping. */
+  | { readonly kind: 'HIDDEN' }
+  /** Visible when this permission is allowed on the resource. */
+  | { readonly kind: 'CHECK'; readonly permission: PermissionKey };
+
+const VISIBLE: ReadCheck = Object.freeze({ kind: 'VISIBLE' });
+const HIDDEN: ReadCheck = Object.freeze({ kind: 'HIDDEN' });
+
+/**
+ * The read check for `resource` as seen from `tenantId` (S03 design §6.3). Safe denial and
+ * `getMyCapabilities` both use it, so a resource is concealed exactly when it is omitted.
+ */
+export function readCheckOf(resource: ResourceRef, tenantId: string): ReadCheck {
+  const visibility = visibilityOf(resource.kind);
+  if (visibility.kind === 'NEVER') return HIDDEN;
+  if (visibility.kind === 'TENANT_MEMBER') {
+    return resource.kind !== 'TENANT' || resource.id === tenantId ? VISIBLE : HIDDEN;
+  }
+  return { kind: 'CHECK', permission: visibility.permission };
 }
 
 export type DenialCode = 'FORBIDDEN' | 'SOD_VIOLATION' | 'DELEGATION_INVALID';

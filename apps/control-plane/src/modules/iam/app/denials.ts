@@ -8,7 +8,7 @@ import type {
   TrustedContext,
 } from '@procedureos/contracts';
 import { StageRejection } from '@procedureos/kernel';
-import { shapeDenial, visibilityOf } from '../domain/safe-denial.js';
+import { readCheckOf, shapeDenial } from '../domain/safe-denial.js';
 import type { SafeDenial } from '../domain/safe-denial.js';
 
 export type DeniedCheck = {
@@ -31,12 +31,11 @@ export async function isVisible(
   facts: AuthzFacts | undefined,
   scope?: AuthorizationScope,
 ): Promise<boolean> {
-  const visibility = visibilityOf(resource.kind);
-  if (visibility.kind === 'NEVER') return false;
-  if (visibility.kind === 'TENANT_MEMBER') return resource.id === ctx.tenantId;
+  const check = readCheckOf(resource, ctx.tenantId);
+  if (check.kind !== 'CHECK') return check.kind === 'VISIBLE';
   const read = await authz.authorize(
     ctx,
-    visibility.permission,
+    check.permission,
     resource,
     facts,
     scope === undefined ? undefined : { tx: scope.tx, controlled: false },

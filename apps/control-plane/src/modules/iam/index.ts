@@ -11,6 +11,12 @@ export type {
 export { seedTenantAuthorization } from './app/seeding.js';
 export { IamAuthorizationService } from './app/authorization-service.js';
 export type { AuthzDecisionEvent, IamAuthorizationOptions } from './app/authorization-service.js';
+export { ACTIONS_BY_RESOURCE_KIND, CapabilitiesService } from './app/capabilities.js';
+export type {
+  CapabilitiesEvent,
+  CapabilitiesOptions,
+  CapabilitiesRequest,
+} from './app/capabilities.js';
 export {
   GROUP_FRESHNESS_SECONDS,
   GroupsUnavailableError,
@@ -26,11 +32,12 @@ export type { PolicyStoreOptions } from './app/policy-store.js';
 export { authzAuditFragment } from './domain/evaluator/decision.js';
 export type { SodEvaluator, SodInput, SodOutcome } from './domain/evaluator/sod.js';
 export { sodEngine } from './domain/sod/rules/index.js';
-export { explainDenial, shapeDenial, visibilityOf } from './domain/safe-denial.js';
+export { explainDenial, readCheckOf, shapeDenial, visibilityOf } from './domain/safe-denial.js';
 export type {
   DenialCode,
   DenialInput,
   DenialRemediation,
+  ReadCheck,
   SafeDenial,
   Visibility,
 } from './domain/safe-denial.js';
