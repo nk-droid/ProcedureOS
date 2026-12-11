@@ -35,3 +35,9 @@ export type {
   RejectionAuditInput,
   SystemAuditInput,
 } from './audit/writer.js';
+export { CLIENT_IDENTITY_FIELDS, stripClientIdentityFields } from './pipeline/identity-fields.js';
+export type {
+  ClientIdentityField,
+  StripIdentityOptions,
+  StripIdentityResult,
+} from './pipeline/identity-fields.js';
