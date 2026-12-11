@@ -313,6 +313,25 @@ export const STATUS_TONES: {
   },
 };
 
+/** The six authority-boundary copy variants (design §5.7.4, S17-DR-045). */
+export type AuthorityVariant =
+  | 'INTERNAL_ONLY'
+  | 'EXTERNAL_PENDING'
+  | 'EXTERNAL_CONFIRMED'
+  | 'EXTERNAL_FAILED'
+  | 'EXTERNAL_UNKNOWN'
+  | 'NOT_APPLICABLE';
+
+/** External confirmation is a fact about another system, not qualification success: neutral. */
+export const AUTHORITY_TONES: Readonly<Record<AuthorityVariant, StatusToneSpec>> = {
+  INTERNAL_ONLY: spec('information', 'information'),
+  EXTERNAL_PENDING: spec('warning', 'pending'),
+  EXTERNAL_CONFIRMED: spec('neutral', 'complete'),
+  EXTERNAL_FAILED: spec('danger', 'error'),
+  EXTERNAL_UNKNOWN: spec('warning', 'unknown'),
+  NOT_APPLICABLE: spec('neutral', 'skipped'),
+};
+
 /** Default glyph when a tone is chosen by a selector rather than by a status value. */
 export const TONE_ICONS: Readonly<Record<Tone, StatusIcon>> = {
   neutral: 'complete',
