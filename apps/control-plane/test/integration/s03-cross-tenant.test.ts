@@ -29,6 +29,7 @@ import type {
   Tx,
 } from '@procedureos/contracts';
 import {
+  AggregateLockRegistry,
   AuditPayloadRegistry,
   CommandRegistry,
   CursorCodec,
@@ -37,6 +38,7 @@ import {
   KernelAuditWriter,
   KernelOutboxWriter,
   Secret,
+  TaskRegistry,
   UlidGenerator,
   defineCommand,
 } from '@procedureos/kernel';
@@ -53,6 +55,8 @@ import type { TestDatabase } from '@procedureos/kernel/testing';
 import { Registry } from 'prom-client';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { registerAdministrationCommands } from '../../src/composition/administration.js';
+import { commandTelemetry, composeCommands } from '../../src/composition/commands.js';
 import { composeAuthorization } from '../../src/composition/iam.js';
 import { composeQueries } from '../../src/composition/queries.js';
 import { composeTenantResolver, tenancyTelemetry } from '../../src/composition/tenancy.js';
@@ -60,12 +64,12 @@ import { ContextBuilder } from '../../src/kernel/fit/context-builder.js';
 import { JwksCache } from '../../src/kernel/fit/jwks-cache.js';
 import { S01_SURFACES, SurfaceRegistry } from '../../src/kernel/fit/surface-registry.js';
 import { createFitVerifier } from '../../src/kernel/fit/verify-fit.js';
-import { NO_ROUTES } from '../../src/kernel/http/dispatch.js';
 import { DEFAULT_HTTP_LIMITS, buildServer } from '../../src/kernel/http/server.js';
 import { accountPseudonymizer, createLogger } from '../../src/kernel/logging.js';
 import {
   ContinuationSource,
   GatewayDirectorySource,
+  GatewayPrincipalSearch,
   IdentityDirectory,
 } from '../../src/modules/iam/index.js';
 import type { AuthzFactsLoader } from '../../src/modules/iam/index.js';
@@ -93,7 +97,20 @@ import {
   versionHash,
   writePolicyVersion,
 } from '../../src/modules/iam/infra/policy-repository.js';
-import { TenancyTenantResolver } from '../../src/modules/tenancy/index.js';
+import {
+  countEffectiveAssignments,
+  effectiveAdminAssignments,
+  findActiveAssignment,
+  insertAssignment,
+  listAssignments,
+  listTenantUsers,
+  readAssignment,
+  readRoleByKey,
+  readRoles,
+  revokeAssignment,
+  searchTenantUsers,
+} from '../../src/modules/iam/infra/role-assignment-repository.js';
+import { GatewaySiteAdminCheck, TenancyTenantResolver } from '../../src/modules/tenancy/index.js';
 import {
   activateTenant,
   ensureTenantSettings,
@@ -111,8 +128,7 @@ import {
  * statements' own tenant predicate independently. Each tenant also has a few rows under keys only
  * it uses, so a leak shows even where an answer is a set of keys.
  *
- * Deferred: `explainAuthorizationDecision` (T03-011) does not exist yet; role assignment commands
- * (T03-013) wait for the command bus.
+ * Deferred: `explainAuthorizationDecision` (T03-011) does not exist yet.
  */
 const ids = new UlidGenerator();
 const outbox = new KernelOutboxWriter({
@@ -788,6 +804,56 @@ async function storedUser(t: Tenant, accountId: string) {
   return row;
 }
 
+async function roleIdOf(t: Tenant, key: string): Promise<string> {
+  const [row] = await sql<{ id: string }>(
+    'SELECT id FROM public.roles WHERE tenant_id = $1 AND key = $2',
+    [t.tenantId, key],
+  );
+  if (row === undefined) throw new Error(`site ${t.site} has no role ${key}`);
+  return row.id;
+}
+
+/** The tenant's assignment of `roleKey` to the user `accountId`. */
+async function assignmentIdOf(t: Tenant, roleKey: string, accountId: string): Promise<string> {
+  const [row] = await sql<{ id: string }>(
+    `SELECT m.id FROM public.role_members m
+       JOIN public.roles r ON r.tenant_id = m.tenant_id AND r.id = m.role_id
+      WHERE m.tenant_id = $1 AND r.key = $2 AND m.principal_type = 'USER'
+        AND m.principal_id = $3`,
+    [t.tenantId, roleKey, accountId],
+  );
+  if (row === undefined) throw new Error(`site ${t.site} has no ${roleKey} of ${accountId}`);
+  return row.id;
+}
+
+/** The tenant's role assignments (mapping members are not), by ID. */
+const roleAssignmentIds = (t: Tenant) => idsOf('role_members', t, 'role_id IS NOT NULL');
+
+/** A new assignment of `roleId` to the account no tenant has granted anything: OTHER. */
+const newAssignment = (roleId: string) => ({
+  id: ids.next('rmb'),
+  roleId,
+  principalType: 'USER' as const,
+  principalId: OTHER,
+  scopeKind: 'TENANT' as const,
+  scopeId: null,
+  displayName: 'Other',
+  validFrom: NOW,
+  validUntil: null,
+  grantedBy: BY_ADMIN,
+  now: NOW,
+});
+
+const revocation = { revision: 1, revokedBy: BY_ADMIN, reason: 'Cross-tenant probe', now: NOW };
+
+const adminTarget = (roleId: string) => ({
+  roleId,
+  principalType: 'USER' as const,
+  principalId: ADMIN,
+  scopeKind: 'TENANT' as const,
+  scopeId: null,
+});
+
 /** Every S03 repository export, as each layer drives it under tenant A. */
 function repositoryCases(): readonly RepositoryCase[] {
   return [
@@ -1100,6 +1166,177 @@ function repositoryCases(): readonly RepositoryCase[] {
         );
       },
     },
+    {
+      fn: 'iam/infra/role-assignment-repository#readRoles',
+      rls: async ({ b, inA }) => {
+        expect(await inA((tx) => readRoles(tx, b.tenantId, { includeArchived: true }))).toEqual([]);
+      },
+      app: async ({ a, inA }) => {
+        const roles = await inA((tx) => readRoles(tx, a.tenantId, { includeArchived: true }));
+        expect(sorted(roles.map((r) => r.id))).toEqual(await idsOf('roles', a));
+        expect(roles.map((r) => r.key)).not.toContain('ONLY_B');
+      },
+    },
+    {
+      fn: 'iam/infra/role-assignment-repository#readRoleByKey',
+      rls: async ({ b, inA }) => {
+        for (const key of ['ORG_ADMIN', 'ONLY_B']) {
+          expect(await inA((tx) => readRoleByKey(tx, b.tenantId, key))).toBeNull();
+        }
+      },
+      app: async ({ a, inA }) => {
+        expect(await inA((tx) => readRoleByKey(tx, a.tenantId, 'ONLY_B'))).toBeNull();
+        expect((await inA((tx) => readRoleByKey(tx, a.tenantId, 'ORG_ADMIN')))?.id).toBe(
+          await roleIdOf(a, 'ORG_ADMIN'),
+        );
+      },
+    },
+    {
+      fn: 'iam/infra/role-assignment-repository#countEffectiveAssignments',
+      rls: async ({ b, inA }) => {
+        expect(await inA((tx) => countEffectiveAssignments(tx, b.tenantId, NOW))).toEqual(
+          new Map(),
+        );
+      },
+      app: async ({ a, inA }) => {
+        const counted = await inA((tx) => countEffectiveAssignments(tx, a.tenantId, NOW));
+        const stored = await sql<{ role_id: string; n: number }>(
+          `SELECT role_id, count(*)::int AS n FROM public.role_members
+            WHERE tenant_id = $1 AND role_id IS NOT NULL GROUP BY role_id`,
+          [a.tenantId],
+        );
+        expect(counted).toEqual(new Map(stored.map((r) => [r.role_id, r.n])));
+        expect(counted.get(await roleIdOf(a, 'ORG_ADMIN'))).toBe(2);
+      },
+    },
+    {
+      fn: 'iam/infra/role-assignment-repository#readAssignment',
+      rls: async ({ b, inA }) => {
+        const id = await assignmentIdOf(b, 'ORG_ADMIN', ADMIN);
+        expect(await inA((tx) => readAssignment(tx, b.tenantId, id))).toBeNull();
+      },
+      app: async ({ a, b, inA }) => {
+        const ofB = await assignmentIdOf(b, 'ORG_ADMIN', ADMIN);
+        expect(await inA((tx) => readAssignment(tx, a.tenantId, ofB))).toBeNull();
+        const ofA = await assignmentIdOf(a, 'ORG_ADMIN', ADMIN);
+        expect(await inA((tx) => readAssignment(tx, a.tenantId, ofA))).toMatchObject({
+          roleKey: 'ORG_ADMIN',
+          principalId: ADMIN,
+          displayName: 'Admin (A)',
+        });
+      },
+    },
+    {
+      fn: 'iam/infra/role-assignment-repository#findActiveAssignment',
+      rls: async ({ b, inA }) => {
+        const target = adminTarget(await roleIdOf(b, 'ORG_ADMIN'));
+        expect(await inA((tx) => findActiveAssignment(tx, b.tenantId, target))).toBeNull();
+      },
+      app: async ({ a, b, inA }) => {
+        const ofB = adminTarget(await roleIdOf(b, 'ORG_ADMIN'));
+        expect(await inA((tx) => findActiveAssignment(tx, a.tenantId, ofB))).toBeNull();
+        const ofA = adminTarget(await roleIdOf(a, 'ORG_ADMIN'));
+        expect((await inA((tx) => findActiveAssignment(tx, a.tenantId, ofA)))?.id).toBe(
+          await assignmentIdOf(a, 'ORG_ADMIN', ADMIN),
+        );
+      },
+    },
+    {
+      fn: 'iam/infra/role-assignment-repository#insertAssignment',
+      rls: async ({ b, inA }) => {
+        const row = newAssignment(await roleIdOf(b, 'APPROVER'));
+        await expect(inA((tx) => insertAssignment(tx, b.tenantId, row))).rejects.toMatchObject(
+          RLS_REFUSAL,
+        );
+      },
+      app: async ({ a, b, inA }) => {
+        const ofB = newAssignment(await roleIdOf(b, 'APPROVER'));
+        await expect(inA((tx) => insertAssignment(tx, a.tenantId, ofB))).rejects.toMatchObject({
+          code: '23503',
+          constraint: 'role_members_role_fk',
+        });
+        const row = newAssignment(await roleIdOf(a, 'APPROVER'));
+        expect(await inA((tx) => insertAssignment(tx, a.tenantId, row))).toBe(true);
+        expect(await idsOf('role_members', a, `principal_id = ${lit(OTHER)}`)).toEqual([row.id]);
+      },
+    },
+    {
+      fn: 'iam/infra/role-assignment-repository#revokeAssignment',
+      rls: async ({ b, inA }) => {
+        const id = await assignmentIdOf(b, 'PARTICIPANT', SHARED);
+        expect(await inA((tx) => revokeAssignment(tx, b.tenantId, id, revocation))).toBe(false);
+      },
+      app: async ({ a, b, inA }) => {
+        const ofB = await assignmentIdOf(b, 'PARTICIPANT', SHARED);
+        expect(await inA((tx) => revokeAssignment(tx, a.tenantId, ofB, revocation))).toBe(false);
+        const ofA = await assignmentIdOf(a, 'PARTICIPANT', SHARED);
+        expect(await inA((tx) => revokeAssignment(tx, a.tenantId, ofA, revocation))).toBe(true);
+        expect(await idsOf('role_members', a, `status = 'REVOKED'`)).toEqual([ofA]);
+      },
+    },
+    {
+      fn: 'iam/infra/role-assignment-repository#effectiveAdminAssignments',
+      rls: async ({ b, inA }) => {
+        const query = { roleIds: [await roleIdOf(b, 'ORG_ADMIN')], now: NOW, limit: 10 };
+        expect(await inA((tx) => effectiveAdminAssignments(tx, b.tenantId, query))).toEqual([]);
+      },
+      app: async ({ a, b, inA }) => {
+        const ofB = { roleIds: [await roleIdOf(b, 'ORG_ADMIN')], now: NOW, limit: 10 };
+        expect(await inA((tx) => effectiveAdminAssignments(tx, a.tenantId, ofB))).toEqual([]);
+        const ofA = { roleIds: [await roleIdOf(a, 'ORG_ADMIN')], now: NOW, limit: 10 };
+        expect(await inA((tx) => effectiveAdminAssignments(tx, a.tenantId, ofA))).toEqual([
+          { id: await assignmentIdOf(a, 'ORG_ADMIN', ADMIN), accountId: ADMIN },
+        ]);
+      },
+    },
+    {
+      fn: 'iam/infra/role-assignment-repository#listAssignments',
+      rls: async ({ b, inA }) => {
+        const query = { includeRevoked: true, after: null, limit: 100 };
+        expect(await inA((tx) => listAssignments(tx, b.tenantId, query))).toEqual([]);
+      },
+      app: async ({ a, b, inA }) => {
+        const all = { includeRevoked: true, after: null, limit: 100 };
+        const listed = await inA((tx) => listAssignments(tx, a.tenantId, all));
+        expect(listed.map((m) => m.id)).toEqual(await roleAssignmentIds(a));
+        const ofB = { ...all, roleId: await roleIdOf(b, 'ORG_ADMIN') };
+        expect(await inA((tx) => listAssignments(tx, a.tenantId, ofB))).toEqual([]);
+      },
+    },
+    {
+      fn: 'iam/infra/role-assignment-repository#listTenantUsers',
+      rls: async ({ b, inA }) => {
+        const query = { after: null, limit: 100 };
+        expect(await inA((tx) => listTenantUsers(tx, b.tenantId, query))).toEqual([]);
+      },
+      app: async ({ a, inA }) => {
+        const users = await inA((tx) =>
+          listTenantUsers(tx, a.tenantId, { after: null, limit: 100 }),
+        );
+        expect(new Map(users.map((u) => [u.accountId, u.displayName]))).toEqual(
+          new Map([
+            [ADMIN, 'Admin (A)'],
+            [SHARED, 'Shared (A)'],
+            [OTHER, 'Other (A)'],
+            [a.onlyHere, 'Only (A)'],
+          ]),
+        );
+      },
+    },
+    {
+      fn: 'iam/infra/role-assignment-repository#searchTenantUsers',
+      rls: async ({ b, inA }) => {
+        const query = { text: '557058:', limit: 100 };
+        expect(await inA((tx) => searchTenantUsers(tx, b.tenantId, query))).toEqual([]);
+      },
+      app: async ({ a, inA }) => {
+        const search = (text: string) =>
+          inA((tx) => searchTenantUsers(tx, a.tenantId, { text, limit: 100 }));
+        expect((await search('557058:only')).map((u) => u.accountId)).toEqual([a.onlyHere]);
+        expect(await search('(B)')).toEqual([]);
+        expect((await search('(A)')).length).toBe(4);
+      },
+    },
   ];
 }
 const REPOSITORY_CASES = repositoryCases();
@@ -1115,9 +1352,12 @@ const NOT_REPOSITORIES: Readonly<Record<string, string>> = {
   'iam/infra/gateway-directory#expansionCall': "a group listing's gateway call for a request",
   'iam/infra/gateway-directory#GatewayDirectorySource': 'directory lookups through the gateway',
   'iam/infra/gateway-directory#GatewayGroupMemberSource': 'group expansion through the gateway',
+  'iam/infra/gateway-directory#GatewayPrincipalSearch': 'principal search through the gateway',
   'iam/infra/policy-cache#PolicyChangeListener': 'a LISTEN session that evicts cache entries',
   'iam/infra/policy-cache#reconnectDelayMs': "the listener's reconnect backoff",
   'iam/infra/policy-repository#policyChangedTenant': 'parses a policy change notification',
+  'tenancy/infra/site-admin-check#GatewaySiteAdminCheck':
+    "the bootstrap claim's site administrator check through the gateway",
 };
 
 const S03_MODULES = ['tenancy', 'iam'] as const;
@@ -1320,6 +1560,10 @@ type SiteDirectory = {
   readonly accounts: Map<string, string>;
   readonly groupsOf: Map<string, string[]>;
   readonly membersOf: Map<string, string[]>;
+  /** Groups the group picker finds, by ID. */
+  readonly groupNames: Map<string, string>;
+  /** Accounts `/mypermissions` says administer the site. */
+  readonly admins: Set<string>;
 };
 
 type GatewayCallSeen = {
@@ -1387,6 +1631,23 @@ const scriptedTransport: AtlassianTransport = {
         })),
       });
     }
+    if (request.path === '/rest/api/3/groups/picker') {
+      const text = (query['query'] ?? '').toLowerCase();
+      return reply(200, {
+        groups: [...site.groupNames]
+          .filter(([, name]) => name.toLowerCase().includes(text))
+          .map(([groupId, name]) => ({ groupId, name })),
+      });
+    }
+    if (request.path === '/rest/api/3/mypermissions') {
+      const caller = ctx.principal.type === 'USER' ? ctx.principal.accountId : '';
+      return reply(200, {
+        permissions: {
+          ADMINISTER: { havePermission: site.admins.has(caller) },
+          SYSTEM_ADMIN: { havePermission: false },
+        },
+      });
+    }
     return reply(404);
   },
 };
@@ -1451,6 +1712,8 @@ describe('INV-01: S03 services and queries under tenant A', () => {
           ]),
           groupsOf: new Map([[SHARED, ['grp-a-refreshed']]]),
           membersOf: new Map([[G_FINANCE, [SHARED, '557058:member-a']]]),
+          groupNames: new Map([[G_FINANCE, 'Finance at site A']]),
+          admins: new Set(),
         },
       ],
       [
@@ -1462,6 +1725,8 @@ describe('INV-01: S03 services and queries under tenant A', () => {
           ]),
           groupsOf: new Map([[SHARED, ['grp-b-refreshed']]]),
           membersOf: new Map([[G_FINANCE, [SHARED, '557058:member-b']]]),
+          groupNames: new Map([[G_FINANCE, 'Finance at site B']]),
+          admins: new Set([SHARED]),
         },
       ],
     ]);
@@ -1660,6 +1925,23 @@ describe('INV-01: S03 services and queries under tenant A', () => {
     expect(callsBySite()).toEqual(['A->cloud-a', 'B->cloud-b']);
   });
 
+  it('principal search and the site administrator check ask the bound tenant’s site', async () => {
+    const search = new GatewayPrincipalSearch({ jira: jiraClients(), clock });
+    const siteAdmins = new GatewaySiteAdminCheck({ jira: jiraClients(), clock });
+
+    expect(await search.findGroups(ctxOf(a), 'finance', 10)).toEqual([
+      { groupId: G_FINANCE, displayName: 'Finance at site A' },
+    ]);
+    expect(await search.findUser(ctxOf(a), b.onlyHere)).toMatchObject({
+      displayName: 'Newcomer at site A',
+    });
+    expect(await search.findUser(ctxOf(a), '557058:member-b')).toBeNull();
+    // The shared account administers site B only.
+    expect(await siteAdmins.isSiteOrProductAdmin(ctxOf(a))).toBe(false);
+    expect(callsBySite()).toEqual(Array<string>(4).fill('A->cloud-a'));
+    expect(await siteAdmins.isSiteOrProductAdmin(ctxOf(b))).toBe(true);
+  });
+
   describe('continuations through the audit reader', () => {
     const CURSOR_KEY: CursorKey = { kid: 'k1', key: new Uint8Array(32).fill(5) };
     const COMMANDS = new CommandRegistry()
@@ -1789,9 +2071,9 @@ describe('INV-01 S03-AC-004: identity fields in a request body', () => {
     await signer.stop();
   });
 
-  it('runs as tenant A and the FIT account, ignores the fields and counts them', async () => {
+  it('runs queries and commands as tenant A and the FIT account, ignores the fields and counts them', async () => {
     const metrics = new Registry();
-    const quiet = { info: () => undefined, warn: () => undefined };
+    const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
     const tenancy = tenancyTelemetry(metrics, quiet, 'development');
     const logLines: string[] = [];
     const sink = new Writable({
@@ -1815,6 +2097,29 @@ describe('INV-01 S03-AC-004: identity fields in a request body', () => {
       cursorKeys: new Secret([{ kid: 'k1', key: new Uint8Array(32).fill(3) }]),
       clock,
       onInvariant: (invariant) => invariants.push(invariant),
+      onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
+    });
+    // The role-assignment commands as `main-api.ts` registers them (T03-013).
+    const payloads = new AuditPayloadRegistry();
+    const registry = new CommandRegistry();
+    const locks = new AggregateLockRegistry();
+    registerAdministrationCommands(registry, locks, {
+      directory: authorization.directory,
+      clock,
+      payloads,
+    }).seal();
+    const commands = composeCommands({
+      registry,
+      tasks: new TaskRegistry().seal(),
+      locks,
+      db: tdb.db,
+      flags: new FakeFlagReader(),
+      authz: authorization.authz,
+      audit: new KernelAuditWriter({ clock, ids, payloads, strictPayloads: true }),
+      clock,
+      ids,
+      pseudonymSalt: new Secret(new Uint8Array(32).fill(7)),
+      hooks: commandTelemetry(metrics, quiet, (invariant) => invariants.push(invariant)),
       onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
     });
     const server = buildServer({
@@ -1850,7 +2155,7 @@ describe('INV-01 S03-AC-004: identity fields in a request body', () => {
         positiveTtlMs: 0,
         negativeTtlMs: 0,
       }),
-      commands: NO_ROUTES,
+      commands: commands.dispatcher,
       queries: queries.dispatcher,
       pseudonymize: accountPseudonymizer(new Secret(new Uint8Array(32).fill(7))),
       lag: { lagMs: () => 0 },
@@ -1858,13 +2163,16 @@ describe('INV-01 S03-AC-004: identity fields in a request body', () => {
       limits: DEFAULT_HTTP_LIMITS,
     });
 
-    /** A query from a site A user, whose body names tenant B and B's administrator. */
-    const ask = async (accountId: string, query: string, params: Record<string, unknown>) => {
-      const token = await signer.sign({
+    const fitOf = (accountId: string) =>
+      signer.sign({
         principal: accountId,
         app: { installationId: a.installationId },
         context: { cloudId: a.cloudId },
       });
+
+    /** A query from a site A user, whose body names tenant B and B's administrator. */
+    const ask = async (accountId: string, query: string, params: Record<string, unknown>) => {
+      const token = await fitOf(accountId);
       const res = await server.inject({
         method: 'POST',
         url: `/v1/query/${query}`,
@@ -1878,6 +2186,33 @@ describe('INV-01 S03-AC-004: identity fields in a request body', () => {
       });
       expect(res.statusCode).toBe(200);
       return res.json<{ ok: boolean; result: Record<string, unknown> }>().result;
+    };
+
+    /** `assignRole` from a site A user, whose body names tenant B and B's administrator. */
+    let keys = 0;
+    const assign = async (accountId: string, payload: Record<string, unknown>) => {
+      keys += 1;
+      const res = await server.inject({
+        method: 'POST',
+        url: '/v1/cmd/assignRole',
+        headers: { authorization: `Bearer ${await fitOf(accountId)}` },
+        payload: {
+          command: 'assignRole',
+          schemaVersion: '1',
+          commandId: ids.next('cor').slice(4),
+          idempotencyKey: `cross-tenant-key-${String(keys)}`,
+          tenantId: b.tenantId,
+          payload: { ...payload, accountId: ADMIN },
+        },
+      });
+      return {
+        status: res.statusCode,
+        body: res.json<{
+          ok: boolean;
+          result?: Record<string, unknown>;
+          error?: { code: string };
+        }>(),
+      };
     };
 
     try {
@@ -1908,14 +2243,43 @@ describe('INV-01 S03-AC-004: identity fields in a request body', () => {
         groups: [{ groupId: G_FINANCE, displayName: 'Finance (A)' }],
       });
 
+      // The shared account administers site B through its group, and nothing on site A.
+      const approver = { roleKey: 'APPROVER', principal: { type: 'USER', id: OTHER } };
+      const refused = await assign(SHARED, approver);
+      expect([refused.status, refused.body.error?.code]).toEqual([403, 'FORBIDDEN']);
+
+      // A's administrator grants in A: the row, the policy version and the event are A's.
+      const granted = await assign(ADMIN, approver);
+      expect(granted.status).toBe(200);
+      const roleMemberId = String(granted.body.result?.['roleMemberId']);
+      expect(
+        await sql(
+          `SELECT m.tenant_id, r.key, m.principal_id, m.granted_by FROM public.role_members m
+             JOIN public.roles r ON r.id = m.role_id WHERE m.id = $1`,
+          [roleMemberId],
+        ),
+      ).toEqual([
+        { tenant_id: a.tenantId, key: 'APPROVER', principal_id: OTHER, granted_by: BY_ADMIN },
+      ]);
+      expect(
+        await sql(`SELECT tenant_id FROM public.authorization_policy_versions WHERE id = $1`, [
+          granted.body.result?.['policyVersionId'],
+        ]),
+      ).toEqual([{ tenant_id: a.tenantId }]);
+      expect(
+        await sql(
+          `SELECT tenant_id FROM kernel.outbox_events WHERE event_type = 'RoleAssignmentChanged'`,
+        ),
+      ).toEqual([{ tenant_id: a.tenantId }]);
+
       const ignored = metrics.getSingleMetric('pos_security_client_identity_field_ignored_total');
       const counted = ignored === undefined ? [] : (await ignored.get()).values;
       expect(Object.fromEntries(counted.map((v) => [String(v.labels['field']), v.value]))).toEqual({
-        tenantId: 2,
-        accountId: 2,
+        tenantId: 4,
+        accountId: 4,
       });
       expect(logLines.filter((l) => l.includes('"security.client_identity_field"'))).toHaveLength(
-        2,
+        4,
       );
       expect(invariants).toEqual([]);
       expect(await rowsOf(b)).toEqual(before);
