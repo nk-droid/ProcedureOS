@@ -5,9 +5,15 @@ import type {
   CommandRegistry,
 } from '@procedureos/kernel';
 import {
+  ROLE_MAPPING_LOCK,
   ROLE_MEMBER_LOCK,
+  addRoleMappingMemberCommand,
+  archiveRoleMappingCommand,
   assignRoleCommand,
+  createRoleMappingCommand,
+  removeRoleMappingMemberCommand,
   revokeRoleAssignmentCommand,
+  updateRoleMappingCommand,
 } from '../modules/iam/index.js';
 import type { IdentityDirectory } from '../modules/iam/index.js';
 import {
@@ -32,9 +38,9 @@ export type AdministrationCommandDeps = {
 };
 
 /**
- * Registers the role-assignment commands (T03-013), the bootstrap administration claim
- * (T03-016) and the tenant settings update (T03-008), with the `role_member` and
- * `tenant_settings` locks `revokeRoleAssignment` and `updateTenantSettings` name in `expected`.
+ * Registers the role-assignment commands (T03-013), the role-mapping commands (T03-017), the
+ * bootstrap administration claim (T03-016) and the tenant settings update (T03-008), with the
+ * `role_member`, `role_mapping` and `tenant_settings` locks their commands name in `expected`.
  * The claim's precondition is its authorization, so it is `AUTHENTICATED_ONLY`, which the
  * registry accepts only as a kernel registration; the command still admits `USER` principals
  * alone.
@@ -45,10 +51,16 @@ export function registerAdministrationCommands(
   deps: AdministrationCommandDeps,
 ): CommandRegistry {
   locks.register(ROLE_MEMBER_LOCK);
+  locks.register(ROLE_MAPPING_LOCK);
   locks.register(TENANT_SETTINGS_LOCK);
   return registry
     .register(assignRoleCommand({ directory: deps.directory, payloads: deps.payloads }))
     .register(revokeRoleAssignmentCommand({ payloads: deps.payloads }))
+    .register(createRoleMappingCommand({ payloads: deps.payloads }))
+    .register(updateRoleMappingCommand({ payloads: deps.payloads }))
+    .register(archiveRoleMappingCommand({ payloads: deps.payloads }))
+    .register(addRoleMappingMemberCommand({ directory: deps.directory, payloads: deps.payloads }))
+    .register(removeRoleMappingMemberCommand({ payloads: deps.payloads }))
     .register(updateTenantSettingsCommand({ payloads: deps.payloads }))
     .registerKernel(
       claimTenantAdministrationCommand({

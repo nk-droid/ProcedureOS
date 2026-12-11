@@ -14,6 +14,17 @@ export type { AssignRoleDeps } from './app/commands/assign-role.js';
 export { revokeRoleAssignmentCommand } from './app/commands/revoke-role-assignment.js';
 export type { RevokeRoleAssignmentDeps } from './app/commands/revoke-role-assignment.js';
 export { ROLE_MEMBER_LOCK, registerAuditPayloadOnce } from './app/role-assignments.js';
+export { createRoleMappingCommand } from './app/commands/create-role-mapping.js';
+export type { CreateRoleMappingDeps } from './app/commands/create-role-mapping.js';
+export { updateRoleMappingCommand } from './app/commands/update-role-mapping.js';
+export type { UpdateRoleMappingDeps } from './app/commands/update-role-mapping.js';
+export { archiveRoleMappingCommand } from './app/commands/archive-role-mapping.js';
+export type { ArchiveRoleMappingDeps } from './app/commands/archive-role-mapping.js';
+export { addRoleMappingMemberCommand } from './app/commands/add-role-mapping-member.js';
+export type { AddRoleMappingMemberDeps } from './app/commands/add-role-mapping-member.js';
+export { removeRoleMappingMemberCommand } from './app/commands/remove-role-mapping-member.js';
+export type { RemoveRoleMappingMemberDeps } from './app/commands/remove-role-mapping-member.js';
+export { ROLE_MAPPING_LOCK } from './app/role-mappings.js';
 export {
   ADMINISTRATOR_ROLE_KEY,
   administrationWindow,
@@ -25,6 +36,8 @@ export { listRoleAssignmentsQuery } from './app/queries/list-role-assignments.js
 export { listRolesQuery } from './app/queries/list-roles.js';
 export { listTenantUsersQuery } from './app/queries/list-tenant-users.js';
 export { searchPrincipalsQuery } from './app/queries/search-principals.js';
+export { listRoleMappingsQuery } from './app/queries/list-role-mappings.js';
+export { getRoleMappingQuery } from './app/queries/get-role-mapping.js';
 export type {
   AtlassianGroup,
   AtlassianUser,
