@@ -1,14 +1,9 @@
 import { Writable } from 'node:stream';
 import { formatInstant } from '@procedureos/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  FitSigner,
-  TEST_ACCOUNT_ID,
-  TEST_APP_ID,
-  TEST_ENV_ID,
-  TEST_ISSUER,
-} from '../../../test/support/fit-signer.js';
+import { FIT_TEST, FitSigner } from '@procedureos/kernel/testing';
 import type { Clock } from '../clock.js';
+import { JwksCache } from '../fit/jwks-cache.js';
 import { createFitVerifier } from '../fit/verify-fit.js';
 import { createLogger } from '../logging.js';
 import { buildServer } from './server.js';
@@ -42,14 +37,20 @@ function build(jwks: URL): KernelServer {
       BODY_LIMIT_BYTES: 4096,
     },
     fitVerifier: createFitVerifier({
-      jwks,
-      issuer: TEST_ISSUER,
-      appId: TEST_APP_ID,
+      keys: new JwksCache({
+        url: jwks,
+        clock: fixedClock,
+        allowInsecureHttp: true,
+        timeoutMs: 500,
+      }),
+      clock: fixedClock,
+      issuer: FIT_TEST.issuer,
+      appId: FIT_TEST.appId,
       algorithms: ['RS256'],
-      allowedEnvironmentIds: [TEST_ENV_ID],
-      clockToleranceSeconds: 60,
+      allowedEnvironmentIds: [FIT_TEST.environmentId],
+      environmentType: 'development',
+      clockSkewSeconds: 60,
       maxLifetimeSeconds: 3_600,
-      jwksTimeoutMs: 500,
     }),
     clock: fixedClock,
     logger: createLogger({ level: 'info' }, sink),
@@ -57,7 +58,7 @@ function build(jwks: URL): KernelServer {
 }
 
 beforeAll(async () => {
-  signer = await FitSigner.start();
+  signer = await FitSigner.start({ clock: fixedClock });
   app = build(signer.jwksUrl);
   jwksDownApp = build(new URL('http://127.0.0.1:9/.well-known/jwks.json'));
   await app.ready();
@@ -72,13 +73,21 @@ afterAll(async () => {
 
 const query = { query: 'getSystemStatus', schemaVersion: '1', params: {} };
 
-async function callStatus(token: string | undefined, body: unknown = query, target = app) {
+async function callWithHeader(
+  authorization: string | undefined,
+  body: unknown = query,
+  target = app,
+) {
   return target.inject({
     method: 'POST',
     url: '/v1/query/getSystemStatus',
-    headers: token === undefined ? {} : { authorization: `Bearer ${token}` },
+    headers: authorization === undefined ? {} : { authorization },
     payload: body as Record<string, unknown>,
   });
+}
+
+async function callStatus(token: string | undefined, body: unknown = query, target = app) {
+  return callWithHeader(token === undefined ? undefined : `Bearer ${token}`, body, target);
 }
 
 describe('GET /v1/health', () => {
@@ -137,24 +146,16 @@ describe('POST /v1/query/getSystemStatus', () => {
     expect(bad.headers['x-pos-correlation-id']).toMatch(/^cor_/);
   });
 
-  it('returns identical 401 bodies (modulo correlationId) for every invalid FIT', async () => {
-    const now = FitSigner.nowSeconds();
-    const tokens: (string | undefined)[] = [
-      undefined,
-      'garbage',
-      await signer.tampered(),
-      signer.unsecured(),
-      await signer.hs256(),
-      await signer.sign({ iat: now - 600, exp: now - 120 }),
-      await signer.sign({ aud: 'ari:cloud:ecosystem::app/99999999-9999-4999-8999-999999999999' }),
-      await signer.sign({ iss: 'nope' }),
-      await signer.sign({ app: { environment: { type: 'STAGING', id: 'env-stg-0002' } } }),
-      await signer.sign({}, { otherKey: true }),
-    ];
+  it('returns identical 401 bodies (modulo correlationId) for every invalid FIT (S02-AC-002)', async () => {
+    const variants = await signer.negativeVariants();
+    expect(variants.length).toBeGreaterThan(15);
     const bodies = new Set<string>();
-    for (const token of tokens) {
-      const res = await callStatus(token);
-      expect(res.statusCode).toBe(401);
+    for (const variant of variants) {
+      const res = await callWithHeader(variant.header);
+      expect({ variant: variant.name, status: res.statusCode }).toEqual({
+        variant: variant.name,
+        status: 401,
+      });
       const body = res.json<{ error: { correlationId: string } }>();
       expect(body.error.correlationId).toBe(res.headers['x-pos-correlation-id']);
       bodies.add(JSON.stringify({ ...body, error: { ...body.error, correlationId: 'X' } }));
@@ -233,7 +234,7 @@ describe('logging canaries (S01-DR-046)', () => {
     expect(all).toContain('"correlationId":"cor_');
     expect(all).not.toContain(token);
     expect(all).not.toContain(token.split('.')[2] ?? '<<none>>');
-    expect(all).not.toContain(TEST_ACCOUNT_ID);
+    expect(all).not.toContain(FIT_TEST.accountId);
   });
 
   it('logs fit.rejected with the reason only', async () => {
@@ -242,20 +243,22 @@ describe('logging canaries (S01-DR-046)', () => {
     const rejected = logLines.find((l) => l.includes('"fit.rejected"'));
     expect(rejected).toBeDefined();
     expect(rejected).toContain('"reason":"FIT_ALG_NOT_ALLOWED"');
-    expect(rejected).not.toContain(TEST_ACCOUNT_ID);
+    expect(rejected).not.toContain(FIT_TEST.accountId);
     expect(rejected).not.toContain('environmentId');
   });
 
   it('logs the environment ID of an authentic FIT from a non-allowed environment', async () => {
     logLines.length = 0;
     const res = await callStatus(
-      await signer.sign({ app: { environment: { type: 'STAGING', id: 'env-stg-0002' } } }),
+      await signer.sign({
+        app: { environment: { type: 'STAGING', id: FIT_TEST.otherEnvironmentId } },
+      }),
     );
     expect(res.statusCode).toBe(401);
     const rejected = logLines.find((l) => l.includes('"fit.rejected"'));
     expect(rejected).toContain('"reason":"FIT_ENVIRONMENT_NOT_ALLOWED"');
-    expect(rejected).toContain('"environmentId":"env-stg-0002"');
-    expect(rejected).not.toContain(TEST_ACCOUNT_ID);
-    expect(res.body).not.toContain('env-stg-0002');
+    expect(rejected).toContain(`"environmentId":"${FIT_TEST.otherEnvironmentId}"`);
+    expect(rejected).not.toContain(FIT_TEST.accountId);
+    expect(res.body).not.toContain(FIT_TEST.otherEnvironmentId);
   });
 });

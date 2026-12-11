@@ -1,5 +1,6 @@
 import { systemClock } from './kernel/clock.js';
 import { ConfigError, loadConfig } from './kernel/config.js';
+import { JwksCache } from './kernel/fit/jwks-cache.js';
 import { createFitVerifier } from './kernel/fit/verify-fit.js';
 import { buildServer } from './kernel/http/server.js';
 import { createLogger } from './kernel/logging.js';
@@ -17,14 +18,32 @@ async function main(): Promise<void> {
     throw error;
   }
   const logger = createLogger({ level: config.LOG_LEVEL });
+  const jwks = new JwksCache({
+    url: new URL(config.FORGE_JWKS_URL),
+    clock: systemClock,
+    timeoutMs: config.JWKS_TIMEOUT_MS,
+    onEvent: (event) => {
+      switch (event.type) {
+        case 'jwks.refreshed':
+          logger.info({ ...event }, 'jwks.refreshed');
+          break;
+        case 'jwks.refresh_failed':
+          logger.warn({ ...event }, 'jwks.refresh_failed');
+          break;
+        case 'jwks.expired':
+          logger.warn({ ...event }, 'jwks.expired');
+      }
+    },
+  });
   const fitVerifier = createFitVerifier({
-    jwks: new URL(config.FORGE_JWKS_URL),
-    jwksTimeoutMs: config.JWKS_TIMEOUT_MS,
+    keys: jwks,
+    clock: systemClock,
     issuer: config.FIT_ISSUER,
     appId: config.FORGE_APP_ID,
     algorithms: config.FIT_ALGORITHMS,
     allowedEnvironmentIds: config.FORGE_ALLOWED_ENVIRONMENT_IDS,
-    clockToleranceSeconds: config.FIT_CLOCK_TOLERANCE_SECONDS,
+    environmentType: config.FORGE_ENVIRONMENT_TYPE,
+    clockSkewSeconds: config.FIT_CLOCK_TOLERANCE_SECONDS,
     maxLifetimeSeconds: config.FIT_MAX_LIFETIME_SECONDS,
   });
   const app = buildServer({ config, fitVerifier, clock: systemClock, logger });

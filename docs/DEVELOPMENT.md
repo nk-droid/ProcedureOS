@@ -140,9 +140,9 @@ The `api` role validates these variables at start-up and exits with code 2 on in
 | `FORGE_JWKS_URL`                | No                           | `https://forge.cdn.prod.atlassian-dev.net/.well-known/jwks.json` | JWKS used to verify FIT signatures (unconfirmed until SPK-01 Q05)                                     |
 | `FIT_ISSUER`                    | No                           | `forge/invocation-token`                                         | Expected FIT issuer (unconfirmed until SPK-01 Q04)                                                    |
 | `FIT_ALGORITHMS`                | No                           | `RS256`                                                          | Comma-separated allowed signing algorithms; asymmetric algorithms only (unconfirmed until SPK-01 Q04) |
-| `FIT_CLOCK_TOLERANCE_SECONDS`   | No                           | `60`                                                             | Clock skew tolerance for `exp`, `iat` and `nbf`, 0 to 60                                              |
+| `FIT_CLOCK_TOLERANCE_SECONDS`   | No                           | `60`                                                             | Clock skew accepted for `exp`, `iat` and `nbf` (inclusive), 0 to 60                                   |
 | `FIT_MAX_LIFETIME_SECONDS`      | No                           | `3600`                                                           | Upper bound for `exp − iat`; placeholder until SPK-01 Q04 records the real FIT lifetime, 60 to 86400  |
-| `JWKS_TIMEOUT_MS`               | No                           | `5000`                                                           | JWKS fetch timeout, 100 to 30000                                                                      |
+| `JWKS_TIMEOUT_MS`               | No                           | `2000`                                                           | JWKS fetch timeout including the body, 100 to 10000                                                   |
 | `POS_LOG_HASH_SALT`             | Yes when `POS_ENV` ≠ `local` | Local-only constant                                              | Salt for hashing account IDs in logs; at least 16 characters; must be a secret outside `local`        |
 | `BODY_LIMIT_BYTES`              | No                           | `262144` (256 KiB)                                               | Maximum request body size, 1 KiB to 10 MiB                                                            |
 
@@ -174,7 +174,7 @@ The `dev` script runs `tsx watch` and loads `.env.local` from the repository roo
 | `GET /v1/ready`                  | None           | Readiness; internal only (not routed publicly in hosted environments) |
 | `POST /v1/query/getSystemStatus` | FIT            | IF-02 round-trip query                                                |
 
-Without a real Forge Invocation Token, `getSystemStatus` returns `401 UNAUTHENTICATED`; that is the expected local result. The FIT path is covered offline by unit tests that sign tokens with a local key pair (`apps/control-plane/test/support/fit-signer.ts`).
+Without a real Forge Invocation Token, `getSystemStatus` returns `401 UNAUTHENTICATED`; that is the expected local result. The FIT path is covered offline by unit tests that sign tokens with a local key pair and serve them from a local JWKS endpoint (`FitSigner` in `@procedureos/kernel/testing`).
 
 For a production-style build: `pnpm --filter @procedureos/control-plane build` bundles `dist/main-api.js` and `dist/main-worker.js`; start them with the package scripts `start:api` and `start:worker`. The `worker` role only logs start-up and idles until S02 delivers the Graphile Worker runner.
 

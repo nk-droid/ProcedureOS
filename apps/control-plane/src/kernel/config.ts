@@ -63,7 +63,8 @@ export const ConfigSchema = z
     FIT_CLOCK_TOLERANCE_SECONDS: z.coerce.number().int().min(0).max(60).default(60),
     // Placeholder until SPK-01 Q04 records the real FIT lifetime [VERIFY: SPK-01 Q04].
     FIT_MAX_LIFETIME_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3_600),
-    JWKS_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(5_000),
+    /** Whole JWKS fetch, body included (S02 design §5.1). */
+    JWKS_TIMEOUT_MS: z.coerce.number().int().min(100).max(10_000).default(2_000),
     /** Salt for hashing accountIds in logs (secret outside local). */
     POS_LOG_HASH_SALT: z.string().min(16).default(LOCAL_HASH_SALT),
     BODY_LIMIT_BYTES: z.coerce

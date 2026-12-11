@@ -16,6 +16,10 @@ export type FitDerivedContext = {
   expiresAt: Instant;
 };
 
+/**
+ * Why a FIT was refused (S01 union, extended by S02 PA-S02-14). Every reason except
+ * `FIT_JWKS_UNAVAILABLE` produces the same 401 body (S02-AC-002); the reason is only logged.
+ */
 export type FitFailureReason =
   | 'FIT_MISSING'
   | 'FIT_MALFORMED'
@@ -30,6 +34,8 @@ export type FitFailureReason =
   | 'FIT_KID_MISSING'
   | 'FIT_APP_MISMATCH'
   | 'FIT_LIFETIME_EXCEEDED'
+  | 'FIT_INSTALLATION_UNKNOWN'
+  | 'FIT_MODULE_UNKNOWN'
   | 'FIT_JWKS_UNAVAILABLE';
 
 /**
