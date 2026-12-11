@@ -1,5 +1,5 @@
-import { invokeRemote } from '@forge/bridge';
 import type { Result, SystemStatus } from '@procedureos/contracts';
+import { loadForgeBridge } from '../../app/bridge/forge.js';
 
 /**
  * IF-02 round trip: Custom UI → control plane via Forge Remote (S01 design §5.3).
@@ -7,6 +7,7 @@ import type { Result, SystemStatus } from '@procedureos/contracts';
  * the bridge may transform non-2xx statuses (OQ-08).
  */
 export async function fetchSystemStatus(): Promise<Result<SystemStatus>> {
+  const { invokeRemote } = await loadForgeBridge();
   const response = await invokeRemote({
     path: '/v1/query/getSystemStatus',
     method: 'POST',

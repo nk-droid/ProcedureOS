@@ -133,13 +133,22 @@ importers:
       '@procedureos/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@tanstack/react-query':
+        specifier: 5.108.7
+        version: 5.108.7(@types/react@18.3.32)(react@18.3.1)
       react:
         specifier: 18.3.1
         version: 18.3.1
       react-dom:
         specifier: 18.3.1
         version: 18.3.1(react@18.3.1)
+      react-intl:
+        specifier: 12.2.3
+        version: 12.2.3(@types/react@18.3.32)(react@18.3.1)
     devDependencies:
+      '@formatjs/icu-messageformat-parser':
+        specifier: 3.5.23
+        version: 3.5.23
       '@types/react':
         specifier: 18.3.32
         version: 18.3.32
@@ -149,6 +158,12 @@ importers:
       '@vitejs/plugin-react':
         specifier: 6.3.1
         version: 6.3.1(vite@8.4.2(@types/node@22.20.7)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
+      jsdom:
+        specifier: 31.1.0
+        version: 31.1.0(@noble/hashes@2.5.0)
       vite:
         specifier: 8.4.2
         version: 8.4.2(@types/node@22.20.7)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
@@ -1526,6 +1541,18 @@ packages:
   '@szmarczak/http-timer@5.0.1':
     resolution: {integrity: sha512-+PmQX0PiAYPMeVYe237LJAYvOMYW1j2rH5YROyS3b4CTVJum34HfRvKvAzozHAQG0TnHNdUfY9nCeUyRAs//cw==}
     engines: {node: '>=14.16'}
+
+  '@tanstack/query-core@5.108.7':
+    resolution: {integrity: sha512-xtKF9iDnfshAv9PCytGLAjt7CmZASPhDLa+7CacrrvvAo4ZEMyIlYxM0hcXHsWjoMzbLuPlqcgungQibpaDsyA==}
+
+  '@tanstack/react-query@5.108.7':
+    resolution: {integrity: sha512-vM3UWn7Q+0GYWrYl3ijwJMr6M77tbZfxNZjnsgT2yYAbr3D5jL7JqfLS/yWCICeAc3TWLCIvshTxH0i3+vqL5A==}
+    peerDependencies:
+      '@types/react': ^18 || ^19
+      react: ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   '@testcontainers/postgresql@12.2.2':
     resolution: {integrity: sha512-ePhFeUswU6aHJ1HETznfnVKuR0KYtGkMfqE1DTltgSt21WokXFby/I+c7g/fPXSE9sfxfE+GtyoUeohejpVcSA==}
@@ -7590,6 +7617,15 @@ snapshots:
   '@szmarczak/http-timer@5.0.1':
     dependencies:
       defer-to-connect: 2.0.1
+
+  '@tanstack/query-core@5.108.7': {}
+
+  '@tanstack/react-query@5.108.7(@types/react@18.3.32)(react@18.3.1)':
+    dependencies:
+      '@tanstack/query-core': 5.108.7
+      react: 18.3.1
+    optionalDependencies:
+      '@types/react': 18.3.32
 
   '@testcontainers/postgresql@12.2.2(bare-buffer@3.7.4)(supports-color@8.1.1)':
     dependencies:

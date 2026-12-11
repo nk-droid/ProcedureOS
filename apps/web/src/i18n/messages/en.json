@@ -1,0 +1,17 @@
+{
+  "pos.shell.productName": "ProcedureOS",
+  "pos.shell.loading": "Loading ProcedureOS…",
+  "pos.shell.skipToMain": "Skip to main content",
+  "pos.shell.reload": "Reload",
+  "pos.shell.unsupportedSurface": "ProcedureOS cannot run in this location. Open it from the Jira Apps menu.",
+  "pos.shell.unsupportedSurface.title": "This location is not supported",
+  "pos.shell.contextUnavailable": "ProcedureOS could not read its Atlassian context. Reload the page to try again.",
+  "pos.shell.contextUnavailable.title": "ProcedureOS could not start",
+  "pos.shell.newVersion": "ProcedureOS was updated while this page was open. Reload to continue.",
+  "pos.shell.newVersion.title": "A new version is available",
+  "pos.shell.crash": "This page stopped working. Reload to try again.",
+  "pos.shell.crash.title": "Something went wrong",
+  "pos.shell.comingSoon": "This part of ProcedureOS is not available yet. It will appear here when it is released.",
+  "pos.shell.comingSoon.title": "Not available yet",
+  "pos.shell.contextualPlaceholder": "Open ProcedureOS from the Jira Apps menu to work with procedures and executions."
+}
