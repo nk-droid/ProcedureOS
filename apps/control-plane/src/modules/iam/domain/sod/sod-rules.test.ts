@@ -11,8 +11,15 @@ import { describe, expect, it } from 'vitest';
 import type { MappingMembership } from '../evaluator/sod.js';
 import { createSodEngine, effectiveSod } from './engine.js';
 import type { SodRule } from './rule.js';
+import { authorSelfPublish } from './rules/author-self-publish.rule.js';
+import { changeDispositionSelfReview } from './rules/change-disposition-self-review.rule.js';
+import { distinctApprovers } from './rules/distinct-approvers.rule.js';
+import { groupProxyWithoutGrant } from './rules/group-proxy-without-grant.rule.js';
+import { SOD_RULES, sodEngine } from './rules/index.js';
+import { migrationSelfApproval } from './rules/migration-self-approval.rule.js';
 import { performerSoleApprover } from './rules/performer-sole-approver.rule.js';
 import { requesterSelfApproval } from './rules/requester-self-approval.rule.js';
+import { waiverSelfDecision } from './rules/waiver-self-decision.rule.js';
 
 const LOADED = { loadedAt: '2026-12-11T10:00:00.000Z' as Instant, loadedBy: 'test' };
 const REQUESTER = 'acc-requester';
@@ -251,5 +258,178 @@ describe('createSodEngine', () => {
       { rule: 'PERFORMER_SOLE_APPROVER', mode: 'ENFORCE', result: 'PASS' },
     ]);
     expect(outcomes.find((o) => o.rule === 'ADMIN_SELF_GRANT_CONTROLLED')?.mode).toBe('DISABLED');
+  });
+});
+
+describe('AUTHOR_SELF_PUBLISH (S03-DR-055, S03-AC-018)', () => {
+  const AUTHOR = 'acc-author';
+  const version = (reviews: { reviewerAccountId: string; outcome: 'APPROVE' | 'REJECT' }[] = []) =>
+    ({
+      kind: 'PROCEDURE_VERSION',
+      procedureId: 'prc_A',
+      versionId: 'prv_1',
+      ownerAccountIds: [],
+      draftAuthorAccountIds: [AUTHOR],
+      reviews,
+      policies: { requireIndependentReview: true },
+      ...LOADED,
+    }) satisfies AuthzFacts;
+
+  it('denies an author reviewing their own draft', () => {
+    expect(judge(authorSelfPublish, 'procedure.review', version(), [AUTHOR])).toBe('VIOLATION');
+    expect(judge(authorSelfPublish, 'procedure.review', version(), [OTHER])).toBe('PASS');
+  });
+
+  it('lets an author publish once enough non-authors approved', () => {
+    const publish = (facts: AuthzFacts, parameters = {}) =>
+      judge(authorSelfPublish, 'procedure.publish', facts, [AUTHOR], { parameters });
+    expect(publish(version())).toBe('VIOLATION');
+    expect(publish(version([{ reviewerAccountId: AUTHOR, outcome: 'APPROVE' }]))).toBe('VIOLATION');
+    expect(publish(version([{ reviewerAccountId: OTHER, outcome: 'REJECT' }]))).toBe('VIOLATION');
+    const approved = version([{ reviewerAccountId: OTHER, outcome: 'APPROVE' }]);
+    expect(publish(approved)).toBe('PASS');
+    expect(publish(approved, { minIndependentApprovals: 2 })).toBe('VIOLATION');
+    expect(judge(authorSelfPublish, 'procedure.read', approved, [AUTHOR])).toBe('NOT_APPLICABLE');
+  });
+
+  it('is enforced by the procedure policy', () => {
+    expect(authorSelfPublish.procedureForbids(version())).toBe(true);
+    expect(authorSelfPublish.procedureForbids({ ...version(), policies: {} })).toBe(false);
+  });
+});
+
+describe('GROUP_PROXY_WITHOUT_GRANT (S03-DR-039, S03-AC-019)', () => {
+  const viaGroup = (memberDecisionGrant: boolean): MappingMembership => ({
+    mappingKey: 'finance-approvers',
+    via: 'GROUP',
+    groupId: 'grp-finance',
+    memberDecisionGrant,
+  });
+  const direct: MappingMembership = {
+    mappingKey: 'finance-approvers',
+    via: 'DIRECT',
+    memberDecisionGrant: false,
+  };
+  const decide = (
+    membership: MappingMembership | null,
+    permission: PermissionKey = 'approval.decide',
+  ) => judge(groupProxyWithoutGrant, permission, approval(), [OTHER], { membership });
+
+  it('denies a decision through a group without a decision grant', () => {
+    expect(decide(viaGroup(false))).toBe('VIOLATION');
+    expect(decide(viaGroup(true))).toBe('PASS');
+    expect(decide(direct)).toBe('PASS');
+  });
+
+  it('leaves task work and unbound permissions alone', () => {
+    expect(decide(viaGroup(false), 'evidence.submit')).toBe('NOT_APPLICABLE');
+    expect(decide(null)).toBe('NOT_APPLICABLE');
+  });
+});
+
+describe('DISTINCT_APPROVERS (S03-DR-057)', () => {
+  const sets: ExecutionFacts['policies'] = {
+    distinctApproverSets: [['qualityReview', 'complianceReview']],
+  };
+  const node = (
+    nodeId: string,
+    related: Record<string, string[]>,
+    policies: ExecutionFacts['policies'] = sets,
+  ) =>
+    approval({
+      nodeId,
+      approversOfRelatedNodes: related,
+      execution: execution({ policies }),
+    });
+
+  it('denies a second decision within an independent set', () => {
+    const facts = node('complianceReview', { qualityReview: [OTHER] });
+    expect(judge(distinctApprovers, 'approval.decide', facts, [OTHER])).toBe('VIOLATION');
+    expect(judge(distinctApprovers, 'approval.decide', facts, [REQUESTER])).toBe('PASS');
+  });
+
+  it('does not apply outside declared sets or to unknown nodes', () => {
+    expect(judge(distinctApprovers, 'approval.decide', node('financeApproval', {}), [OTHER])).toBe(
+      'NOT_APPLICABLE',
+    );
+    expect(
+      judge(distinctApprovers, 'approval.decide', node('qualityReview', {}, {}), [OTHER]),
+    ).toBe('NOT_APPLICABLE');
+    expect(judge(distinctApprovers, 'approval.decide', node('qualityReview', {}), [OTHER])).toBe(
+      'PASS',
+    );
+    expect(distinctApprovers.procedureForbids(node('qualityReview', {}))).toBe(true);
+  });
+});
+
+describe('WAIVER_SELF_DECISION, MIGRATION_SELF_APPROVAL, CHANGE_DISPOSITION_SELF_REVIEW (S03-DR-058)', () => {
+  it('denies the waiver requester and the deviation raiser', () => {
+    const waiver: AuthzFacts = {
+      kind: 'WAIVER',
+      waiverId: 'wvr_1',
+      requestedByAccountId: 'acc-asker',
+      deviationRaisedByAccountId: 'acc-raiser',
+      ...LOADED,
+    };
+    expect(judge(waiverSelfDecision, 'waiver.decide', waiver, ['acc-asker'])).toBe('VIOLATION');
+    expect(judge(waiverSelfDecision, 'waiver.decide', waiver, ['acc-raiser'])).toBe('VIOLATION');
+    expect(judge(waiverSelfDecision, 'waiver.decide', waiver, [OTHER])).toBe('PASS');
+    expect(judge(waiverSelfDecision, 'waiver.request', waiver, ['acc-asker'])).toBe(
+      'NOT_APPLICABLE',
+    );
+  });
+
+  it('denies the plan author when a second review is required', () => {
+    const plan = (secondReviewRequired: boolean): AuthzFacts => ({
+      kind: 'MIGRATION_PLAN',
+      planId: 'mpl_1',
+      plannedByAccountId: 'acc-planner',
+      secondReviewRequired,
+      execution: execution({ policies: { secondReviewFor: ['MIGRATION'] } }),
+      ...LOADED,
+    });
+    expect(judge(migrationSelfApproval, 'migration.approve', plan(true), ['acc-planner'])).toBe(
+      'VIOLATION',
+    );
+    expect(judge(migrationSelfApproval, 'migration.approve', plan(true), [OTHER])).toBe('PASS');
+    expect(judge(migrationSelfApproval, 'migration.approve', plan(false), ['acc-planner'])).toBe(
+      'NOT_APPLICABLE',
+    );
+    expect(migrationSelfApproval.procedureForbids(plan(true))).toBe(true);
+  });
+
+  it('denies the classifier disposing a change that needs a second review', () => {
+    const impact = (secondReviewRequired: boolean): AuthzFacts => ({
+      kind: 'CHANGE_IMPACT',
+      id: 'chi_1',
+      procedureIds: ['prc_A'],
+      ownerAccountIds: [],
+      classifiedByAccountId: 'acc-classifier',
+      secondReviewRequired,
+      ...LOADED,
+    });
+    const dispose = (facts: AuthzFacts, subject: string) =>
+      judge(changeDispositionSelfReview, 'change.dispose', facts, [subject]);
+    expect(dispose(impact(true), 'acc-classifier')).toBe('VIOLATION');
+    expect(dispose(impact(true), OTHER)).toBe('PASS');
+    expect(dispose(impact(false), 'acc-classifier')).toBe('NOT_APPLICABLE');
+  });
+});
+
+describe('SOD_RULES', () => {
+  it('has a rule for every key, keyed by itself', () => {
+    expect(Object.keys(SOD_RULES).sort()).toEqual([...SOD_RULE_KEYS].sort());
+    for (const [key, rule] of Object.entries(SOD_RULES)) expect(rule.key).toBe(key);
+  });
+
+  it('leaves the rules without loaded facts inapplicable', () => {
+    const outcomes = sodEngine({
+      permission: 'roles.manage',
+      subjects: [OTHER],
+      facts: { kind: 'GENERIC', ...LOADED },
+      policies: [],
+      membership: null,
+    });
+    expect(outcomes.every((o) => o.result === 'NOT_APPLICABLE')).toBe(true);
   });
 });
