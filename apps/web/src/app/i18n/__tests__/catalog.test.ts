@@ -13,7 +13,15 @@ import { compileCatalog } from '../../../../vite-plugins/messages.js';
 const SRC = fileURLToPath(new URL('../../..', import.meta.url));
 const CATALOG_FILE = join(SRC, 'i18n', 'messages', 'en.json');
 const KEY_PATTERN = /^pos\.[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*)+$/;
-const SERVER_PREFIXES = ['pos.error.', 'pos.validation.', 'pos.remediation.', 'pos.authz.'];
+// `pos.iam.` and `pos.tenant.`: S03 rejection message keys (e.g. `pos.iam.lastAdmin`).
+const SERVER_PREFIXES = [
+  'pos.error.',
+  'pos.validation.',
+  'pos.remediation.',
+  'pos.authz.',
+  'pos.iam.',
+  'pos.tenant.',
+];
 const KEY_LITERAL = /["'](pos\.[A-Za-z0-9_.]+)["']/g;
 
 const source = readFileSync(CATALOG_FILE, 'utf8');
