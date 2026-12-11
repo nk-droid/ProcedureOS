@@ -1,5 +1,6 @@
-import type { TenantResolver } from '@procedureos/contracts';
-import type { PosEnv } from '@procedureos/kernel';
+import type { AuthorizationService, TenantResolver } from '@procedureos/contracts';
+import { KernelInvariantError } from '@procedureos/kernel';
+import type { FlagReader, PosEnv } from '@procedureos/kernel';
 
 /**
  * Interim tenant resolver until S03 delivers IF-08: no installation is bound to a tenant, so only
@@ -25,3 +26,23 @@ export function interimTenantResolver(posEnv: PosEnv): TenantResolver {
   }
   return NO_TENANTS_YET;
 }
+
+/**
+ * Interim flag reader until T02-021: a flag-gated operation fails as a defect rather than run
+ * ungated. No operation registered so far declares a flag.
+ */
+export const NO_FLAGS_YET: FlagReader = {
+  snapshot: () =>
+    Promise.reject(new KernelInvariantError('composition.no_flags', 'no FlagReader is bound')),
+};
+
+/**
+ * Interim authorization until IF-09: every permission check fails closed (S9 answers
+ * `DEPENDENCY_UNAVAILABLE`). `AUTHENTICATED_ONLY` operations never call it.
+ */
+export const NO_AUTHORIZATION_YET: Pick<AuthorizationService, 'authorize'> = {
+  authorize: () =>
+    Promise.reject(
+      new KernelInvariantError('composition.no_authorization', 'no AuthorizationService is bound'),
+    ),
+};

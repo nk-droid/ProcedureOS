@@ -1,6 +1,19 @@
-import { Database, SystemClock, loadConfigOrExit } from '@procedureos/kernel';
-import { Registry, collectDefaultMetrics } from 'prom-client';
-import { CompositionError, interimTenantResolver } from './composition/ports.js';
+import {
+  AuditPayloadRegistry,
+  Database,
+  KernelAuditWriter,
+  SystemClock,
+  UlidGenerator,
+  loadConfigOrExit,
+} from '@procedureos/kernel';
+import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
+import {
+  CompositionError,
+  NO_AUTHORIZATION_YET,
+  NO_FLAGS_YET,
+  interimTenantResolver,
+} from './composition/ports.js';
+import { composeQueries } from './composition/queries.js';
 import { ContextBuilder } from './kernel/fit/context-builder.js';
 import { JwksCache } from './kernel/fit/jwks-cache.js';
 import { S01_SURFACES, SurfaceRegistry } from './kernel/fit/surface-registry.js';
@@ -10,7 +23,6 @@ import { NO_ROUTES } from './kernel/http/dispatch.js';
 import { EventLoopMonitor } from './kernel/http/event-loop.js';
 import { DEFAULT_HTTP_LIMITS, buildServer } from './kernel/http/server.js';
 import { accountPseudonymizer, createLogger } from './kernel/logging.js';
-import { interimQueries } from './kernel/queries/get-system-status.js';
 
 /** Exit code for a composition the deployment must not run (EX_CONFIG, as for bad config). */
 const EX_CONFIG = 78;
@@ -77,23 +89,49 @@ async function main(): Promise<void> {
     clock,
   });
 
+  const metrics = new Registry();
+  collectDefaultMetrics({ register: metrics });
+  const invariantViolations = new Counter({
+    name: 'pos_kernel_invariant_violations_total',
+    help: 'Kernel invariant violations (code defects), by invariant.',
+    labelNames: ['invariant'],
+    registers: [metrics],
+  });
+
+  const build = { version: config.POS_VERSION, buildSha: config.POS_BUILD_SHA };
+  const queries = composeQueries({
+    info: { ...build, environment: config.environment },
+    db,
+    flags: NO_FLAGS_YET,
+    authz: NO_AUTHORIZATION_YET,
+    audit: new KernelAuditWriter({
+      clock,
+      ids: new UlidGenerator(),
+      payloads: new AuditPayloadRegistry(),
+      strictPayloads: config.POS_ENV === 'local' || config.POS_ENV === 'dev',
+    }),
+    cursorKeys: config.CURSOR_HMAC_KEYS,
+    clock,
+    onInvariant: (invariant, security) => {
+      invariantViolations.inc({ invariant });
+      if (security) logger.warn({ invariant }, 'security.invariant_violation');
+    },
+  });
+
   const lag = new EventLoopMonitor();
   lag.start();
-  const build = { version: config.POS_VERSION, buildSha: config.POS_BUILD_SHA };
   const app = buildServer({
     build,
     fitVerifier,
     contextBuilder,
     commands: NO_ROUTES,
-    queries: interimQueries({ ...build, environment: config.environment }, clock),
+    queries,
     pseudonymize: accountPseudonymizer(config.TELEMETRY_PSEUDONYM_SALT),
     lag,
     logger,
     limits: { ...DEFAULT_HTTP_LIMITS, commandBodyBytes: config.REQUEST_MAX_BODY_BYTES },
   });
 
-  const metrics = new Registry();
-  collectDefaultMetrics({ register: metrics });
   const admin = buildAdminServer({
     checks: apiReadinessChecks({
       db,

@@ -3,12 +3,13 @@ import type { TenantId } from '@procedureos/contracts';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { Secret } from '@procedureos/kernel';
 import { FIT_TEST, FakeTenantResolver, FitSigner, FixedClock } from '@procedureos/kernel/testing';
+import { NO_AUTHORIZATION_YET, NO_FLAGS_YET } from '../../composition/ports.js';
+import { composeQueries } from '../../composition/queries.js';
 import { ContextBuilder } from '../fit/context-builder.js';
 import { JwksCache } from '../fit/jwks-cache.js';
 import { S01_SURFACES, SurfaceRegistry } from '../fit/surface-registry.js';
 import { createFitVerifier } from '../fit/verify-fit.js';
 import { accountPseudonymizer, createLogger } from '../logging.js';
-import { interimQueries } from '../queries/get-system-status.js';
 import { NO_ROUTES } from './dispatch.js';
 import type { RouteDispatcher } from './dispatch.js';
 import { DEFAULT_HTTP_LIMITS, buildServer } from './server.js';
@@ -39,6 +40,22 @@ const sink = new Writable({
 });
 
 const lag = { value: 0, lagMs: () => lag.value };
+const invariants: string[] = [];
+
+/** The composed query bus; `getSystemStatus` opens no transaction and writes no audit. */
+const QUERIES = composeQueries({
+  info: INFO,
+  db: {
+    withReadTx: () => Promise.reject(new Error('no database in this test')),
+    withTenantTx: () => Promise.reject(new Error('no database in this test')),
+  },
+  flags: NO_FLAGS_YET,
+  authz: NO_AUTHORIZATION_YET,
+  audit: { append: () => Promise.reject(new Error('no database in this test')) },
+  cursorKeys: new Secret([{ kid: 'k1', key: new Uint8Array(32).fill(3) }]),
+  clock: fixedClock,
+  onInvariant: (invariant) => invariants.push(invariant),
+});
 
 /** Answers after `delayMs` unless the deadline aborts first. */
 const slowQueries: RouteDispatcher = {
@@ -57,7 +74,7 @@ const slowQueries: RouteDispatcher = {
 
 function build(
   jwks: URL,
-  queries: RouteDispatcher = interimQueries(INFO, fixedClock),
+  queries: RouteDispatcher = QUERIES,
   limits = DEFAULT_HTTP_LIMITS,
 ): KernelServer {
   return buildServer({
@@ -164,6 +181,18 @@ describe('POST /v1/query/getSystemStatus', () => {
           installationBound: true,
         },
         serverTime: '2026-12-10T12:00:00.000Z',
+      },
+    });
+    expect(invariants).toEqual([]);
+  });
+
+  it('refuses params the query does not take', async () => {
+    const res = await callStatus(await signer.sign(), { ...query, params: { verbose: true } });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({
+      error: {
+        code: 'VALIDATION_FAILED',
+        fieldErrors: [{ path: 'params.verbose', code: 'UNRECOGNIZED_KEY' }],
       },
     });
   });

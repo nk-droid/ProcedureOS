@@ -1,9 +1,6 @@
-import { GetSystemStatusRequest } from '@procedureos/contracts';
-import type { Clock, Environment, SystemStatus } from '@procedureos/contracts';
-import { fieldErrorsFromZod, stripClientIdentityFields } from '@procedureos/kernel';
-import type { RouteDispatcher } from '../http/dispatch.js';
-import { errorResponse } from '../http/error-mapper.js';
-import { ok } from '../http/envelope.js';
+import { GetSystemStatusRequest, SystemStatus } from '@procedureos/contracts';
+import type { Environment } from '@procedureos/contracts';
+import { AUTHENTICATED_ONLY, defineQuery } from '@procedureos/kernel';
 
 export type SystemInfo = {
   readonly version: string;
@@ -11,41 +8,36 @@ export type SystemInfo = {
   readonly environment: Environment;
 };
 
-/**
- * Interim query dispatcher serving only `getSystemStatus` (IF-02 contract unchanged). T02-020/022
- * replace it with the query bus and a `defineQuery` definition (`tenantBinding: OPTIONAL`).
- */
-export function interimQueries(info: SystemInfo, clock: Clock): RouteDispatcher {
-  return {
-    describe: (name) =>
-      name === 'getSystemStatus' ? { tenantBinding: 'OPTIONAL', maxBodyBytes: 4_096 } : undefined,
+/** The body limit S01 declared for this query; its envelope has empty params. */
+export const GET_SYSTEM_STATUS_MAX_BODY_BYTES = 4_096;
 
-    dispatch: ({ built, body: raw, correlationId, log }) => {
-      const { envelope: body, stripped } = stripClientIdentityFields(raw, { bodyKey: 'params' });
-      if (stripped.length > 0) {
-        log.warn({ correlationId, fields: stripped }, 'security.client_identity_field');
-      }
-      const parsed = GetSystemStatusRequest.safeParse(body);
-      if (!parsed.success) {
-        const failure = errorResponse('VALIDATION_FAILED', correlationId, {
-          fieldErrors: fieldErrorsFromZod(parsed.error.issues, body),
-        });
-        return Promise.resolve(failure);
-      }
-      const status: SystemStatus = {
+/**
+ * `getSystemStatus` (S02 design §5.6; IF-02 contract unchanged): proves the Forge → control plane
+ * invocation was verified and carries no tenant data. `tenantBinding: 'OPTIONAL'` lets it answer
+ * installations not yet bound to a tenant, without a database transaction.
+ */
+export function getSystemStatusQuery(info: SystemInfo) {
+  return defineQuery({
+    name: 'getSystemStatus',
+    params: GetSystemStatusRequest.shape.params,
+    kind: 'GET',
+    result: SystemStatus,
+    permission: AUTHENTICATED_ONLY,
+    allowedPrincipals: ['USER', 'AGENT_ON_BEHALF_OF_USER', 'APP'],
+    tenantBinding: 'OPTIONAL',
+    handler: ({ trusted, now }) =>
+      Promise.resolve({
         service: 'procedureos-control-plane',
         version: info.version,
         buildSha: info.buildSha,
         environment: info.environment,
         invocation: {
           verified: true,
-          surface: built.context.surface,
-          principalType: built.context.principal.type,
-          installationBound: built.bound,
+          surface: trusted.surface,
+          principalType: trusted.principal.type,
+          installationBound: trusted.tenantId !== null,
         },
-        serverTime: clock.now(),
-      };
-      return Promise.resolve({ status: 200, body: ok(status, correlationId) });
-    },
-  };
+        serverTime: now,
+      }),
+  });
 }
