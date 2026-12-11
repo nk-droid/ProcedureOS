@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { TenantId, TrustedContext } from '@procedureos/contracts';
+import type { TenantId, TrustedContext, Tx } from '@procedureos/contracts';
 import { Secret } from '../../src/config/secret.js';
 import { AggregateLockRegistry } from '../../src/db/aggregate-locks.js';
+import { moduleDb } from '../../src/db/module-db.js';
 import { mapPgError } from '../../src/db/pg-errors.js';
 import { TenantRepository } from '../../src/db/tenant-repository.js';
 import { Database, withKernelTx } from '../../src/db/tx.js';
@@ -14,7 +15,7 @@ import { FixedClock } from '../../src/testing/clock.js';
 import { repoRoot, startTestPostgres } from '../../src/testing/postgres.js';
 import type { TestPostgres } from '../../src/testing/postgres.js';
 
-/** T02-010: TenantRepository and aggregate locks (S02-DR-020/021/054, E-06). */
+/** T02-010: TenantRepository, aggregate locks and moduleDb (S02-DR-020/021/054, E-06). */
 type Widget = {
   id: string;
   tenant_id: string;
@@ -22,6 +23,8 @@ type Widget = {
   revision: number;
   updated_at: Date;
 };
+
+type Tables = { widgets: Widget };
 
 let pg: TestPostgres;
 let db: Database;
@@ -285,5 +288,70 @@ describe('AggregateLockRegistry', () => {
     await expect(inTenant(tenantA, (tx) => registry.lock(tx, 'nope', 'id'))).rejects.toMatchObject({
       invariant: 'locks.unknown_aggregate',
     });
+  });
+});
+
+describe('moduleDb', () => {
+  it('runs typed queries inside the tenant transaction under RLS', async () => {
+    const tenant = ids.next('tnt');
+    const names = await inTenant<string[]>(tenant, async (tx) => {
+      const kdb = moduleDb<Tables>(tx);
+      await kdb
+        .insertInto('widgets')
+        .values({
+          id: `k-${ids.next('cor')}`,
+          tenant_id: tenant,
+          name: 'kysely',
+          revision: 1,
+          updated_at: new Date(),
+        })
+        .execute();
+      const rows = await kdb.selectFrom('widgets').select(['name', 'tenant_id']).execute();
+      expect(new Set(rows.map((r) => r.tenant_id))).toEqual(new Set([tenant]));
+      return rows.map((r) => r.name);
+    });
+    expect(names).toEqual(['kysely']);
+  });
+
+  it('cannot write another tenant’s rows (RLS WITH CHECK → security invariant)', async () => {
+    const error: unknown = await inTenant(tenantA, (tx) =>
+      moduleDb<Tables>(tx)
+        .insertInto('widgets')
+        .values({
+          id: 'k-cross',
+          tenant_id: tenantB,
+          name: 'x',
+          revision: 1,
+          updated_at: new Date(),
+        })
+        .execute(),
+    ).catch((e: unknown) => e);
+    expect(mapPgError(error)).toMatchObject({
+      code: 'INTERNAL_ERROR',
+      invariant: 'pg.rls_violation',
+      security: true,
+    });
+  });
+
+  it('refuses transaction control from module code', async () => {
+    await expect(
+      inTenant(tenantA, (tx) =>
+        moduleDb<Tables>(tx)
+          .transaction()
+          .execute(() => Promise.resolve()),
+      ),
+    ).rejects.toMatchObject({ invariant: 'module_db.transaction_control' });
+  });
+
+  it('fails on a finished transaction', async () => {
+    const leaked: Tx[] = [];
+    await inTenant(tenantA, (tx) => {
+      leaked.push(tx);
+      return Promise.resolve();
+    });
+    expect(leaked).toHaveLength(1);
+    expect(() => leaked.map((tx) => moduleDb<Tables>(tx))).toThrow(
+      expect.objectContaining({ invariant: 'tx.closed' }),
+    );
   });
 });

@@ -22,3 +22,4 @@ export type {
   KeysetPageRequest,
   TenantRepositorySpec,
 } from './db/tenant-repository.js';
+export { moduleDb } from './db/module-db.js';
