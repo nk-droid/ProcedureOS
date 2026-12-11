@@ -2,13 +2,23 @@ import type { GatewayCall, GatewayMeta } from '../call.js';
 import type { BodyReadCall } from '../policy/content-access.js';
 import { getPage, getPageVersionMetadata } from './pages.js';
 import type { ConfluenceCore, ConfluenceGetPageOptions } from './pages.js';
+import { searchPages } from './search.js';
+import type { ConfluenceSearchQuery } from './search.js';
+import { getSpace } from './spaces.js';
 import type {
   ConfluenceBodySelection,
+  ConfluenceList,
+  ConfluenceListOptions,
   ConfluencePage,
+  ConfluencePageSummary,
   ConfluencePageVersionMetadata,
+  ConfluenceSpace,
+  ConfluenceVersion,
 } from './types.js';
+import { listPageVersions } from './versions.js';
 
 export type { ConfluenceCore, ConfluenceGetPageOptions } from './pages.js';
+export type { ConfluenceSearchQuery } from './search.js';
 
 /**
  * The body selections `getPage` accepts for a call (S15-DR-016): any representation for a
@@ -33,7 +43,24 @@ export type ConfluenceClient<C extends GatewayCall = GatewayCall> = {
   getPageVersionMetadata(
     pageId: string,
   ): Promise<ConfluencePageVersionMetadata & { readonly meta: GatewayMeta }>;
+  listPageVersions(
+    pageId: string,
+    options?: ConfluenceListOptions,
+  ): Promise<ConfluenceList<ConfluenceVersion>>;
+  getSpace(
+    spaceIdOrKey: string,
+  ): Promise<{ readonly space: ConfluenceSpace; readonly meta: GatewayMeta }>;
+  searchPages(query: ConfluenceSearchQuery): Promise<ConfluenceList<ConfluencePageSummary>>;
 };
+
+/** The client's methods, for the read-only checks (S15-DR-041). */
+export const CONFLUENCE_CLIENT_METHODS = [
+  'getPage',
+  'getPageVersionMetadata',
+  'listPageVersions',
+  'getSpace',
+  'searchPages',
+] as const satisfies readonly (keyof ConfluenceClient)[];
 
 /**
  * Binds a Confluence client to one gateway call. Pass the call as a literal (or `as const`) so its
@@ -52,5 +79,9 @@ export function createConfluenceClient<const C extends GatewayCall>(
       options: ConfluenceGetPageOptions<B>,
     ) => getPage(core, bound, pageId, options),
     getPageVersionMetadata: (pageId: string) => getPageVersionMetadata(core, bound, pageId),
+    listPageVersions: (pageId: string, options?: ConfluenceListOptions) =>
+      listPageVersions(core, bound, pageId, options),
+    getSpace: (spaceIdOrKey: string) => getSpace(core, bound, spaceIdOrKey),
+    searchPages: (query: ConfluenceSearchQuery) => searchPages(core, bound, query),
   });
 }
