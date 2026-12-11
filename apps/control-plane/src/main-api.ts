@@ -185,7 +185,8 @@ async function main(): Promise<void> {
     onPolicyListener: policyListenerTelemetry(metrics, logger),
   });
   // Role assignments (T03-013) and the bootstrap administration claim (T03-016) share the
-  // directory `authorize` reads; continuations read the registry only once it is sealed here.
+  // directory `authorize` reads; tenant settings (T03-008) register with them. Continuations read
+  // the registry only once it is sealed here.
   registerAdministrationCommands(commands, locks, {
     directory: authorization.directory,
     jira,
