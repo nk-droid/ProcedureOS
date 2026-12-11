@@ -12,3 +12,5 @@ export * from './errors/invariant.js';
 export { Database, DEFAULT_STATEMENT_TIMEOUT_MS, MAX_STATEMENT_TIMEOUT_MS } from './db/tx.js';
 export type { DatabaseOptions, Isolation, ReadTxOptions, TxOptions, UnboundTx } from './db/tx.js';
 export type { PoolsConfig } from './db/pools.js';
+export { mapPgError, toKernelError } from './db/pg-errors.js';
+export type { MapPgErrorOptions, PgErrorMapping } from './db/pg-errors.js';
