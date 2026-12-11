@@ -358,6 +358,35 @@ export { checkPrincipalPolicy } from './pipeline/stages/s05-principal.js';
 export { FEATURE_DISABLED_REMEDIATION, gateFlag } from './pipeline/stages/s06-flag.js';
 export { runPreflight } from './pipeline/preflight.js';
 export type { Preflight, PreflightInput } from './pipeline/preflight.js';
+export { createLogger } from './telemetry/logger.js';
+export type { KernelLoggerOptions } from './telemetry/logger.js';
+export {
+  BASE_LOG_FIELDS,
+  DENIED_LOG_FIELDS,
+  KERNEL_LOG_FIELDS,
+  LOG_FIELD_KINDS,
+  MAX_LOG_LIST_LENGTH,
+  MAX_LOG_NAME_LENGTH,
+  MAX_LOG_STACK_FRAMES,
+  MAX_LOG_STRING_LENGTH,
+  filterLogFields,
+  logFieldSpecs,
+  serializeLogError,
+} from './telemetry/fields.js';
+export type {
+  FilteredLogFields,
+  LogFieldFilterOptions,
+  LogFieldKind,
+  LogFieldSpecs,
+  SerializedLogError,
+} from './telemetry/fields.js';
+export {
+  INVALID_LOG_MESSAGE,
+  KERNEL_LOG_MESSAGES,
+  LOG_MESSAGE_PATTERN,
+  isLogMessage,
+} from './telemetry/messages.js';
+export type { KernelLogMessage } from './telemetry/messages.js';
 export {
   PSEUDONYM_HEX_LENGTH,
   cloudHash,
