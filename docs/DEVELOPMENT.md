@@ -181,8 +181,25 @@ For a production-style build: `pnpm --filter @procedureos/control-plane build` b
 ## Tests
 
 - **Unit:** `pnpm test` runs Vitest in every workspace. Filter one package, for example `pnpm --filter @procedureos/control-plane test -- fit`.
-- **Integration:** `pnpm test:integration` runs `test:integration` scripts one package at a time. Docker is required: Testcontainers starts its own PostgreSQL 16 container, independent of the compose stack. The only suite today is the SPK-04 Graphile Worker spike in `packages/kernel/test/spikes/spk-04/` (180 s test and hook timeouts, files run sequentially). Set `SPK04_ADMIN_URL` to run it against an existing PostgreSQL instead.
+- **Integration:** `pnpm test:integration` runs `test:integration` scripts one package at a time. Docker is required: Testcontainers starts its own PostgreSQL 16 container, independent of the compose stack. Suites live in `packages/kernel/test/integration/`, `packages/kernel/test/spikes/spk-04/` and `apps/control-plane/test/integration/` (180 s test and hook timeouts, files run sequentially). Set `POS_TEST_PG_ADMIN_URL` (kernel test kit) or `SPK04_ADMIN_URL` (SPK-04 spike) to use an existing PostgreSQL 16 instead.
 - A run of the SPK-04 suite writes `docs/ADR/spikes/evidence/SPK-04/<yyyymmdd>-qall-offline-observations.json` (label `OFFLINE_FIXTURE`). Commit it only when you are updating the SPK-04 evidence on purpose.
+
+### Database tests and tenant isolation
+
+`@procedureos/kernel/testing` is the test kit for every module that owns tables (test code only; R-DEP-09b):
+
+- `createTestDatabase({ setupSql })` starts PostgreSQL 16 once per test file, applies the real migrations, Graphile Worker and your `setupSql` to a template, and returns a copy of it with `postgres` (role URLs, `sql(text, params, role)`) and `db` (a kernel `Database` on `pos_app` and `pos_kernel`). `reset()` replaces the copy with a fresh one; `stop()` in `afterAll` drops it and, for the last copy in the file, stops the server.
+- `crossTenantHarness(postgres, { table, row })` proves isolation for one tenant table and throws a `CrossTenantIsolationError` listing every failed probe. It checks that RLS is enabled and forced, then, as `pos_app` (or the `roles` you pass) with two tenants: tenant A cannot read, insert, update, move or delete tenant B's rows, and a session with no tenant set sees no rows and cannot insert. `row(n)` returns a valid row without `tenant_id`; use `n` to keep keys unique. The harness seeds one row per tenant as the superuser and rolls every probe back.
+
+```ts
+const tdb = await createTestDatabase();
+await crossTenantHarness(tdb.postgres, {
+  table: 'public.procedures',
+  row: (n) => ({ id: `prc_${String(n).padStart(26, '0')}`, title: 'Example' }),
+});
+```
+
+`packages/kernel/test/integration/rls-cross-tenant.test.ts` lists every tenant table in the migrated schema and fails when a migration adds one without a harness entry, so a new tenant table also needs a line there. Tables whose `tenant_id` may be null (platform rows, such as dead letters and feature flags) are not covered yet; the harness gains that mode when those tables arrive.
 
 ## Custom UI build (web → Forge)
 
