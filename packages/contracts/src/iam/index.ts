@@ -8,3 +8,7 @@ export * from './templates.js';
 export * from './resource.js';
 export * from './sod.js';
 export * from './principal-policy.js';
+export * from './facts.js';
+export * from './decision.js';
+export * from './capabilities.js';
+export * from './role-mapping.js';

@@ -117,6 +117,176 @@ export interface AuditWriter {
 }
 
 // @public
+export interface AuthorizationService {
+    // (undocumented)
+    authorize(ctx: TrustedContext, action: PermissionKey, resource: ResourceRef, facts?: AuthzFacts): Promise<AuthzDecision>;
+    // (undocumented)
+    getMyCapabilities(ctx: TrustedContext, resources: readonly ResourceRef[]): Promise<CapabilityMap>;
+    resolveRoleMapping(ctx: TrustedContext, mappingKey: string, at: Instant): Promise<ResolvedPrincipals>;
+}
+
+// @public
+export type AuthzAuditFragment = {
+    readonly decision: 'ALLOW' | 'DENY';
+} & Omit<AuthzDecision, 'trace'> & AuthzTrace;
+
+// @public
+export type AuthzDecision = {
+    readonly allowed: boolean;
+    readonly code?: 'FORBIDDEN' | 'SOD_VIOLATION' | 'DELEGATION_INVALID';
+    readonly policyVersionId: string;
+    readonly evaluatedPrincipal: string;
+    readonly viaDelegationId?: string;
+    readonly reasons: readonly AuthzReason[];
+    readonly trace?: AuthzTrace;
+};
+
+// @public (undocumented)
+export type AuthzFacts = FactsMeta & ({
+    readonly kind: 'TENANT';
+} | {
+    readonly kind: 'PROCEDURE';
+    readonly procedureId: string;
+    readonly ownerAccountIds: readonly string[];
+} | {
+    readonly kind: 'PROCEDURE_DRAFT';
+    readonly procedureId: string;
+    readonly draftId: string;
+    readonly ownerAccountIds: readonly string[];
+    readonly authorAccountIds: readonly string[];
+} | {
+    readonly kind: 'PROCEDURE_VERSION';
+    readonly procedureId: string;
+    readonly versionId: string;
+    readonly ownerAccountIds: readonly string[];
+    readonly draftAuthorAccountIds: readonly string[];
+    readonly reviews: readonly {
+        readonly reviewerAccountId: string;
+        readonly outcome: ReviewOutcome;
+    }[];
+    readonly policies: ProcedureAuthzPolicies;
+} | {
+    readonly kind: 'SOURCE';
+    readonly sourceId: string;
+    readonly procedureIds: readonly string[];
+} | {
+    readonly kind: 'EXECUTION';
+    readonly execution: ExecutionFacts;
+} | {
+    readonly kind: 'STEP';
+    readonly stepId: string;
+    readonly nodeId: string;
+    readonly assigneeAccountIds: readonly string[];
+    readonly taskRoleBinding?: string;
+    readonly performerAccountIds: readonly string[];
+    readonly execution: ExecutionFacts;
+} | {
+    readonly kind: 'APPROVAL';
+    readonly stepId: string;
+    readonly nodeId: string;
+    readonly approvalRoleBinding: string;
+    readonly requiredApprovals: number;
+    readonly existingApprovals: readonly {
+        readonly accountId: string;
+        readonly outcome: ReviewOutcome;
+    }[];
+    readonly coveredPerformerAccountIds: readonly string[];
+    readonly approversOfRelatedNodes: Readonly<Record<string, readonly string[]>>;
+    readonly execution: ExecutionFacts;
+} | {
+    readonly kind: 'EVIDENCE';
+    readonly evidenceId: string;
+    readonly submittedByAccountId: string;
+    readonly reviewerRoleBinding?: string;
+    readonly acceptance: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'INVALIDATED';
+    readonly execution?: ExecutionFacts;
+} | {
+    readonly kind: 'DEVIATION';
+    readonly deviationId: string;
+    readonly raisedByAccountId: string;
+    readonly execution?: ExecutionFacts;
+} | {
+    readonly kind: 'WAIVER';
+    readonly waiverId: string;
+    readonly requestedByAccountId: string;
+    readonly deviationRaisedByAccountId: string;
+    readonly deciderRoleBinding?: string;
+    readonly execution?: ExecutionFacts;
+} | {
+    readonly kind: 'QUALIFICATION_SCOPE' | 'QUALIFICATION_RECORD';
+    readonly id: string;
+    readonly decisionRoleBinding?: string;
+    readonly execution?: ExecutionFacts;
+    readonly procedureId?: string;
+} | {
+    readonly kind: 'CHANGE_REVIEW' | 'CHANGE_IMPACT';
+    readonly id: string;
+    readonly procedureIds: readonly string[];
+    readonly ownerAccountIds: readonly string[];
+    readonly classifiedByAccountId?: string;
+    readonly secondReviewRequired: boolean;
+} | {
+    readonly kind: 'HOLD';
+    readonly holdId: string;
+    readonly placedByAccountId: string;
+    readonly releaseRoleBinding?: string;
+    readonly procedureIds: readonly string[];
+} | {
+    readonly kind: 'MIGRATION_PLAN';
+    readonly planId: string;
+    readonly plannedByAccountId: string;
+    readonly secondReviewRequired: boolean;
+    readonly execution: ExecutionFacts;
+} | {
+    readonly kind: 'GENERIC';
+    readonly ownerAccountIds?: readonly string[];
+    readonly participantAccountIds?: readonly string[];
+    readonly createdByAccountId?: string;
+    readonly procedureIds?: readonly string[];
+});
+
+// @public (undocumented)
+export type AuthzGrantPathEntry = {
+    readonly via: 'ROLE';
+    readonly roleKey: string;
+    readonly scope: string;
+    readonly constraint: GrantConstraint;
+} | {
+    readonly via: 'GROUP';
+    readonly groupId: string;
+    readonly syncedAt: Instant;
+} | {
+    readonly via: 'ROLE_MAPPING';
+    readonly mappingKey: string;
+    readonly memberDecisionGrant: boolean;
+} | {
+    readonly via: 'DELEGATION';
+    readonly delegationId: string;
+    readonly delegatorAccountId: string;
+};
+
+// @public
+export type AuthzReason = 'NO_GRANT' | 'CONSTRAINT_NOT_MET' | 'NOT_IN_ROLE_MAPPING' | 'ROLE_MAPPING_UNMAPPED' | 'PRINCIPAL_TYPE_NOT_PERMITTED' | 'AGENT_CONTROLLED_ACTION' | 'PRINCIPAL_INACTIVE' | 'TENANT_NOT_ACTIVE' | 'CONTINUATION_INVALID' | 'DELEGATION_EXPIRED' | 'DELEGATION_REVOKED' | 'DELEGATION_OUT_OF_SCOPE' | 'DELEGATOR_LACKS_PERMISSION' | `SOD_${SodRuleKey}` | 'GRANT_VIA_ROLE' | 'GRANT_VIA_GROUP' | 'GRANT_VIA_DELEGATION';
+
+// @public
+export type AuthzTrace = {
+    readonly permission: PermissionKey;
+    readonly resource: ResourceRef;
+    readonly principalType: PrincipalType;
+    readonly onBehalfOfAccountId?: string;
+    readonly controlled: boolean;
+    readonly grantPath: readonly AuthzGrantPathEntry[];
+    readonly sod: readonly {
+        readonly rule: SodRuleKey;
+        readonly mode: SodMode;
+        readonly result: SodResult;
+    }[];
+    readonly factsDigest: string;
+    readonly evaluatedAt: Instant;
+    readonly groupFreshnessSeconds?: number;
+};
+
+// @public
 export const BlockReasonCode: z.ZodEnum<{
     CONTEXT_INCOMPLETE: "CONTEXT_INCOMPLETE";
     CONTEXT_STALE: "CONTEXT_STALE";
@@ -216,6 +386,29 @@ export class CanonicalJsonError extends Error {
 
 // @public (undocumented)
 export type CanonicalJsonFailure = 'UNDEFINED' | 'FUNCTION' | 'SYMBOL' | 'BIGINT' | 'NON_FINITE_NUMBER' | 'LONE_SURROGATE' | 'NON_PLAIN_OBJECT' | 'MAX_DEPTH';
+
+// @public (undocumented)
+export const CAPABILITY_STATES: readonly ["ALLOWED", "DENIED", "SOD_BLOCKED", "REQUIRES_DELEGATION", "INDETERMINATE"];
+
+// @public
+export type CapabilityMap = {
+    readonly policyVersionId: string;
+    readonly evaluatedAt: Instant;
+    readonly principal: string;
+    readonly tenant: Readonly<Partial<Record<PermissionKey, CapabilityState>>>;
+    readonly resources: readonly {
+        readonly ref: ResourceRef;
+        readonly actions: Readonly<Partial<Record<PermissionKey, {
+            readonly state: CapabilityState;
+            readonly reasonKey?: string;
+            readonly remediationRoleKey?: string;
+        }>>>;
+    }[];
+    readonly omittedCount: number;
+};
+
+// @public (undocumented)
+export type CapabilityState = (typeof CAPABILITY_STATES)[number];
 
 // @public (undocumented)
 export type CatalogedEventType = keyof typeof EVENT_CATALOG;
@@ -949,6 +1142,9 @@ export type ErrorCatalogEntry = {
 export type ErrorCode = keyof typeof ERROR_CATALOG;
 
 // @public
+export function evaluatedPrincipalOf(principal: Principal): string;
+
+// @public
 export const EVENT_CATALOG: {
     readonly TenantInstalled: "S03";
     readonly TenantUpgraded: "S03";
@@ -1145,6 +1341,20 @@ export const EvidenceVerificationMethod: z.ZodEnum<{
 // @public (undocumented)
 export type EvidenceVerificationMethod = z.infer<typeof EvidenceVerificationMethod>;
 
+// @public (undocumented)
+export type ExecutionFacts = {
+    readonly runId: string;
+    readonly procedureId: string;
+    readonly versionId: string;
+    readonly requesterAccountId: string;
+    readonly initiatorAccountId: string;
+    readonly ownerAccountIds: readonly string[];
+    readonly participantAccountIds: readonly string[];
+    readonly procedureOwnerAccountIds: readonly string[];
+    readonly orgUnitIds?: readonly string[];
+    readonly policies: ProcedureAuthzPolicies;
+};
+
 // @public
 export const ExecutionState: z.ZodEnum<{
     DRAFT: "DRAFT";
@@ -1195,6 +1405,12 @@ export const ExtractionItemStatus: z.ZodEnum<{
 
 // @public (undocumented)
 export type ExtractionItemStatus = z.infer<typeof ExtractionItemStatus>;
+
+// @public (undocumented)
+export type FactsMeta = {
+    readonly loadedAt: Instant;
+    readonly loadedBy: string;
+};
 
 // @public
 export const FactState: z.ZodEnum<{
@@ -2311,6 +2527,15 @@ export const PRINCIPAL_TYPES: readonly ["USER", "AGENT_ON_BEHALF_OF_USER", "APP"
 export type PrincipalType = (typeof PRINCIPAL_TYPES)[number];
 
 // @public
+export type ProcedureAuthzPolicies = {
+    readonly requesterSelfApproval?: 'forbidden' | 'allowed';
+    readonly evidencePerformerSoleApproval?: 'forbidden' | 'allowed';
+    readonly requireIndependentReview?: boolean;
+    readonly distinctApproverSets?: readonly (readonly string[])[];
+    readonly secondReviewFor?: readonly ('MIGRATION' | 'CHANGE_DISPOSITION')[];
+};
+
+// @public
 export const ProcedureLifecycleState: z.ZodEnum<{
     DRAFT: "DRAFT";
     IN_REVIEW: "IN_REVIEW";
@@ -2423,6 +2648,29 @@ export const REMEDIATION_KINDS: readonly ["ACTION", "CONTACT_ROLE", "REFRESH", "
 // @public (undocumented)
 export type RemediationKind = (typeof REMEDIATION_KINDS)[number];
 
+// @public (undocumented)
+export type ResolvedPrincipals = {
+    readonly mappingKey: string;
+    readonly mappingId?: string;
+    readonly status: RoleMappingStatus;
+    readonly policyVersionId: string;
+    readonly resolvedAt: Instant;
+    readonly requiredPermissions: readonly PermissionKey[];
+    readonly users: readonly {
+        readonly accountId: string;
+        readonly via: 'DIRECT' | 'GROUP';
+        readonly groupId?: string;
+        readonly memberDecisionGrant: boolean;
+        readonly active: boolean;
+    }[];
+    readonly groups: readonly {
+        readonly groupId: string;
+        readonly memberDecisionGrant: boolean;
+        readonly expanded: boolean;
+        readonly truncated: boolean;
+    }[];
+};
+
 // @public
 export const RESOURCE_KINDS: readonly ["TENANT", "PROCEDURE", "PROCEDURE_DRAFT", "PROCEDURE_VERSION", "SOURCE", "EXECUTION", "STEP", "APPROVAL", "EVIDENCE", "DEVIATION", "WAIVER", "QUALIFICATION_SCOPE", "QUALIFICATION_RECORD", "CHANGE_REVIEW", "CHANGE_IMPACT", "HOLD", "MIGRATION_PLAN", "DOSSIER", "ANALYTICS", "CLAIM", "INTEGRATION", "ROLE", "ROLE_MAPPING", "DELEGATION", "AGENT_DRAFT"];
 
@@ -2467,11 +2715,23 @@ export type ResourceRef = z.infer<typeof ResourceRef>;
 // @public (undocumented)
 export type Result<T> = Ok<T> | Err;
 
+// @public (undocumented)
+export type ReviewOutcome = 'APPROVE' | 'REJECT' | 'REQUEST_CHANGES';
+
+// @public
+export const ROLE_MAPPING_KEY_PATTERN: RegExp;
+
+// @public
+export const ROLE_MAPPING_STATUSES: readonly ["RESOLVED", "EMPTY", "UNMAPPED", "PARTIAL"];
+
 // @public
 export const ROLE_TEMPLATE_KEYS: readonly ["ORG_ADMIN", "INTEGRATION_ADMIN", "PROCEDURE_OWNER", "PROCEDURE_AUTHOR", "PROCEDURE_REVIEWER", "PUBLISHER_CONTROL_OWNER", "OPERATIONS_MANAGER", "PARTICIPANT", "APPROVER", "AUDITOR", "PROCESS_ANALYST"];
 
 // @public
 export const ROLE_TEMPLATE_VERSION = 1;
+
+// @public (undocumented)
+export type RoleMappingStatus = (typeof ROLE_MAPPING_STATUSES)[number];
 
 // @public (undocumented)
 export type RoleTemplateKey = (typeof ROLE_TEMPLATE_KEYS)[number];

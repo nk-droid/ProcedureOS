@@ -3,6 +3,13 @@
  * `@procedureos/kernel`, so pure packages receive time and IDs through these interfaces.
  */
 import type { AuditEventId, AuditEventInput } from './audit.js';
+import type { TrustedContext } from './context.js';
+import type { CapabilityMap } from './iam/capabilities.js';
+import type { AuthzDecision } from './iam/decision.js';
+import type { AuthzFacts } from './iam/facts.js';
+import type { PermissionKey } from './iam/permissions.js';
+import type { ResourceRef } from './iam/resource.js';
+import type { ResolvedPrincipals } from './iam/role-mapping.js';
 import type { IdPrefix, PrefixedId, TenantId } from './ids.js';
 import type { Instant } from './time.js';
 
@@ -59,4 +66,24 @@ export type TenantResolverKey = {
  */
 export interface TenantResolver {
   resolve(key: TenantResolverKey): Promise<TenantId | null>;
+}
+
+/**
+ * Authorization (S00 §15, IF-09; semantics owned by S03). The kernel calls `authorize` at S9 with
+ * a 2 s budget; a thrown error or timeout fails closed as `DEPENDENCY_UNAVAILABLE`.
+ */
+export interface AuthorizationService {
+  authorize(
+    ctx: TrustedContext,
+    action: PermissionKey,
+    resource: ResourceRef,
+    facts?: AuthzFacts,
+  ): Promise<AuthzDecision>;
+  getMyCapabilities(ctx: TrustedContext, resources: readonly ResourceRef[]): Promise<CapabilityMap>;
+  /** `at` is the trusted clock value of the caller (S03-DR-038). */
+  resolveRoleMapping(
+    ctx: TrustedContext,
+    mappingKey: string,
+    at: Instant,
+  ): Promise<ResolvedPrincipals>;
 }

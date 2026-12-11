@@ -1,0 +1,153 @@
+import type { Instant } from '../time.js';
+
+/**
+ * Facts the evaluator needs about a resource (S03 design §4.1). Owning modules load them through
+ * `AuthzFactsLoader`s; the evaluator itself does no I/O.
+ */
+
+/** From a procedure's PDL `policies.approvalAuthority` (S06/S09). */
+export type ProcedureAuthzPolicies = {
+  readonly requesterSelfApproval?: 'forbidden' | 'allowed';
+  readonly evidencePerformerSoleApproval?: 'forbidden' | 'allowed';
+  readonly requireIndependentReview?: boolean;
+  /** Node-ID sets whose approvers must be distinct. */
+  readonly distinctApproverSets?: readonly (readonly string[])[];
+  readonly secondReviewFor?: readonly ('MIGRATION' | 'CHANGE_DISPOSITION')[];
+};
+
+export type ExecutionFacts = {
+  readonly runId: string;
+  readonly procedureId: string;
+  readonly versionId: string;
+  readonly requesterAccountId: string;
+  readonly initiatorAccountId: string;
+  readonly ownerAccountIds: readonly string[];
+  readonly participantAccountIds: readonly string[];
+  readonly procedureOwnerAccountIds: readonly string[];
+  readonly orgUnitIds?: readonly string[];
+  readonly policies: ProcedureAuthzPolicies;
+};
+
+export type ReviewOutcome = 'APPROVE' | 'REJECT' | 'REQUEST_CHANGES';
+
+export type FactsMeta = {
+  readonly loadedAt: Instant;
+  /** Module that loaded the facts. */
+  readonly loadedBy: string;
+};
+
+export type AuthzFacts = FactsMeta &
+  (
+    | { readonly kind: 'TENANT' }
+    | {
+        readonly kind: 'PROCEDURE';
+        readonly procedureId: string;
+        readonly ownerAccountIds: readonly string[];
+      }
+    | {
+        readonly kind: 'PROCEDURE_DRAFT';
+        readonly procedureId: string;
+        readonly draftId: string;
+        readonly ownerAccountIds: readonly string[];
+        readonly authorAccountIds: readonly string[];
+      }
+    | {
+        readonly kind: 'PROCEDURE_VERSION';
+        readonly procedureId: string;
+        readonly versionId: string;
+        readonly ownerAccountIds: readonly string[];
+        readonly draftAuthorAccountIds: readonly string[];
+        readonly reviews: readonly {
+          readonly reviewerAccountId: string;
+          readonly outcome: ReviewOutcome;
+        }[];
+        readonly policies: ProcedureAuthzPolicies;
+      }
+    | {
+        readonly kind: 'SOURCE';
+        readonly sourceId: string;
+        readonly procedureIds: readonly string[];
+      }
+    | { readonly kind: 'EXECUTION'; readonly execution: ExecutionFacts }
+    | {
+        readonly kind: 'STEP';
+        readonly stepId: string;
+        readonly nodeId: string;
+        readonly assigneeAccountIds: readonly string[];
+        readonly taskRoleBinding?: string;
+        readonly performerAccountIds: readonly string[];
+        readonly execution: ExecutionFacts;
+      }
+    | {
+        readonly kind: 'APPROVAL';
+        readonly stepId: string;
+        readonly nodeId: string;
+        readonly approvalRoleBinding: string;
+        readonly requiredApprovals: number;
+        readonly existingApprovals: readonly {
+          readonly accountId: string;
+          readonly outcome: ReviewOutcome;
+        }[];
+        readonly coveredPerformerAccountIds: readonly string[];
+        readonly approversOfRelatedNodes: Readonly<Record<string, readonly string[]>>;
+        readonly execution: ExecutionFacts;
+      }
+    | {
+        readonly kind: 'EVIDENCE';
+        readonly evidenceId: string;
+        readonly submittedByAccountId: string;
+        readonly reviewerRoleBinding?: string;
+        readonly acceptance: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'INVALIDATED';
+        readonly execution?: ExecutionFacts;
+      }
+    | {
+        readonly kind: 'DEVIATION';
+        readonly deviationId: string;
+        readonly raisedByAccountId: string;
+        readonly execution?: ExecutionFacts;
+      }
+    | {
+        readonly kind: 'WAIVER';
+        readonly waiverId: string;
+        readonly requestedByAccountId: string;
+        readonly deviationRaisedByAccountId: string;
+        readonly deciderRoleBinding?: string;
+        readonly execution?: ExecutionFacts;
+      }
+    | {
+        readonly kind: 'QUALIFICATION_SCOPE' | 'QUALIFICATION_RECORD';
+        readonly id: string;
+        readonly decisionRoleBinding?: string;
+        readonly execution?: ExecutionFacts;
+        readonly procedureId?: string;
+      }
+    | {
+        readonly kind: 'CHANGE_REVIEW' | 'CHANGE_IMPACT';
+        readonly id: string;
+        readonly procedureIds: readonly string[];
+        readonly ownerAccountIds: readonly string[];
+        readonly classifiedByAccountId?: string;
+        readonly secondReviewRequired: boolean;
+      }
+    | {
+        readonly kind: 'HOLD';
+        readonly holdId: string;
+        readonly placedByAccountId: string;
+        readonly releaseRoleBinding?: string;
+        readonly procedureIds: readonly string[];
+      }
+    | {
+        readonly kind: 'MIGRATION_PLAN';
+        readonly planId: string;
+        readonly plannedByAccountId: string;
+        readonly secondReviewRequired: boolean;
+        readonly execution: ExecutionFacts;
+      }
+    | {
+        readonly kind: 'GENERIC';
+        readonly ownerAccountIds?: readonly string[];
+        readonly participantAccountIds?: readonly string[];
+        readonly createdByAccountId?: string;
+        readonly procedureIds?: readonly string[];
+      }
+  );
