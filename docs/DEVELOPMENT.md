@@ -192,7 +192,7 @@ The `dev` script runs `tsx watch` and loads `.env.local` from the repository roo
 
 Without a real Forge Invocation Token, `getSystemStatus` returns `401 UNAUTHENTICATED`; that is the expected local result. The FIT path is covered offline by unit tests that sign tokens with a local key pair and serve them from a local JWKS endpoint (`FitSigner` in `@procedureos/kernel/testing`).
 
-For a production-style build: `pnpm --filter @procedureos/control-plane build` bundles `dist/main-api.js` and `dist/main-worker.js`; start them with the package scripts `start:api` and `start:worker`. The `worker` role reads the same database settings as `api` and runs the Graphile Worker job runner; no module registers a task yet.
+For a production-style build: `pnpm --filter @procedureos/control-plane build` bundles `dist/main-api.js` and `dist/main-worker.js`; start them with the package scripts `start:api` and `start:worker`. The `worker` role reads the same database settings as `api` and runs the Graphile Worker job runner and the outbox publisher (`PUBLISHER_BATCH_SIZE`, `PUBLISHER_POLL_MS`); no module registers a task or subscribes to events yet, so committed events are marked published without deliveries.
 
 ## Tests
 

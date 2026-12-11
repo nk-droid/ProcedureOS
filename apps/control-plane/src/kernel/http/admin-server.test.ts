@@ -2,7 +2,7 @@ import { Writable } from 'node:stream';
 import { Registry } from 'prom-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLogger } from '../logging.js';
-import type { JobRunnerState } from '@procedureos/kernel';
+import type { JobRunnerState, OutboxPublisherState } from '@procedureos/kernel';
 import {
   apiReadinessChecks,
   buildAdminServer,
@@ -123,16 +123,48 @@ describe('admin server (S02-DR-125, health-ready)', () => {
     const worker = workerReadinessChecks({
       db: { ping: () => Promise.resolve(), migrationHead: () => Promise.resolve('0013_x') },
       runner,
+      publisher: { state: 'running', heartbeatAgeMs: () => 100 },
       expectedMigrationHead: '0013_x',
     });
     expect(await readiness(worker)).toEqual({
       status: 'not_ready',
-      checks: { db_app: 'ok', db_kernel: 'ok', migrations: 'ok', job_runner: 'fail' },
+      checks: {
+        db_app: 'ok',
+        db_kernel: 'ok',
+        migrations: 'ok',
+        job_runner: 'fail',
+        publisher: 'ok',
+      },
     });
     runner.state = 'running';
     expect((await readiness(worker)).status).toBe('ready');
     runner.state = 'stopping';
     expect((await readiness(worker)).checks['job_runner']).toBe('fail');
+  });
+
+  it('reports the worker ready only while the publisher heartbeat is under 30 s', async () => {
+    const publisher = {
+      state: 'running' as OutboxPublisherState,
+      age: null as number | null,
+      heartbeatAgeMs() {
+        return this.age;
+      },
+    };
+    const worker = workerReadinessChecks({
+      db: { ping: () => Promise.resolve(), migrationHead: () => Promise.resolve('0013_x') },
+      runner: { state: 'running' },
+      publisher,
+      expectedMigrationHead: '0013_x',
+    });
+    const check = async () => (await readiness(worker)).checks['publisher'];
+    expect(await check()).toBe('fail');
+    publisher.age = 29_999;
+    expect(await check()).toBe('ok');
+    publisher.age = 30_000;
+    expect(await check()).toBe('fail');
+    publisher.age = 10;
+    publisher.state = 'stopping';
+    expect(await check()).toBe('fail');
   });
 
   it('serves Prometheus metrics and nothing else', async () => {

@@ -4,6 +4,8 @@ import {
   JobRunner,
   KernelAuditWriter,
   KernelJobScheduler,
+  OutboxPublisher,
+  SubscriptionRegistry,
   SystemClock,
   TaskRegistry,
   UlidGenerator,
@@ -11,13 +13,19 @@ import {
 } from '@procedureos/kernel';
 import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
 import { NO_DEAD_LETTERS_YET, jobTelemetry } from './composition/jobs.js';
+import {
+  OUTBOX_ROW_DEAD_LETTERS,
+  outboxTelemetry,
+  publisherHeartbeatGauge,
+} from './composition/outbox.js';
 import { buildAdminServer, workerReadinessChecks } from './kernel/http/admin-server.js';
 import { createLogger } from './kernel/logging.js';
 
 /**
- * `worker` role entry point (D-21; S02-DR-091). Runs the Graphile Worker runner over the task
- * registry; no module registers a task yet. The outbox publisher, crash-recovery sweeper and cron
- * (T02-036, T02-037) and the dead-letter store (T02-035) join here.
+ * `worker` role entry point (D-21; S02-DR-081, S02-DR-091). Runs the Graphile Worker runner over the
+ * task registry and the outbox publisher over the subscription registry; no module registers a task
+ * or subscribes yet. The crash-recovery sweeper and cron (T02-036, T02-037) and the dead-letter
+ * store (T02-035) join here.
  */
 async function main(): Promise<void> {
   const config = loadConfigOrExit('worker', process.env);
@@ -44,23 +52,28 @@ async function main(): Promise<void> {
     },
   });
 
-  // Module tasks register here before the registry is sealed; the scheduler and runner share it.
+  // Module tasks and consumers register here before the registries are sealed; the scheduler,
+  // runner and publisher share them.
   const tasks = new TaskRegistry().seal();
-  const telemetry = jobTelemetry(metrics, logger, (invariant) => {
+  const subscriptions = new SubscriptionRegistry().seal();
+  const onInvariant = (invariant: string) => {
     invariantViolations.inc({ invariant });
+  };
+  const telemetry = jobTelemetry(metrics, logger, onInvariant);
+  const scheduler = new KernelJobScheduler({ tasks, ids });
+  const audit = new KernelAuditWriter({
+    clock,
+    ids,
+    payloads: new AuditPayloadRegistry(),
+    strictPayloads: config.POS_ENV === 'local' || config.POS_ENV === 'dev',
+    onPlatformEvent: (action) => {
+      logger.info({ reason: action }, 'audit.platform_event');
+    },
   });
   const runner = new JobRunner({
     db,
-    scheduler: new KernelJobScheduler({ tasks, ids }),
-    audit: new KernelAuditWriter({
-      clock,
-      ids,
-      payloads: new AuditPayloadRegistry(),
-      strictPayloads: config.POS_ENV === 'local' || config.POS_ENV === 'dev',
-      onPlatformEvent: (action) => {
-        logger.info({ reason: action }, 'audit.platform_event');
-      },
-    }),
+    scheduler,
+    audit,
     deadLetters: NO_DEAD_LETTERS_YET,
     clock,
     environment: config.environment,
@@ -75,10 +88,24 @@ async function main(): Promise<void> {
     },
   });
 
+  const publisher = new OutboxPublisher({
+    db,
+    scheduler,
+    subscriptions,
+    audit,
+    deadLetters: OUTBOX_ROW_DEAD_LETTERS,
+    clock,
+    batchSize: config.PUBLISHER_BATCH_SIZE,
+    pollIntervalMs: config.PUBLISHER_POLL_MS,
+    hooks: outboxTelemetry(metrics, logger, onInvariant),
+  });
+  publisherHeartbeatGauge(metrics, publisher);
+
   const admin = buildAdminServer({
     checks: workerReadinessChecks({
       db,
       runner,
+      publisher,
       expectedMigrationHead: config.POS_EXPECTED_MIGRATION_HEAD,
     }),
     metrics,
@@ -90,8 +117,10 @@ async function main(): Promise<void> {
     if (shuttingDown) process.exit(1);
     shuttingDown = true;
     logger.info({ signal }, 'worker.shutdown');
-    runner
+    // The publisher finishes its batch before the runner stops (S02-DR-092).
+    publisher
       .stop()
+      .then(() => runner.stop())
       .then(() => admin.close())
       .then(() => db.end())
       .then(
@@ -108,6 +137,7 @@ async function main(): Promise<void> {
 
   await admin.listen({ host: '0.0.0.0', port: config.POS_ADMIN_PORT });
   await runner.start();
+  await publisher.start();
   logger.info(
     {
       env: config.POS_ENV,

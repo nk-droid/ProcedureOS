@@ -1,6 +1,7 @@
 import Fastify, { LogController } from 'fastify';
 import type { Logger } from 'pino';
-import type { Database, JobRunner } from '@procedureos/kernel';
+import { PUBLISHER_HEARTBEAT_MAX_AGE_MS } from '@procedureos/kernel';
+import type { Database, JobRunner, OutboxPublisher } from '@procedureos/kernel';
 import type { JwksCache } from '../fit/jwks-cache.js';
 import type { KernelServer } from './types.js';
 
@@ -100,13 +101,30 @@ export function apiReadinessChecks(
   return [...databaseChecks(deps), { name: 'jwks', check: () => deps.jwks.prefetch() }];
 }
 
-/** Worker-role checks (S02-DR-125): the database checks and a running job runner. */
+/**
+ * Worker-role checks (S02-DR-125): the database checks, a running job runner and a running outbox
+ * publisher whose last batch committed less than 30 s ago.
+ */
 export function workerReadinessChecks(
-  deps: DatabaseReadinessDeps & { readonly runner: Pick<JobRunner, 'state'> },
+  deps: DatabaseReadinessDeps & {
+    readonly runner: Pick<JobRunner, 'state'>;
+    readonly publisher: Pick<OutboxPublisher, 'state' | 'heartbeatAgeMs'>;
+  },
 ): ReadinessCheck[] {
   return [
     ...databaseChecks(deps),
     { name: 'job_runner', check: () => Promise.resolve(deps.runner.state === 'running') },
+    {
+      name: 'publisher',
+      check: () => {
+        const age = deps.publisher.heartbeatAgeMs();
+        return Promise.resolve(
+          deps.publisher.state === 'running' &&
+            age !== null &&
+            age < PUBLISHER_HEARTBEAT_MAX_AGE_MS,
+        );
+      },
+    },
   ];
 }
 
