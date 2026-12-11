@@ -35,6 +35,8 @@ export type {
   RejectionAuditInput,
   SystemAuditInput,
 } from './audit/writer.js';
+export { KernelOutboxWriter } from './outbox/writer.js';
+export type { OutboxWriterOptions } from './outbox/writer.js';
 export { CLIENT_IDENTITY_FIELDS, stripClientIdentityFields } from './pipeline/identity-fields.js';
 export type {
   ClientIdentityField,
