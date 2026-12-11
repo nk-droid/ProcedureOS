@@ -43,6 +43,7 @@ permissions:
   # S15 owns additions; least privilege (NFR-SEC-002), purposes in the S15 §2.4 scope catalog.
   scopes:
     - read:jira-user # resolve account IDs and group membership for role mappings
+    - read:jira-work # read what you can see in Jira; covers the site admin check [VERIFY: SPK-03 Q07]
   external:
     fetch:
       backend:
