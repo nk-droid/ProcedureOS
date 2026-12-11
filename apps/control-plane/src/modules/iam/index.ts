@@ -17,7 +17,17 @@ export {
   IdentityDirectory,
 } from './app/identity-directory.js';
 export type { GroupSource, IdentityDirectoryOptions } from './app/identity-directory.js';
+export { denialRejection, isVisible, shapeDenialFor } from './app/denials.js';
+export type { DeniedCheck } from './app/denials.js';
 export { PolicyStore } from './app/policy-store.js';
 export type { PolicyStoreOptions } from './app/policy-store.js';
 export type { SodEvaluator, SodInput, SodOutcome } from './domain/evaluator/sod.js';
 export { sodEngine } from './domain/sod/rules/index.js';
+export { explainDenial, shapeDenial, visibilityOf } from './domain/safe-denial.js';
+export type {
+  DenialCode,
+  DenialInput,
+  DenialRemediation,
+  SafeDenial,
+  Visibility,
+} from './domain/safe-denial.js';
