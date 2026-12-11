@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { flush } from '../../test/support/manual-time.js';
-import {
-  failingStream,
-  meteredStream,
-  stalledStream,
-  textStream,
-} from '../../test/support/streams.js';
+import { flush } from '../testing/manual-time.js';
+import { textStream } from '../testing/responses.js';
+import { failingStream, meteredStream, stalledStream } from '../../test/support/streams.js';
 import { SIZE_CAPS, declaresTooLarge, readCapped } from './size-guard.js';
 
 const MIB = 1024 * 1024;

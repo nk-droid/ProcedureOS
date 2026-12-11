@@ -5,7 +5,7 @@ import type {
   PrincipalPolicyRule,
   PrincipalType,
 } from '@procedureos/contracts';
-import { PRINCIPALS, contextFor } from '../../test/support/context.js';
+import { PRINCIPALS, contextFor } from '../testing/context.js';
 import type { GatewayCall } from '../call.js';
 import { GatewayError } from '../errors/gateway-error.js';
 import type { PolicyViolationSignal } from '../hooks.js';

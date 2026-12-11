@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ManualTime } from '../../test/support/manual-time.js';
+import { ManualTime } from '../testing/manual-time.js';
 import { CircuitBreaker, DEFAULT_BREAKER } from './circuit-breaker.js';
 import type { BreakerOutcome, BreakerTransition } from './circuit-breaker.js';
 

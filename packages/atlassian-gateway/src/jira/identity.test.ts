@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRINCIPALS } from '../../test/support/context.js';
+import { PRINCIPALS } from '../testing/context.js';
 import { callAs, jiraSetup } from '../../test/support/jira.js';
 import { json, respond } from '../../test/support/scripted-transport.js';
 import type { Reply } from '../../test/support/scripted-transport.js';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ManualTime, flush } from '../../test/support/manual-time.js';
+import { ManualTime, flush } from '../testing/manual-time.js';
 import { ConcurrencyLimiter, DEFAULT_RATE_LIMIT, TokenBucketLimiter } from './rate-limiter.js';
 import type { TokenReservation } from './rate-limiter.js';
 

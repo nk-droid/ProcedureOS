@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { PRINCIPALS } from '../../test/support/context.js';
+import { PRINCIPALS } from '../testing/context.js';
 import { RULE, callAs, issueJson, jiraSetup } from '../../test/support/jira.js';
 import { json, respond } from '../../test/support/scripted-transport.js';
 import type { GatewayCall } from '../call.js';

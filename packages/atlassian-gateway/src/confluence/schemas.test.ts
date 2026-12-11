@@ -12,7 +12,7 @@ import {
   v2Space,
   v2Version,
   withBody,
-} from '../../test/support/confluence.js';
+} from '../testing/fixtures/confluence.js';
 import {
   contentSearchSchema,
   cursorFromNext,

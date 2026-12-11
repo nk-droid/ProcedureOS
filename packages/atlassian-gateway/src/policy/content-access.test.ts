@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PRINCIPAL_TYPES } from '@procedureos/contracts';
-import { PRINCIPALS, contextFor } from '../../test/support/context.js';
-import { ManualTime } from '../../test/support/manual-time.js';
+import { PRINCIPALS, contextFor } from '../testing/context.js';
+import { ManualTime } from '../testing/manual-time.js';
 import { ScriptedTransport, json } from '../../test/support/scripted-transport.js';
 import type { GatewayCall } from '../call.js';
 import type { PolicyViolationSignal } from '../hooks.js';

@@ -1,9 +1,9 @@
 import { inspect } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import type { Instant, Principal } from '@procedureos/contracts';
-import { PRINCIPALS, TENANT, contextFor } from '../../test/support/context.js';
-import { ManualTime } from '../../test/support/manual-time.js';
-import { response } from '../../test/support/scripted-transport.js';
+import { PRINCIPALS, TENANT, contextFor } from '../testing/context.js';
+import { ManualTime } from '../testing/manual-time.js';
+import { response } from '../testing/responses.js';
 import type { GatewayCall } from '../call.js';
 import { GatewayError } from '../errors/gateway-error.js';
 import type { GatewayHooks } from '../hooks.js';

@@ -5,26 +5,13 @@ import type {
   TransportResponse,
   TransportSendOptions,
 } from '../../src/transport/transport.js';
-import type { ManualTime } from './manual-time.js';
-import { textStream } from './streams.js';
+import type { ManualTime } from '../../src/testing/manual-time.js';
+import { response } from '../../src/testing/responses.js';
 
 export type Reply = (
   request: TransportRequest,
   options: TransportSendOptions,
 ) => Promise<TransportResponse>;
-
-export function response(
-  status: number,
-  body: string | ReadableStream<Uint8Array> | null = null,
-  headers: Readonly<Record<string, string>> = {},
-): TransportResponse {
-  const lower = new Map(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
-  return {
-    status,
-    headers: { get: (name) => lower.get(name.toLowerCase()) ?? null },
-    body: typeof body === 'string' ? textStream(body) : body,
-  };
-}
 
 export const respond =
   (

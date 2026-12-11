@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRINCIPALS, contextFor } from '../../test/support/context.js';
+import { PRINCIPALS, contextFor } from '../testing/context.js';
 import {
   PAGE_ID,
   SPACE_ID,
@@ -8,8 +8,8 @@ import {
   v2Page,
   v2Space,
   v2Version,
-} from '../../test/support/confluence.js';
-import { ManualTime } from '../../test/support/manual-time.js';
+} from '../testing/fixtures/confluence.js';
+import { ManualTime } from '../testing/manual-time.js';
 import { ScriptedTransport, json, respond } from '../../test/support/scripted-transport.js';
 import type { Reply } from '../../test/support/scripted-transport.js';
 import { buildCql, cql } from '../cql/builder.js';

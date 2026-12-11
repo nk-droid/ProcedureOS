@@ -8,6 +8,8 @@ const PURE = '^packages/(contracts|pdl|compiler|runtime-core)/src/';
 const TESTS = ['\\.test\\.tsx?$', '/test/', '\\.contract\\.ts$'];
 /** `@procedureos/kernel/testing` (S02 design §2.3): test support shipped from src, tests only. */
 const KERNEL_TEST_KIT = '^packages/kernel/src/testing/';
+/** `@procedureos/atlassian-gateway/testing` (S15 design §2.1, T15-011): fake transport, contract suite. */
+const GATEWAY_TEST_KIT = '^packages/atlassian-gateway/src/testing/';
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -174,6 +176,13 @@ module.exports = {
       severity: 'error',
       from: { pathNot: [...TESTS, '^tools/', '^packages/test-kit/', KERNEL_TEST_KIT] },
       to: { path: KERNEL_TEST_KIT },
+    },
+    {
+      name: 'R-DEP-09c-gateway-test-kit-tests-only',
+      comment: 'The gateway test kit is imported only by tests, the test-kit and tools (T15-011).',
+      severity: 'error',
+      from: { pathNot: [...TESTS, '^tools/', '^packages/test-kit/', GATEWAY_TEST_KIT] },
+      to: { path: GATEWAY_TEST_KIT },
     },
     {
       name: 'R-DEP-10-not-to-dev-dep',

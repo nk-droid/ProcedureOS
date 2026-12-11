@@ -22,17 +22,6 @@ export function meteredStream(totalBytes: number, chunkBytes = 64 * 1024) {
   return { stream, stats };
 }
 
-/** A stream of the given text in one chunk. */
-export function textStream(text: string): ReadableStream<Uint8Array> {
-  const bytes = new TextEncoder().encode(text);
-  return new ReadableStream<Uint8Array>({
-    start(controller) {
-      controller.enqueue(bytes);
-      controller.close();
-    },
-  });
-}
-
 /** A stream that delivers `first` and then fails, like a reset connection. */
 export function failingStream(first: string): ReadableStream<Uint8Array> {
   let sent = false;

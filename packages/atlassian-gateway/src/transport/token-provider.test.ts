@@ -1,8 +1,8 @@
 import { inspect } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import type { Instant } from '@procedureos/contracts';
-import { OTHER_TENANT, PRINCIPALS, TENANT, contextFor } from '../../test/support/context.js';
-import { ManualTime } from '../../test/support/manual-time.js';
+import { OTHER_TENANT, PRINCIPALS, TENANT, contextFor } from '../testing/context.js';
+import { ManualTime } from '../testing/manual-time.js';
 import type { GatewayMode } from '../policy/operation-class.js';
 import {
   ForgeToken,

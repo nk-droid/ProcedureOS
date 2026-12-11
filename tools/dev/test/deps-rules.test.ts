@@ -206,6 +206,13 @@ describe('dependency rules', { timeout: 120_000 }, () => {
       { 'packages/kernel/src/bad.ts': imp('./testing/db.js') },
     ],
     ['R-DEP-09-test-kit-tests-only', { 'packages/kernel/src/bad.ts': imp('testcontainers') }],
+    [
+      'R-DEP-09c-gateway-test-kit-tests-only',
+      {
+        'packages/atlassian-gateway/src/testing/fake-transport.ts': 'export const fake = 1;\n',
+        'packages/atlassian-gateway/src/bad.ts': imp('./testing/fake-transport.js'),
+      },
+    ],
     ['R-DEP-10-not-to-dev-dep', { 'apps/web/src/bad.ts': imp('left-pad') }],
     [
       'R-DEP-10b-no-unresolvable',

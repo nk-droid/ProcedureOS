@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { PRINCIPALS, contextFor } from '../../test/support/context.js';
+import { PRINCIPALS, contextFor } from '../testing/context.js';
 import {
   ADF_VALUE,
   PAGE_ID,
@@ -9,8 +9,8 @@ import {
   WEB_PATH,
   v2Page,
   withBody,
-} from '../../test/support/confluence.js';
-import { ManualTime } from '../../test/support/manual-time.js';
+} from '../testing/fixtures/confluence.js';
+import { ManualTime } from '../testing/manual-time.js';
 import { ScriptedTransport, json, respond } from '../../test/support/scripted-transport.js';
 import type { Reply } from '../../test/support/scripted-transport.js';
 import type { GatewayCall } from '../call.js';

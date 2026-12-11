@@ -1,6 +1,6 @@
 import type { JsonValue, PrefixedId } from '@procedureos/contracts';
 import { describe, expect, it } from 'vitest';
-import { PRINCIPALS } from '../../test/support/context.js';
+import { PRINCIPALS } from '../testing/context.js';
 import { RULE, callAs, jiraSetup } from '../../test/support/jira.js';
 import {
   connectRefused,

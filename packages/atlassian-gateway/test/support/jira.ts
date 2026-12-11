@@ -11,10 +11,13 @@ import type {
   TransportResponse,
   TransportSendOptions,
 } from '../../src/transport/transport.js';
-import { contextFor } from './context.js';
-import { ManualTime } from './manual-time.js';
+import { contextFor } from '../../src/testing/context.js';
+import { issueJson } from '../../src/testing/fixtures/jira.js';
+import { ManualTime } from '../../src/testing/manual-time.js';
 import type { RecordedCall, Reply } from './scripted-transport.js';
 import { json } from './scripted-transport.js';
+
+export { issueJson };
 
 /** Answers every request through `handle`, which can route on path, method and body. */
 export class RoutingTransport implements AtlassianTransport {
@@ -76,28 +79,6 @@ export function jiraSetup(handle: Reply, options: Partial<GatewayCoreOptions> = 
       (error: unknown) => error,
     );
   return { time, transport, core, client, settle, failure, requests };
-}
-
-/** A Jira issue body as `GET /issue` or search returns it. [VERIFY: SPK-03 Q02] */
-export function issueJson(
-  id: number | string,
-  overrides: { readonly fields?: Readonly<Record<string, unknown>>; readonly key?: string } = {},
-) {
-  return {
-    id: String(id),
-    key: overrides.key ?? `QA-${String(id)}`,
-    self: `https://example.invalid/rest/api/3/issue/${String(id)}`,
-    fields: {
-      project: { id: '10000', key: 'QA', name: 'Quality' },
-      status: {
-        name: 'In Review',
-        id: '3',
-        statusCategory: { id: 4, key: 'indeterminate', name: 'In Progress' },
-      },
-      updated: '2026-12-10T13:30:00.000+0100',
-      ...overrides.fields,
-    },
-  };
 }
 
 type SearchBody = { readonly maxResults: number; readonly nextPageToken?: string };
