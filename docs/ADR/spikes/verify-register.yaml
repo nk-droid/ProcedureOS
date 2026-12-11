@@ -4294,11 +4294,27 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
-  - id: vf_9421ca66a6b3
+  - id: vf_b544ef05120b
     spec: S17
-    file: apps/web/src/app/ui/CorrelationId.tsx
+    file: apps/web/src/features/admin/AdminScreens.tsx
+    section: code
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_189a4aaff2a9
+    spec: S17
+    file: apps/web/vite-plugins/designTokens.ts
     section: code
     text: "[VERIFY: SPK-01 Q08]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_326c8b664d8c
+    spec: S17
+    file: apps/web/vite-plugins/designTokens.ts
+    section: code
+    text: "[VERIFY: SPK-01]"
     spikes:
       - SPK-01
     status: OPEN
@@ -4886,6 +4902,14 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
+  - id: vf_371d655077c4
+    spec: S17
+    file: packages/ui-kit/src/components/CorrelationIdChip/CorrelationIdChip.tsx
+    section: code
+    text: "[VERIFY: SPK-01 Q08]"
+    spikes:
+      - SPK-01
+    status: OPEN
 archived:
   - id: vf_8c1c5558cdf6
     spec: S01
@@ -5095,3 +5119,12 @@ archived:
       - SPK-01
     status: OPEN
     archivedAt: 2026-12-11T19:47:58.702Z
+  - id: vf_9421ca66a6b3
+    spec: S17
+    file: apps/web/src/app/ui/CorrelationId.tsx
+    section: code
+    text: "[VERIFY: SPK-01 Q08]"
+    spikes:
+      - SPK-01
+    status: OPEN
+    archivedAt: 2026-12-11T21:23:59.548Z

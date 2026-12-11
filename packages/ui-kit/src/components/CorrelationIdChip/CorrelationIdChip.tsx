@@ -10,7 +10,8 @@ export type CorrelationIdChipProps = {
   correlationId: string;
   /**
    * Clipboard writer; defaults to `navigator.clipboard`. Custom UI iframes may block the
-   * clipboard, in which case the chip says so and the visible ID stays selectable.
+   * clipboard, in which case the chip says so and the visible ID stays selectable. Clipboard
+   * access inside the Custom UI iframe is not guaranteed [VERIFY: SPK-01 Q08].
    */
   copyText?: (text: string) => Promise<void>;
 };
