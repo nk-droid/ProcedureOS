@@ -1,4 +1,3 @@
-import type { AuthorizationService } from '@procedureos/contracts';
 import { KernelInvariantError } from '@procedureos/kernel';
 import type { FlagReader } from '@procedureos/kernel';
 
@@ -17,15 +16,4 @@ export class CompositionError extends Error {
 export const NO_FLAGS_YET: FlagReader = {
   snapshot: () =>
     Promise.reject(new KernelInvariantError('composition.no_flags', 'no FlagReader is bound')),
-};
-
-/**
- * Interim authorization until IF-09: every permission check fails closed (S9 answers
- * `DEPENDENCY_UNAVAILABLE`). `AUTHENTICATED_ONLY` operations never call it.
- */
-export const NO_AUTHORIZATION_YET: Pick<AuthorizationService, 'authorize'> = {
-  authorize: () =>
-    Promise.reject(
-      new KernelInvariantError('composition.no_authorization', 'no AuthorizationService is bound'),
-    ),
 };

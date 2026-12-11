@@ -7,7 +7,8 @@ import {
   loadConfigOrExit,
 } from '@procedureos/kernel';
 import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
-import { CompositionError, NO_AUTHORIZATION_YET, NO_FLAGS_YET } from './composition/ports.js';
+import { authzTelemetry, composeAuthorization } from './composition/iam.js';
+import { CompositionError, NO_FLAGS_YET } from './composition/ports.js';
 import { composeQueries } from './composition/queries.js';
 import { composeTenantResolver, tenancyTelemetry } from './composition/tenancy.js';
 import { ContextBuilder } from './kernel/fit/context-builder.js';
@@ -110,7 +111,7 @@ async function main(): Promise<void> {
     info: { ...build, environment: config.environment },
     db,
     flags: NO_FLAGS_YET,
-    authz: NO_AUTHORIZATION_YET,
+    authz: composeAuthorization({ db, clock, onDecision: authzTelemetry(metrics) }),
     audit: new KernelAuditWriter({
       clock,
       ids: new UlidGenerator(),
