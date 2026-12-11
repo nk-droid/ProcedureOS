@@ -21,24 +21,24 @@ function seeded(seed: number): () => number {
 
 describe('retryDelayMs (S02-AC-031)', () => {
   it('stays within 1 s ≤ d ≤ max(1 s, min(cap, base·2^(n−1))) for random backoffs and attempts', () => {
+    // Plain checks in the loop: 100,000 samples through `expect` are too slow for a unit test.
+    const violations: string[] = [];
     for (let seed = 1; seed <= 200; seed += 1) {
       const random = seeded(seed);
       const baseMs = 1 + Math.floor(random() * 10_000);
       const capMs = baseMs + Math.floor(random() * 3_600_000);
       const backoff = { baseMs, capMs };
       for (let attempt = 1; attempt <= 25; attempt += 1) {
+        const ceiling = Math.max(MIN_RETRY_DELAY_MS, Math.min(capMs, baseMs * 2 ** (attempt - 1)));
         for (let draw = 0; draw < 20; draw += 1) {
           const d = retryDelayMs(attempt, backoff, random);
-          const ceiling = Math.max(
-            MIN_RETRY_DELAY_MS,
-            Math.min(capMs, baseMs * 2 ** (attempt - 1)),
-          );
-          expect(Number.isInteger(d)).toBe(true);
-          expect(d).toBeGreaterThanOrEqual(MIN_RETRY_DELAY_MS);
-          expect(d).toBeLessThanOrEqual(ceiling);
+          if (!Number.isInteger(d) || d < MIN_RETRY_DELAY_MS || d > ceiling) {
+            violations.push(`seed ${String(seed)} attempt ${String(attempt)}: ${String(d)}`);
+          }
         }
       }
     }
+    expect(violations).toEqual([]);
   });
 
   it('reaches both ends of the window at the extremes of the random source', () => {
