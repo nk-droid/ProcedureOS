@@ -8,3 +8,4 @@ export type { MigrationFile } from './files.js';
 export { GRAPHILE_OWNER, GRAPHILE_SCHEMA, installGraphileWorker } from './graphile.js';
 export { dumpSchema, normalizeSchemaDump } from './snapshot.js';
 export type { DumpSchemaOptions } from './snapshot.js';
+export { migrationConnection } from './connection.js';
