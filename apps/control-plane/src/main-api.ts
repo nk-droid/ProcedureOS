@@ -7,7 +7,7 @@ import {
   loadConfigOrExit,
 } from '@procedureos/kernel';
 import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
-import { authzTelemetry, composeAuthorization } from './composition/iam.js';
+import { authzTelemetry, capabilitiesTelemetry, composeAuthorization } from './composition/iam.js';
 import { CompositionError, NO_FLAGS_YET } from './composition/ports.js';
 import { composeQueries } from './composition/queries.js';
 import { composeTenantResolver, tenancyTelemetry } from './composition/tenancy.js';
@@ -106,12 +106,23 @@ async function main(): Promise<void> {
     registers: [metrics],
   });
 
+  const authorization = composeAuthorization({
+    db,
+    clock,
+    onDecision: authzTelemetry(metrics),
+    onCapabilities: capabilitiesTelemetry(metrics),
+  });
+  // Kinds without a facts loader are omitted from capabilities until their modules register one.
+  const { loaded, missing } = authorization.factsLoaders;
+  logger.info({ loadedKinds: loaded, missingKinds: missing }, 'iam.facts_loaders.report');
+
   const build = { version: config.POS_VERSION, buildSha: config.POS_BUILD_SHA };
   const queries = composeQueries({
     info: { ...build, environment: config.environment },
     db,
     flags: NO_FLAGS_YET,
-    authz: composeAuthorization({ db, clock, onDecision: authzTelemetry(metrics) }),
+    authz: authorization.authz,
+    capabilities: authorization.capabilities,
     audit: new KernelAuditWriter({
       clock,
       ids: new UlidGenerator(),

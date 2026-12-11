@@ -58,6 +58,9 @@ const QUERIES = composeQueries({
   },
   flags: NO_FLAGS_YET,
   authz: new FakeAuthorizationService(),
+  capabilities: {
+    getMyCapabilities: () => Promise.reject(new Error('no capabilities in this test')),
+  },
   audit: { append: () => Promise.reject(new Error('no database in this test')) },
   cursorKeys: new Secret([{ kid: 'k1', key: new Uint8Array(32).fill(3) }]),
   clock: fixedClock,

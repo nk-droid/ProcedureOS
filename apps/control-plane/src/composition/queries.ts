@@ -8,12 +8,15 @@ import {
   getSystemStatusQuery,
 } from '../kernel/queries/get-system-status.js';
 import type { SystemInfo } from '../kernel/queries/get-system-status.js';
+import { getMyCapabilitiesQuery } from '../modules/iam/index.js';
+import type { CapabilitiesService } from '../modules/iam/index.js';
 
 export type QueryCompositionDeps = {
   readonly info: SystemInfo;
   readonly db: Pick<Database, 'withReadTx' | 'withTenantTx'>;
   readonly flags: FlagReader;
   readonly authz: Pick<AuthorizationService, 'authorize'>;
+  readonly capabilities: Pick<CapabilitiesService, 'getMyCapabilities'>;
   readonly audit: Pick<AuditWriter, 'append'>;
   readonly cursorKeys: Secret<readonly CursorKey[]>;
   readonly clock: Clock;
@@ -22,11 +25,16 @@ export type QueryCompositionDeps = {
 };
 
 /**
- * The queries the `api` role serves (S02-DR-034): kernel diagnostics now, module queries as their
- * slices land. The registry is sealed before the server starts.
+ * The queries the `api` role serves (S02-DR-034): kernel diagnostics, `getMyCapabilities`, and
+ * module queries as their slices land. The registry is sealed before the server starts.
+ * `getMyCapabilities` answers any authenticated principal about itself, so it registers as a
+ * kernel query: module queries must name a permission.
  */
 export function composeQueries(deps: QueryCompositionDeps): RouteDispatcher {
-  const registry = new QueryRegistry().registerKernel(getSystemStatusQuery(deps.info)).seal();
+  const registry = new QueryRegistry()
+    .registerKernel(getSystemStatusQuery(deps.info))
+    .registerKernel(getMyCapabilitiesQuery(deps.capabilities))
+    .seal();
   const bus = new QueryBus({
     registry,
     db: deps.db,

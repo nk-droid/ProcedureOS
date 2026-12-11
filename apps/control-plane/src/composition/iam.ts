@@ -3,12 +3,19 @@ import type { Database } from '@procedureos/kernel';
 import { Counter, Histogram } from 'prom-client';
 import type { Registry } from 'prom-client';
 import {
+  CapabilitiesService,
+  FactsLoaderRegistry,
   IamAuthorizationService,
   IdentityDirectory,
   PolicyStore,
   sodEngine,
 } from '../modules/iam/index.js';
-import type { AuthzDecisionEvent } from '../modules/iam/index.js';
+import type {
+  AuthzDecisionEvent,
+  AuthzFactsLoader,
+  CapabilitiesEvent,
+  FactsLoaderReport,
+} from '../modules/iam/index.js';
 
 /** S03 authorization metrics (S03 design §8); permission keys and codes only. */
 export function authzTelemetry(metrics: Registry): (event: AuthzDecisionEvent) => void {
@@ -41,25 +48,71 @@ export function authzTelemetry(metrics: Registry): (event: AuthzDecisionEvent) =
   };
 }
 
+/** Upper bounds of the `resource_count_bucket` label: a request's size class, not its size. */
+const RESOURCE_COUNT_BUCKETS = [1, 10, 50, 100] as const;
+
+function resourceCountBucket(count: number): string {
+  const bound = RESOURCE_COUNT_BUCKETS.find((limit) => count <= limit);
+  return bound === undefined ? 'over_100' : `le_${String(bound)}`;
+}
+
+/** `pos_capabilities_duration_seconds` (S03 design §8, §10: 50 refs p95 ≤ 300 ms). */
+export function capabilitiesTelemetry(metrics: Registry): (event: CapabilitiesEvent) => void {
+  const duration = new Histogram({
+    name: 'pos_capabilities_duration_seconds',
+    help: 'Time to answer getMyCapabilities, by the size class of the request.',
+    labelNames: ['resource_count_bucket'],
+    buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.15, 0.3, 0.5, 1, 2],
+    registers: [metrics],
+  });
+  return (event) => {
+    duration.observe(
+      { resource_count_bucket: resourceCountBucket(event.resourceCount) },
+      event.durationMs / 1000,
+    );
+  };
+}
+
 export type AuthorizationDeps = {
   readonly db: Pick<Database, 'withReadTx'>;
   readonly clock: Clock;
+  /** The modules' facts loaders (P-02); a resource kind without one is never visible. */
+  readonly factsLoaders?: readonly AuthzFactsLoader[];
   readonly onDecision?: (event: AuthzDecisionEvent) => void;
+  readonly onCapabilities?: (event: CapabilitiesEvent) => void;
+};
+
+export type ComposedAuthorization = {
+  /** IF-09 `authorize`, for the S9 stage. */
+  readonly authz: Pick<AuthorizationService, 'authorize'>;
+  /** IF-09 `getMyCapabilities`, behind the `getMyCapabilities` query. */
+  readonly capabilities: Pick<CapabilitiesService, 'getMyCapabilities'>;
+  /** The resource kinds with and without a facts loader, for the startup log. */
+  readonly factsLoaders: FactsLoaderReport;
 };
 
 /**
- * S03's `authorize` (IF-09) for the S9 stage: policies per tenant, the principal directory (group
- * refresh arrives with the S15 gateway, T03-015) and the SoD engine.
+ * S03's authorization service (IF-09): `authorize` for the S9 stage and `getMyCapabilities`,
+ * sharing the per-tenant policy cache, the principal directory (group refresh arrives with the S15
+ * gateway, T03-015), the SoD engine and the sealed facts-loader registry.
  */
-export function composeAuthorization(
-  deps: AuthorizationDeps,
-): Pick<AuthorizationService, 'authorize'> {
-  return new IamAuthorizationService({
-    db: deps.db,
-    clock: deps.clock,
-    policies: new PolicyStore({ clock: deps.clock }),
-    directory: new IdentityDirectory({ clock: deps.clock }),
-    sod: sodEngine,
-    ...(deps.onDecision === undefined ? {} : { onDecision: deps.onDecision }),
-  });
+export function composeAuthorization(deps: AuthorizationDeps): ComposedAuthorization {
+  const policies = new PolicyStore({ clock: deps.clock });
+  const directory = new IdentityDirectory({ clock: deps.clock });
+  const registry = new FactsLoaderRegistry({ clock: deps.clock });
+  for (const loader of deps.factsLoaders ?? []) registry.registerFactsLoader(loader);
+  registry.seal();
+  const shared = { db: deps.db, clock: deps.clock, policies, directory, sod: sodEngine };
+  return {
+    authz: new IamAuthorizationService({
+      ...shared,
+      ...(deps.onDecision === undefined ? {} : { onDecision: deps.onDecision }),
+    }),
+    capabilities: new CapabilitiesService({
+      ...shared,
+      facts: registry,
+      ...(deps.onCapabilities === undefined ? {} : { onCapabilities: deps.onCapabilities }),
+    }),
+    factsLoaders: registry.report(),
+  };
 }
