@@ -110,6 +110,113 @@ export const PRINCIPAL_POLICY: Readonly<Record<AtlassianOperationClass, Principa
     },
   });
 
+/** Whose Atlassian identity a call uses: the invoking user's or the app's (S15 gateway modes). */
+export const ATLASSIAN_CALL_MODES = ['USER', 'APP'] as const;
+export type AtlassianCallMode = (typeof ATLASSIAN_CALL_MODES)[number];
+
+/** What the caller must still establish before an allowed call. */
+export type PrincipalPolicyRequirement =
+  /** A tenant app-context grant covers the target (D-11, `AppContextPolicy.check`). */
+  | 'APP_CONTEXT_GRANT'
+  /** `authorize` allows the controlled command. */
+  | 'AUTHORIZED'
+  /** The job continues a user's authorized decision ({@link CONTINUATIONS}). */
+  | 'CONTINUATION';
+
+/** What an allowed call may read. `NONE`: only the identity's own Atlassian permissions limit it. */
+export type PrincipalPolicyRestriction =
+  'NONE' | 'VERSION_METADATA_ONLY' | 'IDENTITY_METADATA_ONLY';
+
+/** One allowed (principal type, operation class, mode) of {@link PRINCIPAL_POLICY}. */
+export type PrincipalPolicyAllowance = {
+  readonly rule: PrincipalPolicyRule;
+  readonly mode: AtlassianCallMode;
+  readonly requires: readonly PrincipalPolicyRequirement[];
+  readonly restriction: PrincipalPolicyRestriction;
+};
+
+type ModeGrant = Pick<PrincipalPolicyAllowance, 'requires' | 'restriction'>;
+
+const modeGrant = (
+  restriction: PrincipalPolicyRestriction = 'NONE',
+  ...requires: PrincipalPolicyRequirement[]
+): ModeGrant => Object.freeze({ requires: Object.freeze(requires), restriction });
+
+/**
+ * The modes each rule allows. A draft is prepared without calling Atlassian, so `DRAFT_ONLY` allows
+ * no call: the user who confirms the draft makes it. Jobs have no user token, so a continuation
+ * calls as the app.
+ */
+const RULE_MODES: Readonly<
+  Record<PrincipalPolicyRule, Readonly<Partial<Record<AtlassianCallMode, ModeGrant>>>>
+> = Object.freeze({
+  DENIED: {},
+  AS_USER: { USER: modeGrant() },
+  AS_USER_OR_APP_WITH_GRANT: { USER: modeGrant(), APP: modeGrant('NONE', 'APP_CONTEXT_GRANT') },
+  AS_APP: { APP: modeGrant() },
+  AS_APP_METADATA_ONLY: { APP: modeGrant('VERSION_METADATA_ONLY') },
+  AS_APP_IDENTITY_METADATA_ONLY: { APP: modeGrant('IDENTITY_METADATA_ONLY') },
+  AS_APP_WITH_GRANT: { APP: modeGrant('NONE', 'APP_CONTEXT_GRANT') },
+  DRAFT_ONLY: {},
+  IF_AUTHORIZED: { USER: modeGrant('NONE', 'AUTHORIZED') },
+  CONTINUATIONS_ONLY: { APP: modeGrant('NONE', 'CONTINUATION') },
+});
+
+/**
+ * Whether {@link PRINCIPAL_POLICY} lets a principal type cause an operation class in a mode, and
+ * on what terms; `null` when it does not. Unknown values are denied.
+ */
+export function principalPolicyAllowance(
+  principalType: keyof PrincipalPolicyRow,
+  operationClass: AtlassianOperationClass,
+  mode: AtlassianCallMode,
+): PrincipalPolicyAllowance | null {
+  if (!Object.hasOwn(PRINCIPAL_POLICY, operationClass)) return null;
+  const row = PRINCIPAL_POLICY[operationClass];
+  if (!Object.hasOwn(row, principalType)) return null;
+  const rule = row[principalType];
+  const modes = RULE_MODES[rule];
+  const grant = Object.hasOwn(modes, mode) ? modes[mode] : undefined;
+  return grant === undefined ? null : { rule, mode, ...grant };
+}
+
+/** {@link assertAllowed} refused a combination; the gateway answers `FORBIDDEN`. */
+export class PrincipalPolicyDeniedError extends Error {
+  readonly principalType: keyof PrincipalPolicyRow;
+  readonly operationClass: AtlassianOperationClass;
+  readonly mode: AtlassianCallMode;
+
+  constructor(
+    principalType: keyof PrincipalPolicyRow,
+    operationClass: AtlassianOperationClass,
+    mode: AtlassianCallMode,
+  ) {
+    super(`principal policy denies ${principalType} ${operationClass} as ${mode}`);
+    this.name = 'PrincipalPolicyDeniedError';
+    this.principalType = principalType;
+    this.operationClass = operationClass;
+    this.mode = mode;
+  }
+}
+
+/**
+ * The S15 gateway's check before it chooses a transport (S03 design §6.2, enforcement point 2):
+ * returns the allowance, whose `requires` the caller must still establish and whose `restriction`
+ * limits what the call reads, or throws {@link PrincipalPolicyDeniedError}. The mode is never
+ * substituted: a user call the policy denies is not retried as the app.
+ */
+export function assertAllowed(
+  principalType: keyof PrincipalPolicyRow,
+  operationClass: AtlassianOperationClass,
+  mode: AtlassianCallMode,
+): PrincipalPolicyAllowance {
+  const allowance = principalPolicyAllowance(principalType, operationClass, mode);
+  if (allowance === null) {
+    throw new PrincipalPolicyDeniedError(principalType, operationClass, mode);
+  }
+  return allowance;
+}
+
 export type Continuation = {
   /** The controlled permission a user exercised. */
   readonly permission: PermissionKey;

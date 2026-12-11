@@ -148,13 +148,22 @@ export const ApprovalOutcome: z.ZodEnum<{
 export type ApprovalOutcome = z.infer<typeof ApprovalOutcome>;
 
 // @public
+export function assertAllowed(principalType: keyof PrincipalPolicyRow, operationClass: AtlassianOperationClass, mode: AtlassianCallMode): PrincipalPolicyAllowance;
+
+// @public
 export const ATLASSIAN_ACCOUNT_ID_PATTERN: RegExp;
+
+// @public
+export const ATLASSIAN_CALL_MODES: readonly ["USER", "APP"];
 
 // @public
 export const ATLASSIAN_OPERATION_CLASSES: readonly ["READ_CONTENT_FOR_DISPLAY", "IMPORT_SOURCE", "DETECT_SOURCE_VERSION_METADATA", "CONTEXT_RESOLUTION_INTERACTIVE", "CONTEXT_REFRESH_BACKGROUND", "JIRA_ISSUE_CREATE_LINK", "IDENTITY_LOOKUP", "CONTROLLED_COMMAND"];
 
 // @public (undocumented)
 export const ATLASSIAN_PRODUCTS: readonly ["JIRA", "CONFLUENCE", "JSM", "OTHER"];
+
+// @public (undocumented)
+export type AtlassianCallMode = (typeof ATLASSIAN_CALL_MODES)[number];
 
 // @public (undocumented)
 export type AtlassianOperationClass = (typeof ATLASSIAN_OPERATION_CLASSES)[number];
@@ -3348,6 +3357,40 @@ export const PRINCIPAL_POLICY: Readonly<Record<AtlassianOperationClass, Principa
 // @public (undocumented)
 export const PRINCIPAL_TYPES: readonly ["USER", "AGENT_ON_BEHALF_OF_USER", "APP", "SYSTEM_JOB"];
 
+// @public
+export type PrincipalPolicyAllowance = {
+    readonly rule: PrincipalPolicyRule;
+    readonly mode: AtlassianCallMode;
+    readonly requires: readonly PrincipalPolicyRequirement[];
+    readonly restriction: PrincipalPolicyRestriction;
+};
+
+// @public
+export function principalPolicyAllowance(principalType: keyof PrincipalPolicyRow, operationClass: AtlassianOperationClass, mode: AtlassianCallMode): PrincipalPolicyAllowance | null;
+
+// @public
+export class PrincipalPolicyDeniedError extends Error {
+    constructor(principalType: keyof PrincipalPolicyRow, operationClass: AtlassianOperationClass, mode: AtlassianCallMode);
+    // (undocumented)
+    readonly mode: AtlassianCallMode;
+    // (undocumented)
+    readonly operationClass: AtlassianOperationClass;
+    // (undocumented)
+    readonly principalType: keyof PrincipalPolicyRow;
+}
+
+// @public
+export type PrincipalPolicyRequirement =
+/** A tenant app-context grant covers the target (D-11, `AppContextPolicy.check`). */
+'APP_CONTEXT_GRANT'
+/** `authorize` allows the controlled command. */
+| 'AUTHORIZED'
+/** The job continues a user's authorized decision ({@link CONTINUATIONS}). */
+| 'CONTINUATION';
+
+// @public
+export type PrincipalPolicyRestriction = 'NONE' | 'VERSION_METADATA_ONLY' | 'IDENTITY_METADATA_ONLY';
+
 // @public (undocumented)
 export type PrincipalPolicyRow = {
     readonly USER: PrincipalPolicyRule;
@@ -3791,8 +3834,8 @@ export const SystemStatus: z.ZodObject<{
         }>;
         principalType: z.ZodEnum<{
             USER: "USER";
-            AGENT_ON_BEHALF_OF_USER: "AGENT_ON_BEHALF_OF_USER";
             APP: "APP";
+            AGENT_ON_BEHALF_OF_USER: "AGENT_ON_BEHALF_OF_USER";
             SYSTEM_JOB: "SYSTEM_JOB";
         }>;
         installationBound: z.ZodBoolean;
