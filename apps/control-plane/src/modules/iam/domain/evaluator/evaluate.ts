@@ -21,6 +21,7 @@ import {
   mappingKeyOf,
   scopeMatches,
 } from './facts.js';
+import { principalGate } from './principal-gate.js';
 import type { MappingMembership, SodEvaluator, SodOutcome } from './sod.js';
 
 /** The acting account's directory entry (`tenancy.tenant_users`). */
@@ -110,21 +111,10 @@ class Evaluator {
     const { principal, permission, controlled, policy, standing, resource } = this.#in;
     if (!isPermissionKey(permission)) return this.#deny('NO_GRANT');
 
-    let accountId: string;
-    switch (principal.type) {
-      case 'APP':
-        // The kernel admits an app only to commands registered for its reason (S03-DR-044).
-        return controlled ? this.#deny('PRINCIPAL_TYPE_NOT_PERMITTED') : this.#finish(true, []);
-      case 'SYSTEM_JOB':
-        // A continuation must reference the user's ALLOW decision; contexts carry none yet.
-        return this.#deny('CONTINUATION_INVALID');
-      case 'AGENT_ON_BEHALF_OF_USER':
-        if (controlled) return this.#deny('AGENT_CONTROLLED_ACTION');
-        accountId = principal.accountId;
-        break;
-      case 'USER':
-        accountId = principal.accountId;
-    }
+    const gate = principalGate({ principal, permission, controlled });
+    if (gate.kind === 'DENY') return this.#deny(gate.reason);
+    if (gate.kind === 'ALLOW') return this.#finish(true, []);
+    const { accountId } = gate;
 
     if (this.#in.tenantStatus !== 'ACTIVE' || policy === null) {
       return this.#deny('TENANT_NOT_ACTIVE');
@@ -141,7 +131,7 @@ class Evaluator {
       return this.#deny('NO_GRANT');
     }
 
-    if (principal.type === 'AGENT_ON_BEHALF_OF_USER') {
+    if (gate.agentUse) {
       const tenantFacts: AuthzFacts = { kind: 'TENANT', loadedAt: this.#in.now, loadedBy: 'iam' };
       if (!this.#grant(policy, accountId, 'agent.use', tenantFacts).found) {
         return this.#deny('NO_GRANT');
