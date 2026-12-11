@@ -3,7 +3,7 @@
  * `@procedureos/kernel`, so pure packages receive time and IDs through these interfaces.
  */
 import type { AuditEventId, AuditEventInput } from './audit.js';
-import type { IdPrefix, PrefixedId } from './ids.js';
+import type { IdPrefix, PrefixedId, TenantId } from './ids.js';
 import type { Instant } from './time.js';
 
 declare const TxBrand: unique symbol;
@@ -42,4 +42,21 @@ export interface AggregateLock {
 /** Appends audit events in the caller's transaction (S00 §15, S02-DR-071). */
 export interface AuditWriter {
   append(tx: Tx, input: AuditEventInput): Promise<AuditEventId>;
+}
+
+/** Installation coordinates from a verified FIT (S02-DR-007). */
+export type TenantResolverKey = {
+  readonly cloudId: string;
+  /** Environment ARI or ID exactly as the FIT carries it. */
+  readonly environmentId: string;
+  readonly installationId: string;
+};
+
+/**
+ * Maps an installation to its tenant (S02-DR-007, PA-S02-04; S03 implements with IF-08). `null`
+ * means the installation is not bound to a tenant. Throwing means the answer is unknown: the
+ * kernel fails closed with `DEPENDENCY_UNAVAILABLE`.
+ */
+export interface TenantResolver {
+  resolve(key: TenantResolverKey): Promise<TenantId | null>;
 }

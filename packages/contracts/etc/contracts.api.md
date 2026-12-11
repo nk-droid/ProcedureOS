@@ -1887,6 +1887,19 @@ export type SystemStatus = {
 // @public (undocumented)
 export type TenantId = PrefixedId<'tnt'>;
 
+// @public
+export interface TenantResolver {
+    // (undocumented)
+    resolve(key: TenantResolverKey): Promise<TenantId | null>;
+}
+
+// @public
+export type TenantResolverKey = {
+    readonly cloudId: string;
+    readonly environmentId: string;
+    readonly installationId: string;
+};
+
 // @public (undocumented)
 export type TrustedContext = {
     readonly tenantId: TenantId;
