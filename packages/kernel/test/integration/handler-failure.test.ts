@@ -104,13 +104,17 @@ async function refused(
   return error as StageRejection;
 }
 
-/** Nothing of the command survived: no state, command rows, events, jobs or idempotency record. */
+/**
+ * Nothing of the command survived: no state, command rows, events, jobs or idempotency record;
+ * only its `REJECTION` row and `CommandRejected` event (T02-019).
+ */
 async function expectNothingWritten(
   ctx: TrustedContext,
   body: ReturnType<typeof envelope>,
 ): Promise<void> {
   expect(await procedureRows(tdb, ctx.tenantId)).toEqual([]);
-  expect(await outboxRows(tdb, ctx.correlationId)).toEqual([]);
+  const events = await outboxRows(tdb, ctx.correlationId);
+  expect(events.map((row) => row.event_type)).toEqual(['CommandRejected']);
   expect(await jobRows(tdb, ctx.correlationId)).toEqual([]);
   expect(await idempotencyRows(tdb, body.idempotencyKey)).toEqual([]);
   const audits = await auditRows(tdb, ctx.correlationId);

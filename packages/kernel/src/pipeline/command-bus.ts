@@ -1,4 +1,5 @@
 import { performance } from 'node:perf_hooks';
+import { CommandRejected } from '@procedureos/contracts';
 import type {
   AuthorizationService,
   Clock,
@@ -14,6 +15,7 @@ import type {
 } from '@procedureos/contracts';
 import type { AuditPayloadRegistry } from '../audit/payload-registry.js';
 import type { KernelAuditWriter } from '../audit/writer.js';
+import type { Secret } from '../config/secret.js';
 import type { AggregateLockRegistry } from '../db/aggregate-locks.js';
 import { mapPgError } from '../db/pg-errors.js';
 import { isRetryable, txBoundTenant, withSavepoint } from '../db/tx.js';
@@ -82,12 +84,17 @@ export type CommandBusOptions = {
     KernelAuditWriter,
     'appendCommand' | 'appendMany' | 'appendRejection' | 'payloads'
   >;
-  readonly outbox: Pick<KernelOutboxWriter, 'enqueueMany'>;
-  /** The outbox writer's event registry; handler events are checked against it when emitted. */
+  readonly outbox: Pick<KernelOutboxWriter, 'enqueue' | 'enqueueMany'>;
+  /**
+   * The outbox writer's event registry; handler events are checked against it when emitted. It
+   * must hold `CommandRejected@1`.
+   */
   readonly events: EventRegistry;
   readonly jobs: Pick<KernelJobScheduler, 'prepare' | 'schedule'>;
   readonly clock: Clock;
   readonly ids: IdGenerator;
+  /** `TELEMETRY_PSEUDONYM_SALT`: `CommandRejected` names the principal by its pseudonym. */
+  readonly pseudonymSalt: Secret<Uint8Array>;
   readonly authorizeTimeoutMs?: number;
   readonly hooks?: CommandBusHooks;
 };
@@ -162,7 +169,8 @@ function registerAuditPayloads(
  * the transaction; S7 opens it (or a savepoint in joined mode); S8–S11 admit the command; S12 runs
  * the handler; S13 writes its audit rows, events, jobs and idempotency record; S14 commits,
  * retrying the whole transaction from S7 on `40001`/`40P01` up to three attempts; S15 answers.
- * Every rejection after authentication rolls back and is recorded separately (AUD-004).
+ * Every rejection rolls back and is recorded separately as a `REJECTION` audit row and a
+ * `CommandRejected` event (AUD-004, S02-DR-026).
  */
 export class CommandBus {
   readonly #options: CommandBusOptions;
@@ -170,12 +178,21 @@ export class CommandBus {
   readonly #rejections: RejectionRecorder;
 
   constructor(options: CommandBusOptions) {
+    if (!options.events.has(CommandRejected.key)) {
+      throw new KernelInvariantError(
+        'pipeline.command_rejected_unregistered',
+        `the event registry must hold ${CommandRejected.key}`,
+      );
+    }
     this.#options = options;
     this.#hooks = options.hooks ?? {};
     const { onRejectionWriteFailed } = this.#hooks;
     this.#rejections = new RejectionRecorder({
       db: options.db,
       audit: options.audit,
+      outbox: options.outbox,
+      clock: options.clock,
+      pseudonymSalt: options.pseudonymSalt,
       ...(onRejectionWriteFailed === undefined ? {} : { onWriteFailed: onRejectionWriteFailed }),
     });
     registerAuditPayloads(options.registry, options.audit.payloads);

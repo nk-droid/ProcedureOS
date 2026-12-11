@@ -244,7 +244,11 @@ export type {
   DispatchOptions,
   TxRetryReason,
 } from './pipeline/command-bus.js';
-export { REJECTION_TX_TIMEOUT_MS, RejectionRecorder } from './pipeline/rejection-recorder.js';
+export {
+  REJECTION_TX_TIMEOUT_MS,
+  RejectionRecorder,
+  principalPseudonym,
+} from './pipeline/rejection-recorder.js';
 export type {
   CommandRejection,
   RejectionRecorderOptions,

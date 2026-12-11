@@ -9,6 +9,7 @@ import type {
 import { z } from 'zod';
 import { AuditPayloadRegistry } from '../../../src/audit/payload-registry.js';
 import { KernelAuditWriter } from '../../../src/audit/writer.js';
+import { Secret } from '../../../src/config/secret.js';
 import { AggregateLockRegistry } from '../../../src/db/aggregate-locks.js';
 import { TenantRepository } from '../../../src/db/tenant-repository.js';
 import { UlidGenerator } from '../../../src/ids/ulid-generator.js';
@@ -68,6 +69,9 @@ export const TASKS = new TaskRegistry()
     }),
   )
   .seal();
+
+/** `TELEMETRY_PSEUDONYM_SALT` of the suites. */
+export const SALT = new Secret(new Uint8Array(32).fill(7));
 
 export type BusHarness = {
   readonly bus: CommandBus;
@@ -129,6 +133,7 @@ export function commandBus(
     jobs: scheduler,
     clock,
     ids,
+    pseudonymSalt: SALT,
     hooks: {
       onCompleted: (summary) => completed.push(summary),
       onTxRetry: (reason) => retries.push(reason),
