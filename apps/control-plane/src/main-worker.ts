@@ -2,6 +2,7 @@ import {
   AuditPayloadRegistry,
   ConsumerRegistry,
   Database,
+  DeadLetterStore,
   JobRunner,
   KernelAuditWriter,
   KernelJobScheduler,
@@ -16,7 +17,7 @@ import {
 import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
 import { COMMAND_EVENTS } from './composition/commands.js';
 import { deliveryTelemetry } from './composition/delivery.js';
-import { NO_DEAD_LETTERS_YET, jobTelemetry } from './composition/jobs.js';
+import { jobTelemetry } from './composition/jobs.js';
 import {
   SHUTDOWN_MARGIN_MS,
   meteredJobHooks,
@@ -41,7 +42,8 @@ import { composeMaintenance, maintenanceTelemetry } from './kernel/tasks/mainten
  * task registry with the cron items (the kernel's maintenance, including the crash-recovery
  * sweeper; S02-DR-090, S02-DR-093) and the outbox publisher over the subscription registry. Event
  * consumers are delivered by the kernel's `pos.event.deliver` task (S02-DR-083); no module
- * registers a task, cron or consumer yet. The dead-letter store (T02-035) joins here.
+ * registers a task, cron or consumer yet. Work given up on is kept as dead-letter items
+ * (T02-035).
  */
 async function main(): Promise<void> {
   const config = loadConfigOrExit('worker', process.env);
@@ -85,6 +87,7 @@ async function main(): Promise<void> {
   const usage = usageMeter(clock, logger);
   const telemetry = jobTelemetry(metrics, logger, onInvariant);
   const scheduler = new KernelJobScheduler({ tasks, ids });
+  const deadLetters = new DeadLetterStore({ ids, clock });
   const audit = new KernelAuditWriter({
     clock,
     ids,
@@ -112,7 +115,7 @@ async function main(): Promise<void> {
     db,
     scheduler,
     audit,
-    deadLetters: NO_DEAD_LETTERS_YET,
+    deadLetters,
     clock,
     environment: config.environment,
     hooks: meteredJobHooks(telemetry, usage),

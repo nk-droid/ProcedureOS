@@ -1,9 +1,7 @@
-import type { Instant, Tx } from '@procedureos/contracts';
-import { KernelInvariantError } from '@procedureos/kernel';
 import type { JobAttempt } from '@procedureos/kernel';
 import { Registry } from 'prom-client';
 import { describe, expect, it } from 'vitest';
-import { NO_DEAD_LETTERS_YET, jobTelemetry } from './jobs.js';
+import { jobTelemetry } from './jobs.js';
 
 const attempt: JobAttempt = {
   task: 'runs.timer',
@@ -51,6 +49,7 @@ describe('jobTelemetry (S02 design §8)', () => {
       durationMs: 100,
       errorClass: 'PERMANENT',
       errorCode: 'PERMANENT:VALIDATION_FAILED',
+      dlqId: 'dlq_01JF0000000000000000000007',
     });
     telemetry.onAttemptFinished?.({
       ...attempt,
@@ -99,6 +98,7 @@ describe('jobTelemetry (S02 design §8)', () => {
       durationMs: 100,
       code: 'PERMANENT:VALIDATION_FAILED',
       reason: 'PERMANENT',
+      dlqId: 'dlq_01JF0000000000000000000007',
     });
   });
 
@@ -116,29 +116,5 @@ describe('jobTelemetry (S02 design §8)', () => {
       },
       { level: 'warn', fields: { reason: 'pool reconnecting' }, event: 'worker.runner_warning' },
     ]);
-  });
-});
-
-describe('NO_DEAD_LETTERS_YET', () => {
-  it('fails the hand-off so Graphile keeps the job', async () => {
-    const failedAt = '2026-12-11T10:00:00.000Z' as Instant;
-    const item = {
-      sourceKind: 'JOB' as const,
-      task: attempt.task,
-      tenantId: attempt.tenantId,
-      jobKey: attempt.jobKey,
-      payload: {},
-      attempts: 10,
-      firstFailedAt: failedAt,
-      lastFailedAt: failedAt,
-      lastErrorCode: 'TASK_TIMEOUT',
-      lastErrorClass: 'TIMEOUT' as const,
-      errorFingerprint: 'sha256:00',
-      correlationId: attempt.correlationId,
-      causationId: null,
-    };
-    await expect(
-      NO_DEAD_LETTERS_YET.deadLetter(Object.freeze({}) as Tx, item),
-    ).rejects.toBeInstanceOf(KernelInvariantError);
   });
 });

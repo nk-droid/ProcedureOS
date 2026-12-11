@@ -1,22 +1,7 @@
-import { KernelInvariantError } from '@procedureos/kernel';
-import type { DeadLetterSink, JobAttempt, JobAttemptResult, JobHooks } from '@procedureos/kernel';
+import type { JobAttempt, JobAttemptResult, JobHooks } from '@procedureos/kernel';
 import { Counter, Histogram } from 'prom-client';
 import type { Registry } from 'prom-client';
 import type { TelemetryLogger } from './tenancy.js';
-
-/**
- * Interim dead-letter sink until T02-035 (`dead_letter_items`): the hand-off fails, so Graphile
- * retries the last attempt physically and then keeps the job as permanently failed, where the
- * T02-035 migration can pick it up. No task is registered yet.
- */
-export const NO_DEAD_LETTERS_YET: DeadLetterSink = {
-  deadLetter: () =>
-    Promise.reject(
-      new KernelInvariantError('composition.no_dead_letters', 'no DeadLetterSink is bound'),
-    ),
-  // Without items there are no replays to resolve.
-  resolveReplay: () => Promise.resolve(null),
-};
 
 /** The pino levels the job telemetry writes; messages are literal event names. */
 export type JobLogger = TelemetryLogger & {
@@ -49,6 +34,7 @@ const resultFields = (result: JobAttemptResult) => ({
   durationMs: result.durationMs,
   ...(result.errorCode === undefined ? {} : { code: result.errorCode }),
   ...(result.errorClass === undefined ? {} : { reason: result.errorClass }),
+  ...(result.dlqId === undefined ? {} : { dlqId: result.dlqId }),
 });
 
 /** S02 job metrics and logs (S02 design §8.1, §8.2). */
