@@ -22,6 +22,8 @@ const testPassword = (role: LoginRole) => `${role}_test`;
 export type TestPostgres = {
   /** Superuser connection string. */
   readonly adminUrl: string;
+  /** Database name. */
+  readonly database: string;
   /** Connection string for a ProcedureOS login role. */
   url(role: LoginRole): string;
   /** Runs SQL on a fresh connection and returns the rows of the last statement. */
@@ -30,6 +32,11 @@ export type TestPostgres = {
     params?: readonly unknown[],
     role?: LoginRole | 'admin',
   ): Promise<T[]>;
+  /**
+   * Runs a command inside the PostgreSQL container (e.g. `pg_dump`, which may be missing on the
+   * host) and returns stdout. Unavailable with `POS_TEST_PG_ADMIN_URL`.
+   */
+  exec(command: readonly string[]): Promise<string>;
   /** A new, empty database on the same server with the per-database bootstrap grants. */
   createDatabase(name: string): Promise<TestPostgres>;
   /** Stops the container, or drops a database made by `createDatabase`. */
@@ -86,7 +93,18 @@ export async function startTestPostgres(): Promise<TestPostgres> {
       .start();
     adminUrl = container.getConnectionUri();
   }
-  const server = handle(adminUrl, async () => {
+  const started = container;
+  const exec = async (command: readonly string[]): Promise<string> => {
+    if (started === undefined) throw new Error('exec needs a Testcontainers PostgreSQL');
+    const result = await started.exec([...command]);
+    if (result.exitCode !== 0) {
+      throw new Error(
+        `${command[0] ?? 'command'} exited ${String(result.exitCode)}: ${result.stderr}`,
+      );
+    }
+    return result.stdout;
+  };
+  const server = handle(adminUrl, exec, async () => {
     await container?.stop();
   });
   await server.sql(readBootstrapRolesSql());
@@ -98,7 +116,11 @@ export async function startTestPostgres(): Promise<TestPostgres> {
 
 const DATABASE_NAME = /^[a-z][a-z0-9_]{0,62}$/;
 
-function handle(adminUrl: string, stop: () => Promise<void>): TestPostgres {
+function handle(
+  adminUrl: string,
+  exec: (command: readonly string[]) => Promise<string>,
+  stop: () => Promise<void>,
+): TestPostgres {
   const withDatabase = (base: string, database?: string) => {
     const u = new URL(base);
     if (database !== undefined) u.pathname = `/${database}`;
@@ -135,12 +157,13 @@ function handle(adminUrl: string, stop: () => Promise<void>): TestPostgres {
   const createDatabase = async (name: string): Promise<TestPostgres> => {
     if (!DATABASE_NAME.test(name)) throw new TypeError('database names are lower-case identifiers');
     await sql(`CREATE DATABASE ${name}`);
-    const child = handle(withDatabase(adminUrl, name).toString(), async () => {
+    const child = handle(withDatabase(adminUrl, name).toString(), exec, async () => {
       await sql(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     });
     await child.sql(readBootstrapRolesSql());
     return child;
   };
 
-  return { adminUrl, url, sql, createDatabase, stop };
+  const database = decodeURIComponent(new URL(adminUrl).pathname.slice(1));
+  return { adminUrl, database, url, sql, exec, createDatabase, stop };
 }
