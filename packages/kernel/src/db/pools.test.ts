@@ -1,6 +1,7 @@
+import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
 import { Secret } from '../config/secret.js';
-import { listenerOptions, poolOptions, sslOptions, stripSslParams } from './pools.js';
+import { createPools, listenerOptions, poolOptions, sslOptions, stripSslParams } from './pools.js';
 import type { PoolsConfig } from './pools.js';
 
 const config: PoolsConfig = {
@@ -63,6 +64,29 @@ describe('listenerOptions', () => {
     const long = listenerOptions('app', { ...config, POS_INSTANCE_ID: 'x'.repeat(100) });
     expect(long.application_name).toHaveLength(63);
     expect(long.application_name?.endsWith('-listen')).toBe(true);
+  });
+});
+
+describe('createPools', () => {
+  it('keeps connection errors of idle and checked-out clients from crashing the process', async () => {
+    const reported: string[] = [];
+    const pools = createPools({ ...config, DB_SSL_MODE: 'disable' }, (pool, error) => {
+      reported.push(`${pool}:${error.message}`);
+    });
+    try {
+      for (const name of ['app', 'kernel'] as const) {
+        // pg-pool listens on idle clients only; a checked-out client has just this listener.
+        const client = new EventEmitter();
+        pools[name].emit('connect', client);
+        expect(() =>
+          client.emit('error', new Error('Connection terminated unexpectedly')),
+        ).not.toThrow();
+        pools[name].emit('error', new Error('idle client lost'), client);
+      }
+      expect(reported).toEqual(['app:idle client lost', 'kernel:idle client lost']);
+    } finally {
+      await Promise.all([pools.app.end(), pools.kernel.end()]);
+    }
   });
 });
 

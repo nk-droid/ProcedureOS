@@ -136,6 +136,11 @@ export function createKernelPool(
   return pool;
 }
 
+/** A checked-out client's connection error rejects its query; the listener only keeps it handled. */
+function ignoreCheckedOutError(): void {
+  // Nothing to do: the transaction helper sees the error and discards the connection.
+}
+
 export function createPools(
   config: PoolsConfig,
   onError: PoolErrorHandler,
@@ -145,12 +150,16 @@ export function createPools(
     app: new pg.Pool(poolOptions('app', config, ca)),
     kernel: new pg.Pool(poolOptions('kernel', config, ca)),
   };
-  // An idle client losing its connection emits 'error'; unhandled, it would crash the process.
-  pools.app.on('error', (error) => {
-    onError('app', error);
-  });
-  pools.kernel.on('error', (error) => {
-    onError('kernel', error);
-  });
+  for (const name of ['app', 'kernel'] as const) {
+    // An idle client losing its connection emits 'error'; unhandled, it would crash the process.
+    pools[name].on('error', (error) => {
+      onError(name, error);
+    });
+    // pg-pool stops listening while a client is checked out, so a connection dropped mid-transaction
+    // would crash the process too. That error already reaches the caller through its query.
+    pools[name].on('connect', (client) => {
+      client.on('error', ignoreCheckedOutError);
+    });
+  }
   return pools;
 }
