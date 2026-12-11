@@ -11,3 +11,5 @@ export * from './errors/gateway-error.js';
 export * from './http/scheduler.js';
 export * from './http/backoff.js';
 export * from './http/rate-limiter.js';
+export * from './http/circuit-breaker.js';
+export * from './http/size-guard.js';
