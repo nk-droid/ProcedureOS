@@ -62,7 +62,8 @@ const looseBuild: (
 ) => string = buildDeepLink;
 const build = (link: DeepLink): string => looseBuild(link.route, link.params, link.query);
 
-describe('deep links (S17-DR-013, S17-DR-014)', () => {
+// 10,000-run properties can exceed the default 5 s when the whole monorepo tests in parallel.
+describe('deep links (S17-DR-013, S17-DR-014)', { timeout: 60_000 }, () => {
   it('round-trips every generated route: parseDeepLink(buildDeepLink(x)) equals x', () => {
     fc.assert(
       fc.property(deepLink, (link) => {
