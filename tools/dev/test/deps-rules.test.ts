@@ -68,6 +68,8 @@ function baseline(): Files {
       "import { z } from 'zod';\nimport { pdl } from '@procedureos/pdl';\nexport const c = [z, pdl];\n",
     'packages/atlassian-gateway/src/x.test.ts':
       "import { kit } from '@procedureos/test-kit';\nexport const t = kit;\n",
+    'packages/kernel/src/testing/db.ts':
+      "import * as tc from 'testcontainers';\nexport const db = tc;\n",
   };
   for (const ws of WORKSPACE) {
     if (ws !== 'atlassian-gateway') {
@@ -75,6 +77,7 @@ function baseline(): Files {
         name: `@procedureos/${ws}`,
         type: 'module',
         exports: { '.': { '@procedureos/source': './src/index.ts' } },
+        ...(ws === 'kernel' ? { devDependencies: { testcontainers: '1.0.0' } } : {}),
       });
     }
     const exportName =
@@ -198,6 +201,11 @@ describe('dependency rules', { timeout: 120_000 }, () => {
       'R-DEP-09-test-kit-tests-only',
       { 'packages/atlassian-gateway/src/bad.ts': imp('@procedureos/test-kit') },
     ],
+    [
+      'R-DEP-09b-kernel-test-kit-tests-only',
+      { 'packages/kernel/src/bad.ts': imp('./testing/db.js') },
+    ],
+    ['R-DEP-09-test-kit-tests-only', { 'packages/kernel/src/bad.ts': imp('testcontainers') }],
     ['R-DEP-10-not-to-dev-dep', { 'apps/web/src/bad.ts': imp('left-pad') }],
     [
       'R-DEP-10b-no-unresolvable',

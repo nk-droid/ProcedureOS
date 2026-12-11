@@ -6,6 +6,8 @@
  */
 const PURE = '^packages/(contracts|pdl|compiler|runtime-core)/src/';
 const TESTS = ['\\.test\\.tsx?$', '/test/', '\\.contract\\.ts$'];
+/** `@procedureos/kernel/testing` (S02 design §2.3): test support shipped from src, tests only. */
+const KERNEL_TEST_KIT = '^packages/kernel/src/testing/';
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -163,14 +165,21 @@ module.exports = {
       comment:
         'test-kit and Testcontainers only from tests, contract tests and tools (S01-DR-019).',
       severity: 'error',
-      from: { pathNot: [...TESTS, '^tools/', '^packages/test-kit/'] },
+      from: { pathNot: [...TESTS, '^tools/', '^packages/test-kit/', KERNEL_TEST_KIT] },
       to: { path: ['^packages/test-kit/', 'node_modules/(testcontainers|@testcontainers)/'] },
+    },
+    {
+      name: 'R-DEP-09b-kernel-test-kit-tests-only',
+      comment: 'The kernel test kit is imported only by tests, the test-kit and tools (DL-009).',
+      severity: 'error',
+      from: { pathNot: [...TESTS, '^tools/', '^packages/test-kit/', KERNEL_TEST_KIT] },
+      to: { path: KERNEL_TEST_KIT },
     },
     {
       name: 'R-DEP-10-not-to-dev-dep',
       comment: 'Production code must not import devDependencies (S01-DR-020).',
       severity: 'error',
-      from: { path: '^(apps|packages)/[^/]+/src/', pathNot: TESTS },
+      from: { path: '^(apps|packages)/[^/]+/src/', pathNot: [...TESTS, KERNEL_TEST_KIT] },
       to: { dependencyTypes: ['npm-dev'] },
     },
     {
