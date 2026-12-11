@@ -21,6 +21,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@procedureos/contracts": "workspace:*"
+    "@procedureos/contracts": "workspace:*",
+    "zod": "4.6.7"
   }
 }
