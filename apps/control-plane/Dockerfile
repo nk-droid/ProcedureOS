@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
-# ProcedureOS control plane: one immutable image per commit, two roles (D-02, S01-DR-039).
+# ProcedureOS control plane: one immutable image per commit, three roles (D-02, S01-DR-039).
 #   api (default):  docker run <image>
 #   worker:         docker run <image> main-worker.js
+#   migrate:        docker run <image> migrate.js up|status|verify
 # Build from the repository root:
 #   docker build -f apps/control-plane/Dockerfile --build-arg POS_BUILD_SHA=$(git rev-parse HEAD) -t pos-control-plane:<sha> .
 # The base image is pinned by digest (Node 22.24.0, DL-002); bump both together.
@@ -32,6 +33,8 @@ WORKDIR /app
 # esbuild bundles are self-contained: no node_modules in the runtime image. Files stay owned by
 # root (mode 644), so the non-root `node` user can read but not modify them.
 COPY --from=build --chown=root:root /repo/apps/control-plane/dist/main-*.js* ./
+COPY --from=build --chown=root:root /repo/apps/control-plane/dist/migrate.js* ./
+COPY --from=build --chown=root:root /repo/apps/control-plane/migrations ./migrations
 USER node
 EXPOSE 8080
 ENTRYPOINT ["node", "--enable-source-maps"]
