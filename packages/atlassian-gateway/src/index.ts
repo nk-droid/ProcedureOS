@@ -31,3 +31,4 @@ export * from './transport/forge-remote.js';
 export * from './cql/builder.js';
 export * from './policy/content-access.js';
 export * from './confluence/types.js';
+export * from './confluence/client.js';
