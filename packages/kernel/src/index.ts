@@ -38,6 +38,7 @@ export { HASHED_AUDIT_COLUMNS, auditEventHash, storedAuditEventHash } from './au
 export type { AuditHashInput, HashedAuditColumn } from './audit/event-hash.js';
 export { KernelAuditWriter } from './audit/writer.js';
 export type {
+  AppendManyOptions,
   AuditWriterOptions,
   AuthzRecord,
   CommandAuditInput,

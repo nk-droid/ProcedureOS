@@ -76,8 +76,18 @@ export type RejectionAuditInput = {
   readonly stage: string;
   readonly errorCode: ErrorCode;
   readonly requestHash?: Sha256;
+  /** The command's target: its resource, or the first `expected` aggregate. */
+  readonly aggregate?: { readonly type: string; readonly id: string };
   readonly fieldErrors?: readonly { readonly path: string; readonly code: string }[];
+  /** An S9 refusal's decision (S02-AC-009); its reasons take precedence over `authzReasons`. */
+  readonly authz?: AuthzRecord;
   readonly authzReasons?: readonly string[];
+  readonly occurredAt?: Instant;
+};
+
+/** Options of {@link KernelAuditWriter.appendMany}. */
+export type AppendManyOptions = {
+  /** One instant for every row, e.g. the command's single `now`; default: the clock at append. */
   readonly occurredAt?: Instant;
 };
 
@@ -164,13 +174,22 @@ export class KernelAuditWriter implements AuditWriter {
     this.#options = options;
   }
 
+  /** The payload schemas this writer validates against; commands register theirs here. */
+  get payloads(): AuditPayloadRegistry {
+    return this.#options.payloads;
+  }
+
   /** Module port: `TRANSITION`, `SYSTEM`, `ADMIN`, `READ` and `SECURITY` rows. */
   async append(tx: Tx, input: AuditEventInput): Promise<AuditEventId> {
     return only(await this.appendMany(tx, [input]));
   }
 
   /** Several module rows in one statement (S13 evidence batches). */
-  async appendMany(tx: Tx, inputs: readonly AuditEventInput[]): Promise<AuditEventId[]> {
+  async appendMany(
+    tx: Tx,
+    inputs: readonly AuditEventInput[],
+    options: AppendManyOptions = {},
+  ): Promise<AuditEventId[]> {
     const actor = this.#actor(tx);
     const tenantId = txTenant(tx);
     for (const input of inputs) {
@@ -178,9 +197,18 @@ export class KernelAuditWriter implements AuditWriter {
         throw new KernelInvariantError('audit.kernel_kind', `${input.kind} rows are kernel-only`);
       }
     }
+    const { occurredAt } = options;
     return this.#insert(
       tx,
-      inputs.map((input) => this.#row(tenantId, input.kind, actor, input, {})),
+      inputs.map((input) =>
+        this.#row(
+          tenantId,
+          input.kind,
+          actor,
+          occurredAt === undefined ? input : { ...input, occurredAt },
+          {},
+        ),
+      ),
     );
   }
 
@@ -214,12 +242,18 @@ export class KernelAuditWriter implements AuditWriter {
       rejection_stage: input.stage,
       request_hash: input.requestHash ?? null,
       field_errors: input.fieldErrors?.map(({ path, code }) => ({ path, code })) ?? null,
-      authz_reasons: input.authzReasons ?? null,
+      evaluated_principal: input.authz?.evaluatedPrincipal ?? null,
+      authz_policy_version_id: input.authz?.policyVersionId ?? null,
+      via_delegation_id: input.authz?.viaDelegationId ?? null,
+      authz_reasons: input.authz?.reasons ?? input.authzReasons ?? null,
     };
     const common: CommonInput = {
       action: input.action,
       result: 'REJECTED',
       errorCode: input.errorCode,
+      ...(input.aggregate === undefined
+        ? {}
+        : { aggregate: { type: input.aggregate.type, id: input.aggregate.id } }),
       ...(input.occurredAt === undefined ? {} : { occurredAt: input.occurredAt }),
     };
     const row = this.#row(txTenant(tx), 'REJECTION', this.#actor(tx), common, extra);

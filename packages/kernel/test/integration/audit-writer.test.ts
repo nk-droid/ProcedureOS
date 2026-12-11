@@ -1,6 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import type { Principal, TrustedContext, Tx, UnboundContext } from '@procedureos/contracts';
+import type {
+  Instant,
+  Principal,
+  TrustedContext,
+  Tx,
+  UnboundContext,
+} from '@procedureos/contracts';
 import { storedAuditEventHash } from '../../src/audit/event-hash.js';
 import { AuditPayloadRegistry } from '../../src/audit/payload-registry.js';
 import { KernelAuditWriter } from '../../src/audit/writer.js';
@@ -146,6 +152,21 @@ describe('append', () => {
     expect(rows.map((r) => r.id)).toEqual(written);
   });
 
+  it('stamps a batch with one given instant (the command’s now)', async () => {
+    const at = '2026-12-11T09:15:00.000Z' as Instant;
+    const written = await inTenant((tx) =>
+      writer().appendMany(
+        tx,
+        ['a', 'b'].map((n) => ({ kind: 'TRANSITION' as const, action: `evidence.${n}` })),
+        { occurredAt: at },
+      ),
+    );
+    for (const id of written) {
+      expect(await stored(id)).toMatchObject({ occurred_at: new Date(at) });
+      expect(new Date(ulidTime(id.slice(4))).toISOString()).toBe(at);
+    }
+  });
+
   it('is atomic with the caller’s transaction', async () => {
     let id = '';
     await expect(
@@ -268,6 +289,35 @@ describe('kernel rows', () => {
       rejection_stage: 'S6',
       field_errors: [{ path: 'title', code: 'TOO_BIG' }],
     });
+  });
+
+  it('appendRejection records the target and an S9 decision (S02-AC-009)', async () => {
+    const procedureId = ids.next('prc');
+    const id = await inTenant((tx) =>
+      writer().appendRejection(tx, {
+        action: 'procedures.publish',
+        stage: 'S9',
+        errorCode: 'FORBIDDEN',
+        aggregate: { type: 'procedure', id: procedureId },
+        authz: {
+          evaluatedPrincipal: 'user:acc-1',
+          policyVersionId: 'pol-7',
+          reasons: ['NO_GRANT'],
+        },
+        authzReasons: ['IGNORED'],
+      }),
+    );
+    const row = await stored(id);
+    expect(row).toMatchObject({
+      aggregate_type: 'procedure',
+      aggregate_id: procedureId,
+      aggregate_revision: null,
+      evaluated_principal: 'user:acc-1',
+      authz_policy_version_id: 'pol-7',
+      authz_reasons: ['NO_GRANT'],
+      controlled: false,
+    });
+    expect(storedAuditEventHash(row)).toBe(row['event_hash']);
   });
 
   it('appendSystem writes tenant rows from kernel transactions and logs platform events', async () => {
