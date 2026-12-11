@@ -57,10 +57,11 @@ describe('status tone table', () => {
     expect(STATUS_TONES.step.COMPLETED.tone).toBe('neutral');
   });
 
-  it('never gives a qualification disposition the success tone statically (S17-DR-032)', () => {
-    for (const value of CANONICAL_ENUMS.QualificationDisposition) {
-      expect(STATUS_TONES.disposition[value].tone).not.toBe('success');
-    }
+  it('gives no status value the success tone; only the gated disposition is green (S17-AC-008)', () => {
+    const green = rows.filter(
+      ({ domain, value }) => resolveStatus(domain, value).tone === 'success',
+    );
+    expect(green).toEqual([]);
   });
 
   it('gives every incomplete coverage state the warning tone', () => {

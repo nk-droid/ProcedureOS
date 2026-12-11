@@ -27,8 +27,10 @@ import type {
 /**
  * Centralized status tone map (S17-DR-058, design §2.4). Every status renders icon + text, never
  * color alone; this table is the only place a status value picks a tone. Execution and step
- * completion are neutral everywhere (DD-17-08, DEM-011), and a qualification disposition is never
- * `success` here: only `selectDispositionTone` may promote `QUALIFIED` (S17-DR-032).
+ * completion are neutral everywhere (DD-17-08, DEM-011). No status value is `success`: green is
+ * reserved for a `QUALIFIED` disposition that passes the full S17-DR-032 predicate
+ * (`selectDispositionTone`), so a page with a restricted qualification shows no green marker
+ * anywhere (S17-AC-008).
  */
 export type Tone = 'neutral' | 'information' | 'success' | 'warning' | 'danger' | 'discovery';
 
@@ -180,7 +182,7 @@ export const STATUS_TONES: {
   },
   obligation: {
     ACTIVE: spec('information', 'inProgress'),
-    SATISFIED: spec('success', 'success'),
+    SATISFIED: spec('neutral', 'complete'),
     REQUIRES_REVIEW: spec('warning', 'review'),
     WAIVED: spec('warning', 'warning'),
     RETIRED: spec('neutral', 'archived'),
@@ -189,7 +191,7 @@ export const STATUS_TONES: {
   },
   evidenceAcceptance: {
     PENDING: spec('neutral', 'pending'),
-    ACCEPTED: spec('success', 'success'),
+    ACCEPTED: spec('neutral', 'complete'),
     REJECTED: spec('danger', 'error'),
     INVALIDATED: spec('danger', 'cancelled'),
   },
@@ -221,11 +223,11 @@ export const STATUS_TONES: {
   integrationJob: {
     INTENT_RECORDED: spec('neutral', 'pending'),
     DISPATCHED: spec('information', 'inProgress'),
-    SUCCEEDED: spec('success', 'success'),
+    SUCCEEDED: spec('neutral', 'complete'),
     FAILED_RETRYABLE: spec('warning', 'warning'),
     FAILED_PERMANENT: spec('danger', 'error'),
     UNKNOWN: spec('warning', 'unknown'),
-    RECONCILED: spec('success', 'success'),
+    RECONCILED: spec('neutral', 'complete'),
     DEAD_LETTERED: spec('danger', 'error'),
   },
   // Complete coverage is information, not success: coverage never implies completeness.
@@ -240,7 +242,7 @@ export const STATUS_TONES: {
   external: {
     NOT_APPLICABLE: spec('neutral', 'skipped'),
     PENDING: spec('warning', 'pending'),
-    ACKNOWLEDGED: spec('success', 'success'),
+    ACKNOWLEDGED: spec('neutral', 'complete'),
     FAILED: spec('danger', 'error'),
     UNKNOWN: spec('warning', 'unknown'),
   },
@@ -263,7 +265,7 @@ export const STATUS_TONES: {
     DRAFT: spec('neutral', 'draft'),
     IN_REVIEW: spec('information', 'review'),
     APPROVED: spec('information', 'complete'),
-    PUBLISHED: spec('success', 'success'),
+    PUBLISHED: spec('information', 'complete'),
     SUPERSEDED: spec('neutral', 'archived'),
     SUSPENDED: spec('warning', 'paused'),
     RETIRED: spec('neutral', 'archived'),
@@ -301,7 +303,7 @@ export const STATUS_TONES: {
   findingEffectiveness: {
     NOT_REQUIRED: spec('neutral', 'skipped'),
     PENDING_VERIFICATION: spec('warning', 'pending'),
-    VERIFIED_EFFECTIVE: spec('success', 'success'),
+    VERIFIED_EFFECTIVE: spec('neutral', 'complete'),
     VERIFIED_INEFFECTIVE: spec('danger', 'error'),
   },
   findingApplicability: {
