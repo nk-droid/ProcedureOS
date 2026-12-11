@@ -1,6 +1,8 @@
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  DEAD_LETTER_RETENTION_MS,
+  INBOUND_RETENTION_MS,
   OUTBOX_RETENTION_MS,
   PURGE_BATCH_SIZE,
   purgeExpired,
@@ -9,7 +11,10 @@ import { createTestDatabase } from '../../src/testing/db.js';
 import type { TestDatabase } from '../../src/testing/db.js';
 import { clock, ids } from './fixtures/jobs.js';
 
-/** T02-036: retention purges of idempotency records and outbox events (S02-DR-045, S02-DR-097). */
+/**
+ * T02-036, T02-035: retention purges of idempotency records, outbox events, inbound events and
+ * dead-letter items (S02-DR-045, S02-DR-097, S02-DR-098; S02 design §3.5).
+ */
 let tdb: TestDatabase;
 const tenant = ids.next('tnt');
 const DAY_MS = 86_400_000;
@@ -57,6 +62,102 @@ const outboxIds = async () =>
   (await tdb.postgres.sql<{ id: string }>('SELECT id FROM kernel.outbox_events ORDER BY id')).map(
     (row) => row.id,
   );
+
+type InboundSeed = {
+  readonly status: string;
+  /** Days since it settled; settled statuses only. */
+  readonly settledDaysAgo?: number;
+  readonly consumer?: string;
+  readonly ordering?: readonly [key: string, revision: number];
+  readonly dlqItemId?: string;
+};
+
+/** An inbound row received 200 days ago. */
+async function inboundRow(seed: InboundSeed): Promise<string> {
+  const id = ids.next('ibe');
+  await tdb.postgres.sql(
+    `INSERT INTO kernel.inbound_events
+       (id, tenant_id, source, consumer_key, dedupe_key, event_kind, status, ordering_key,
+        ordering_revision, payload_hash, correlation_id, received_at, processed_at, dlq_item_id)
+     VALUES ($1, $2, 'INTERNAL_EVENT', $3, $1, 'ProcedureCreated@1', $4, $5, $6, $7, $8,
+             now() - interval '200 days', now() - make_interval(days => $9::int), $10)`,
+    [
+      id,
+      tenant,
+      seed.consumer ?? 'purge-board',
+      seed.status,
+      seed.ordering?.[0] ?? null,
+      seed.ordering?.[1] ?? null,
+      `sha256:${'b'.repeat(64)}`,
+      CORRELATION,
+      seed.settledDaysAgo ?? null,
+      seed.dlqItemId ?? null,
+    ],
+  );
+  return id;
+}
+
+const inboundIds = async () =>
+  (await tdb.postgres.sql<{ id: string }>('SELECT id FROM kernel.inbound_events ORDER BY id')).map(
+    (row) => row.id,
+  );
+
+type ItemSeed = {
+  readonly status: string;
+  /** Days since it was resolved or discarded; closed statuses only. */
+  readonly closedDaysAgo?: number;
+  /** `undefined`: a platform job's item. */
+  readonly inboundEventId?: string;
+};
+
+/** A dead-letter item that failed 200 days ago. */
+async function deadLetterItem(seed: ItemSeed): Promise<string> {
+  const id = ids.next('dlq');
+  const inbound = seed.inboundEventId !== undefined;
+  const closed = seed.closedDaysAgo !== undefined;
+  await tdb.postgres.sql(
+    `INSERT INTO kernel.dead_letter_items
+       (id, tenant_id, source_kind, task, inbound_event_id, original_payload, attempts,
+        first_failed_at, last_failed_at, last_error_code, last_error_class, error_fingerprint,
+        status, resolution_note, resolved_by, resolved_at, correlation_id, created_at, updated_at)
+     VALUES ($1, $2, $3, 'purge.task', $4, '{}', 1, now() - interval '200 days',
+             now() - interval '200 days', 'PERMANENT:GONE', 'PERMANENT', $5, $6, $7, $8,
+             now() - make_interval(days => $9::int), $10, now() - interval '200 days', now())`,
+    [
+      id,
+      inbound ? tenant : null,
+      inbound ? 'INBOUND_EVENT' : 'JOB',
+      seed.inboundEventId ?? null,
+      `sha256:${'c'.repeat(64)}`,
+      seed.status,
+      seed.status === 'DISCARDED' ? 'No longer needed by anyone' : null,
+      closed ? 'ops:purge-test' : null,
+      seed.closedDaysAgo ?? null,
+      CORRELATION,
+    ],
+  );
+  return id;
+}
+
+/** A dead-lettered inbound row and its item, closed `closedDaysAgo` days ago when given. */
+async function deadLetteredInbound(status: string, closedDaysAgo?: number) {
+  const row = await inboundRow({ status: 'DEAD_LETTERED' });
+  const item = await deadLetterItem({
+    status,
+    inboundEventId: row,
+    ...(closedDaysAgo === undefined ? {} : { closedDaysAgo }),
+  });
+  await tdb.postgres.sql('UPDATE kernel.inbound_events SET dlq_item_id = $1 WHERE id = $2', [
+    item,
+    row,
+  ]);
+  return { row, item };
+}
+
+const itemIds = async () =>
+  (
+    await tdb.postgres.sql<{ id: string }>('SELECT id FROM kernel.dead_letter_items ORDER BY id')
+  ).map((row) => row.id);
 
 beforeAll(async () => {
   tdb = await createTestDatabase();
@@ -205,5 +306,117 @@ describe('outbox purge (S02-DR-097)', () => {
     expect(await outboxIds()).toEqual([held]);
     expect((await purgeExpired(tdb.db, clock, 'outbox_events')).deleted).toBe(1);
     expect(await outboxIds()).toEqual([]);
+  });
+});
+
+describe('inbound purge (S02-DR-098)', () => {
+  beforeEach(async () => {
+    await tdb.postgres.sql('DELETE FROM kernel.inbound_events');
+    await tdb.postgres.sql('DELETE FROM kernel.dead_letter_items');
+  });
+
+  it('deletes settled rows after 30 days but the last processed revision per ordering key', async () => {
+    const old = 40;
+    const deleted = [
+      await inboundRow({ status: 'IGNORED_DUPLICATE', settledDaysAgo: old }),
+      await inboundRow({ status: 'IGNORED_STALE', settledDaysAgo: old }),
+      await inboundRow({ status: 'PROCESSED', settledDaysAgo: old }),
+      await inboundRow({ status: 'PROCESSED', settledDaysAgo: old, ordering: ['proc:p-1', 1] }),
+      await inboundRow({ status: 'PROCESSED', settledDaysAgo: old, ordering: ['proc:p-2', 5] }),
+    ];
+    const kept = [
+      // The highest processed revision of proc:p-1, however old: the monotonic guard.
+      await inboundRow({ status: 'PROCESSED', settledDaysAgo: old, ordering: ['proc:p-1', 2] }),
+      // Another consumer's guard for the same key.
+      await inboundRow({
+        status: 'PROCESSED',
+        settledDaysAgo: old,
+        consumer: 'purge-timers',
+        ordering: ['proc:p-1', 1],
+      }),
+      await inboundRow({ status: 'PROCESSED', settledDaysAgo: 10, ordering: ['proc:p-2', 6] }),
+      await inboundRow({ status: 'PROCESSED', settledDaysAgo: 10 }),
+      // Never settled: received 200 days ago, still never purged.
+      await inboundRow({ status: 'RECEIVED' }),
+      await inboundRow({ status: 'PROCESSING' }),
+      await inboundRow({ status: 'FAILED' }),
+    ];
+
+    const result = await purgeExpired(tdb.db, clock, 'inbound_events');
+    expect(result).toMatchObject({ target: 'inbound_events', deleted: deleted.length });
+    expect(result.complete).toBe(true);
+    expect(Date.parse(result.cutoff)).toBeLessThanOrEqual(Date.now() - INBOUND_RETENTION_MS);
+    expect(await inboundIds()).toEqual(kept.sort());
+  });
+
+  it('deletes a dead-lettered row 30 days after its item was closed, never while it is open', async () => {
+    const discarded = await deadLetteredInbound('DISCARDED', 40);
+    const resolved = await deadLetteredInbound('RESOLVED', 40);
+    const recent = await deadLetteredInbound('DISCARDED', 10);
+    const open = await deadLetteredInbound('OPEN');
+    const replaying = await deadLetteredInbound('REPLAYING');
+
+    expect(await purgeExpired(tdb.db, clock, 'inbound_events')).toMatchObject({
+      deleted: 2,
+      complete: true,
+    });
+    expect(await inboundIds()).toEqual([recent.row, open.row, replaying.row].sort());
+    // The items stay for their own 90 days.
+    expect(await itemIds()).toEqual(
+      [discarded.item, resolved.item, recent.item, open.item, replaying.item].sort(),
+    );
+  });
+
+  it('works through settled and dead-lettered rows batch by batch', async () => {
+    for (let i = 0; i < 3; i += 1) await inboundRow({ status: 'PROCESSED', settledDaysAgo: 40 });
+    for (let i = 0; i < 2; i += 1) await deadLetteredInbound('DISCARDED', 40);
+
+    expect(await purgeExpired(tdb.db, clock, 'inbound_events', { batchSize: 2 })).toMatchObject({
+      deleted: 5,
+      batches: 3,
+      complete: true,
+    });
+    expect(await inboundIds()).toEqual([]);
+  });
+});
+
+describe('dead-letter purge (S02 design §3.5)', () => {
+  beforeEach(async () => {
+    await tdb.postgres.sql('DELETE FROM kernel.dead_letter_items');
+  });
+
+  it('deletes RESOLVED and DISCARDED items 90 days after closing; keeps open ones', async () => {
+    await deadLetterItem({ status: 'RESOLVED', closedDaysAgo: 100 });
+    await deadLetterItem({ status: 'DISCARDED', closedDaysAgo: 100 });
+    const kept = [
+      await deadLetterItem({ status: 'RESOLVED', closedDaysAgo: 80 }),
+      await deadLetterItem({ status: 'DISCARDED', closedDaysAgo: 80 }),
+      // Failed 200 days ago and still waiting for a decision.
+      await deadLetterItem({ status: 'OPEN' }),
+      await deadLetterItem({ status: 'REPLAYING' }),
+    ];
+
+    const result = await purgeExpired(tdb.db, clock, 'dead_letter_items');
+    expect(result).toMatchObject({ target: 'dead_letter_items', deleted: 2, complete: true });
+    expect(Date.parse(result.cutoff)).toBeLessThanOrEqual(Date.now() - DEAD_LETTER_RETENTION_MS);
+    expect(await itemIds()).toEqual(kept.sort());
+  });
+
+  it('skips items another transaction holds and purges them in a later run', async () => {
+    const held = await deadLetterItem({ status: 'DISCARDED', closedDaysAgo: 100 });
+    for (let i = 0; i < 3; i += 1) await deadLetterItem({ status: 'RESOLVED', closedDaysAgo: 100 });
+    const holder = new pg.Client({ connectionString: tdb.postgres.adminUrl });
+    await holder.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT 1 FROM kernel.dead_letter_items WHERE id = $1 FOR UPDATE', [held]);
+      const result = await purgeExpired(tdb.db, clock, 'dead_letter_items');
+      expect(result).toMatchObject({ deleted: 3, complete: true, contended: false });
+      await holder.query('COMMIT');
+    } finally {
+      await holder.end();
+    }
+    expect(await itemIds()).toEqual([held]);
+    expect((await purgeExpired(tdb.db, clock, 'dead_letter_items')).deleted).toBe(1);
   });
 });

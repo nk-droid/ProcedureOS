@@ -48,7 +48,7 @@ describe('audit partitions (S02-DR-070)', () => {
 });
 
 describe('kernel maintenance tasks', () => {
-  it('registers four PLATFORM crons and runs each task through the runner', async () => {
+  it('registers six PLATFORM crons and runs each task through the runner', async () => {
     const partitions: PartitionsResult[] = [];
     const sweeps: SweepResult[] = [];
     const purges: PurgeResult[] = [];
@@ -81,15 +81,20 @@ describe('kernel maintenance tasks', () => {
       }
       await waitFor(
         () =>
-          partitions.length === 1 && sweeps.length === 1 && purges.length === 2 ? true : undefined,
+          partitions.length === 1 && sweeps.length === 1 && purges.length === 4 ? true : undefined,
         15_000,
         'every maintenance task',
       );
       expect(sweeps).toEqual([{ runnerIds: [], recoveredJobs: 0 }]);
-      expect(purges.map((p) => p.target).sort()).toEqual(['idempotency_records', 'outbox_events']);
+      expect(purges.map((p) => p.target).sort()).toEqual([
+        'dead_letter_items',
+        'idempotency_records',
+        'inbound_events',
+        'outbox_events',
+      ]);
       expect(
         jobs.log.finished.filter((r) => r.jobKey.startsWith('manual:')).map((r) => r.outcome),
-      ).toEqual(['SUCCEEDED', 'SUCCEEDED', 'SUCCEEDED', 'SUCCEEDED']);
+      ).toEqual(Object.values(KERNEL_CRONS).map(() => 'SUCCEEDED'));
     } finally {
       await jobs.runner.stop();
     }

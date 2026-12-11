@@ -255,7 +255,13 @@ export type {
   KernelMaintenanceOptions,
   MaintenanceHooks,
 } from './maintenance/tasks.js';
-export { OUTBOX_RETENTION_MS, PURGE_BATCH_SIZE, PURGE_TARGETS } from './maintenance/purge.js';
+export {
+  DEAD_LETTER_RETENTION_MS,
+  INBOUND_RETENTION_MS,
+  OUTBOX_RETENTION_MS,
+  PURGE_BATCH_SIZE,
+  PURGE_TARGETS,
+} from './maintenance/purge.js';
 export type { PurgeResult, PurgeTarget } from './maintenance/purge.js';
 export { AUDIT_FUTURE_MONTHS } from './maintenance/partitions.js';
 export type { PartitionsResult } from './maintenance/partitions.js';

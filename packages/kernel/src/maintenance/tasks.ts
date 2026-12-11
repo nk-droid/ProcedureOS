@@ -23,9 +23,8 @@ import type { PurgeResult, PurgeTarget } from './purge.js';
  * | `kernel.workers.sweep` | every minute | releases dead runners' jobs (S02-DR-093) |
  * | `kernel.idempotency.purge` | hourly at :07 | expired `P7D` records (S02-DR-045) |
  * | `kernel.outbox.purge` | hourly at :17 | `PUBLISHED` rows after 7 days (S02-DR-097) |
- *
- * `kernel.inbound.purge` and `kernel.dlq.purge` (daily) join when their tables exist (T02-032,
- * T02-035).
+ * | `kernel.inbound.purge` | 03:20 daily | settled and closed rows after 30 days (S02-DR-098) |
+ * | `kernel.dlq.purge` | 03:40 daily | closed dead-letter items after 90 days (§3.5) |
  */
 
 export const KERNEL_CRONS = {
@@ -33,6 +32,8 @@ export const KERNEL_CRONS = {
   sweep: 'kernel.workers.sweep',
   idempotencyPurge: 'kernel.idempotency.purge',
   outboxPurge: 'kernel.outbox.purge',
+  inboundPurge: 'kernel.inbound.purge',
+  dlqPurge: 'kernel.dlq.purge',
 } as const;
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -109,6 +110,8 @@ export function kernelMaintenance(options: KernelMaintenanceOptions): KernelMain
     }),
     purgeTask(KERNEL_CRONS.idempotencyPurge, 'idempotency_records'),
     purgeTask(KERNEL_CRONS.outboxPurge, 'outbox_events'),
+    purgeTask(KERNEL_CRONS.inboundPurge, 'inbound_events'),
+    purgeTask(KERNEL_CRONS.dlqPurge, 'dead_letter_items'),
   ];
   const crons = [
     defineCron({
@@ -129,6 +132,18 @@ export function kernelMaintenance(options: KernelMaintenanceOptions): KernelMain
       schedule: '17 * * * *',
       task: KERNEL_CRONS.outboxPurge,
       backfillPeriodMs: HOUR_MS,
+    }),
+    defineCron({
+      key: KERNEL_CRONS.inboundPurge,
+      schedule: '20 3 * * *',
+      task: KERNEL_CRONS.inboundPurge,
+      backfillPeriodMs: 24 * HOUR_MS,
+    }),
+    defineCron({
+      key: KERNEL_CRONS.dlqPurge,
+      schedule: '40 3 * * *',
+      task: KERNEL_CRONS.dlqPurge,
+      backfillPeriodMs: 24 * HOUR_MS,
     }),
   ];
   return { tasks: Object.freeze(tasks), crons: Object.freeze(crons) };

@@ -14,7 +14,7 @@ import type { JobLogger } from '../../composition/jobs.js';
 
 /**
  * The worker's kernel cron items and their telemetry (T02-036, T02-037; S02 design §5.12, §8):
- * `kernel.partitions.ensure`, `kernel.workers.sweep` and the hourly purges, registered with the
+ * `kernel.partitions.ensure`, `kernel.workers.sweep` and the retention purges, registered with the
  * module tasks before the registries are sealed.
  */
 
@@ -26,6 +26,8 @@ export type MaintenanceTelemetry = {
 const PURGE_TASKS: Readonly<Record<PurgeTarget, string>> = {
   idempotency_records: KERNEL_CRONS.idempotencyPurge,
   outbox_events: KERNEL_CRONS.outboxPurge,
+  inbound_events: KERNEL_CRONS.inboundPurge,
+  dead_letter_items: KERNEL_CRONS.dlqPurge,
 };
 
 const purgeResult = (result: PurgeResult) => {

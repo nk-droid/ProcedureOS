@@ -48,6 +48,15 @@ describe('composeMaintenance (T02-036)', () => {
       schedule: '* * * * *',
       backfillPeriodMs: 0,
     });
+    // T02-035: the daily retention purges of inbound events and dead-letter items.
+    expect(crons.get(KERNEL_CRONS.inboundPurge)).toMatchObject({
+      schedule: '20 3 * * *',
+      backfillPeriodMs: 86_400_000,
+    });
+    expect(crons.get(KERNEL_CRONS.dlqPurge)).toMatchObject({
+      schedule: '40 3 * * *',
+      backfillPeriodMs: 86_400_000,
+    });
   });
 });
 
@@ -110,6 +119,15 @@ describe('maintenanceTelemetry (S02 design §8)', () => {
       complete: false,
       contended: false,
     });
+    for (const target of ['inbound_events', 'dead_letter_items'] as const) {
+      telemetry.maintenance.onPurge?.({
+        ...run,
+        target,
+        deleted: 2,
+        complete: true,
+        contended: false,
+      });
+    }
     expect(lines.map((l) => [l.event, l.fields])).toEqual([
       [
         'maintenance.purged',
@@ -122,6 +140,14 @@ describe('maintenanceTelemetry (S02 design §8)', () => {
       [
         'maintenance.purged',
         { task: 'kernel.outbox.purge', count: 1_000_000, durationMs: 12, result: 'PARTIAL' },
+      ],
+      [
+        'maintenance.purged',
+        { task: 'kernel.inbound.purge', count: 2, durationMs: 12, result: 'COMPLETE' },
+      ],
+      [
+        'maintenance.purged',
+        { task: 'kernel.dlq.purge', count: 2, durationMs: 12, result: 'COMPLETE' },
       ],
     ]);
   });
