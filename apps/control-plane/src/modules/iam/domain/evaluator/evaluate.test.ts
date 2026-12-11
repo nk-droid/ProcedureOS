@@ -17,6 +17,7 @@ import { buildPolicySnapshot } from '../policy-snapshot.js';
 import { TEMPLATE_ROLE_SEEDS } from '../seed-defaults.js';
 import { sodEngine } from '../sod/rules/index.js';
 import { compilePolicy } from './compiled-policy.js';
+import { authzAuditFragment } from './decision.js';
 import type { CompiledPolicy } from './compiled-policy.js';
 import { evaluate } from './evaluate.js';
 import type { EvaluationInput, GroupMembershipView } from './evaluate.js';
@@ -488,6 +489,40 @@ describe('role-mapping binding (§5.3 step 4)', () => {
     expect(
       outcome(run(archived, 'approval.decide', ref('APPROVAL'), approval(), { controlled: true })),
     ).toEqual(denied('ROLE_MAPPING_UNMAPPED'));
+  });
+
+  it('never matches a key case variant (S03-DR-037)', () => {
+    const p = policy(
+      [{ role: 'APPROVER' }, { mapping: 'finance-approvers', decisionGrant: true }],
+      [mapping],
+    );
+    expect(
+      outcome(
+        run(p, 'approval.decide', ref('APPROVAL'), approval('role-mapping:Finance-Approvers'), {
+          controlled: true,
+        }),
+      ),
+    ).toEqual(denied('ROLE_MAPPING_UNMAPPED'));
+  });
+
+  it('S03-AC-015: an approver outside the bound mapping is denied with a DENY fragment', () => {
+    const p = policy(
+      [{ role: 'APPROVER' }, { mapping: 'finance-approvers', user: OTHER, decisionGrant: true }],
+      [{ ...mapping, requiredPermissions: ['approval.decide'] }],
+    );
+    const d = decided(
+      run(p, 'approval.decide', ref('APPROVAL', 'apr_1'), approval(), { controlled: true }),
+    );
+    expect([d.allowed, d.code, d.reasons]).toEqual([false, 'FORBIDDEN', ['NOT_IN_ROLE_MAPPING']]);
+    expect(authzAuditFragment(d)).toMatchObject({
+      decision: 'DENY',
+      allowed: false,
+      code: 'FORBIDDEN',
+      permission: 'approval.decide',
+      resource: { kind: 'APPROVAL', id: 'apr_1' },
+      controlled: true,
+      reasons: ['NOT_IN_ROLE_MAPPING'],
+    });
   });
 
   it('requires membership on top of the grant', () => {
