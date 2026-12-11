@@ -1104,14 +1104,19 @@ function repositoryCases(): readonly RepositoryCase[] {
 const REPOSITORY_CASES = repositoryCases();
 
 /**
- * Infra exports that touch no table: the S15 gateway adapters, whose tenant and site are the
- * caller's context. The service cases below run them against a per-site scripted gateway.
+ * Infra exports that touch no table. The S15 gateway adapters take their tenant and site from the
+ * caller's context; the service cases below run them against a per-site scripted gateway. The
+ * policy change listener only evicts the cache entry of the tenant a notification names, so a
+ * forged notification costs a reload, never a row.
  */
 const NOT_REPOSITORIES: Readonly<Record<string, string>> = {
   'iam/infra/gateway-directory#directoryCall': "the directory's gateway call for a request",
   'iam/infra/gateway-directory#expansionCall': "a group listing's gateway call for a request",
   'iam/infra/gateway-directory#GatewayDirectorySource': 'directory lookups through the gateway',
   'iam/infra/gateway-directory#GatewayGroupMemberSource': 'group expansion through the gateway',
+  'iam/infra/policy-cache#PolicyChangeListener': 'a LISTEN session that evicts cache entries',
+  'iam/infra/policy-cache#reconnectDelayMs': "the listener's reconnect backoff",
+  'iam/infra/policy-repository#policyChangedTenant': 'parses a policy change notification',
 };
 
 const S03_MODULES = ['tenancy', 'iam'] as const;
