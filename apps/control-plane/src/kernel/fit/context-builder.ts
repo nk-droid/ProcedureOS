@@ -44,6 +44,14 @@ export type ContextBuilderOptions = {
   positiveTtlMs?: number;
   negativeTtlMs?: number;
   maxCacheEntries?: number;
+  /** Called after each answered resolution, for `pos_tenant_resolution_duration_seconds{cache}`. */
+  onResolved?: (event: TenantResolutionTiming) => void;
+};
+
+export type TenantResolutionTiming = {
+  /** `hit`: answered from the cache; `miss`: the resolver ran or was already running. */
+  readonly cache: 'hit' | 'miss';
+  readonly durationMs: number;
 };
 
 type CacheEntry = { readonly tenantId: TenantId | null; readonly expiresAtMs: number };
@@ -94,6 +102,7 @@ export class ContextBuilder {
   readonly #positiveTtlMs: number;
   readonly #negativeTtlMs: number;
   readonly #maxEntries: number;
+  readonly #onResolved: ((event: TenantResolutionTiming) => void) | undefined;
   readonly #cache = new Map<string, CacheEntry>();
   readonly #inflight = new Map<string, Promise<TenantId | null>>();
 
@@ -105,6 +114,7 @@ export class ContextBuilder {
     this.#positiveTtlMs = options.positiveTtlMs ?? 60_000;
     this.#negativeTtlMs = options.negativeTtlMs ?? 10_000;
     this.#maxEntries = options.maxCacheEntries ?? 10_000;
+    this.#onResolved = options.onResolved;
   }
 
   async build(input: BuildContextInput): Promise<BuiltContext> {
@@ -158,10 +168,14 @@ export class ContextBuilder {
     key: TenantResolverKey,
     request: TenantResolutionRequest,
   ): Promise<TenantId | null> {
+    const started = performance.now();
     const cacheKey = keyOf(key);
     const now = Date.parse(this.#clock.now());
     const cached = this.#cache.get(cacheKey);
-    if (cached !== undefined && cached.expiresAtMs > now) return cached.tenantId;
+    if (cached !== undefined && cached.expiresAtMs > now) {
+      this.#onResolved?.({ cache: 'hit', durationMs: performance.now() - started });
+      return cached.tenantId;
+    }
 
     let pending = this.#inflight.get(cacheKey);
     if (pending === undefined) {
@@ -178,6 +192,7 @@ export class ContextBuilder {
       const oldest = this.#cache.keys().next();
       if (oldest.done !== true) this.#cache.delete(oldest.value);
     }
+    this.#onResolved?.({ cache: 'miss', durationMs: performance.now() - started });
     return tenantId;
   }
 

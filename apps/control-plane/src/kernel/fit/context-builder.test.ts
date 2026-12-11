@@ -2,7 +2,7 @@ import type { CorrelationId, TenantId } from '@procedureos/contracts';
 import { FIT_TEST, FakeTenantResolver, FixedClock } from '@procedureos/kernel/testing';
 import { describe, expect, it } from 'vitest';
 import { ContextBuilder, asLifecycleContext } from './context-builder.js';
-import type { ContextBuilderOptions } from './context-builder.js';
+import type { ContextBuilderOptions, TenantResolutionTiming } from './context-builder.js';
 import { S01_SURFACES, SurfaceRegistry } from './surface-registry.js';
 import { FitVerificationError } from './types.js';
 import type { FitDerivedContext } from './types.js';
@@ -204,6 +204,18 @@ describe('ContextBuilder (S02 design §5.2, context-builder)', () => {
       appId: FIT_TEST.appId,
       moduleType: FIT_TEST.moduleType,
     });
+  });
+
+  it('reports each answered resolution as a cache hit or miss, never a failure', async () => {
+    const timings: TenantResolutionTiming[] = [];
+    const { builder, tenants } = setup({ onResolved: (t) => timings.push(t) });
+    await builder.build(input(fit()));
+    await builder.build(input(fit()));
+    tenants.fail();
+    builder.invalidate();
+    await reasonOf(builder.build(input(fit())));
+    expect(timings.map((t) => t.cache)).toEqual(['miss', 'hit']);
+    expect(timings.every((t) => t.durationMs >= 0)).toBe(true);
   });
 
   it('shares one resolver call between concurrent requests', async () => {
