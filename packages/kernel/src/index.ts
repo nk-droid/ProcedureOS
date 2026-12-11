@@ -86,6 +86,8 @@ export {
 } from './query/define-query.js';
 export type {
   ListPage,
+  OptionalTenantContext,
+  QueryCaller,
   QueryContext,
   QueryDefinition,
   QueryKind,

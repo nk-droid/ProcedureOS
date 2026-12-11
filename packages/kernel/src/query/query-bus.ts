@@ -16,7 +16,8 @@ import { mapPgError, toKernelError } from '../db/pg-errors.js';
 import type { Database } from '../db/tx.js';
 import { KernelInvariantError } from '../errors/invariant.js';
 import { KernelError } from '../errors/kernel-error.js';
-import type { FlagReader, FlagSnapshot } from '../flags/snapshot.js';
+import { EMPTY_FLAG_SNAPSHOT } from '../flags/snapshot.js';
+import type { FlagReader } from '../flags/snapshot.js';
 import type { ResolvedResource } from '../pipeline/definition-checks.js';
 import { fieldError, fieldErrorsFromZod } from '../pipeline/field-errors.js';
 import { stripClientIdentityFields } from '../pipeline/identity-fields.js';
@@ -27,7 +28,7 @@ import { resolveResource } from '../pipeline/stages/s08-resource.js';
 import { authorizeCommand } from '../pipeline/stages/s09-authorize.js';
 import { CursorError } from './cursor.js';
 import type { CursorBinding, CursorCodec, CursorValue } from './cursor.js';
-import type { ListPage, QueryContext } from './define-query.js';
+import type { ListPage, OptionalTenantContext, QueryContext } from './define-query.js';
 import type { AnyQueryDefinition, QueryRegistry } from './registry.js';
 
 export type QueryBusOptions = {
@@ -48,7 +49,8 @@ export type QueryRequest = {
   readonly routeName: string;
   /** The parsed JSON body; S0 already enforced size and structure limits. */
   readonly body: unknown;
-  readonly ctx: TrustedContext;
+  /** `tenantId: null` for an unbound installation, which reaches `OPTIONAL` queries only. */
+  readonly ctx: TrustedContext | OptionalTenantContext;
 };
 
 /** GET queries take no page. */
@@ -64,16 +66,19 @@ const isCursorValue = (value: unknown): value is CursorValue =>
   typeof value === 'boolean' ||
   (typeof value === 'number' && Number.isFinite(value));
 
+const isBound = (ctx: TrustedContext | OptionalTenantContext): ctx is TrustedContext =>
+  ctx.tenantId !== null;
+
 /** The handler context of an `OPTIONAL`-binding query, which runs without a transaction. */
-function unboundQueryContext(trusted: TrustedContext, now: Instant, flags: FlagSnapshot) {
+function optionalQueryContext(trusted: OptionalTenantContext, now: Instant) {
   return {
     trusted,
     now,
-    flags,
+    flags: EMPTY_FLAG_SNAPSHOT,
     get tx(): Tx {
       throw new KernelInvariantError('query.no_tx', 'OPTIONAL-binding queries have no transaction');
     },
-  } satisfies QueryContext;
+  } satisfies QueryContext<'OPTIONAL'>;
 }
 
 /**
@@ -126,6 +131,19 @@ export class QueryBus {
         fieldErrorsFromZod(params.error.issues, envelope.params, ['params']),
       );
     }
+
+    if (definition.tenantBinding === 'OPTIONAL') {
+      checkPrincipalPolicy(definition, ctx);
+      const context = optionalQueryContext(ctx, this.#options.clock.now());
+      const output: unknown = await definition.handler(context, params.data, NO_PAGE);
+      const result = this.#checked(definition, definition.result, output);
+      return { ok: true, result, correlationId: ctx.correlationId };
+    }
+    // The HTTP layer authenticates with the query's binding, so an unbound caller never gets here.
+    if (!isBound(ctx)) {
+      throw new KernelInvariantError('query.unbound_context', `${definition.name} needs a tenant`);
+    }
+
     const binding: CursorBinding = { query: definition.name, ctx, params: envelope.params };
     const page =
       definition.kind === 'LIST' ? this.#page(definition, envelope.page, binding) : NO_PAGE;
@@ -134,34 +152,28 @@ export class QueryBus {
     const flags = await gateFlag(definition, ctx, this.#options.flags);
     const now = this.#options.clock.now();
 
-    let output: unknown;
-    let resource: ResolvedResource | undefined;
-    if (definition.tenantBinding === 'OPTIONAL') {
-      output = await definition.handler(unboundQueryContext(ctx, now, flags), params.data, page);
-    } else {
-      ({ output, resource } = await this.#options.db.withReadTx(
-        ctx,
-        async (tx) => {
-          const target = await resolveResource(definition, tx, params.data, ctx);
-          await authorizeCommand({
-            definition,
-            ctx,
-            resource: target,
-            authz: this.#options.authz,
-            ...(this.#options.authorizeTimeoutMs === undefined
-              ? {}
-              : { timeoutMs: this.#options.authorizeTimeoutMs }),
-          });
-          const out: unknown = await definition.handler(
-            { trusted: ctx, tx, now, flags },
-            params.data,
-            page,
-          );
-          return { output: out, resource: target };
-        },
-        { timeoutMs: definition.timeoutMs },
-      ));
-    }
+    const { output, resource } = await this.#options.db.withReadTx(
+      ctx,
+      async (tx) => {
+        const target = await resolveResource(definition, tx, params.data, ctx);
+        await authorizeCommand({
+          definition,
+          ctx,
+          resource: target,
+          authz: this.#options.authz,
+          ...(this.#options.authorizeTimeoutMs === undefined
+            ? {}
+            : { timeoutMs: this.#options.authorizeTimeoutMs }),
+        });
+        const out: unknown = await definition.handler(
+          { trusted: ctx, tx, now, flags },
+          params.data,
+          page,
+        );
+        return { output: out, resource: target };
+      },
+      { timeoutMs: definition.timeoutMs },
+    );
 
     const result =
       definition.kind === 'LIST'

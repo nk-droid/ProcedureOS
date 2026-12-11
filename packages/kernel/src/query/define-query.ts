@@ -4,6 +4,7 @@ import type {
   PermissionKey,
   PrincipalType,
   Surface,
+  TenantId,
   TrustedContext,
   Tx,
 } from '@procedureos/contracts';
@@ -54,9 +55,22 @@ export type ListPage = {
   readonly sort: QuerySort;
 };
 
+/**
+ * The caller of a `tenantBinding: 'OPTIONAL'` query: `tenantId` is `null` when the installation is
+ * not bound to a tenant (PA-S02-17).
+ */
+export type OptionalTenantContext = Omit<TrustedContext, 'tenantId'> & {
+  readonly tenantId: TenantId | null;
+};
+
+/** The caller a query handler sees for a tenant binding. */
+export type QueryCaller<B extends TenantBinding> = B extends 'OPTIONAL'
+  ? OptionalTenantContext
+  : TrustedContext;
+
 /** What a query handler receives. Handlers read only; writes fail (S02-DR-038). */
-export interface QueryContext {
-  readonly trusted: TrustedContext;
+export interface QueryContext<B extends TenantBinding = 'REQUIRED'> {
+  readonly trusted: QueryCaller<B>;
   /** The READ ONLY transaction; reading it throws for `tenantBinding: 'OPTIONAL'` queries. */
   readonly tx: Tx;
   readonly now: Instant;
@@ -67,7 +81,12 @@ export interface QueryContext {
 export type QueryOutput<K extends QueryKind, R> = K extends 'LIST' ? readonly R[] : R;
 
 /** What a module declares (S02-DR-034); {@link defineQuery} validates it and applies defaults. */
-export type QuerySpec<P extends StrictPayload, R, K extends QueryKind> = {
+export type QuerySpec<
+  P extends StrictPayload,
+  R,
+  K extends QueryKind,
+  B extends TenantBinding = 'REQUIRED',
+> = {
   /** lowerCamel, unique; equals the contracts constant. */
   readonly name: string;
   readonly params: P;
@@ -80,8 +99,8 @@ export type QuerySpec<P extends StrictPayload, R, K extends QueryKind> = {
   /** Default `['USER', 'AGENT_ON_BEHALF_OF_USER']`. */
   readonly allowedPrincipals?: readonly PrincipalType[];
   readonly allowedSurfaces?: readonly Surface[];
-  /** Default `REQUIRED`. */
-  readonly tenantBinding?: TenantBinding;
+  /** Default `REQUIRED`. `OPTIONAL` queries are GET only and have no flag, resource or audit. */
+  readonly tenantBinding?: B;
   /** LIST only, and required there. */
   readonly sort?: QuerySort;
   /** Appends one `READ` audit row after a successful read (S02-DR-038). */
@@ -94,7 +113,7 @@ export type QuerySpec<P extends StrictPayload, R, K extends QueryKind> = {
   resource?(tx: Tx, params: z.output<P>, ctx: TrustedContext): Promise<ResolvedResource | null>;
   /** LIST: the item's sort-key values then its `id`; default reads those fields from the item. */
   cursorKey?(item: R): readonly CursorValue[];
-  handler(ctx: QueryContext, params: z.output<P>, page: ListPage): Promise<QueryOutput<K, R>>;
+  handler(ctx: QueryContext<B>, params: z.output<P>, page: ListPage): Promise<QueryOutput<K, R>>;
 };
 
 /** A validated query: frozen, with defaults applied. */
@@ -102,6 +121,7 @@ export type QueryDefinition<
   P extends StrictPayload = StrictPayload,
   R = unknown,
   K extends QueryKind = QueryKind,
+  B extends TenantBinding = TenantBinding,
 > = {
   readonly name: string;
   readonly params: P;
@@ -111,7 +131,7 @@ export type QueryDefinition<
   readonly readPermission: PermissionKey | undefined;
   readonly allowedPrincipals: readonly PrincipalType[];
   readonly allowedSurfaces: readonly Surface[] | undefined;
-  readonly tenantBinding: TenantBinding;
+  readonly tenantBinding: B;
   readonly sort: QuerySort | undefined;
   readonly auditRead: boolean;
   readonly flag: string | undefined;
@@ -121,7 +141,7 @@ export type QueryDefinition<
   readonly controlled: false;
   resource?(tx: Tx, params: z.output<P>, ctx: TrustedContext): Promise<ResolvedResource | null>;
   cursorKey(item: R): readonly CursorValue[];
-  handler(ctx: QueryContext, params: z.output<P>, page: ListPage): Promise<QueryOutput<K, R>>;
+  handler(ctx: QueryContext<B>, params: z.output<P>, page: ListPage): Promise<QueryOutput<K, R>>;
 };
 
 export class QueryDefinitionError extends Error {
@@ -171,9 +191,12 @@ function fieldCursorKey(sort: QuerySort): (item: unknown) => readonly CursorValu
  * Declares a query once (S02-DR-034): params, result, permission and paging drive routing,
  * validation, authorization and OpenAPI. Throws {@link QueryDefinitionError}.
  */
-export function defineQuery<P extends StrictPayload, R, K extends QueryKind>(
-  spec: QuerySpec<P, R, K>,
-): QueryDefinition<P, R, K> {
+export function defineQuery<
+  P extends StrictPayload,
+  R,
+  K extends QueryKind,
+  B extends TenantBinding = 'REQUIRED',
+>(spec: QuerySpec<P, R, K, B>): QueryDefinition<P, R, K, B> {
   const name = spec.name;
   const fail: DefinitionFailure = (problem) => new QueryDefinitionError(name, problem);
   if (typeof name !== 'string' || !OPERATION_NAME_PATTERN.test(name)) {
@@ -204,7 +227,7 @@ export function defineQuery<P extends StrictPayload, R, K extends QueryKind>(
       ? undefined
       : uniqueSubset(fail, 'allowedSurfaces', spec.allowedSurfaces, SURFACES);
 
-  const tenantBinding = spec.tenantBinding ?? 'REQUIRED';
+  const tenantBinding = spec.tenantBinding ?? ('REQUIRED' as B);
   if (!(TENANT_BINDINGS as readonly unknown[]).includes(tenantBinding)) {
     throw fail('tenantBinding must be REQUIRED or OPTIONAL');
   }
@@ -212,8 +235,9 @@ export function defineQuery<P extends StrictPayload, R, K extends QueryKind>(
   if (tenantBinding === 'OPTIONAL') {
     if (!isAuthenticatedOnly(permission))
       throw fail('an OPTIONAL binding needs AUTHENTICATED_ONLY');
-    if (spec.resource !== undefined || auditRead) {
-      throw fail('an OPTIONAL binding has no resource and no READ audit');
+    if (spec.kind !== 'GET') throw fail('an OPTIONAL binding is for GET queries only');
+    if (spec.resource !== undefined || spec.flag !== undefined || auditRead) {
+      throw fail('an OPTIONAL binding has no resource, flag or READ audit');
     }
   }
 

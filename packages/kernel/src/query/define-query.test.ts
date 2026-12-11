@@ -49,6 +49,13 @@ describe('defineQuery (S02-DR-034)', () => {
     expect(custom.cursorKey({ id: 'prc_1', title: 'Line', rank: 2 })).toEqual([2, 'prc_1']);
   });
 
+  const OPTIONAL_GET = {
+    tenantBinding: 'OPTIONAL',
+    permission: AUTHENTICATED_ONLY,
+    kind: 'GET',
+    sort: undefined,
+  };
+
   it.each<[string, Record<string, unknown>, string]>([
     ['bad name', { name: 'List-Procedures' }, 'name must be lowerCamel'],
     ['loose params', { params: z.object({}) }, 'params must be a strict object'],
@@ -61,9 +68,19 @@ describe('defineQuery (S02-DR-034)', () => {
     ['sort on GET', { kind: 'GET' }, 'LIST queries only'],
     ['optional binding with permission', { tenantBinding: 'OPTIONAL' }, 'AUTHENTICATED_ONLY'],
     [
+      'optional binding on LIST',
+      { tenantBinding: 'OPTIONAL', permission: AUTHENTICATED_ONLY },
+      'GET queries only',
+    ],
+    [
       'optional binding with audit',
-      { tenantBinding: 'OPTIONAL', permission: AUTHENTICATED_ONLY, auditRead: true },
-      'no resource and no READ audit',
+      { ...OPTIONAL_GET, auditRead: true },
+      'no resource, flag or READ audit',
+    ],
+    [
+      'optional binding with a flag',
+      { ...OPTIONAL_GET, flag: 'pos.designer.aiDrafts' },
+      'no resource, flag or READ audit',
     ],
     ['long timeout', { timeoutMs: 30_001 }, 'timeoutMs'],
     ['bad flag', { flag: 'designer' }, 'flag key'],

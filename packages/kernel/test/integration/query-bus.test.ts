@@ -12,6 +12,7 @@ import { StageRejection } from '../../src/pipeline/rejection.js';
 import { CURSOR_TTL_SECONDS, CursorCodec } from '../../src/query/cursor.js';
 import type { CursorKey } from '../../src/query/cursor.js';
 import { defineQuery } from '../../src/query/define-query.js';
+import type { OptionalTenantContext } from '../../src/query/define-query.js';
 import { keysetSql } from '../../src/query/keyset.js';
 import { QueryBus } from '../../src/query/query-bus.js';
 import { QueryRegistry } from '../../src/query/registry.js';
@@ -101,15 +102,17 @@ const diagnostics = defineQuery({
   name: 'getDiagnostics',
   params: z.strictObject({}),
   kind: 'GET',
-  result: z.strictObject({ bound: z.boolean() }),
+  result: z.strictObject({ tx: z.boolean(), tenantBound: z.boolean() }),
   permission: AUTHENTICATED_ONLY,
+  allowedPrincipals: ['USER', 'APP'],
   tenantBinding: 'OPTIONAL',
   handler(ctx) {
+    const tenantBound = ctx.trusted.tenantId !== null;
     try {
       Reflect.get(ctx, 'tx');
-      return Promise.resolve({ bound: true });
+      return Promise.resolve({ tx: true, tenantBound });
     } catch {
-      return Promise.resolve({ bound: false });
+      return Promise.resolve({ tx: false, tenantBound });
     }
   },
 });
@@ -304,13 +307,30 @@ describe('GET queries', () => {
     expect(invariants).toEqual(['pg.read_only_write']);
   });
 
-  it('runs OPTIONAL-binding diagnostics without a transaction', async () => {
-    const response = await bus().execute({
-      routeName: 'getDiagnostics',
-      body: { query: 'getDiagnostics', schemaVersion: '1', params: {} },
-      ctx: ctx(),
+  it('runs OPTIONAL-binding diagnostics without a transaction, bound or not', async () => {
+    const diagnose = (context: OptionalTenantContext) =>
+      bus().execute({
+        routeName: 'getDiagnostics',
+        body: { query: 'getDiagnostics', schemaVersion: '1', params: {} },
+        ctx: context,
+      });
+    await expect(diagnose(ctx())).resolves.toMatchObject({
+      result: { tx: false, tenantBound: true },
     });
-    expect(response.result).toEqual({ bound: false });
+    await expect(diagnose({ ...ctx(), tenantId: null })).resolves.toMatchObject({
+      result: { tx: false, tenantBound: false },
+    });
+    await expect(
+      diagnose({ ...ctx({ principal: { type: 'SYSTEM_JOB', jobKey: 'it' } }), tenantId: null }),
+    ).rejects.toMatchObject({ stage: 'S5', code: 'FORBIDDEN' });
     expect(authz.calls).toEqual([]);
+  });
+
+  it('refuses an unbound caller on a tenant-bound query as a defect', async () => {
+    const error: unknown = await list({}, {}, { ...ctx(), tenantId: null } as never).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toMatchObject({ code: 'INTERNAL_ERROR' });
+    expect(invariants).toEqual(['query.unbound_context']);
   });
 });
