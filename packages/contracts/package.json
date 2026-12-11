@@ -16,6 +16,11 @@
       "types": "./dist/iam/index.d.ts",
       "import": "./dist/iam/index.js"
     },
+    "./tenancy": {
+      "@procedureos/source": "./src/tenancy/index.ts",
+      "types": "./dist/tenancy/index.d.ts",
+      "import": "./dist/tenancy/index.js"
+    },
     "./validation": {
       "@procedureos/source": "./src/validation/index.ts",
       "types": "./dist/validation/index.d.ts",

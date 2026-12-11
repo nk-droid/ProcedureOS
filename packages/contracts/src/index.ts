@@ -12,6 +12,7 @@ export * from './canonical-json.js';
 export * from './hash.js';
 export * from './enums.js';
 export * from './iam/index.js';
+export * from './tenancy/index.js';
 export * from './context.js';
 export * from './events.js';
 export * from './event-registry.js';
