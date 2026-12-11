@@ -15,6 +15,7 @@ import type {
 import { describe, expect, it, vi } from 'vitest';
 import { buildPolicySnapshot } from '../policy-snapshot.js';
 import { TEMPLATE_ROLE_SEEDS } from '../seed-defaults.js';
+import { sodEngine } from '../sod/rules/index.js';
 import { compilePolicy } from './compiled-policy.js';
 import type { CompiledPolicy } from './compiled-policy.js';
 import { evaluate } from './evaluate.js';
@@ -109,7 +110,12 @@ const execution = (overrides: Partial<ExecutionFacts> = {}): ExecutionFacts => (
   ...overrides,
 });
 
-const approval = (binding = 'role-mapping:finance-approvers'): AuthzFacts => ({
+type ApprovalFacts = Extract<AuthzFacts, { kind: 'APPROVAL' }>;
+
+const approval = (
+  binding = 'role-mapping:finance-approvers',
+  overrides: Partial<ApprovalFacts> = {},
+): AuthzFacts => ({
   kind: 'APPROVAL',
   stepId: 'stp_1',
   nodeId: 'financeApproval',
@@ -120,6 +126,7 @@ const approval = (binding = 'role-mapping:finance-approvers'): AuthzFacts => ({
   approversOfRelatedNodes: {},
   execution: execution(),
   ...LOADED,
+  ...overrides,
 });
 
 const ref = (kind: ResourceRef['kind'], id = 'res_1'): ResourceRef => ({ kind, id });
@@ -543,6 +550,67 @@ describe('separation of duties hook (S03-DR-042)', () => {
       outcome(
         run(approver, 'approval.decide', ref('APPROVAL'), approval(), { controlled: true, sod }),
       ),
+    ).toEqual(ALLOWED);
+  });
+});
+
+describe('separation of duties with the seeded rules (S03-AC-016/017/019)', () => {
+  const mapping = { key: 'finance-approvers' };
+  const approverInMapping = policy(
+    [{ role: 'APPROVER' }, { mapping: 'finance-approvers' }],
+    [mapping],
+  );
+  const decide = (p: CompiledPolicy, facts: AuthzFacts, groups?: GroupMembershipView) =>
+    outcome(
+      run(p, 'approval.decide', ref('APPROVAL'), facts, {
+        controlled: true,
+        sod: sodEngine,
+        ...(groups === undefined ? {} : { groups }),
+      }),
+    );
+  const sodDenied = (rule: string) => [false, 'SOD_VIOLATION', [`SOD_${rule}`]];
+
+  it('denies the requester their own approval (S03-AC-016)', () => {
+    const own = approval(undefined, { execution: execution({ requesterAccountId: U }) });
+    expect(decide(approverInMapping, own)).toEqual(sodDenied('REQUESTER_SELF_APPROVAL'));
+    expect(decide(approverInMapping, approval())).toEqual(ALLOWED);
+  });
+
+  it('denies a performer as sole approver, not as a second one (S03-AC-017)', () => {
+    expect(
+      decide(approverInMapping, approval(undefined, { coveredPerformerAccountIds: [U] })),
+    ).toEqual(sodDenied('PERFORMER_SOLE_APPROVER'));
+    const second = approval(undefined, {
+      coveredPerformerAccountIds: [U],
+      requiredApprovals: 2,
+      existingApprovals: [{ accountId: OTHER, outcome: 'APPROVE' }],
+    });
+    expect(decide(approverInMapping, second)).toEqual(ALLOWED);
+  });
+
+  it('denies a decision through a group without a decision grant, not task work (S03-AC-019)', () => {
+    const viaGroup = (decisionGrant: boolean) =>
+      policy(
+        [{ role: 'APPROVER' }, { mapping: 'finance-approvers', group: 'grp-fin', decisionGrant }],
+        [mapping],
+      );
+    const finance: GroupMembershipView = { groupIds: new Set(['grp-fin']), syncedAt: NOW };
+    expect(decide(viaGroup(false), approval(), finance)).toEqual(
+      sodDenied('GROUP_PROXY_WITHOUT_GRANT'),
+    );
+    expect(decide(viaGroup(true), approval(), finance)).toEqual(ALLOWED);
+    const task: AuthzFacts = {
+      kind: 'STEP',
+      stepId: 'stp_2',
+      nodeId: 'prepare',
+      assigneeAccountIds: [U],
+      taskRoleBinding: 'role-mapping:finance-approvers',
+      performerAccountIds: [],
+      execution: execution(),
+      ...LOADED,
+    };
+    expect(
+      outcome(run(viaGroup(false), 'evidence.submit', ref('STEP'), task, { sod: sodEngine })),
     ).toEqual(ALLOWED);
   });
 });
