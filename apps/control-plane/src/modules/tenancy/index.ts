@@ -21,6 +21,7 @@ export {
   updateTenantSettingsCommand,
 } from './app/commands/update-tenant-settings.js';
 export type { UpdateTenantSettingsDeps } from './app/commands/update-tenant-settings.js';
+export { getTenantSettingsQuery } from './app/queries/get-tenant-settings.js';
 export { GatewaySiteAdminCheck, SITE_ADMIN_CHECK_BUDGET_MS } from './infra/site-admin-check.js';
 export type {
   GatewaySiteAdminCheckOptions,

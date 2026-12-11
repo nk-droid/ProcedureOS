@@ -22,6 +22,7 @@ import type {
   PrincipalSearchSource,
   RoleMappingResolver,
 } from '../modules/iam/index.js';
+import { getTenantSettingsQuery } from '../modules/tenancy/index.js';
 
 export type QueryCompositionDeps = {
   readonly info: SystemInfo;
@@ -51,15 +52,17 @@ export type ComposedQueries = {
 /**
  * The queries the `api` role serves (S02-DR-034): kernel diagnostics, `getMyCapabilities`,
  * `listFeatureFlags` (T02-021), and module queries as their slices land (`previewRoleMapping`,
- * T03-017; roles, assignments, the directory and principal search, T03-013). The registry is
- * sealed before the server starts.
- * `getMyCapabilities` answers any authenticated principal about itself, so it registers as a
- * kernel query: module queries must name a permission.
+ * T03-017; roles, assignments, the directory and principal search, T03-013; tenant settings,
+ * T03-008). The registry is sealed before the server starts.
+ * `getMyCapabilities` answers any authenticated principal about itself, and `getTenantSettings`
+ * any active principal of the tenant (choosing its projection by `tenant.settings.manage`), so
+ * both register as kernel queries: module queries must name a permission.
  */
 export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
   const registry = new QueryRegistry()
     .registerKernel(getSystemStatusQuery(deps.info))
     .registerKernel(getMyCapabilitiesQuery(deps.capabilities))
+    .registerKernel(getTenantSettingsQuery(deps.authz))
     .register(listFeatureFlagsQuery(deps.flagDefinitions))
     .register(previewRoleMappingQuery(deps.roleMappings))
     .register(listRolesQuery())
