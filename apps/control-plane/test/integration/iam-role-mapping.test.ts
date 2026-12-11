@@ -37,7 +37,8 @@ import { TenancyTenantResolver } from '../../src/modules/tenancy/index.js';
 /**
  * T03-017: `resolveRoleMapping` and `previewRoleMapping` over the stored policy (S03-AC-026
  * OFFLINE; S03-DR-037/038/040), with group expansion through a scripted S15 gateway. Mappings are
- * seeded in SQL until the mapping commands land.
+ * seeded in SQL here to isolate the resolver; `iam-role-mapping-commands.test.ts` proves the same
+ * through the mapping commands.
  */
 const ids = new UlidGenerator();
 const outbox = new KernelOutboxWriter({
