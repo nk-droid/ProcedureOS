@@ -8,3 +8,5 @@ export * from './db.js';
 export * from './cross-tenant.js';
 export * from './fit-signer.js';
 export * from './tenant-resolver.js';
+export * from './context.js';
+export * from './flags.js';
