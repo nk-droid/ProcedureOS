@@ -124,7 +124,7 @@ export class TenancyTenantResolver implements TenantResolver {
         await announceInstallation(tx, { outbox }, installation);
         provisioned = true;
       }
-      await touchLastSeen(tx, row.installationId, now);
+      await touchLastSeen(tx, row.tenantId, row.installationId, now);
       return {
         outcome: provisioned ? ('PROVISIONED' as const) : ('BOUND' as const),
         tenantId: row.tenantId,

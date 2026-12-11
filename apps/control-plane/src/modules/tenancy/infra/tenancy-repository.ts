@@ -187,9 +187,13 @@ export async function activateTenant(tx: Tx, tenantId: TenantId, now: Instant): 
   return true;
 }
 
-/** Records that the installation was seen, at most once per {@link LAST_SEEN_INTERVAL_MS}. */
+/**
+ * Records that the tenant's installation was seen, at most once per {@link LAST_SEEN_INTERVAL_MS}.
+ * An installation of another tenant is left alone even where RLS is not in force.
+ */
 export async function touchLastSeen(
   tx: Tx,
+  tenantId: TenantId,
   installationId: PrefixedId<'ins'>,
   now: Instant,
 ): Promise<void> {
@@ -197,6 +201,7 @@ export async function touchLastSeen(
   await db(tx)
     .updateTable('tenant_installations')
     .set({ last_seen_at: now })
+    .where('tenant_id', '=', tenantId)
     .where('id', '=', installationId)
     .where((eb) => eb.or([eb('last_seen_at', 'is', null), eb('last_seen_at', '<', staleBefore)]))
     .execute();
