@@ -1,9 +1,4 @@
-import {
-  canonicalize,
-  evaluatedPrincipalOf,
-  isPermissionKey,
-  sha256Of,
-} from '@procedureos/contracts';
+import { isPermissionKey } from '@procedureos/contracts';
 import type {
   AuthzDecision,
   AuthzFacts,
@@ -17,12 +12,12 @@ import type {
   TenantStatus,
 } from '@procedureos/contracts';
 import type { CompiledGrant, CompiledMapping, CompiledPolicy } from './compiled-policy.js';
+import { assembleDecision } from './decision.js';
 import {
   activeAt,
   bindingOf,
   constraintSatisfied,
   factsDescribe,
-  factsDigest,
   mappingKeyOf,
   scopeMatches,
 } from './facts.js';
@@ -278,28 +273,20 @@ class Evaluator {
     code?: 'FORBIDDEN' | 'SOD_VIOLATION',
   ): AuthzDecision {
     const { principal, permission, resource, controlled, policy, groups, now } = this.#in;
-    const freshness =
-      this.#groupsUsed && groups !== undefined
-        ? Math.max(0, Math.floor((Date.parse(now) - Date.parse(groups.syncedAt)) / 1000))
-        : undefined;
-    return {
+    return assembleDecision({
       allowed,
-      ...(code === undefined ? {} : { code }),
-      policyVersionId: policy?.versionId ?? NO_POLICY_VERSION,
-      evaluatedPrincipal: evaluatedPrincipalOf(principal),
       reasons,
-      trace: {
-        permission,
-        resource,
-        principalType: principal.type,
-        controlled,
-        grantPath: this.#path,
-        sod: this.#sod,
-        factsDigest:
-          this.#facts === undefined ? sha256Of(canonicalize(null)) : factsDigest(this.#facts),
-        evaluatedAt: now,
-        ...(freshness === undefined ? {} : { groupFreshnessSeconds: freshness }),
-      },
-    };
+      ...(code === undefined ? {} : { code }),
+      principal,
+      permission,
+      resource,
+      controlled,
+      policyVersionId: policy?.versionId ?? NO_POLICY_VERSION,
+      grantPath: this.#path,
+      sod: this.#sod,
+      facts: this.#facts,
+      ...(this.#groupsUsed && groups !== undefined ? { groupsSyncedAt: groups.syncedAt } : {}),
+      now,
+    });
   }
 }
