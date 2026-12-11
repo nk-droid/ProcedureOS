@@ -1,10 +1,21 @@
 import { ERROR_CATALOG, MESSAGES_EN } from '@procedureos/contracts';
 import type { ErrorCode } from '@procedureos/contracts';
 import type { PolicyDenyReason } from '../policy/principal-policy.js';
+import type { HealthHint, UpstreamRow, WriteOutcome } from './upstream-outcome.js';
 
 /** Safe, structured detail for logs and receipts; never upstream body text. */
 export type GatewayErrorDetail = {
+  /** Set when the principal policy denied the call before any I/O. */
   readonly policyReason?: PolicyDenyReason;
+  /** The design §5.3 row the upstream outcome fell into. */
+  readonly row?: UpstreamRow;
+  /** Job outcome for a write (design §5.3 write column). */
+  readonly writeOutcome?: WriteOutcome;
+  readonly health?: HealthHint;
+  readonly httpStatus?: number;
+  readonly retryAfterMs?: number;
+  /** Upstream support ID (`x-arequestid`), for debug logs only. */
+  readonly upstreamRequestId?: string;
 };
 
 export type GatewayErrorOptions = {
