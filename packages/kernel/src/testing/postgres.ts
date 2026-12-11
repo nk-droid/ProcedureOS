@@ -37,8 +37,11 @@ export type TestPostgres = {
    * host) and returns stdout. Unavailable with `POS_TEST_PG_ADMIN_URL`.
    */
   exec(command: readonly string[]): Promise<string>;
-  /** A new, empty database on the same server with the per-database bootstrap grants. */
-  createDatabase(name: string): Promise<TestPostgres>;
+  /**
+   * A new database on the same server with the per-database bootstrap grants: empty, or a copy of
+   * `options.template` (which must have no open connections).
+   */
+  createDatabase(name: string, options?: { readonly template?: string }): Promise<TestPostgres>;
   /** Stops the container, or drops a database made by `createDatabase`. */
   stop(): Promise<void>;
 };
@@ -154,9 +157,16 @@ function handle(
     }
   };
 
-  const createDatabase = async (name: string): Promise<TestPostgres> => {
-    if (!DATABASE_NAME.test(name)) throw new TypeError('database names are lower-case identifiers');
-    await sql(`CREATE DATABASE ${name}`);
+  const createDatabase = async (
+    name: string,
+    options: { readonly template?: string } = {},
+  ): Promise<TestPostgres> => {
+    const { template } = options;
+    for (const db of [name, template ?? name]) {
+      if (!DATABASE_NAME.test(db)) throw new TypeError('database names are lower-case identifiers');
+    }
+    // Database-level grants are not copied from a template, so the bootstrap runs again below.
+    await sql(`CREATE DATABASE ${name}${template === undefined ? '' : ` TEMPLATE ${template}`}`);
     const child = handle(withDatabase(adminUrl, name).toString(), exec, async () => {
       await sql(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     });
