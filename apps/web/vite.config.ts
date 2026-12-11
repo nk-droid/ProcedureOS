@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { designTokens } from './vite-plugins/designTokens.js';
 import { precompiledMessages, withoutRuntimeParser } from './vite-plugins/messages.js';
 
 /**
@@ -26,7 +27,7 @@ const here = (p: string): string => fileURLToPath(new URL(p, import.meta.url));
 export default defineConfig(({ command }) => ({
   root: here(`./entries/${entry}`),
   base: './',
-  plugins: [precompiledMessages(), react()],
+  plugins: [precompiledMessages(), designTokens(), react()],
   resolve: { alias: command === 'build' ? [withoutRuntimeParser()] : [] },
   build: {
     outDir: here(`../forge/static/${entry}`),

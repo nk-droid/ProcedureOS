@@ -2,7 +2,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { UI_KIT_MESSAGES_EN } from '@procedureos/ui-kit/messages';
 import { compileCatalog } from '../../../../vite-plugins/messages.js';
+import { EN_MESSAGES } from '../messages.js';
 
 /*
  * Catalog lint (S17-DR-062): keys follow `pos.<area>.<key>`, every key is referenced by UI code and
@@ -63,6 +65,18 @@ describe('en message catalog', () => {
   });
 
   it('defines every key the UI references', () => {
-    expect([...referenced].filter((key) => !(key in catalog))).toStrictEqual([]);
+    expect(
+      [...referenced].filter((key) => !(key in catalog) && !(key in UI_KIT_MESSAGES_EN)),
+    ).toStrictEqual([]);
+  });
+
+  it('leaves the ui-kit keys to ui-kit', () => {
+    expect(keys.filter((key) => key in UI_KIT_MESSAGES_EN)).toStrictEqual([]);
+  });
+
+  it('is loaded with the ui-kit messages merged in', () => {
+    const loaded = Object.keys(EN_MESSAGES);
+    expect(loaded).toEqual(expect.arrayContaining([...keys, ...Object.keys(UI_KIT_MESSAGES_EN)]));
+    expect(loaded).toHaveLength(keys.length + Object.keys(UI_KIT_MESSAGES_EN).length);
   });
 });

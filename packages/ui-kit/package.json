@@ -9,6 +9,11 @@
       "@procedureos/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./messages": {
+      "@procedureos/source": "./src/i18n/messages.en.ts",
+      "types": "./dist/i18n/messages.en.d.ts",
+      "import": "./dist/i18n/messages.en.js"
     }
   },
   "files": [

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { AppRoot } from './AppRoot.js';
 import type { ShellBoot } from './AppRoot.js';
 import type { Entry } from './surface.js';
+import './ui/design-tokens.css';
 import './ui/shell.css';
 
 /** Mounts an entry into `#root` (`entries/<entry>/index.html`). */

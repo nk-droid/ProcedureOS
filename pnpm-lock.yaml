@@ -127,12 +127,18 @@ importers:
 
   apps/web:
     dependencies:
+      '@atlaskit/tokens':
+        specifier: 20.15.0
+        version: 20.15.0(react@18.3.1)(supports-color@8.1.1)
       '@forge/bridge':
         specifier: 7.5.0
         version: 7.5.0(@types/react@18.3.32)(react@18.3.1)(supports-color@8.1.1)(typescript@5.9.3)
       '@procedureos/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@procedureos/ui-kit':
+        specifier: workspace:*
+        version: link:../../packages/ui-kit
       '@tanstack/react-query':
         specifier: 5.108.7
         version: 5.108.7(@types/react@18.3.32)(react@18.3.1)
