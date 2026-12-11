@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { AUTHENTICATED_ONLY } from '../pipeline/definition-checks.js';
 import { QueryDefinitionError, defineQuery } from './define-query.js';
-import type { KeysetPage, QuerySpec } from './define-query.js';
+import type { ListPage, QuerySpec } from './define-query.js';
 import { keysetSql } from './keyset.js';
 import { QueryRegistry } from './registry.js';
 
@@ -80,7 +80,7 @@ describe('defineQuery (S02-DR-034)', () => {
 });
 
 describe('keysetSql', () => {
-  const page = (after: KeysetPage['after'], direction: 'asc' | 'desc' = 'asc'): KeysetPage => ({
+  const page = (after: ListPage['after'], direction: 'asc' | 'desc' = 'asc'): ListPage => ({
     limit: 50,
     fetch: 51,
     after,

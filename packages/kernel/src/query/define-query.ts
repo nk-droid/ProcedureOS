@@ -42,10 +42,10 @@ export type SortDirection = (typeof SORT_DIRECTIONS)[number];
 /** Result-item fields a LIST query orders by; `id` is always appended as the tiebreaker. */
 export type QuerySort = { readonly keys: readonly string[]; readonly direction: SortDirection };
 
-const SORT_KEY_PATTERN = /^[a-z][a-zA-Z0-9]{0,63}$/;
+const SORT_KEY_PATTERN = /^[a-z][a-zA-Z0-9_]{0,63}$/;
 
 /** One page of a LIST query (S02-DR-035). */
-export type KeysetPage = {
+export type ListPage = {
   readonly limit: number;
   /** Rows to fetch: `limit + 1`, so the bus can tell whether another page exists. */
   readonly fetch: number;
@@ -94,7 +94,7 @@ export type QuerySpec<P extends StrictPayload, R, K extends QueryKind> = {
   resource?(tx: Tx, params: z.output<P>, ctx: TrustedContext): Promise<ResolvedResource | null>;
   /** LIST: the item's sort-key values then its `id`; default reads those fields from the item. */
   cursorKey?(item: R): readonly CursorValue[];
-  handler(ctx: QueryContext, params: z.output<P>, page: KeysetPage): Promise<QueryOutput<K, R>>;
+  handler(ctx: QueryContext, params: z.output<P>, page: ListPage): Promise<QueryOutput<K, R>>;
 };
 
 /** A validated query: frozen, with defaults applied. */
@@ -121,7 +121,7 @@ export type QueryDefinition<
   readonly controlled: false;
   resource?(tx: Tx, params: z.output<P>, ctx: TrustedContext): Promise<ResolvedResource | null>;
   cursorKey(item: R): readonly CursorValue[];
-  handler(ctx: QueryContext, params: z.output<P>, page: KeysetPage): Promise<QueryOutput<K, R>>;
+  handler(ctx: QueryContext, params: z.output<P>, page: ListPage): Promise<QueryOutput<K, R>>;
 };
 
 export class QueryDefinitionError extends Error {
@@ -146,7 +146,7 @@ function checkSort(fail: DefinitionFailure, kind: QueryKind, sort: unknown): Que
   }
   const names = keys;
   if (names.some((k) => !SORT_KEY_PATTERN.test(k) || k === 'id')) {
-    throw fail('sort.keys must be lowerCamel field names other than id');
+    throw fail('sort.keys must be field names other than id');
   }
   if (new Set(names).size !== names.length) throw fail('sort.keys has duplicates');
   if (!(SORT_DIRECTIONS as readonly unknown[]).includes(direction)) {

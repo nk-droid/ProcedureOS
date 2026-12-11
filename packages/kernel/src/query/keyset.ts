@@ -1,7 +1,7 @@
 import { quoteTable } from '../db/identifiers.js';
 import { KernelInvariantError } from '../errors/invariant.js';
 import type { CursorValue } from './cursor.js';
-import type { KeysetPage } from './define-query.js';
+import type { ListPage } from './define-query.js';
 
 export type KeysetSql = {
   /** Row-value comparison after the previous page; `null` on the first page. */
@@ -17,7 +17,7 @@ export type KeysetSql = {
  * then the id column, optionally qualified (`p.title`); they must be NOT NULL, or rows drop out of
  * the comparison. Append `LIMIT page.fetch`.
  */
-export function keysetSql(page: KeysetPage, columns: readonly string[], firstParam = 1): KeysetSql {
+export function keysetSql(page: ListPage, columns: readonly string[], firstParam = 1): KeysetSql {
   if (columns.length !== page.sort.keys.length + 1) {
     throw new KernelInvariantError(
       'query.keyset_columns',
