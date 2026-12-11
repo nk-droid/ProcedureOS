@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import {
   GatewayDirectorySource,
   GatewayGroupMemberSource,
+  GatewayPrincipalSearch,
   expansionCall,
 } from './gateway-directory.js';
 
@@ -217,5 +218,58 @@ describe('GatewayGroupMemberSource (T03-017)', () => {
   it('lets a failure through for the resolver to report PARTIAL', async () => {
     const { source } = members([{ status: 503 }]);
     await expect(source.membersOf(USER_CTX, 'grp-finance')).rejects.toBeInstanceOf(GatewayError);
+  });
+});
+
+describe('GatewayPrincipalSearch (T03-013)', () => {
+  function search(replies: Reply[]) {
+    const clock = new FixedClock('2026-12-11T10:00:00.000Z');
+    const transport = new ScriptedTransport(replies);
+    const core = createGatewayCore({ transport, clock });
+    const source = new GatewayPrincipalSearch({
+      jira: (call) => createJiraClient({ core, clock }, call),
+      clock,
+    });
+    return { source, transport };
+  }
+
+  it('finds groups by name as the asking user', async () => {
+    const { source, transport } = search([
+      { status: 200, body: { groups: [{ name: 'Finance', groupId: 'grp-finance' }] } },
+    ]);
+    expect(await source.findGroups(USER_CTX, 'fin', 5)).toEqual([
+      { groupId: 'grp-finance', displayName: 'Finance' },
+    ]);
+    const [call] = transport.calls;
+    expect(call?.request).toMatchObject({
+      path: '/rest/api/3/groups/picker',
+      query: { query: 'fin', maxResults: '5' },
+    });
+    expect(call?.options.as).toBe('USER');
+    expect(call?.options.ctx.principal).toEqual(USER_CTX.principal);
+  });
+
+  it('looks an account up as the asking user, null when Atlassian does not know it', async () => {
+    const ann = {
+      accountId: 'acc-ann',
+      accountType: 'atlassian',
+      active: true,
+      displayName: 'Ann',
+    };
+    const found = search([{ status: 200, body: ann }]);
+    expect(await found.source.findUser(USER_CTX, 'acc-ann')).toEqual(ann);
+    expect(found.transport.calls[0]?.options.as).toBe('USER');
+
+    const unknown = search([{ status: 404 }]);
+    expect(await unknown.source.findUser(USER_CTX, 'acc-gone')).toBeNull();
+  });
+
+  it('asks nothing without the user token', async () => {
+    const { source, transport } = search([{ status: 200, body: { groups: [] } }]);
+    const noUserToken = { ...USER_CTX, tokens: { user: false, app: true } };
+    await expect(source.findGroups(noUserToken, 'fin', 5)).rejects.toMatchObject({
+      detail: { policyReason: 'NO_USER_TOKEN' },
+    });
+    expect(transport.calls).toEqual([]);
   });
 });
