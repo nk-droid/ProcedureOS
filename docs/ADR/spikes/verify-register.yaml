@@ -4086,6 +4086,14 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
+  - id: vf_dd49d057cd5e
+    spec: S02
+    file: apps/control-plane/src/modules/iam/infra/gateway-directory.ts
+    section: code
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
   - id: vf_619daa1db5ff
     spec: S02
     file: apps/control-plane/src/modules/tenancy/domain/installation.ts
