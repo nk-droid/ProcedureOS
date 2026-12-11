@@ -159,5 +159,22 @@ describe('TenantSettingsView (S03-DR-016)', () => {
     };
     expect(TenantSettingsView.safeParse(full).success).toBe(true);
     expect(TenantSettingsView.safeParse({ ...full, uninstallGraceDays: 6 }).success).toBe(false);
+    // The aggregate ID `updateTenantSettings` names in `expected`.
+    const tenantId = 'tnt_01JF3Z8Q4M7N2P5R6S9T0V1W2X';
+    expect(TenantSettingsView.safeParse({ ...full, tenantId }).success).toBe(true);
+    expect(
+      TenantSettingsView.safeParse({ ...full, tenantId: 'ins_01JF3Z8Q4M7N2P5R6S9T0V1W2X' }).success,
+    ).toBe(false);
+  });
+
+  it('carries whether administration can be claimed, in either view', () => {
+    const claimable = { ...presentation, administrationClaimable: true };
+    expect(TenantSettingsView.safeParse(claimable).success).toBe(true);
+    expect(
+      TenantSettingsView.safeParse({ ...claimable, administrationClaimable: 'yes' }).success,
+    ).toBe(false);
+    // The subset never carries the aggregate ID: only managers update settings.
+    const withId = { ...presentation, tenantId: 'tnt_01JF3Z8Q4M7N2P5R6S9T0V1W2X' };
+    expect(TenantSettingsView.safeParse(withId).success).toBe(false);
   });
 });

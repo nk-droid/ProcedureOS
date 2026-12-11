@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ENVIRONMENTS } from '../context.js';
 import type { AtlassianOperationClass } from '../iam/principal-policy.js';
-import { zInstant, zKey, zSafeText } from '../validation/index.js';
+import { zId, zInstant, zKey, zSafeText } from '../validation/index.js';
 import { ATLASSIAN_ACCOUNT_ID_PATTERN } from './status.js';
 
 /** BCP 47 tags the UI ships (S03-DR-013); the list only grows. */
@@ -149,6 +149,12 @@ const presentation = {
   /** From the FIT; read-only (S03-DR-018). */
   environment: z.enum(ENVIRONMENTS),
   demoDataEnabled: z.boolean(),
+  /**
+   * Set by `getTenantSettings` only: `true` while the tenant is active and no user administers
+   * it, so an Atlassian site or Jira administrator may `claimTenantAdministration` (S03 design
+   * §5.9, S03-DR-028). Shown to every caller; it names nobody.
+   */
+  administrationClaimable: z.boolean().optional(),
 };
 
 /** What every active principal of the tenant may read (S03-DR-016). */
@@ -161,6 +167,11 @@ export type TenantSettingsPresentation = z.output<typeof TenantSettingsPresentat
 /** The full document, for holders of `tenant.settings.manage` or `tenant.admin`. */
 export const TenantSettingsFull = z.strictObject({
   view: z.literal('FULL'),
+  /**
+   * The `tenant_settings` aggregate's ID, the tenant's: `updateTenantSettings` names it with
+   * `revision` in `expected`. Always set by the server.
+   */
+  tenantId: zId('tnt').optional(),
   ...presentation,
   weekStart: z.number().int().min(1).max(7),
   aiAssistanceEnabled: z.boolean(),

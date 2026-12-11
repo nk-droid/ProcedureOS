@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import { ENVIRONMENTS } from '../context.js';
 import { zHttpsUrl, zId, zInstant, zSafeText } from '../validation/index.js';
+import { TENANT_SETTINGS_FIELDS } from './events.js';
 import { zAppVersion } from './lifecycle.js';
 import {
   APP_CONTEXT_GRANT_CLASSES,
   AppContextScope,
   DemoDataOptions,
   EnvironmentOverrides,
+  ORG_NAME_MAX_LENGTH,
   TenantSettingsFull,
   TenantSettingsPatch,
   zAppContextGrantId,
@@ -29,6 +31,35 @@ export const UpdateTenantSettingsResult = z.strictObject({
   revision: z.number().int().min(1),
 });
 export type UpdateTenantSettingsResult = z.output<typeof UpdateTenantSettingsResult>;
+
+/** The aggregate `updateTenantSettings` names in `expected`, with the tenant's ID as its ID. */
+export const TENANT_SETTINGS_AGGREGATE = 'tenant_settings';
+
+/** `ADMIN` audit action of an `updateTenantSettings` that changed something (S03-DR-015). */
+export const TENANT_SETTINGS_UPDATED_AUDIT_ACTION = 'tenancy.settings.updated';
+
+/** A setting's value in the audited diff: text settings and `weekStart`. */
+const zSettingValue = z.union([z.string().max(ORG_NAME_MAX_LENGTH * 4), z.number().int()]);
+
+/**
+ * Payload of {@link TENANT_SETTINGS_UPDATED_AUDIT_ACTION}: the field-level diff, in
+ * `TENANT_SETTINGS_FIELDS` order. Values are recorded for INTERNAL-class fields only (all the
+ * presentation settings, `orgName` included); any other field is listed by name alone.
+ */
+export const TenantSettingsUpdatedAuditPayload = z.strictObject({
+  revision: z.number().int().min(2),
+  changes: z
+    .array(
+      z.strictObject({
+        field: z.enum(TENANT_SETTINGS_FIELDS),
+        before: zSettingValue.optional(),
+        after: zSettingValue.optional(),
+      }),
+    )
+    .min(1)
+    .max(TENANT_SETTINGS_FIELDS.length),
+});
+export type TenantSettingsUpdatedAuditPayload = z.output<typeof TenantSettingsUpdatedAuditPayload>;
 
 /** `setEnvironmentOverrides` — `tenant.settings.manage`; replaces the whitelisted overrides. */
 export const SetEnvironmentOverridesPayload = z.strictObject({ overrides: EnvironmentOverrides });

@@ -4,6 +4,7 @@ import {
   InstallationDetails,
   RevokeAppContextGrantPayload,
   SetTenantStatusPayload,
+  TenantSettingsUpdatedAuditPayload,
   UpdateTenantSettingsPayload,
 } from './commands.js';
 
@@ -36,6 +37,36 @@ describe('tenancy command payloads', () => {
     expect(SetTenantStatusPayload.safeParse(payload).success).toBe(true);
     expect(SetTenantStatusPayload.safeParse({ ...payload, status: 'DELETED' }).success).toBe(false);
     expect(SetTenantStatusPayload.safeParse({ ...payload, ticketRef: 'a b' }).success).toBe(false);
+  });
+});
+
+describe('TenantSettingsUpdatedAuditPayload (S03-DR-015)', () => {
+  it('records a field-level diff, with values only where the field allows them', () => {
+    const payload = {
+      revision: 2,
+      changes: [
+        { field: 'orgName', before: '', after: 'Northstar Industrial Systems (synthetic)' },
+        { field: 'weekStart', before: 1, after: 7 },
+        { field: 'environmentOverrides' },
+      ],
+    };
+    expect(TenantSettingsUpdatedAuditPayload.parse(payload)).toEqual(payload);
+  });
+
+  it('needs at least one known field and a revision after the first', () => {
+    const change = { field: 'timezone', before: 'UTC', after: 'Asia/Kolkata' };
+    expect(TenantSettingsUpdatedAuditPayload.safeParse({ revision: 2, changes: [] }).success).toBe(
+      false,
+    );
+    expect(
+      TenantSettingsUpdatedAuditPayload.safeParse({ revision: 1, changes: [change] }).success,
+    ).toBe(false);
+    expect(
+      TenantSettingsUpdatedAuditPayload.safeParse({
+        revision: 2,
+        changes: [{ ...change, field: 'environment' }],
+      }).success,
+    ).toBe(false);
   });
 });
 

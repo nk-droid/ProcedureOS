@@ -4919,7 +4919,13 @@ export const TENANT_ADMIN_IMPLIES: readonly ["tenant.settings.manage", "roles.ma
 export const TENANT_ADMINISTRATION_CLAIMED_AUDIT_ACTION = "tenancy.administration.claimed";
 
 // @public
+export const TENANT_SETTINGS_AGGREGATE = "tenant_settings";
+
+// @public
 export const TENANT_SETTINGS_FIELDS: readonly ["orgName", "timezone", "defaultLanguage", "dateFormat", "timeFormat", "weekStart", "demoDataEnabled", "demoNamespacesAllowed", "aiAssistanceEnabled", "appContextGrants", "environmentOverrides", "publicationPolicy", "uninstallGraceDays"];
+
+// @public
+export const TENANT_SETTINGS_UPDATED_AUDIT_ACTION = "tenancy.settings.updated";
 
 // @public
 export const TENANT_STATUSES: readonly ["PROVISIONING", "ACTIVE", "SUSPENDED", "UNINSTALLED", "PENDING_DELETION", "DELETED"];
@@ -5064,7 +5070,9 @@ export const TenantSettingsFull: z.ZodObject<{
         production: "production";
     }>;
     demoDataEnabled: z.ZodBoolean;
+    administrationClaimable: z.ZodOptional<z.ZodBoolean>;
     view: z.ZodLiteral<"FULL">;
+    tenantId: z.ZodOptional<z.ZodType<`tnt_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}`, string>>>;
 }, z.core.$strict>;
 
 // @public (undocumented)
@@ -5116,6 +5124,7 @@ export const TenantSettingsPresentation: z.ZodObject<{
         production: "production";
     }>;
     demoDataEnabled: z.ZodBoolean;
+    administrationClaimable: z.ZodOptional<z.ZodBoolean>;
     view: z.ZodLiteral<"PRESENTATION">;
 }, z.core.$strict>;
 
@@ -5179,12 +5188,41 @@ export const TenantSettingsResult: z.ZodObject<{
             production: "production";
         }>;
         demoDataEnabled: z.ZodBoolean;
+        administrationClaimable: z.ZodOptional<z.ZodBoolean>;
         view: z.ZodLiteral<"FULL">;
+        tenantId: z.ZodOptional<z.ZodType<`tnt_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}`, string>>>;
     }, z.core.$strict>;
 }, z.core.$strict>;
 
 // @public (undocumented)
 export type TenantSettingsResult = z.output<typeof TenantSettingsResult>;
+
+// @public
+export const TenantSettingsUpdatedAuditPayload: z.ZodObject<{
+    revision: z.ZodNumber;
+    changes: z.ZodArray<z.ZodObject<{
+        field: z.ZodEnum<{
+            timezone: "timezone";
+            orgName: "orgName";
+            defaultLanguage: "defaultLanguage";
+            dateFormat: "dateFormat";
+            timeFormat: "timeFormat";
+            weekStart: "weekStart";
+            demoDataEnabled: "demoDataEnabled";
+            aiAssistanceEnabled: "aiAssistanceEnabled";
+            demoNamespacesAllowed: "demoNamespacesAllowed";
+            appContextGrants: "appContextGrants";
+            environmentOverrides: "environmentOverrides";
+            publicationPolicy: "publicationPolicy";
+            uninstallGraceDays: "uninstallGraceDays";
+        }>;
+        before: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
+        after: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type TenantSettingsUpdatedAuditPayload = z.output<typeof TenantSettingsUpdatedAuditPayload>;
 
 // @public
 export const TenantSettingsView: z.ZodDiscriminatedUnion<[z.ZodObject<{
@@ -5209,6 +5247,7 @@ export const TenantSettingsView: z.ZodDiscriminatedUnion<[z.ZodObject<{
         production: "production";
     }>;
     demoDataEnabled: z.ZodBoolean;
+    administrationClaimable: z.ZodOptional<z.ZodBoolean>;
     view: z.ZodLiteral<"PRESENTATION">;
 }, z.core.$strict>, z.ZodObject<{
     weekStart: z.ZodNumber;
@@ -5265,7 +5304,9 @@ export const TenantSettingsView: z.ZodDiscriminatedUnion<[z.ZodObject<{
         production: "production";
     }>;
     demoDataEnabled: z.ZodBoolean;
+    administrationClaimable: z.ZodOptional<z.ZodBoolean>;
     view: z.ZodLiteral<"FULL">;
+    tenantId: z.ZodOptional<z.ZodType<`tnt_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}`, string>>>;
 }, z.core.$strict>], "view">;
 
 // @public (undocumented)
@@ -5479,7 +5520,9 @@ export const UpdateTenantSettingsResult: z.ZodObject<{
             production: "production";
         }>;
         demoDataEnabled: z.ZodBoolean;
+        administrationClaimable: z.ZodOptional<z.ZodBoolean>;
         view: z.ZodLiteral<"FULL">;
+        tenantId: z.ZodOptional<z.ZodType<`tnt_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}`, string>>>;
     }, z.core.$strict>;
     revision: z.ZodNumber;
 }, z.core.$strict>;
