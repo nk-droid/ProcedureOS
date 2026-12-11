@@ -7,3 +7,4 @@ export * from './postgres.js';
 export * from './db.js';
 export * from './cross-tenant.js';
 export * from './fit-signer.js';
+export * from './tenant-resolver.js';
