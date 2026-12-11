@@ -51,6 +51,8 @@ export type QueryRequest = {
   readonly body: unknown;
   /** `tenantId: null` for an unbound installation, which reaches `OPTIONAL` queries only. */
   readonly ctx: TrustedContext | OptionalTenantContext;
+  /** Called with the paths of client-supplied identity fields S3 discarded (a security signal). */
+  readonly onIdentityFieldsStripped?: (paths: readonly string[]) => void;
 };
 
 /** GET queries take no page. */
@@ -103,15 +105,17 @@ export class QueryBus {
     }
   }
 
-  async #execute({ routeName, body, ctx }: QueryRequest): Promise<Ok<unknown>> {
+  async #execute(request: QueryRequest): Promise<Ok<unknown>> {
+    const { routeName, body, ctx } = request;
     const definition = this.#options.registry.get(routeName);
     if (definition === undefined) {
       throw new StageRejection('S3', 'NOT_FOUND', { reason: 'UNKNOWN_QUERY' });
     }
-    const { envelope: candidate } = stripClientIdentityFields(body, {
+    const { envelope: candidate, stripped } = stripClientIdentityFields(body, {
       bodyKey: 'params',
       allowList: definition.identityFieldAllowList,
     });
+    if (stripped.length > 0) request.onIdentityFieldsStripped?.(stripped);
     const parsed = QueryEnvelope.safeParse(candidate);
     if (!parsed.success) {
       throw validationFailed('S3', fieldErrorsFromZod(parsed.error.issues, candidate));

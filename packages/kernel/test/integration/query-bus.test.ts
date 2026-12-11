@@ -326,6 +326,17 @@ describe('GET queries', () => {
     expect(authz.calls).toEqual([]);
   });
 
+  it('reports identity fields it discards from the body', async () => {
+    const stripped: string[] = [];
+    await bus().execute({
+      routeName: 'getDiagnostics',
+      body: { query: 'getDiagnostics', schemaVersion: '1', tenantId: 'tnt_x', params: {} },
+      ctx: ctx(),
+      onIdentityFieldsStripped: (paths) => stripped.push(...paths),
+    });
+    expect(stripped).toEqual(['tenantId']);
+  });
+
   it('refuses an unbound caller on a tenant-bound query as a defect', async () => {
     const error: unknown = await list({}, {}, { ...ctx(), tenantId: null } as never).catch(
       (e: unknown) => e,
