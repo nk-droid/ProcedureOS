@@ -53,6 +53,23 @@ const roleRow = (tenant: TenantId): CrossTenantParent => ({
   },
 });
 
+/** One integration connection per tenant, with an ID derived from the tenant's. */
+const connectionIdOf = (tenant: TenantId) => `ixn_${tenant.slice(4)}`;
+const connectionRow = (tenant: TenantId): CrossTenantParent => ({
+  table: 'public.integration_connections',
+  row: {
+    id: connectionIdOf(tenant),
+    tenant_id: tenant,
+    provider: 'JIRA',
+    adapter_key: 'adapter:jira-work-items',
+    adapter_version: '1.0.0',
+    config_hash: `sha256:${'0'.repeat(64)}`,
+    capabilities: JSON.stringify({}),
+    created_by: 'app:LIFECYCLE',
+    updated_by: 'app:LIFECYCLE',
+  },
+});
+
 const TENANT_TABLES: readonly CrossTenantTable[] = [
   {
     // Append-only; pos_kernel's kernel_all policy reads every tenant by design, so it is not probed.
@@ -210,6 +227,61 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
       caused_by_command: 'assignRole',
       correlation_id: ids.next('cor'),
       created_by: 'user:557058:admin',
+    }),
+  },
+  // S15 integration (T15-012); jobs and health reference their tenant's connection (composite).
+  {
+    table: 'public.integration_connections',
+    parents: tenantRow,
+    row: (n) => ({
+      id: ids.next('ixn'),
+      provider: 'JIRA',
+      adapter_key: `adapter:probe-${String(n)}`,
+      adapter_version: '1.0.0',
+      config_hash: `sha256:${'0'.repeat(64)}`,
+      capabilities: JSON.stringify({}),
+      created_by: 'app:LIFECYCLE',
+      updated_by: 'app:LIFECYCLE',
+    }),
+  },
+  {
+    table: 'public.integration_jobs',
+    parents: (tenant) => [...tenantRow(tenant), connectionRow(tenant)],
+    row: (n, tenant) => ({
+      id: ids.next('ijb'),
+      connection_id: connectionIdOf(tenant),
+      adapter_key: 'adapter:jira-work-items',
+      adapter_version: '1.0.0',
+      operation: 'jira.issue.create',
+      idempotency_key: `ik1:${n.toString(16).padStart(64, '0')}`,
+      request_hash: `sha256:${'0'.repeat(64)}`,
+      intent: JSON.stringify({ ruleKey: 'containment' }),
+      principal_mode: 'APP',
+      origin_module: 'runtime',
+      origin_aggregate_type: 'execution_run',
+      origin_aggregate_id: ids.next('run'),
+      correlation_id: ids.next('cor'),
+    }),
+  },
+  {
+    table: 'public.execution_issue_links',
+    parents: tenantRow,
+    row: (n) => ({
+      id: ids.next('ilk'),
+      run_id: ids.next('run'),
+      link_role: 'WORK_ITEM',
+      jira_issue_id: String(10_000 + n),
+      created_by: 'job:integration.dispatch',
+    }),
+  },
+  {
+    table: 'public.adapter_health',
+    parents: (tenant) => [...tenantRow(tenant), connectionRow(tenant)],
+    row: (n, tenant) => ({
+      connection_id: connectionIdOf(tenant),
+      check_key: `project_access:${String(n)}`,
+      adapter_key: 'adapter:jira-work-items',
+      checked_by: 'SCHEDULED',
     }),
   },
   {
