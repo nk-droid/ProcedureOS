@@ -138,6 +138,20 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
     }),
     roles: ['pos_app'],
   },
+  {
+    // pos_app records and settles receipts; pos_kernel (kernel_all) reads and purges every tenant.
+    table: 'kernel.inbound_events',
+    row: (n) => ({
+      id: ids.next('ibe'),
+      source: 'INTERNAL_EVENT',
+      consumer_key: 'run-board',
+      dedupe_key: `obx_probe_${String(n)}`,
+      event_kind: 'ExecutionStarted@1',
+      payload_hash: `sha256:${'0'.repeat(64)}`,
+      correlation_id: ids.next('cor'),
+    }),
+    roles: ['pos_app'],
+  },
   // S03 tenancy (T03-004): each references its tenant row. tenants itself is isolated by id and
   // probed in the control plane's tenancy tests.
   {
