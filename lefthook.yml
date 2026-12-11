@@ -24,8 +24,14 @@ commit-msg:
     - name: commit-subject
       # Branch commits: one short subject line, e.g. "added audit store" (CONTRIBUTING.md).
       # PR titles keep the Conventional Commits rule (`ci / pr-refs`, S01-DR-022).
+      # Lefthook substitutes {1} unquoted (and strips quotes around it), so a message path with
+      # spaces, as in linked worktrees, is read through a heredoc.
       run: |
-        head -1 {1} | grep -Eq '^.{3,100}$' || {
+        msg_file=$(cat <<'EOF'
+        {1}
+        EOF
+        )
+        head -1 "$msg_file" | grep -Eq '^.{3,100}$' || {
           echo "Commit subject must be 3 to 100 characters on the first line, e.g. added audit store"
           exit 1
         }
