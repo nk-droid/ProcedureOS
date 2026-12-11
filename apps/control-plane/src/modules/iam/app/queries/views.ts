@@ -1,4 +1,9 @@
-import { ACCOUNT_TYPES, GRANT_CONSTRAINTS, TENANT_USER_STATUSES } from '@procedureos/contracts';
+import {
+  ACCOUNT_TYPES,
+  GRANT_CONSTRAINTS,
+  TENANT_USER_STATUSES,
+  roleMappingBindsControlled,
+} from '@procedureos/contracts';
 import type {
   AccountType,
   GrantConstraint,
@@ -6,6 +11,8 @@ import type {
   PermissionKey,
   PrefixedId,
   RoleAssignmentView,
+  RoleMappingMemberView,
+  RoleMappingView,
   RoleView,
   TenantUserStatus,
   TenantUserView,
@@ -17,6 +24,10 @@ import type {
   StoredRole,
   StoredTenantUser,
 } from '../../infra/role-assignment-repository.js';
+import type {
+  StoredMappingMember,
+  StoredRoleMapping,
+} from '../../infra/role-mapping-repository.js';
 import {
   grantsControlled,
   instantOf,
@@ -90,5 +101,47 @@ export function tenantUserView(user: StoredTenantUser): TenantUserView {
     ...(user.displayName === null ? {} : { displayName: user.displayName }),
     firstSeenAt: instantOf(user.firstSeenAt),
     ...(user.lastSeenAt === null ? {} : { lastSeenAt: instantOf(user.lastSeenAt) }),
+  };
+}
+
+export function roleMappingView(
+  mapping: StoredRoleMapping,
+  activeMemberCount: number,
+): RoleMappingView {
+  return {
+    id: mapping.id as PrefixedId<'rmp'>,
+    key: mapping.key,
+    name: mapping.name,
+    description: mapping.description,
+    purpose: mapping.purpose,
+    requiredPermissions: mapping.requiredPermissions.map(permissionKey),
+    status: mapping.status,
+    controlled: roleMappingBindsControlled(mapping),
+    activeMemberCount,
+    createdBy: mapping.createdBy,
+    createdAt: instantOf(mapping.createdAt),
+    updatedAt: instantOf(mapping.updatedAt),
+    revision: mapping.revision,
+  };
+}
+
+export function mappingMemberView(
+  member: StoredMappingMember,
+  now: Instant,
+): RoleMappingMemberView {
+  return {
+    id: member.id as PrefixedId<'rmb'>,
+    principal: { type: member.principalType, id: member.principalId },
+    ...(member.displayName === null ? {} : { displayName: member.displayName }),
+    memberDecisionGrant: member.memberDecisionGrant,
+    validFrom: instantOf(member.validFrom),
+    ...(member.validUntil === null ? {} : { validUntil: instantOf(member.validUntil) }),
+    status: member.status,
+    effective: isEffective(member, now),
+    grantedBy: member.grantedBy,
+    grantedAt: instantOf(member.grantedAt),
+    ...(member.revokedBy === null ? {} : { revokedBy: member.revokedBy }),
+    ...(member.revokedAt === null ? {} : { revokedAt: instantOf(member.revokedAt) }),
+    revision: member.revision,
   };
 }
