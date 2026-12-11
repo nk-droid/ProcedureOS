@@ -29,3 +29,16 @@ export type ResolvedPrincipals = {
     readonly truncated: boolean;
   }[];
 };
+
+/**
+ * `previewRoleMapping` (S03 design §4.6): a resolution with the display names ProcedureOS has
+ * cached or the caller may read (CONFIDENTIAL, presentation only). A name may be missing.
+ */
+export type RoleMappingPreview = Omit<ResolvedPrincipals, 'users' | 'groups'> & {
+  readonly users: readonly (ResolvedPrincipals['users'][number] & {
+    readonly displayName?: string;
+  })[];
+  readonly groups: readonly (ResolvedPrincipals['groups'][number] & {
+    readonly displayName?: string;
+  })[];
+};

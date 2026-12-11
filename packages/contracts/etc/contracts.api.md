@@ -2361,6 +2361,12 @@ export const MAX_FIELD_ERRORS = 50;
 export const MAX_PAGE_LIMIT = 200;
 
 // @public (undocumented)
+export const MAX_ROLE_MAPPING_PREVIEW_GROUPS = 1000;
+
+// @public
+export const MAX_ROLE_MAPPING_PREVIEW_USERS = 10000;
+
+// @public (undocumented)
 export type MessageKey = keyof typeof MESSAGES_EN;
 
 // @public
@@ -3329,6 +3335,102 @@ export type PolicySnapshotV1 = {
 // @public
 export type PrefixedId<P extends IdPrefix> = `${P}_${string}`;
 
+// @public
+export const PreviewRoleMappingParams: z.ZodObject<{
+    mappingKey: z.ZodString;
+    expandGroups: z.ZodOptional<z.ZodBoolean>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type PreviewRoleMappingParams = z.output<typeof PreviewRoleMappingParams>;
+
+// @public
+export const PreviewRoleMappingResult: z.ZodObject<{
+    mappingKey: z.ZodString;
+    mappingId: z.ZodOptional<z.ZodString>;
+    status: z.ZodEnum<{
+        PARTIAL: "PARTIAL";
+        RESOLVED: "RESOLVED";
+        EMPTY: "EMPTY";
+        UNMAPPED: "UNMAPPED";
+    }>;
+    policyVersionId: z.ZodString;
+    resolvedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    requiredPermissions: z.ZodArray<z.ZodEnum<{
+        "tenant.admin": "tenant.admin";
+        "tenant.settings.manage": "tenant.settings.manage";
+        "roles.manage": "roles.manage";
+        "integrations.manage": "integrations.manage";
+        "retention.manage": "retention.manage";
+        "demo.manage": "demo.manage";
+        "procedure.read": "procedure.read";
+        "procedure.create": "procedure.create";
+        "procedure.author": "procedure.author";
+        "procedure.review": "procedure.review";
+        "procedure.publish": "procedure.publish";
+        "procedure.own": "procedure.own";
+        "source.import": "source.import";
+        "source.refresh": "source.refresh";
+        "source.clause.review": "source.clause.review";
+        "test.run": "test.run";
+        "sandbox.compare": "sandbox.compare";
+        "decision.replay": "decision.replay";
+        "execution.start": "execution.start";
+        "execution.read": "execution.read";
+        "execution.manage": "execution.manage";
+        "execution.terminate": "execution.terminate";
+        "approval.decide": "approval.decide";
+        "evidence.submit": "evidence.submit";
+        "evidence.assess": "evidence.assess";
+        "evidence.replace": "evidence.replace";
+        "evidence.delete": "evidence.delete";
+        "deviation.raise": "deviation.raise";
+        "deviation.classify": "deviation.classify";
+        "waiver.request": "waiver.request";
+        "waiver.decide": "waiver.decide";
+        "qualification.read": "qualification.read";
+        "qualification.decide": "qualification.decide";
+        "qualification.apply": "qualification.apply";
+        "qualification.reconcile": "qualification.reconcile";
+        "scope.resolve.override": "scope.resolve.override";
+        "change.classify": "change.classify";
+        "change.assess": "change.assess";
+        "change.dispose": "change.dispose";
+        "hold.place": "hold.place";
+        "hold.release": "hold.release";
+        "migration.plan": "migration.plan";
+        "migration.approve": "migration.approve";
+        "audit.read": "audit.read";
+        "dossier.export": "dossier.export";
+        "analytics.read": "analytics.read";
+        "analytics.propose": "analytics.propose";
+        "validation.manage": "validation.manage";
+        "claims.publish": "claims.publish";
+        "agent.use": "agent.use";
+    }>>;
+    users: z.ZodArray<z.ZodObject<{
+        accountId: z.ZodString;
+        via: z.ZodEnum<{
+            GROUP: "GROUP";
+            DIRECT: "DIRECT";
+        }>;
+        groupId: z.ZodOptional<z.ZodString>;
+        memberDecisionGrant: z.ZodBoolean;
+        active: z.ZodBoolean;
+        displayName: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
+    groups: z.ZodArray<z.ZodObject<{
+        groupId: z.ZodString;
+        memberDecisionGrant: z.ZodBoolean;
+        expanded: z.ZodBoolean;
+        truncated: z.ZodBoolean;
+        displayName: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type PreviewRoleMappingResult = z.output<typeof PreviewRoleMappingResult>;
+
 // @public (undocumented)
 export type Principal = {
     readonly type: 'USER';
@@ -3677,6 +3779,16 @@ export const ROLE_TEMPLATE_KEYS: readonly ["ORG_ADMIN", "INTEGRATION_ADMIN", "PR
 
 // @public
 export const ROLE_TEMPLATE_VERSION = 1;
+
+// @public
+export type RoleMappingPreview = Omit<ResolvedPrincipals, 'users' | 'groups'> & {
+    readonly users: readonly (ResolvedPrincipals['users'][number] & {
+        readonly displayName?: string;
+    })[];
+    readonly groups: readonly (ResolvedPrincipals['groups'][number] & {
+        readonly displayName?: string;
+    })[];
+};
 
 // @public (undocumented)
 export type RoleMappingStatus = (typeof ROLE_MAPPING_STATUSES)[number];
