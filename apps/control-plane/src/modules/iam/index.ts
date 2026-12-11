@@ -9,3 +9,14 @@ export type {
   PolicyVersioningDeps,
 } from './app/policy-versioning.js';
 export { seedTenantAuthorization } from './app/seeding.js';
+export { IamAuthorizationService } from './app/authorization-service.js';
+export type { AuthzDecisionEvent, IamAuthorizationOptions } from './app/authorization-service.js';
+export {
+  GROUP_FRESHNESS_SECONDS,
+  GroupsUnavailableError,
+  IdentityDirectory,
+} from './app/identity-directory.js';
+export type { GroupSource, IdentityDirectoryOptions } from './app/identity-directory.js';
+export { PolicyStore } from './app/policy-store.js';
+export type { PolicyStoreOptions } from './app/policy-store.js';
+export type { SodEvaluator, SodInput, SodOutcome } from './domain/evaluator/sod.js';
