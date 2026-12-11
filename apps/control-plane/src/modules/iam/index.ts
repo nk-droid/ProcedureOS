@@ -26,6 +26,7 @@ export type { GroupSource, IdentityDirectoryOptions } from './app/identity-direc
 export { denialRejection, isVisible, shapeDenialFor } from './app/denials.js';
 export type { DeniedCheck } from './app/denials.js';
 export { FactsLoaderRegistrationError, FactsLoaderRegistry } from './app/facts-registry.js';
+export { getMyCapabilitiesQuery } from './app/get-my-capabilities.js';
 export type { AuthzFactsLoader, FactsLoaderReport } from './app/facts-registry.js';
 export { PolicyStore } from './app/policy-store.js';
 export type { PolicyStoreOptions } from './app/policy-store.js';
