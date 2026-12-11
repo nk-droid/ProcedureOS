@@ -1,7 +1,16 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import type { PrefixedId } from './ids.js';
-import type { AuditEventInput } from './audit.js';
-import type { AggregateLock, AuditWriter, Clock, IdGenerator, OutboxWriter, Tx } from './ports.js';
+import type { AuditEventInput, AuditEventView, AuditPage } from './audit.js';
+import type { Page } from './envelopes.js';
+import type {
+  AggregateLock,
+  AuditReader,
+  AuditWriter,
+  Clock,
+  IdGenerator,
+  OutboxWriter,
+  Tx,
+} from './ports.js';
 import type { Instant } from './time.js';
 
 describe('kernel ports', () => {
@@ -41,5 +50,13 @@ describe('kernel ports', () => {
       'TRANSITION' | 'SYSTEM' | 'ADMIN' | 'READ' | 'SECURITY'
     >();
     expectTypeOf<ReturnType<AuditWriter['append']>>().toEqualTypeOf<Promise<PrefixedId<'aud'>>>();
+  });
+
+  it('reads audit pages inside a kernel transaction, with coverage', () => {
+    type Method = AuditReader['byAggregate' | 'byCorrelation' | 'byExecution' | 'query'];
+    expectTypeOf<Parameters<Method>[0]>().toEqualTypeOf<Tx>();
+    expectTypeOf<Awaited<ReturnType<Method>>>().toEqualTypeOf<AuditPage>();
+    expectTypeOf<AuditPage>().toExtend<Page<AuditEventView>>();
+    expectTypeOf<Parameters<AuditReader['byExecution']>[1]>().toEqualTypeOf<PrefixedId<'run'>>();
   });
 });

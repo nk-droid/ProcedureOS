@@ -2,9 +2,16 @@
  * Kernel ports (S00 §15 and §19.4; S02 design §4.2). Pure types only: implementations live in
  * `@procedureos/kernel`, so pure packages receive time and IDs through these interfaces.
  */
-import type { AuditEventId, AuditEventInput } from './audit.js';
+import type {
+  AuditEventId,
+  AuditEventInput,
+  AuditFilter,
+  AuditObjectRef,
+  AuditPage,
+} from './audit.js';
 import type { TrustedContext } from './context.js';
 import type { DataOrigin } from './enums.js';
+import type { PageRequest } from './envelopes.js';
 import type { EventAggregate } from './events.js';
 import type { CapabilityMap } from './iam/capabilities.js';
 import type { AuthzDecision } from './iam/decision.js';
@@ -12,7 +19,7 @@ import type { AuthzFacts } from './iam/facts.js';
 import type { PermissionKey } from './iam/permissions.js';
 import type { ResourceRef } from './iam/resource.js';
 import type { ResolvedPrincipals } from './iam/role-mapping.js';
-import type { IdPrefix, PrefixedId, TenantId } from './ids.js';
+import type { CorrelationId, IdPrefix, PrefixedId, TenantId } from './ids.js';
 import type { Instant } from './time.js';
 
 declare const TxBrand: unique symbol;
@@ -51,6 +58,20 @@ export interface AggregateLock {
 /** Appends audit events in the caller's transaction (S00 §15, S02-DR-071). */
 export interface AuditWriter {
   append(tx: Tx, input: AuditEventInput): Promise<AuditEventId>;
+}
+
+/**
+ * Reads audit events for timelines and audit queries (S02-DR-074, PA-S02-04; consumed by S12).
+ * Results belong to the transaction's tenant, come in `(occurredAt, seq)` order and are paged with
+ * signed cursors bound to the method, tenant, principal and arguments. Nothing is filtered by
+ * permission: callers authorize first and decide what reaches a client.
+ */
+export interface AuditReader {
+  /** Events whose aggregate is `aggregate`. */
+  byAggregate(tx: Tx, aggregate: AuditObjectRef, page?: PageRequest): Promise<AuditPage>;
+  byCorrelation(tx: Tx, correlationId: CorrelationId, page?: PageRequest): Promise<AuditPage>;
+  byExecution(tx: Tx, executionId: PrefixedId<'run'>, page?: PageRequest): Promise<AuditPage>;
+  query(tx: Tx, filter: AuditFilter, page?: PageRequest): Promise<AuditPage>;
 }
 
 /** One event as its producer supplies it; the writer fills in the rest (S02-DR-080). */

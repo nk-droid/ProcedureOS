@@ -50,8 +50,8 @@ export type AgentKind = (typeof AGENT_KINDS)[number];
 
 // @public
 export const AgentToolClass: z.ZodEnum<{
-    READ: "READ";
     DRAFT: "DRAFT";
+    READ: "READ";
     NOTIFY: "NOTIFY";
     CONTROLLED: "CONTROLLED";
 }>;
@@ -168,6 +168,11 @@ export const AUDIT_KINDS: readonly ["COMMAND", "TRANSITION", "REJECTION", "SYSTE
 // @public (undocumented)
 export const AUDIT_RESULTS: readonly ["SUCCEEDED", "REJECTED", "ERROR"];
 
+// @public
+export type AuditCoverage = {
+    readonly archivedBefore: Instant | null;
+};
+
 // @public (undocumented)
 export type AuditEventId = PrefixedId<'aud'>;
 
@@ -188,8 +193,102 @@ export type AuditEventInput = {
     readonly payload?: unknown;
 };
 
+// @public
+export type AuditEventView = {
+    readonly id: AuditEventId;
+    readonly seq: string;
+    readonly tenantId: TenantId;
+    readonly occurredAt: Instant;
+    readonly recordedAt: Instant;
+    readonly kind: AuditKind;
+    readonly action: string;
+    readonly result: AuditResult;
+    readonly errorCode: ErrorCode | null;
+    readonly rejectionStage: string | null;
+    readonly principal: AuditPrincipalView;
+    readonly surface: Surface;
+    readonly controlled: boolean;
+    readonly evaluatedPrincipal: string | null;
+    readonly authzPolicyVersionId: string | null;
+    readonly viaDelegationId: string | null;
+    readonly authzReasons: readonly string[] | null;
+    readonly command: string | null;
+    readonly commandId: string | null;
+    readonly aggregate: (AuditObjectRef & {
+        readonly revision: number | null;
+    }) | null;
+    readonly before: StateRef | null;
+    readonly after: StateRef | null;
+    readonly refs: {
+        readonly executionId: PrefixedId<'run'> | null;
+        readonly procedureId: PrefixedId<'prc'> | null;
+        readonly procedureVersionId: PrefixedId<'pv'> | null;
+        readonly subjects: readonly AuditObjectRef[];
+    };
+    readonly correlationId: CorrelationId;
+    readonly causationId: string | null;
+    readonly requestHash: Sha256 | null;
+    readonly fieldErrors: readonly {
+        readonly path: string;
+        readonly code: string;
+    }[] | null;
+    readonly payload: unknown;
+    readonly payloadSchema: string | null;
+    readonly dataOrigin: DataOrigin;
+    readonly namespace: string | null;
+    readonly eventHash: Sha256;
+};
+
+// @public
+export type AuditFilter = {
+    readonly aggregate?: AuditObjectRef;
+    readonly correlationId?: CorrelationId;
+    readonly executionId?: PrefixedId<'run'>;
+    readonly procedureId?: PrefixedId<'prc'>;
+    readonly procedureVersionId?: PrefixedId<'pv'>;
+    readonly principalRef?: string;
+    readonly actions?: readonly string[];
+    readonly kinds?: readonly AuditKind[];
+    readonly results?: readonly AuditResult[];
+    readonly errorCodes?: readonly ErrorCode[];
+    readonly occurredFrom?: Instant;
+    readonly occurredUntil?: Instant;
+    readonly subject?: AuditObjectRef;
+};
+
 // @public (undocumented)
 export type AuditKind = (typeof AUDIT_KINDS)[number];
+
+// @public
+export type AuditObjectRef = {
+    readonly type: string;
+    readonly id: string;
+};
+
+// @public
+export type AuditPage = Page<AuditEventView> & {
+    readonly coverage: AuditCoverage;
+};
+
+// @public
+export type AuditPrincipalView = {
+    readonly type: PrincipalType;
+    readonly ref: string;
+    readonly onBehalfOf: string | null;
+    readonly agent: AgentKind | null;
+    readonly toolKey: string | null;
+};
+
+// @public
+export interface AuditReader {
+    byAggregate(tx: Tx, aggregate: AuditObjectRef, page?: PageRequest): Promise<AuditPage>;
+    // (undocumented)
+    byCorrelation(tx: Tx, correlationId: CorrelationId, page?: PageRequest): Promise<AuditPage>;
+    // (undocumented)
+    byExecution(tx: Tx, executionId: PrefixedId<'run'>, page?: PageRequest): Promise<AuditPage>;
+    // (undocumented)
+    query(tx: Tx, filter: AuditFilter, page?: PageRequest): Promise<AuditPage>;
+}
 
 // @public (undocumented)
 export type AuditRefs = {
@@ -405,15 +504,15 @@ export type AuthzTrace = {
 
 // @public
 export const BlockReasonCode: z.ZodEnum<{
+    PREREQUISITE_INCOMPLETE: "PREREQUISITE_INCOMPLETE";
     CONTEXT_INCOMPLETE: "CONTEXT_INCOMPLETE";
     CONTEXT_STALE: "CONTEXT_STALE";
     CONTEXT_CONFLICT: "CONTEXT_CONFLICT";
     SCOPE_AMBIGUOUS: "SCOPE_AMBIGUOUS";
-    HOLD_ACTIVE: "HOLD_ACTIVE";
-    EVIDENCE_NOT_ACCEPTED: "EVIDENCE_NOT_ACCEPTED";
-    PREREQUISITE_INCOMPLETE: "PREREQUISITE_INCOMPLETE";
     EVIDENCE_MISSING: "EVIDENCE_MISSING";
+    EVIDENCE_NOT_ACCEPTED: "EVIDENCE_NOT_ACCEPTED";
     APPROVAL_PENDING: "APPROVAL_PENDING";
+    HOLD_ACTIVE: "HOLD_ACTIVE";
     NON_WAIVABLE_BLOCKER: "NON_WAIVABLE_BLOCKER";
     EXTERNAL_PENDING: "EXTERNAL_PENDING";
     INTEGRATION_FAILED: "INTEGRATION_FAILED";
@@ -636,7 +735,7 @@ export const CommandEnvelope: z.ZodObject<{
     idempotencyKey: z.ZodString;
     expected: z.ZodOptional<z.ZodArray<z.ZodObject<{
         aggregate: z.ZodString;
-        id: z.ZodType<`tnt_${string}` | `cor_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `run_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}` | `cor_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `run_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string>>;
+        id: z.ZodType<`tnt_${string}` | `cor_${string}` | `run_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}` | `cor_${string}` | `run_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string>>;
         revision: z.ZodNumber;
     }, z.core.$strict>>>;
     payload: z.ZodRecord<z.ZodString, z.ZodUnknown>;
@@ -655,7 +754,7 @@ export function commandEnvelope<P extends z.ZodType<Record<string, unknown>>>(pa
     idempotencyKey: z.ZodString;
     expected: z.ZodOptional<z.ZodArray<z.ZodObject<{
         aggregate: z.ZodString;
-        id: z.ZodType<`tnt_${string}` | `cor_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `run_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}` | `cor_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `run_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string>>;
+        id: z.ZodType<`tnt_${string}` | `cor_${string}` | `run_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}` | `cor_${string}` | `run_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string>>;
         revision: z.ZodNumber;
     }, z.core.$strict>>>;
     payload: P;
@@ -665,6 +764,12 @@ export function commandEnvelope<P extends z.ZodType<Record<string, unknown>>>(pa
 export const CommandRejected: EventDefinition<"CommandRejected", z.ZodObject<{
 command: z.ZodString;
 code: z.ZodEnum<{
+CONTEXT_INCOMPLETE: "CONTEXT_INCOMPLETE";
+CONTEXT_STALE: "CONTEXT_STALE";
+CONTEXT_CONFLICT: "CONTEXT_CONFLICT";
+SCOPE_AMBIGUOUS: "SCOPE_AMBIGUOUS";
+EVIDENCE_NOT_ACCEPTED: "EVIDENCE_NOT_ACCEPTED";
+HOLD_ACTIVE: "HOLD_ACTIVE";
 VALIDATION_FAILED: "VALIDATION_FAILED";
 UNAUTHENTICATED: "UNAUTHENTICATED";
 FORBIDDEN: "FORBIDDEN";
@@ -674,17 +779,11 @@ IDEMPOTENCY_KEY_REUSED: "IDEMPOTENCY_KEY_REUSED";
 PRECONDITION_FAILED: "PRECONDITION_FAILED";
 SOD_VIOLATION: "SOD_VIOLATION";
 DELEGATION_INVALID: "DELEGATION_INVALID";
-CONTEXT_INCOMPLETE: "CONTEXT_INCOMPLETE";
-CONTEXT_STALE: "CONTEXT_STALE";
-CONTEXT_CONFLICT: "CONTEXT_CONFLICT";
-SCOPE_AMBIGUOUS: "SCOPE_AMBIGUOUS";
 DECISION_SUPERSEDED: "DECISION_SUPERSEDED";
 OBLIGATION_UNSATISFIED: "OBLIGATION_UNSATISFIED";
 STEP_NOT_ACTIONABLE: "STEP_NOT_ACTIONABLE";
-HOLD_ACTIVE: "HOLD_ACTIVE";
 EVIDENCE_INVALID: "EVIDENCE_INVALID";
 EVIDENCE_NOT_APPLICABLE: "EVIDENCE_NOT_APPLICABLE";
-EVIDENCE_NOT_ACCEPTED: "EVIDENCE_NOT_ACCEPTED";
 WAIVER_NOT_PERMITTED: "WAIVER_NOT_PERMITTED";
 DISPOSITION_NOT_PERMITTED: "DISPOSITION_NOT_PERMITTED";
 ADAPTER_CAPABILITY_INSUFFICIENT: "ADAPTER_CAPABILITY_INSUFFICIENT";
@@ -726,7 +825,7 @@ S9: "S9";
 }>;
 target: z.ZodOptional<z.ZodObject<{
 type: z.ZodString;
-id: z.ZodType<`tnt_${string}` | `cor_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `run_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}` | `cor_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `run_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string>>;
+id: z.ZodType<`tnt_${string}` | `cor_${string}` | `run_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}` | `cor_${string}` | `run_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string>>;
 }, z.core.$strict>>;
 principalPseudonym: z.ZodString;
 surface: z.ZodEnum<{
@@ -906,11 +1005,11 @@ export type DeviationClassification = z.infer<typeof DeviationClassification>;
 
 // @public
 export const DeviationStatus: z.ZodEnum<{
-    REJECTED: "REJECTED";
     IN_REVIEW: "IN_REVIEW";
     OPEN: "OPEN";
     CLOSED: "CLOSED";
     CONTAINED: "CONTAINED";
+    REJECTED: "REJECTED";
     RESOLVED: "RESOLVED";
 }>;
 
@@ -977,7 +1076,7 @@ export const DomainEventEnvelope: z.ZodObject<{
     tenantId: z.ZodType<`tnt_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}`, string>>;
     aggregate: z.ZodObject<{
         type: z.ZodString;
-        id: z.ZodType<`tnt_${string}` | `cor_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `run_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}` | `cor_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `run_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string>>;
+        id: z.ZodType<`tnt_${string}` | `cor_${string}` | `run_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}` | `cor_${string}` | `run_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string>>;
         revision: z.ZodNumber;
     }, z.core.$strict>;
     occurredAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
@@ -1020,6 +1119,12 @@ export const Err: z.ZodObject<{
     ok: z.ZodLiteral<false>;
     error: z.ZodObject<{
         code: z.ZodEnum<{
+            CONTEXT_INCOMPLETE: "CONTEXT_INCOMPLETE";
+            CONTEXT_STALE: "CONTEXT_STALE";
+            CONTEXT_CONFLICT: "CONTEXT_CONFLICT";
+            SCOPE_AMBIGUOUS: "SCOPE_AMBIGUOUS";
+            EVIDENCE_NOT_ACCEPTED: "EVIDENCE_NOT_ACCEPTED";
+            HOLD_ACTIVE: "HOLD_ACTIVE";
             VALIDATION_FAILED: "VALIDATION_FAILED";
             UNAUTHENTICATED: "UNAUTHENTICATED";
             FORBIDDEN: "FORBIDDEN";
@@ -1029,17 +1134,11 @@ export const Err: z.ZodObject<{
             PRECONDITION_FAILED: "PRECONDITION_FAILED";
             SOD_VIOLATION: "SOD_VIOLATION";
             DELEGATION_INVALID: "DELEGATION_INVALID";
-            CONTEXT_INCOMPLETE: "CONTEXT_INCOMPLETE";
-            CONTEXT_STALE: "CONTEXT_STALE";
-            CONTEXT_CONFLICT: "CONTEXT_CONFLICT";
-            SCOPE_AMBIGUOUS: "SCOPE_AMBIGUOUS";
             DECISION_SUPERSEDED: "DECISION_SUPERSEDED";
             OBLIGATION_UNSATISFIED: "OBLIGATION_UNSATISFIED";
             STEP_NOT_ACTIONABLE: "STEP_NOT_ACTIONABLE";
-            HOLD_ACTIVE: "HOLD_ACTIVE";
             EVIDENCE_INVALID: "EVIDENCE_INVALID";
             EVIDENCE_NOT_APPLICABLE: "EVIDENCE_NOT_APPLICABLE";
-            EVIDENCE_NOT_ACCEPTED: "EVIDENCE_NOT_ACCEPTED";
             WAIVER_NOT_PERMITTED: "WAIVER_NOT_PERMITTED";
             DISPOSITION_NOT_PERMITTED: "DISPOSITION_NOT_PERMITTED";
             ADAPTER_CAPABILITY_INSUFFICIENT: "ADAPTER_CAPABILITY_INSUFFICIENT";
@@ -1492,9 +1591,9 @@ export class EventSizeError extends Error {
 
 // @public
 export const EvidenceAcceptance: z.ZodEnum<{
-    REJECTED: "REJECTED";
     PENDING: "PENDING";
     ACCEPTED: "ACCEPTED";
+    REJECTED: "REJECTED";
     INVALIDATED: "INVALIDATED";
 }>;
 
@@ -1569,7 +1668,7 @@ export type ExecutionState = z.infer<typeof ExecutionState>;
 // @public (undocumented)
 export const ExpectedRevision: z.ZodObject<{
     aggregate: z.ZodString;
-    id: z.ZodType<`tnt_${string}` | `cor_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `run_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}` | `cor_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `run_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string>>;
+    id: z.ZodType<`tnt_${string}` | `cor_${string}` | `run_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}` | `cor_${string}` | `run_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string>>;
     revision: z.ZodNumber;
 }, z.core.$strict>;
 
@@ -1590,8 +1689,8 @@ export type ExternalApplicationStatus = z.infer<typeof ExternalApplicationStatus
 
 // @public
 export const ExtractionItemStatus: z.ZodEnum<{
-    REJECTED: "REJECTED";
     ACCEPTED: "ACCEPTED";
+    REJECTED: "REJECTED";
     PROPOSED: "PROPOSED";
     EDITED: "EDITED";
 }>;
@@ -1866,10 +1965,10 @@ export type InstrumentationBoundary = z.infer<typeof InstrumentationBoundary>;
 
 // @public
 export const IntegrationJobStatus: z.ZodEnum<{
-    SUCCEEDED: "SUCCEEDED";
     UNKNOWN: "UNKNOWN";
     INTENT_RECORDED: "INTENT_RECORDED";
     DISPATCHED: "DISPATCHED";
+    SUCCEEDED: "SUCCEEDED";
     FAILED_RETRYABLE: "FAILED_RETRYABLE";
     FAILED_PERMANENT: "FAILED_PERMANENT";
     RECONCILED: "RECONCILED";
@@ -2092,9 +2191,9 @@ export const MESSAGES_EN: {
 
 // @public
 export const MigrationPlanStatus: z.ZodEnum<{
-    REJECTED: "REJECTED";
     DRAFT: "DRAFT";
     APPROVED: "APPROVED";
+    REJECTED: "REJECTED";
     PENDING_APPROVAL: "PENDING_APPROVAL";
     APPLIED: "APPLIED";
     INVALIDATED_STALE: "INVALIDATED_STALE";
@@ -4039,10 +4138,10 @@ export const VERSIONED_REF_PATTERN: RegExp;
 
 // @public
 export const WaiverStatus: z.ZodEnum<{
-    REJECTED: "REJECTED";
     APPROVED: "APPROVED";
     EXPIRED: "EXPIRED";
     REVOKED: "REVOKED";
+    REJECTED: "REJECTED";
     REQUESTED: "REQUESTED";
 }>;
 
