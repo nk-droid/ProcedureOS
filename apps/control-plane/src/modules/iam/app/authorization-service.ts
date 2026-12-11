@@ -13,9 +13,8 @@ import type {
 } from '@procedureos/contracts';
 import { KernelInvariantError } from '@procedureos/kernel';
 import type { Database } from '@procedureos/kernel';
-import { evaluate } from '../domain/evaluator/evaluate.js';
-import type { EvaluationInput } from '../domain/evaluator/evaluate.js';
 import type { SodEvaluator } from '../domain/evaluator/sod.js';
+import { EvaluationSession } from './evaluation-session.js';
 import type { IdentityDirectory } from './identity-directory.js';
 import type { PolicyStore } from './policy-store.js';
 
@@ -67,39 +66,17 @@ export class IamAuthorizationService implements Pick<AuthorizationService, 'auth
     let decision: AuthzDecision | undefined;
 
     const decideIn = async (tx: Tx): Promise<AuthzDecision> => {
-      const { policies, directory, clock, sod } = this.#options;
-      const { tenantId, principal } = ctx;
-      const tenant = controlled
-        ? await policies.locked(tx, tenantId)
-        : await policies.cached(tx, tenantId);
-      const accountId =
-        principal.type === 'USER' || principal.type === 'AGENT_ON_BEHALF_OF_USER'
-          ? principal.accountId
-          : null;
-      const entry = accountId === null ? null : await directory.lookup(tx, tenantId, accountId);
-      const input: EvaluationInput = {
-        tenantId,
-        tenantStatus: tenant.status,
-        policy: tenant.policy,
-        principal,
-        standing: entry?.standing ?? null,
-        permission: action,
-        controlled,
-        resource,
-        facts,
-        sod,
-        now: clock.now(),
-      };
-      const first = evaluate(input);
-      if (first.kind === 'DECIDED') return first.decision;
-      if (accountId === null || entry === null) {
-        throw new KernelInvariantError('iam.groups_without_account', 'groups asked without a user');
+      const session = await EvaluationSession.open(
+        tx,
+        ctx,
+        this.#options,
+        controlled ? 'LOCKED' : 'CACHED',
+      );
+      try {
+        return await session.decide(action, resource, facts, controlled);
+      } finally {
+        groupRefresh = session.groupRefresh;
       }
-      const groups = await directory.groupsFor(tx, tenantId, accountId, entry.groups, controlled);
-      groupRefresh = groups.refreshed;
-      const second = evaluate({ ...input, groups: groups.view });
-      if (second.kind === 'DECIDED') return second.decision;
-      throw new KernelInvariantError('iam.groups_loop', 'groups asked twice');
     };
 
     try {
