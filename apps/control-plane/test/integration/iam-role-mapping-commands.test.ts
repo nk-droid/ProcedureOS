@@ -710,10 +710,14 @@ describe('listRoleMappings and getRoleMapping (T03-017)', () => {
         m['status'],
         m['revision'],
       ]),
-    ).toEqual([
-      [fId, 'ACTIVE', 1],
-      [gId, 'REVOKED', 2],
-    ]);
+    ).toEqual(
+      // Members come back in ID order; IDs minted in the same millisecond need not follow grant
+      // order, so the expectation is sorted the same way.
+      [
+        [fId, 'ACTIVE', 1],
+        [gId, 'REVOKED', 2],
+      ].sort(([a], [b]) => (String(a) < String(b) ? -1 : 1)),
+    );
     expect(
       (await api.query(admin, 'getRoleMapping', { mappingKey: 'no-such-mapping' })).body.error
         ?.code,
