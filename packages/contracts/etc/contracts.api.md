@@ -2049,6 +2049,39 @@ export const FactState: z.ZodEnum<{
 export type FactState = z.infer<typeof FactState>;
 
 // @public
+export const FEATURE_FLAG_AGGREGATE = "feature_flag";
+
+// @public
+export const FeatureFlagView: z.ZodObject<{
+    key: z.ZodString;
+    type: z.ZodEnum<{
+        boolean: "boolean";
+        variant: "variant";
+    }>;
+    effective: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        type: z.ZodLiteral<"boolean">;
+        enabled: z.ZodBoolean;
+    }, z.core.$strict>, z.ZodObject<{
+        type: z.ZodLiteral<"variant">;
+        variant: z.ZodString;
+    }, z.core.$strict>], "type">;
+    source: z.ZodEnum<{
+        TENANT: "TENANT";
+        GLOBAL: "GLOBAL";
+        DEFAULT: "DEFAULT";
+    }>;
+    flagId: z.ZodOptional<z.ZodType<`ffl_${string}`, string, z.core.$ZodTypeInternals<`ffl_${string}`, string>>>;
+    revision: z.ZodOptional<z.ZodNumber>;
+    owner: z.ZodString;
+    description: z.ZodString;
+    expiresAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    variants: z.ZodOptional<z.ZodArray<z.ZodString>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type FeatureFlagView = z.output<typeof FeatureFlagView>;
+
+// @public
 export const FIELD_ERROR_CODES: readonly ["REQUIRED", "INVALID_TYPE", "INVALID_FORMAT", "TOO_SMALL", "TOO_BIG", "UNRECOGNIZED_KEY", "INVALID_ENUM", "COMMAND_MISMATCH", "PAYLOAD_TOO_LARGE", "PROTOTYPE_POLLUTION", "CURSOR_INVALID", "CURSOR_EXPIRED", "CURSOR_MISMATCH", "STALE", "UNKNOWN_FLAG"];
 
 // @public (undocumented)
@@ -2118,6 +2151,62 @@ export const FindingEffectiveness: z.ZodEnum<{
 
 // @public (undocumented)
 export type FindingEffectiveness = z.infer<typeof FindingEffectiveness>;
+
+// @public (undocumented)
+export const FLAG_KEY_MAX_LENGTH = 128;
+
+// @public
+export const FLAG_KEY_PATTERN: RegExp;
+
+// @public
+export const FLAG_SOURCES: readonly ["TENANT", "GLOBAL", "DEFAULT"];
+
+// @public (undocumented)
+export const FLAG_TYPES: readonly ["boolean", "variant"];
+
+// @public
+export const FLAG_VARIANT_PATTERN: RegExp;
+
+// @public
+export const FlagSetAuditPayload: z.ZodObject<{
+    key: z.ZodString;
+    before: z.ZodNullable<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        type: z.ZodLiteral<"boolean">;
+        enabled: z.ZodBoolean;
+    }, z.core.$strict>, z.ZodObject<{
+        type: z.ZodLiteral<"variant">;
+        variant: z.ZodString;
+    }, z.core.$strict>], "type">>;
+    after: z.ZodNullable<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        type: z.ZodLiteral<"boolean">;
+        enabled: z.ZodBoolean;
+    }, z.core.$strict>, z.ZodObject<{
+        type: z.ZodLiteral<"variant">;
+        variant: z.ZodString;
+    }, z.core.$strict>], "type">>;
+    reason: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type FlagSetAuditPayload = z.output<typeof FlagSetAuditPayload>;
+
+// @public (undocumented)
+export type FlagSource = (typeof FLAG_SOURCES)[number];
+
+// @public (undocumented)
+export type FlagType = (typeof FLAG_TYPES)[number];
+
+// @public
+export const FlagValue: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"boolean">;
+    enabled: z.ZodBoolean;
+}, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"variant">;
+    variant: z.ZodString;
+}, z.core.$strict>], "type">;
+
+// @public (undocumented)
+export type FlagValue = z.output<typeof FlagValue>;
 
 // @public (undocumented)
 export const FORBIDDEN_EVENT_FIELD_NAMES: readonly ["body", "content", "html", "email", "displayName", "token", "summary"];
@@ -2668,6 +2757,14 @@ export const LifecycleUpgradedPayload: z.ZodObject<{
 export type LifecycleUpgradedPayload = z.output<typeof LifecycleUpgradedPayload>;
 
 // @public
+export const ListFeatureFlagsParams: z.ZodObject<{
+    prefix: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ListFeatureFlagsParams = z.output<typeof ListFeatureFlagsParams>;
+
+// @public
 export const MappingMethod: z.ZodEnum<{
     STABLE_ID_EXACT: "STABLE_ID_EXACT";
     REVIEWED_MAPPING: "REVIEWED_MAPPING";
@@ -2691,6 +2788,9 @@ export const MAX_EXPECTED_REVISIONS = 16;
 
 // @public
 export const MAX_FIELD_ERRORS = 50;
+
+// @public
+export const MAX_FLAG_VARIANTS = 16;
 
 // @public (undocumented)
 export const MAX_PAGE_LIMIT = 200;
@@ -4160,6 +4260,31 @@ export const SetEnvironmentOverridesPayload: z.ZodObject<{
 export type SetEnvironmentOverridesPayload = z.output<typeof SetEnvironmentOverridesPayload>;
 
 // @public
+export const SetFeatureFlagPayload: z.ZodObject<{
+    key: z.ZodString;
+    value: z.ZodNullable<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        type: z.ZodLiteral<"boolean">;
+        enabled: z.ZodBoolean;
+    }, z.core.$strict>, z.ZodObject<{
+        type: z.ZodLiteral<"variant">;
+        variant: z.ZodString;
+    }, z.core.$strict>], "type">>;
+    reason: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SetFeatureFlagPayload = z.output<typeof SetFeatureFlagPayload>;
+
+// @public
+export const SetFeatureFlagResult: z.ZodObject<{
+    flagId: z.ZodNullable<z.ZodType<`ffl_${string}`, string, z.core.$ZodTypeInternals<`ffl_${string}`, string>>>;
+    revision: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SetFeatureFlagResult = z.output<typeof SetFeatureFlagResult>;
+
+// @public
 export const SetTenantStatusPayload: z.ZodObject<{
     status: z.ZodEnum<{
         SUSPENDED: "SUSPENDED";
@@ -4962,6 +5087,15 @@ export function zDecimalString(options?: {
 
 // @public (undocumented)
 export const zDemoNamespace: z.ZodString;
+
+// @public (undocumented)
+export const zFlagKey: z.ZodString;
+
+// @public
+export const zFlagReason: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+
+// @public (undocumented)
+export const zFlagVariant: z.ZodString;
 
 // @public
 export function zHttpsUrl(options?: HttpsUrlOptions): z.ZodString;
