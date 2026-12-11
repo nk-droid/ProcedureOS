@@ -4,6 +4,7 @@ import CopyIcon from '@atlaskit/icon/core/copy';
 import { token } from '@atlaskit/tokens';
 import { useUiKitText } from '../../i18n/useUiKitText.js';
 import type { UiKitMessageKey } from '../../i18n/messages.en.js';
+import { IconButton } from '../internal/IconButton.js';
 
 export type CorrelationIdChipProps = {
   correlationId: string;
@@ -41,23 +42,6 @@ const codeStyle: CSSProperties = {
   borderRadius: token('radius.small'),
   paddingInline: token('space.050'),
 };
-// Minimum 24×24 target (S17-DR-059).
-const buttonStyle: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  minWidth: token('space.300'),
-  minHeight: token('space.300'),
-  padding: token('space.0'),
-  borderWidth: token('border.width'),
-  borderStyle: 'solid',
-  borderColor: token('color.border'),
-  borderRadius: token('radius.small'),
-  backgroundColor: token('color.background.neutral.subtle'),
-  color: token('color.icon'),
-  cursor: 'pointer',
-};
-
 /** Correlation ID with a labelled copy button; a polite live region confirms the copy. */
 export function CorrelationIdChip({
   correlationId,
@@ -83,14 +67,7 @@ export function CorrelationIdChip({
     <span style={chipStyle} data-testid="pos-correlation-id">
       <span>{t('pos.shell.correlationId.label')}</span>
       <code style={codeStyle}>{correlationId}</code>
-      <button
-        type="button"
-        style={buttonStyle}
-        aria-label={t('pos.shell.correlationId.copy')}
-        onClick={onCopy}
-      >
-        <CopyIcon label="" size="small" />
-      </button>
+      <IconButton label={t('pos.shell.correlationId.copy')} icon={CopyIcon} onClick={onCopy} />
       <span role="status">{statusKey === null ? '' : t(statusKey)}</span>
     </span>
   );

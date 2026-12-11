@@ -4,16 +4,30 @@ import type { ComponentType } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderWithIntl } from './render.js';
 import { axeViolations } from './axe.js';
+import * as AuthorityBoundaryPanel from '../src/components/AuthorityBoundaryPanel/AuthorityBoundaryPanel.stories.js';
 import * as CorrelationIdChip from '../src/components/CorrelationIdChip/CorrelationIdChip.stories.js';
 import * as DataOriginLabel from '../src/components/DataOriginLabel/DataOriginLabel.stories.js';
+import * as ExecutionVsQualificationPanel from '../src/components/ExecutionVsQualificationPanel/ExecutionVsQualificationPanel.stories.js';
+import * as HoldBanner from '../src/components/HoldBanner/HoldBanner.stories.js';
+import * as JiraStatusNote from '../src/components/JiraStatusNote/JiraStatusNote.stories.js';
 import * as NamespaceBanner from '../src/components/NamespaceBanner/NamespaceBanner.stories.js';
+import * as QualificationStatusSummary from '../src/components/QualificationStatusSummary/QualificationStatusSummary.stories.js';
+import * as RestrictionList from '../src/components/RestrictionList/RestrictionList.stories.js';
+import * as ScopeHeader from '../src/components/ScopeHeader/ScopeHeader.stories.js';
 import * as StatusBadge from '../src/components/StatusBadge/StatusBadge.stories.js';
 
 /** Every component's CSF stories, rendered and axe-checked (design §2.4, S17-DR-061). */
 const STORY_MODULES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  AuthorityBoundaryPanel,
   CorrelationIdChip,
   DataOriginLabel,
+  ExecutionVsQualificationPanel,
+  HoldBanner,
+  JiraStatusNote,
   NamespaceBanner,
+  QualificationStatusSummary,
+  RestrictionList,
+  ScopeHeader,
   StatusBadge,
 };
 
