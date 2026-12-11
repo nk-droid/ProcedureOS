@@ -265,6 +265,10 @@ export type {
   VariantFlagSpec,
 } from './flags/define-flag.js';
 export type { FlagEvaluation, FlagRows, StoredFlag } from './flags/evaluator.js';
+export { CachedFlagReader, FLAG_CACHE_MAX_TENANTS, FLAG_CACHE_TTL_MS } from './flags/cache.js';
+export type { CachedFlagReaderOptions } from './flags/cache.js';
+export { FLAGS_CHANNEL, FlagChangeListener } from './flags/listener.js';
+export type { FlagChangeListenerOptions, FlagListenerEvent } from './flags/listener.js';
 export type { AuthzSummary, RejectedRequest } from './pipeline/rejection.js';
 export { principalPolicyViolation } from './pipeline/principal-policy.js';
 export type { PrincipalPolicyViolation } from './pipeline/principal-policy.js';

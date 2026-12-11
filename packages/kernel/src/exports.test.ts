@@ -20,6 +20,12 @@ describe('kernel public surface', () => {
       'openListener',
       'quoteIdent',
       'quoteTable',
+      // Tenants change flag overrides only through setFeatureFlag (S02-DR-111).
+      'readFlags',
+      'lockOverride',
+      'insertOverride',
+      'updateOverride',
+      'deleteOverride',
     ]) {
       expect(kernel).not.toHaveProperty(internal);
     }
