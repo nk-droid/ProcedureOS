@@ -5,6 +5,7 @@ import {
   SURFACES,
 } from '@procedureos/contracts';
 import type {
+  AuditRefs,
   PermissionKey,
   PrincipalType,
   Surface,
@@ -79,13 +80,18 @@ export type CommandSpec<P extends StrictPayload, R> = {
   readonly identityFieldAllowList?: readonly ClientIdentityField[];
   /** Default `P7D`. */
   readonly idempotencyRetention?: IdempotencyRetention;
-  /** Schema for the `COMMAND` audit payload, registered as `<name>@1` (≤ 8 KiB). */
+  /**
+   * Schema for the `COMMAND` audit payload, registered as `<name>@1` (≤ 8 KiB). The validated
+   * command payload is parsed through it, so only the fields it declares are audited.
+   */
   readonly auditPayload?: z.ZodType;
   /**
    * S8: the command's target, read-only within the transaction; `null` → `NOT_FOUND`. Without it
    * the command is authorized against the tenant.
    */
   resource?(tx: Tx, payload: z.output<P>, ctx: TrustedContext): Promise<ResolvedResource | null>;
+  /** Execution, procedure and subject refs of the `COMMAND` audit row (AUD-003). */
+  auditRefs?(payload: z.output<P>, result: R): AuditRefs;
   handler(ctx: HandlerContext, payload: z.output<P>): Promise<HandlerResult<R>>;
 };
 
@@ -108,6 +114,7 @@ export type CommandDefinition<P extends StrictPayload = StrictPayload, R = unkno
   readonly idempotencyRetention: IdempotencyRetention;
   readonly auditPayload: z.ZodType | undefined;
   resource?(tx: Tx, payload: z.output<P>, ctx: TrustedContext): Promise<ResolvedResource | null>;
+  auditRefs?(payload: z.output<P>, result: R): AuditRefs;
   handler(ctx: HandlerContext, payload: z.output<P>): Promise<HandlerResult<R>>;
 };
 
@@ -196,6 +203,9 @@ export function defineCommand<P extends StrictPayload, R>(
   if (spec.resource !== undefined && typeof spec.resource !== 'function') {
     throw fail('resource must be a function');
   }
+  if (spec.auditRefs !== undefined && typeof spec.auditRefs !== 'function') {
+    throw fail('auditRefs must be a function');
+  }
 
   const handler = spec.handler.bind(spec);
   return Object.freeze({
@@ -216,6 +226,7 @@ export function defineCommand<P extends StrictPayload, R>(
     idempotencyRetention,
     auditPayload: spec.auditPayload,
     ...(spec.resource === undefined ? {} : { resource: spec.resource.bind(spec) }),
+    ...(spec.auditRefs === undefined ? {} : { auditRefs: spec.auditRefs.bind(spec) }),
     handler,
   });
 }
