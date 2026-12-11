@@ -1,17 +1,16 @@
-import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
-import { newIntentKey } from '../../app/bridge/correlation.js';
+import { CorrelationIdChip } from '@procedureos/ui-kit';
 import { mapErrorToUiState } from '../../app/bridge/errors.js';
 import type { PosError } from '../../app/bridge/errors.js';
-import { usePosClient } from '../../app/bridge/PosClientProvider.js';
+import { CAPABILITY_PARAMS } from '../../app/capabilities/CapabilitiesProvider.js';
 import { Msg } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
 import { posKeys } from '../../app/query/keys.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
-import { CorrelationId } from '../../app/ui/CorrelationId.js';
-import { toPosError } from '../../app/ui/ErrorState.js';
-import { StateMessage } from '../../app/ui/states.js';
+import type { PosQueryData } from '../../app/query/usePosQuery.js';
+import { useCommand } from '../../app/state/useCommand.js';
+import type { CommandPhase } from '../../app/state/useCommand.js';
 
 /*
  * Interim slice of T17-033 (onboarding wizard): until the wizard's first step exists, Overview
@@ -34,12 +33,12 @@ type FailureKind =
 
 const SITE_ADMIN_REQUIRED_KEY = 'pos.tenant.claimRequiresSiteAdmin';
 
-function failureKind(error: PosError): FailureKind {
+function failureKind(error: PosError, phase: CommandPhase): FailureKind {
+  if (phase === 'OUTCOME_UNKNOWN') return 'OUTCOME_UNKNOWN';
   if (error.code === 'FORBIDDEN') return 'DENIED';
   if (error.code === 'PRECONDITION_FAILED') return 'ALREADY_CLAIMED';
   if (error.code === 'SOURCE_UNAVAILABLE') return 'CHECK_UNAVAILABLE';
-  const view = mapErrorToUiState(error, { operation: 'command' });
-  return view.state === 'OUTCOME_UNKNOWN' ? 'OUTCOME_UNKNOWN' : 'FAILED';
+  return 'FAILED';
 }
 
 /** Whether the claim button stays offered after this failure. */
@@ -71,75 +70,81 @@ function guidanceId(kind: FailureKind, error: PosError): MessageId | undefined {
   }
 }
 
-/** Re-reads the tenant's administration state after a failure that may have changed it. */
-function refreshAfter(queryClient: QueryClient, kind: FailureKind): void {
-  if (kind !== 'ALREADY_CLAIMED' && kind !== 'OUTCOME_UNKNOWN') return;
-  void queryClient.invalidateQueries({ queryKey: posKeys.all('getTenantSettings') });
-  void queryClient.invalidateQueries({ queryKey: posKeys.all('getMyCapabilities') });
+/** Re-reads who administers the tenant; `true` when the caller now does. */
+async function callerAdministers(queryClient: QueryClient): Promise<boolean> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: posKeys.all('getTenantSettings') }),
+    queryClient.invalidateQueries({ queryKey: posKeys.all('getMyCapabilities') }),
+  ]);
+  const caps = queryClient.getQueryData<PosQueryData<'getMyCapabilities'>>(
+    posKeys.query('getMyCapabilities', CAPABILITY_PARAMS),
+  );
+  return caps?.result.tenant['tenant.admin'] === 'ALLOWED';
 }
 
 export function ClaimAdministrationCard(): React.JSX.Element | null {
   const settings = usePosQuery('getTenantSettings', {});
-  const client = usePosClient();
   const queryClient = useQueryClient();
-  // One key per intent: reused when the outcome is unknown, replaced after a definite rejection.
-  const [intentKey, setIntentKey] = useState(() => newIntentKey());
-  const claim = useMutation({
-    // Success invalidates settings and capabilities through the data layer (COMMAND_INVALIDATIONS).
-    mutationFn: () => client.command('claimTenantAdministration', {}, { intentKey }),
-    onError: (error) => {
-      const kind = failureKind(toPosError(error));
-      if (kind !== 'OUTCOME_UNKNOWN') setIntentKey(newIntentKey());
-      refreshAfter(queryClient, kind);
+  // Success invalidates settings and capabilities through the data layer (COMMAND_INVALIDATIONS).
+  const claim = useCommand('claimTenantAdministration', {
+    // No answer: the claim may have happened; re-read before offering the same intent again.
+    reconcile: () => callerAdministers(queryClient),
+    onFailure: (error) => {
+      if (error.code === 'PRECONDITION_FAILED') void callerAdministers(queryClient);
     },
   });
 
-  if (claim.isSuccess) {
+  if (claim.phase === 'SUCCEEDED') {
     return (
-      <StateMessage
-        role="status"
-        titleId="pos.onboarding.claim.claimed.title"
-        bodyId="pos.onboarding.claim.claimed.body"
-      />
+      <section className="pos-section" role="status" aria-labelledby="pos-claim-done">
+        <h2 id="pos-claim-done" className="pos-section__title">
+          <Msg id="pos.onboarding.claim.claimed.title" />
+        </h2>
+        <p>
+          <Msg id="pos.onboarding.claim.claimed.body" />
+        </p>
+      </section>
     );
   }
   if (settings.data?.result.administrationClaimable !== true) return null;
 
-  const failure = claim.error === null ? undefined : toPosError(claim.error);
-  const kind = failure === undefined ? undefined : failureKind(failure);
+  const failure = claim.phase === 'REJECTED' || claim.phase === 'OUTCOME_UNKNOWN';
+  const kind =
+    failure && claim.error !== undefined ? failureKind(claim.error, claim.phase) : undefined;
   const offerClaim = kind === undefined || canRetry(kind);
   return (
-    <StateMessage
-      titleId="pos.onboarding.claim.title"
-      bodyId="pos.onboarding.claim.body"
-      actions={
-        offerClaim ? (
-          <button
-            type="button"
-            className="pos-button pos-button--primary"
-            disabled={claim.isPending}
-            aria-busy={claim.isPending}
-            onClick={() => {
-              claim.mutate();
-            }}
-          >
-            <Msg
-              id={
-                claim.isPending
-                  ? 'pos.onboarding.claim.submitting'
-                  : kind === undefined
-                    ? 'pos.onboarding.claim.action'
-                    : 'pos.state.retry'
-              }
-            />
-          </button>
-        ) : undefined
-      }
-    >
-      {failure === undefined || kind === undefined ? null : (
-        <ClaimFailure error={failure} kind={kind} />
+    <section className="pos-section" aria-labelledby="pos-claim">
+      <h2 id="pos-claim" className="pos-section__title">
+        <Msg id="pos.onboarding.claim.title" />
+      </h2>
+      <p>
+        <Msg id="pos.onboarding.claim.body" />
+      </p>
+      {claim.error === undefined || kind === undefined ? null : (
+        <ClaimFailure error={claim.error} kind={kind} />
       )}
-    </StateMessage>
+      {offerClaim ? (
+        <button
+          type="button"
+          className="pos-button pos-button--primary"
+          aria-disabled={claim.submitting || undefined}
+          aria-busy={claim.submitting}
+          onClick={() => {
+            claim.submit({ payload: {} });
+          }}
+        >
+          <Msg
+            id={
+              claim.submitting
+                ? 'pos.onboarding.claim.submitting'
+                : kind === undefined
+                  ? 'pos.onboarding.claim.action'
+                  : 'pos.state.retry'
+            }
+          />
+        </button>
+      ) : null}
+    </section>
   );
 }
 
@@ -149,21 +154,21 @@ function ClaimFailure({ error, kind }: { error: PosError; kind: FailureKind }): 
   const remediation = view.remediationId;
   return (
     <div role="alert" data-testid="pos-claim-failure">
-      <p className="pos-state__body">
+      <p>
         <Msg id={view.messageId} />
       </p>
       {guidance === undefined ? null : (
-        <p className="pos-state__body">
+        <p>
           <Msg id={guidance} />
         </p>
       )}
       {remediation === undefined ? null : (
-        <p className="pos-state__body">
+        <p>
           <Msg id={remediation} />
         </p>
       )}
       {view.correlationId === undefined ? null : (
-        <CorrelationId correlationId={view.correlationId} />
+        <CorrelationIdChip correlationId={view.correlationId} />
       )}
     </div>
   );

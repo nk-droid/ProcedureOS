@@ -68,7 +68,7 @@ describe('SystemStatusCard', () => {
       call === 1 ? errResponse('DEPENDENCY_UNAVAILABLE', { retryable: true }) : okResponse(STATUS),
     );
     await waitFor(() => {
-      expect(container.querySelector('[data-testid="pos-state"]')).not.toBeNull();
+      expect(container.querySelector('[data-testid="pos-error-state"]')).not.toBeNull();
     });
     expect(container.textContent).toContain(SERVER_CORRELATION_ID);
     const retry = [...container.querySelectorAll('button')].find(

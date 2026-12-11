@@ -226,10 +226,12 @@ describe('ClaimAdministrationCard (interim T17-033 slice)', () => {
         'We could not confirm whether administration was claimed',
       );
     });
+    // §5.1.2: the aggregate is re-read 3 s after the outcome became unknown; nothing is resent.
     await waitFor(() => {
       expect(named(requests, 'getTenantSettings')).toHaveLength(2);
       expect(named(requests, 'getMyCapabilities')).toHaveLength(2);
-    });
+    }, 5_000);
+    expect(named(requests, 'claimTenantAdministration')).toHaveLength(2);
     await click(claimButton(container));
     await waitFor(() => {
       expect(container.textContent).toContain('Administration claimed');
@@ -238,5 +240,5 @@ describe('ClaimAdministrationCard (interim T17-033 slice)', () => {
       named(requests, 'claimTenantAdministration').map((request) => request.body['idempotencyKey']),
     );
     expect(keys.size).toBe(1);
-  });
+  }, 10_000);
 });

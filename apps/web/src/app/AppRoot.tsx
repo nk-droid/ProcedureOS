@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { ErrorState, LoadingState } from '@procedureos/ui-kit';
 import { AppErrorBoundary } from './AppErrorBoundary.js';
 import { BridgeUnavailableError, getForgeContext } from './bridge/forge.js';
 import { PosIntlProvider } from './i18n/IntlProvider.js';
+import { Msg } from './i18n/Msg.js';
 import { effectiveLocale, effectiveTimezone } from './i18n/locale.js';
 import type { EffectiveLocale } from './i18n/locale.js';
 import { resolveSurface } from './surface.js';
 import type { Entry, UiSurface } from './surface.js';
-import { LoadingState, ReloadButton, StateMessage } from './ui/states.js';
+import { ReloadButton } from './ui/ReloadButton.js';
 
 /** What an entry knows once the Forge context is read. */
 export type ShellBoot = {
@@ -146,29 +148,28 @@ function BootContent({
     case 'loading':
       return (
         <main className="pos-main">
-          <LoadingState labelId="pos.shell.loading" />
+          <LoadingState label={<Msg id="pos.shell.loading" />} />
         </main>
       );
     case 'unsupported':
       return (
         <main className="pos-main">
-          <StateMessage
+          <ErrorState
             headingLevel={1}
             tone="warning"
-            titleId="pos.shell.unsupportedSurface.title"
-            bodyId="pos.shell.unsupportedSurface"
+            title={<Msg id="pos.shell.unsupportedSurface.title" />}
+            message={<Msg id="pos.shell.unsupportedSurface" />}
           />
         </main>
       );
     case 'failed':
       return (
         <main className="pos-main">
-          <StateMessage
+          <ErrorState
             headingLevel={1}
-            tone="danger"
-            role="alert"
-            titleId="pos.shell.contextUnavailable.title"
-            bodyId="pos.shell.contextUnavailable"
+            announce
+            title={<Msg id="pos.shell.contextUnavailable.title" />}
+            message={<Msg id="pos.shell.contextUnavailable" />}
             actions={<ReloadButton />}
           />
         </main>

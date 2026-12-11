@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { DeepLink } from '@procedureos/contracts';
+import { EmptyState, NotAvailableState } from '@procedureos/ui-kit';
 import { Msg } from '../i18n/Msg.js';
-import { StateMessage } from '../ui/states.js';
 import { LANDING_ROUTE } from './history.js';
 import { Link } from './Router.js';
 import type { PageTitle } from './routes.js';
@@ -31,9 +31,9 @@ export function ComingSoonScreen({ title }: ScreenProps): React.JSX.Element {
   return (
     <>
       <PageHeader title={title} />
-      <StateMessage
-        titleId="pos.shell.comingSoon.title"
-        bodyId="pos.shell.comingSoon"
+      <EmptyState
+        title={<Msg id="pos.shell.comingSoon.title" />}
+        description={<Msg id="pos.shell.comingSoon" />}
         actions={<OverviewLink />}
       />
     </>
@@ -45,14 +45,7 @@ export function ComingSoonScreen({ title }: ScreenProps): React.JSX.Element {
  * flag, release, permission), matching the resource-level not-available state (S17-DR-025).
  */
 export function NotAvailableScreen(): React.JSX.Element {
-  return (
-    <StateMessage
-      titleId="pos.state.notAvailable.title"
-      bodyId="pos.routing.notAvailable"
-      headingLevel={1}
-      actions={<OverviewLink />}
-    />
-  );
+  return <NotAvailableState headingLevel={1} actions={<OverviewLink />} />;
 }
 
 export type ScreenRegistry = Readonly<

@@ -1,6 +1,8 @@
 import { Component } from 'react';
 import type { ReactNode } from 'react';
-import { ReloadButton, StateMessage } from './ui/states.js';
+import { ErrorState } from '@procedureos/ui-kit';
+import { Msg } from './i18n/Msg.js';
+import { ReloadButton } from './ui/ReloadButton.js';
 
 /**
  * A lazily loaded chunk that no longer exists, typically after a redeploy while the page was open
@@ -30,12 +32,12 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, State> 
     const newVersion = isChunkLoadError(error);
     return (
       <main className="pos-main">
-        <StateMessage
+        <ErrorState
           headingLevel={1}
-          tone="danger"
-          role="alert"
-          titleId={newVersion ? 'pos.shell.newVersion.title' : 'pos.shell.crash.title'}
-          bodyId={newVersion ? 'pos.shell.newVersion' : 'pos.shell.crash'}
+          announce
+          tone={newVersion ? 'warning' : 'danger'}
+          title={<Msg id={newVersion ? 'pos.shell.newVersion.title' : 'pos.shell.crash.title'} />}
+          message={<Msg id={newVersion ? 'pos.shell.newVersion' : 'pos.shell.crash'} />}
           actions={<ReloadButton />}
         />
       </main>

@@ -1,10 +1,9 @@
 import type { Ok, SystemStatus } from '@procedureos/contracts';
+import { CorrelationIdChip } from '@procedureos/ui-kit';
 import { Msg } from '../../app/i18n/Msg.js';
 import { UpdatedLabel } from '../../app/query/UpdatedLabel.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
-import { QueryErrorState } from '../../app/ui/ErrorState.js';
-import { CorrelationId } from '../../app/ui/CorrelationId.js';
-import { LoadingState } from '../../app/ui/states.js';
+import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { shortSha } from './system-status.js';
 
 /**
@@ -13,21 +12,19 @@ import { shortSha } from './system-status.js';
  */
 export function SystemStatusCard(): React.JSX.Element {
   const query = usePosQuery('getSystemStatus', {});
-  const retry = (): void => {
-    void query.refetch();
-  };
   return (
     <section className="pos-section" aria-labelledby="pos-system-status">
       <h2 id="pos-system-status" className="pos-section__title">
         <Msg id="pos.system.title" />
       </h2>
-      {query.isSuccess ? (
-        <SystemStatusDetails ok={query.data} updatedAt={query.dataUpdatedAt} />
-      ) : query.isError && !query.isFetching ? (
-        <QueryErrorState error={query.error} onRetry={retry} />
-      ) : (
-        <LoadingState labelId="pos.system.loading" />
-      )}
+      <DataBoundary
+        query={query}
+        target="area"
+        headingLevel={3}
+        loadingLabel={<Msg id="pos.system.loading" />}
+      >
+        {(ok) => <SystemStatusDetails ok={ok} updatedAt={query.dataUpdatedAt} />}
+      </DataBoundary>
     </section>
   );
 }
@@ -74,7 +71,7 @@ function SystemStatusDetails({
         <dd>{status.serverTime}</dd>
       </dl>
       <UpdatedLabel updatedAt={updatedAt} />
-      <CorrelationId correlationId={ok.correlationId} />
+      <CorrelationIdChip correlationId={ok.correlationId} />
     </>
   );
 }

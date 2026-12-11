@@ -1,4 +1,5 @@
-import { StateMessage } from './ui/states.js';
+import { EmptyState } from '@procedureos/ui-kit';
+import { Msg } from './i18n/Msg.js';
 
 /**
  * Placeholder for the contextual entries (issue panel, macro, admin page) until their features
@@ -7,10 +8,10 @@ import { StateMessage } from './ui/states.js';
 export function ContextualApp(): React.JSX.Element {
   return (
     <main className="pos-main">
-      <StateMessage
+      <EmptyState
         headingLevel={1}
-        titleId="pos.shell.comingSoon.title"
-        bodyId="pos.shell.contextualPlaceholder"
+        title={<Msg id="pos.shell.comingSoon.title" />}
+        description={<Msg id="pos.shell.contextualPlaceholder" />}
       />
     </main>
   );

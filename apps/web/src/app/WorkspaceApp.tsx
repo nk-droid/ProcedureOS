@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { LoadingState } from '@procedureos/ui-kit';
 import { OverviewScreen } from '../features/overview/OverviewScreen.js';
 import { AppDataProvider } from './AppDataProvider.js';
 import type { ShellBoot } from './AppRoot.js';
@@ -12,7 +13,6 @@ import { RouteAnnouncer } from './routing/RouteAnnouncer.js';
 import { RouteOutlet } from './routing/RouteOutlet.js';
 import { RouterProvider } from './routing/Router.js';
 import type { ScreenRegistry } from './routing/screens.js';
-import { LoadingState } from './ui/states.js';
 
 /** Screens built so far; every other route of the release renders "not available yet". */
 export const WORKSPACE_SCREENS: ScreenRegistry = {
@@ -86,7 +86,7 @@ export function WorkspaceApp({ boot }: { boot: ShellBoot }): React.JSX.Element {
   return (
     <AppDataProvider harness={boot.harness}>
       {history === null ? (
-        <LoadingState labelId="pos.shell.loading" />
+        <LoadingState label={<Msg id="pos.shell.loading" />} />
       ) : (
         <WorkspaceShell history={history} />
       )}

@@ -1,3 +1,5 @@
+/** @vitest-environment jsdom */
+// jsdom: `initialRoute` lives with the workspace shell, which renders ui-kit (ESM build only).
 import { DEEP_LINK_ROUTES, DEEP_LINK_ROUTE_NAMES, buildDeepLink } from '@procedureos/contracts';
 import type { DeepLinkRouteName, DeepLinkValueSpec } from '@procedureos/contracts';
 import { describe, expect, it } from 'vitest';
