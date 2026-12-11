@@ -43,6 +43,9 @@ export const AddAppContextGrantPayload: z.ZodObject<{
 export type AddAppContextGrantPayload = z.output<typeof AddAppContextGrantPayload>;
 
 // @public (undocumented)
+export const ADMIN_SECTIONS: readonly ["installation", "scopes", "products", "graph", "agents", "sources", "jobs", "health", "retention", "audit", "settings", "roles", "sample-data", "validation"];
+
+// @public (undocumented)
 export const AGENT_KINDS: readonly ["ROVO", "MCP"];
 
 // @public (undocumented)
@@ -533,6 +536,9 @@ export const BlockReasonCode: z.ZodEnum<{
 export type BlockReasonCode = z.infer<typeof BlockReasonCode>;
 
 // @public
+export function buildDeepLink<R extends DeepLinkRouteName>(routeName: R, params: DeepLinkParams<R>, query?: DeepLinkQuery<R>): string;
+
+// @public
 export function buildEventRegistry(definitions: readonly EventDefinition[]): EventRegistry;
 
 // @public
@@ -637,6 +643,9 @@ export type CapabilityState = (typeof CAPABILITY_STATES)[number];
 
 // @public (undocumented)
 export type CatalogedEventType = keyof typeof EVENT_CATALOG;
+
+// @public (undocumented)
+export const CHANGE_REVIEW_TABS: readonly ["new", "active", "historical", "current"];
 
 // @public
 export const ChangeClass: z.ZodEnum<{
@@ -959,6 +968,296 @@ export const DecisionRoute: z.ZodEnum<{
 
 // @public (undocumented)
 export type DecisionRoute = z.infer<typeof DecisionRoute>;
+
+// @public
+export const DEEP_LINK_MAX_LENGTH = 2048;
+
+// @public (undocumented)
+export const DEEP_LINK_ROUTE_NAMES: readonly DeepLinkRouteName[];
+
+// @public
+export const DEEP_LINK_ROUTES: {
+    readonly overview: {
+        readonly path: string;
+        readonly params: Readonly<Record<string, never>>;
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly procedures: {
+        readonly path: string;
+        readonly params: Readonly<Record<string, never>>;
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly procedure: {
+        readonly path: string;
+        readonly params: {
+            readonly procedureId: DeepLinkIdSpec<"prc">;
+        };
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly procedureVersion: {
+        readonly path: string;
+        readonly params: {
+            readonly procedureId: DeepLinkIdSpec<"prc">;
+            readonly versionId: DeepLinkIdSpec<"pv">;
+        };
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly procedureCompare: {
+        readonly path: string;
+        readonly params: {
+            readonly procedureId: DeepLinkIdSpec<"prc">;
+        };
+        readonly query: {
+            readonly left: DeepLinkIdSpec<"pv">;
+            readonly right: DeepLinkIdSpec<"pv">;
+        };
+    };
+    readonly designer: {
+        readonly path: string;
+        readonly params: {
+            readonly rest: DeepLinkRestSpec;
+        };
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly sources: {
+        readonly path: string;
+        readonly params: Readonly<Record<string, never>>;
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly source: {
+        readonly path: string;
+        readonly params: {
+            readonly sourceId: DeepLinkIdSpec<"src">;
+        };
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly changes: {
+        readonly path: string;
+        readonly params: Readonly<Record<string, never>>;
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly change: {
+        readonly path: string;
+        readonly params: {
+            readonly changeId: DeepLinkIdSpec<"chg">;
+        };
+        readonly query: {
+            readonly tab: DeepLinkEnumSpec<"active" | "new" | "historical" | "current">;
+        };
+    };
+    readonly changeMigration: {
+        readonly path: string;
+        readonly params: {
+            readonly changeId: DeepLinkIdSpec<"chg">;
+            readonly migrationId: DeepLinkIdSpec<"mig">;
+        };
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly executions: {
+        readonly path: string;
+        readonly params: Readonly<Record<string, never>>;
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly execution: {
+        readonly path: string;
+        readonly params: {
+            readonly runId: DeepLinkIdSpec<"run">;
+        };
+        readonly query: {
+            readonly tab: DeepLinkEnumSpec<"steps" | "evidence" | "approvals" | "context" | "deviations" | "timeline" | "links" | "migrations">;
+        };
+    };
+    readonly executionStep: {
+        readonly path: string;
+        readonly params: {
+            readonly runId: DeepLinkIdSpec<"run">;
+            readonly stepId: DeepLinkIdSpec<"stp">;
+        };
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly qualifications: {
+        readonly path: string;
+        readonly params: Readonly<Record<string, never>>;
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly qualification: {
+        readonly path: string;
+        readonly params: {
+            readonly recordId: DeepLinkIdSpec<"qlr">;
+        };
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly tasks: {
+        readonly path: string;
+        readonly params: Readonly<Record<string, never>>;
+        readonly query: {
+            readonly queue: DeepLinkEnumSpec<"approval" | "personal" | "team" | "overdue">;
+        };
+    };
+    readonly approvals: {
+        readonly path: string;
+        readonly params: Readonly<Record<string, never>>;
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly approval: {
+        readonly path: string;
+        readonly params: {
+            readonly stepId: DeepLinkIdSpec<"stp">;
+        };
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly deviations: {
+        readonly path: string;
+        readonly params: Readonly<Record<string, never>>;
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly deviation: {
+        readonly path: string;
+        readonly params: {
+            readonly deviationId: DeepLinkIdSpec<"dev">;
+        };
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly finding: {
+        readonly path: string;
+        readonly params: {
+            readonly findingId: DeepLinkIdSpec<"qfd">;
+        };
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly evidenceAudit: {
+        readonly path: string;
+        readonly params: Readonly<Record<string, never>>;
+        readonly query: {
+            readonly view: DeepLinkEnumSpec<"timeline" | "table">;
+        };
+    };
+    readonly dossier: {
+        readonly path: string;
+        readonly params: {
+            readonly dossierId: DeepLinkIdSpec<"dsr">;
+        };
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly intelligence: {
+        readonly path: string;
+        readonly params: Readonly<Record<string, never>>;
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly integrations: {
+        readonly path: string;
+        readonly params: Readonly<Record<string, never>>;
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly integrationJob: {
+        readonly path: string;
+        readonly params: {
+            readonly jobId: DeepLinkIdSpec<"ijb">;
+        };
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly admin: {
+        readonly path: string;
+        readonly params: Readonly<Record<string, never>>;
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly adminSection: {
+        readonly path: string;
+        readonly params: {
+            readonly section: DeepLinkEnumSpec<"validation" | "settings" | "installation" | "scopes" | "products" | "graph" | "agents" | "sources" | "jobs" | "health" | "retention" | "audit" | "roles" | "sample-data">;
+        };
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly onboarding: {
+        readonly path: string;
+        readonly params: Readonly<Record<string, never>>;
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly project: {
+        readonly path: string;
+        readonly params: {
+            readonly projectKey: DeepLinkProjectKeySpec;
+        };
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly issue: {
+        readonly path: string;
+        readonly params: Readonly<Record<string, never>>;
+        readonly query: Readonly<Record<string, never>>;
+    };
+    readonly macro: {
+        readonly path: string;
+        readonly params: Readonly<Record<string, never>>;
+        readonly query: Readonly<Record<string, never>>;
+    };
+};
+
+// @public
+export type DeepLink<R extends DeepLinkRouteName = DeepLinkRouteName> = R extends DeepLinkRouteName ? {
+    readonly route: R;
+    readonly params: DeepLinkParams<R>;
+    readonly query: DeepLinkQuery<R>;
+} : never;
+
+// @public (undocumented)
+export type DeepLinkEnumSpec<V extends string = string> = {
+    readonly kind: 'enum';
+    readonly values: readonly V[];
+};
+
+// @public (undocumented)
+export class DeepLinkError extends Error {
+    // (undocumented)
+    readonly name = "DeepLinkError";
+}
+
+// @public
+export type DeepLinkIdSpec<P extends IdPrefix = IdPrefix> = {
+    readonly kind: 'id';
+    readonly prefix: P;
+};
+
+// Warning: (ae-forgotten-export) The symbol "RouteSpecOf" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "SpecValue" needs to be exported by the entry point index.d.ts
+//
+// @public (undocumented)
+export type DeepLinkParams<R extends DeepLinkRouteName> = {
+    readonly [K in keyof RouteSpecOf<R>['params']]: SpecValue<RouteSpecOf<R>['params'][K]>;
+};
+
+// @public
+export const DeepLinkPath: z.ZodString;
+
+// @public (undocumented)
+export type DeepLinkPath = z.infer<typeof DeepLinkPath>;
+
+// @public (undocumented)
+export type DeepLinkProjectKeySpec = {
+    readonly kind: 'projectKey';
+};
+
+// @public (undocumented)
+export type DeepLinkQuery<R extends DeepLinkRouteName> = {
+    readonly [K in keyof RouteSpecOf<R>['query']]?: SpecValue<RouteSpecOf<R>['query'][K]>;
+};
+
+// @public
+export type DeepLinkRestSpec = {
+    readonly kind: 'rest';
+};
+
+// @public (undocumented)
+export type DeepLinkRouteName = keyof typeof DEEP_LINK_ROUTES;
+
+// @public (undocumented)
+export type DeepLinkRouteSpec = {
+    readonly path: string;
+    readonly params: Readonly<Record<string, DeepLinkValueSpec>>;
+    readonly query: Readonly<Record<string, DeepLinkIdSpec | DeepLinkEnumSpec>>;
+};
+
+// @public (undocumented)
+export type DeepLinkValueSpec = DeepLinkIdSpec | DeepLinkEnumSpec | DeepLinkProjectKeySpec | DeepLinkRestSpec;
 
 // @public (undocumented)
 export const DEFAULT_PAGE_LIMIT = 50;
@@ -1617,6 +1916,9 @@ export class EventSizeError extends Error {
     constructor(eventKey: string, bytes: number, maxBytes: number);
 }
 
+// @public (undocumented)
+export const EVIDENCE_AUDIT_VIEWS: readonly ["timeline", "table"];
+
 // @public
 export const EvidenceAcceptance: z.ZodEnum<{
     PENDING: "PENDING";
@@ -1660,6 +1962,9 @@ export const EvidenceVerificationMethod: z.ZodEnum<{
 
 // @public (undocumented)
 export type EvidenceVerificationMethod = z.infer<typeof EvidenceVerificationMethod>;
+
+// @public (undocumented)
+export const EXECUTION_TABS: readonly ["steps", "evidence", "approvals", "context", "deviations", "timeline", "links", "migrations"];
 
 // @public (undocumented)
 export type ExecutionFacts = {
@@ -2652,6 +2957,9 @@ export const PageRequest: z.ZodObject<{
 export type PageRequest = z.infer<typeof PageRequest>;
 
 // @public
+export function parseDeepLink(link: string): DeepLink | null;
+
+// @public
 export function parseId<P extends IdPrefix>(value: string, expected: P): ParseResult<PrefixedId<P>, IdParseFailure>;
 
 // @public (undocumented)
@@ -3561,6 +3869,9 @@ export const ProcedureLifecycleState: z.ZodEnum<{
 export type ProcedureLifecycleState = z.infer<typeof ProcedureLifecycleState>;
 
 // @public
+export const PROJECT_KEY_PATTERN: RegExp;
+
+// @public
 export const ProvenanceClass: z.ZodEnum<{
     AUTHORITATIVE_SOURCE: "AUTHORITATIVE_SOURCE";
     USER_PROVIDED: "USER_PROVIDED";
@@ -3987,6 +4298,9 @@ export const SystemStatus: z.ZodObject<{
 
 // @public (undocumented)
 export type SystemStatus = z.infer<typeof SystemStatus>;
+
+// @public (undocumented)
+export const TASK_QUEUES: readonly ["personal", "team", "approval", "overdue"];
 
 // @public (undocumented)
 export const TENANCY_EVENTS: readonly [EventDefinition<"TenantInstalled", z.ZodObject<{
