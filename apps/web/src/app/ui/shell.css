@@ -232,3 +232,56 @@ body {
   padding: 0 12px;
   color: var(--ds-text-subtle, #44546f);
 }
+
+.pos-form {
+  max-width: 560px;
+}
+
+.pos-field {
+  margin: 0 0 16px;
+}
+
+.pos-field__label {
+  display: block;
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
+.pos-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--ds-border-input, #8590a2);
+  border-radius: 3px;
+  background: var(--ds-background-input, #ffffff);
+  color: var(--ds-text, #172b4d);
+  font: inherit;
+}
+
+.pos-input[aria-invalid='true'] {
+  border-color: var(--ds-border-danger, #e2483d);
+}
+
+.pos-field__hint {
+  margin: 4px 0 0;
+  color: var(--ds-text-subtle, #44546f);
+  font-size: 12px;
+}
+
+.pos-field__error {
+  margin: 4px 0 0;
+  color: var(--ds-text-danger, #ae2e24);
+  font-size: 12px;
+}
+
+.pos-form__actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 16px;
+}
+
+.pos-form__status {
+  margin: 0;
+}

@@ -3,7 +3,7 @@ import { EmptyState, LoadingState, PermissionDeniedState } from '@procedureos/ui
 import { useCapabilities } from '../../app/capabilities/CapabilitiesProvider.js';
 import { Msg, useT } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
-import { BUILT_ADMIN_SECTIONS, permittedAdminSections } from '../../app/nav/adminSections.js';
+import { permittedAdminSections } from '../../app/nav/adminSections.js';
 import type { AdminSection } from '../../app/nav/adminSections.js';
 import { ADMIN_SECTION_TITLES } from '../../app/routing/routes.js';
 import { Link } from '../../app/routing/Router.js';
@@ -13,6 +13,7 @@ import { AdminLayout, useAdminRoleName } from './AdminLayout.js';
 import { InstallationSection } from './installation/InstallationSection.js';
 import { ProductsSection } from './products/ProductsSection.js';
 import { ScopesSection } from './scopes/ScopesSection.js';
+import { SettingsSection } from './settings/SettingsSection.js';
 
 /*
  * The administration console (T17-018, design §5.5), shared by the workspace `/admin` routes and,
@@ -94,7 +95,10 @@ export function AdminLandingScreen({ title }: ScreenProps): React.JSX.Element {
   );
 }
 
-/** A section whose owner data is not served yet. */
+/**
+ * A section whose owner data is not served yet (S05, S12, S15, S16, S19, S20, S22): it renders
+ * inside the admin layout until its screen exists.
+ */
 function NotBuiltSection(): React.JSX.Element {
   return (
     <EmptyState
@@ -105,7 +109,6 @@ function NotBuiltSection(): React.JSX.Element {
 }
 
 function sectionBody(section: AdminSection): React.JSX.Element {
-  if (!BUILT_ADMIN_SECTIONS.has(section)) return <NotBuiltSection />;
   switch (section) {
     case 'installation':
       return <InstallationSection />;
@@ -113,6 +116,8 @@ function sectionBody(section: AdminSection): React.JSX.Element {
       return <ScopesSection />;
     case 'products':
       return <ProductsSection />;
+    case 'settings':
+      return <SettingsSection />;
     case 'graph':
     case 'agents':
     case 'sources':
@@ -120,7 +125,6 @@ function sectionBody(section: AdminSection): React.JSX.Element {
     case 'health':
     case 'retention':
     case 'audit':
-    case 'settings':
     case 'roles':
     case 'sample-data':
     case 'validation':

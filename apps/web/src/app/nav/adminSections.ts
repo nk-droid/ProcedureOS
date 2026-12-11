@@ -30,22 +30,6 @@ export const ADMIN_SECTION_RULES: Readonly<Record<AdminSection, readonly Permiss
   validation: ['validation.manage', 'claims.publish'],
 };
 
-/**
- * Sections whose screen exists. The others render "not available yet" inside the admin layout
- * until their owner's data is served (S05, S12, S15, S16, S19, S20, S22).
- */
-export const BUILT_ADMIN_SECTIONS: ReadonlySet<AdminSection> = new Set([
-  'installation',
-  'scopes',
-  'products',
-  'settings',
-  'roles',
-]);
-
-export function isAdminSection(value: string): value is AdminSection {
-  return (ADMIN_SECTIONS as readonly string[]).includes(value);
-}
-
 /** Sections the caller's tenant-level capabilities allow, in console order. */
 export function permittedAdminSections(
   caps: Pick<CapabilityMap, 'tenant'>,

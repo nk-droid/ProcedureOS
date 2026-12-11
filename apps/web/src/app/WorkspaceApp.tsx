@@ -6,6 +6,7 @@ import { AppDataProvider } from './AppDataProvider.js';
 import type { ShellBoot } from './AppRoot.js';
 import { CapabilitiesProvider } from './capabilities/CapabilitiesProvider.js';
 import { Msg } from './i18n/Msg.js';
+import { TenantIntlProvider } from './i18n/TenantIntlProvider.js';
 import { GlobalNav } from './nav/GlobalNav.js';
 import type { NavContribution } from './nav/navModel.js';
 import { LANDING_ROUTE, createAppHistory } from './routing/history.js';
@@ -62,22 +63,24 @@ export function WorkspaceShell({
   return (
     <RouterProvider history={history}>
       <CapabilitiesProvider>
-        <RouteAnnouncer>
-          <div className="pos-app">
-            <a className="pos-skip-link" href="#pos-main">
-              <Msg id="pos.shell.skipToMain" />
-            </a>
-            <header className="pos-header">
-              <Msg id="pos.shell.productName" />
-            </header>
-            <div className="pos-layout">
-              <GlobalNav {...(contributions === undefined ? {} : { contributions })} />
-              <main id="pos-main" className="pos-main" tabIndex={-1}>
-                <RouteOutlet screens={WORKSPACE_SCREENS} />
-              </main>
+        <TenantIntlProvider>
+          <RouteAnnouncer>
+            <div className="pos-app">
+              <a className="pos-skip-link" href="#pos-main">
+                <Msg id="pos.shell.skipToMain" />
+              </a>
+              <header className="pos-header">
+                <Msg id="pos.shell.productName" />
+              </header>
+              <div className="pos-layout">
+                <GlobalNav {...(contributions === undefined ? {} : { contributions })} />
+                <main id="pos-main" className="pos-main" tabIndex={-1}>
+                  <RouteOutlet screens={WORKSPACE_SCREENS} />
+                </main>
+              </div>
             </div>
-          </div>
-        </RouteAnnouncer>
+          </RouteAnnouncer>
+        </TenantIntlProvider>
       </CapabilitiesProvider>
     </RouterProvider>
   );

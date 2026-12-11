@@ -43,6 +43,26 @@ const RESULTS: Readonly<Record<string, unknown>> = {
     resources: [],
     omittedCount: 0,
   },
+  getTenantSettings: {
+    view: 'FULL',
+    tenantId: 'tnt_01JHARNESS0000000000000000',
+    orgName: 'Harness Org',
+    timezone: 'UTC',
+    defaultLanguage: 'en',
+    dateFormat: 'ISO_8601',
+    timeFormat: 'H24',
+    environment: 'development',
+    demoDataEnabled: true,
+    administrationClaimable: false,
+    weekStart: 1,
+    aiAssistanceEnabled: false,
+    demoNamespacesAllowed: [],
+    appContextGrants: [],
+    environmentOverrides: {},
+    publicationPolicy: { requireIndependentReview: true, minIndependentApprovals: 1 },
+    uninstallGraceDays: 30,
+    revision: 1,
+  },
 };
 
 export function harnessTransport(request: TransportRequest): Promise<TransportResponse> {
