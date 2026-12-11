@@ -27,3 +27,11 @@ export { AUDIT_PAYLOAD_MAX_BYTES, AuditPayloadRegistry } from './audit/payload-r
 export type { AuditPayloadCheck, AuditPayloadRejection } from './audit/payload-registry.js';
 export { HASHED_AUDIT_COLUMNS, auditEventHash, storedAuditEventHash } from './audit/event-hash.js';
 export type { AuditHashInput, HashedAuditColumn } from './audit/event-hash.js';
+export { KernelAuditWriter } from './audit/writer.js';
+export type {
+  AuditWriterOptions,
+  AuthzRecord,
+  CommandAuditInput,
+  RejectionAuditInput,
+  SystemAuditInput,
+} from './audit/writer.js';
