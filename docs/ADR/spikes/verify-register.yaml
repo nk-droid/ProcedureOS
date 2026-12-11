@@ -3710,10 +3710,58 @@ entries:
       - SPK-05
       - SPK-01
     status: OPEN
-  - id: vf_0701b2b9f72c
+  - id: vf_d9888bf9e19e
     spec: S01
     file: docs/ADR/ADR-010-tenant-isolation-upgrades.md
-    section: Context
+    section: Decision
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_6aaadc2713c8
+    spec: S01
+    file: docs/ADR/ADR-010-tenant-isolation-upgrades.md
+    section: Decision
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_261338025d20
+    spec: S01
+    file: docs/ADR/ADR-010-tenant-isolation-upgrades.md
+    section: Open verification items
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_9295a690ec6c
+    spec: S01
+    file: docs/ADR/ADR-010-tenant-isolation-upgrades.md
+    section: Open verification items
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_dc3c128c5954
+    spec: S01
+    file: docs/ADR/ADR-010-tenant-isolation-upgrades.md
+    section: Open verification items
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_b95c0c354d83
+    spec: S01
+    file: docs/ADR/ADR-010-tenant-isolation-upgrades.md
+    section: Open verification items
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_ec73c657e197
+    spec: S01
+    file: docs/ADR/ADR-010-tenant-isolation-upgrades.md
+    section: Open verification items
     text: "[VERIFY: SPK-01]"
     spikes:
       - SPK-01
@@ -4038,6 +4086,14 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
+  - id: vf_619daa1db5ff
+    spec: S02
+    file: apps/control-plane/src/modules/tenancy/domain/installation.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q07]"
+    spikes:
+      - SPK-01
+    status: OPEN
   - id: vf_54cc9befec9b
     spec: S01
     file: apps/forge/manifest.yml
@@ -4086,11 +4142,515 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
+  - id: vf_ab5701c6421c
+    spec: S15
+    file: packages/atlassian-gateway/src/confluence/endpoints.ts
+    section: code
+    text: "[VERIFY: SPK-03 personal space key format]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_3ee14fb4c24a
+    spec: S15
+    file: packages/atlassian-gateway/src/confluence/endpoints.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q10, Q11, Q13, Q14]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_bd10afbd33c9
+    spec: S15
+    file: packages/atlassian-gateway/src/confluence/endpoints.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q14 v1 CQL search still available]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_3044b79c14c2
+    spec: S15
+    file: packages/atlassian-gateway/src/confluence/endpoints.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q10, Q11, Q12]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_5ef4fd61a160
+    spec: S15
+    file: packages/atlassian-gateway/src/confluence/endpoints.ts
+    section: code
+    text: "[VERIFY: SPK-03 v2 limit maximum]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_bcd474656cd1
+    spec: S15
+    file: packages/atlassian-gateway/src/confluence/schemas.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q11 timestamp format]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_13735bf4fd68
+    spec: S15
+    file: packages/atlassian-gateway/src/confluence/schemas.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q11 status values, including archived]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_6591a86d5925
+    spec: S15
+    file: packages/atlassian-gateway/src/confluence/schemas.ts
+    section: code
+    text: "[VERIFY: SPK-03 cursor]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_9f9d512ada2a
+    spec: S15
+    file: packages/atlassian-gateway/src/confluence/schemas.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q11]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_180c2d7aebab
+    spec: S15
+    file: packages/atlassian-gateway/src/confluence/schemas.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q11, Q13]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_55a990432419
+    spec: S15
+    file: packages/atlassian-gateway/src/confluence/schemas.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q10 ADF as JSON text]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_101d8c2687a8
+    spec: S15
+    file: packages/atlassian-gateway/src/confluence/schemas.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q10, Q11, Q12]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_a23908143b5b
+    spec: S15
+    file: packages/atlassian-gateway/src/confluence/schemas.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q11, Q12]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_58fd5354adf8
+    spec: S15
+    file: packages/atlassian-gateway/src/confluence/schemas.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q14]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_eaa71dc52448
+    spec: S15
+    file: packages/atlassian-gateway/src/confluence/schemas.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q14 v1 search shape and numeric space ids]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_de05464bdf93
+    spec: S15
+    file: packages/atlassian-gateway/src/cql/builder.ts
+    section: code
+    text: "[VERIFY: SPK-03 CQL quoting]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_e23d3f4809d2
+    spec: S15
+    file: packages/atlassian-gateway/src/http/request.ts
+    section: code
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_56b68cc2a82d
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/configuration.test.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q02]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_b43b76612a68
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/configuration.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q02]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_e2b2039daa47
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/configuration.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q03]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_5c09180b8ac2
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/fields.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q02]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_57173af47573
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/identity.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q07]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_51c75996a7b3
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/identity.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q07]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_a7c6b634cc7f
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/issues.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q05]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_97e23a48df35
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/issues.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q05]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_fb3a8b47de23
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/paths.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q02]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_611f605484c0
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/paths.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q05]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_931243a55631
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/paths.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q01]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_63142755cb9f
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/paths.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q02]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_f097c835bd97
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/paths.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q02]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_074f7d439cf9
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/paths.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q02]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_fd47566147da
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/paths.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q02]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_f42efb800a15
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/paths.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q03, Q07]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_758b9de4db7c
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/paths.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q07]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_a13b41a6d793
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/paths.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q07]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_aaa80f220665
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/paths.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q07]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_e9f4bee0892f
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/paths.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q07]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_204442b81f56
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/paths.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q06]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_007966e962f4
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/paths.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q05]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_aad9a1abfc13
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/paths.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q19]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_dcfe9da44d05
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/paths.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q07]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_ee437eba0484
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/paths.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q07]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_d2aa5a270ff0
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/properties.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q05]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_c21aac48b70c
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/properties.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q05]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_a97f4c277b65
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/properties.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q05]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_9b9a71711bcd
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/properties.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q05]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_652f83ea5f2d
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/remote-links.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q06]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_733e54e4d3b0
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/remote-links.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q06]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_567e606f6800
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/schemas.ts
+    section: code
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_f6893e6b4ce8
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/schemas.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q02]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_338aca9aa02c
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/schemas.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q02]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_0120783b342d
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/schemas.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q07]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_a2acc0a1a925
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/schemas.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q03, Q07]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_c1d3658dc030
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/schemas.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q06]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_a33ed8296907
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/schemas.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q05]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_361a6af0c610
+    spec: S15
+    file: packages/atlassian-gateway/src/jira/search.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q01]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_90477e198506
+    spec: S15
+    file: packages/atlassian-gateway/src/transport/forge-remote.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q06]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_842e525d1495
+    spec: S15
+    file: packages/atlassian-gateway/src/transport/token-provider.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q06]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_edd26aee411c
+    spec: S15
+    file: packages/atlassian-gateway/test/support/jira.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q02]"
+    spikes:
+      - SPK-03
+    status: OPEN
   - id: vf_2c61c7e90ac2
     spec: S02
     file: packages/contracts/src/kernel/system.ts
     section: code
     text: "[VERIFY: SPK-01 Q01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_628eedb70ca7
+    spec: S02
+    file: packages/contracts/src/tenancy/events.test.ts
+    section: code
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_236ecbcc1e8c
+    spec: S02
+    file: packages/contracts/src/tenancy/lifecycle.ts
+    section: code
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_f58eba110c81
+    spec: S02
+    file: packages/contracts/src/tenancy/lifecycle.ts
+    section: code
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_92ba6d9de1c7
+    spec: S02
+    file: packages/contracts/src/tenancy/lifecycle.ts
+    section: code
+    text: "[VERIFY: SPK-01]"
     spikes:
       - SPK-01
     status: OPEN
@@ -4288,3 +4848,12 @@ archived:
       - SPK-01
     status: OPEN
     archivedAt: 2026-12-11T06:04:25.690Z
+  - id: vf_0701b2b9f72c
+    spec: S01
+    file: docs/ADR/ADR-010-tenant-isolation-upgrades.md
+    section: Context
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+    archivedAt: 2026-12-11T10:13:18.092Z
