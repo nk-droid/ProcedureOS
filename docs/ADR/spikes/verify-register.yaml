@@ -4126,15 +4126,103 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
-  - id: vf_ccbdf9bda752
+  - id: vf_493f5309911a
     spec: S17
-    file: apps/web/src/features/system/system-status.ts
+    file: apps/web/src/app/AppRoot.tsx
     section: code
     text: "[VERIFY: SPK-01 Q01]"
     spikes:
       - SPK-01
     status: OPEN
-  - id: vf_9e5548633ad9
+  - id: vf_0da17a0c8dc7
+    spec: S17
+    file: apps/web/src/app/bridge/envelopes.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q09]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_2d9e521ae891
+    spec: S17
+    file: apps/web/src/app/bridge/forge.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_cf5974583465
+    spec: S17
+    file: apps/web/src/app/bridge/forge.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_64a01fb44555
+    spec: S17
+    file: apps/web/src/app/bridge/forge.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_28a6d928fd78
+    spec: S17
+    file: apps/web/src/app/bridge/transport.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_3dee7fafa4b9
+    spec: S17
+    file: apps/web/src/app/i18n/locale.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_775002526155
+    spec: S17
+    file: apps/web/src/app/i18n/locale.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_6a8e076b01bb
+    spec: S17
+    file: apps/web/src/app/routing/crossSurface.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_9793f938645e
+    spec: S17
+    file: apps/web/src/app/routing/history.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_8b5226670ef2
+    spec: S17
+    file: apps/web/src/app/surface.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_9421ca66a6b3
+    spec: S17
+    file: apps/web/src/app/ui/CorrelationId.tsx
+    section: code
+    text: "[VERIFY: SPK-01 Q08]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_92af3b5daf6e
     spec: S17
     file: apps/web/vite.config.ts
     section: code
@@ -4884,3 +4972,21 @@ archived:
       - SPK-04
     status: OPEN
     archivedAt: 2026-12-11T12:10:10.416Z
+  - id: vf_ccbdf9bda752
+    spec: S17
+    file: apps/web/src/features/system/system-status.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+    archivedAt: 2026-12-11T12:34:27.526Z
+  - id: vf_9e5548633ad9
+    spec: S17
+    file: apps/web/vite.config.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q08]"
+    spikes:
+      - SPK-01
+    status: OPEN
+    archivedAt: 2026-12-11T12:34:27.526Z
