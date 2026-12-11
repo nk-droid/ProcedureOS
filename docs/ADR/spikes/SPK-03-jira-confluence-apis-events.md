@@ -71,7 +71,7 @@ architecture.md §18). Some answers are needed by 12–13 Dec (S15 Q-4, S05 OQ-2
 | Q04 | Can the absence of issue security be verified by API, as user or as app, or is admin attestation the only option? | Probe issue-security scheme visibility as user and app | OPEN | — | ADR-011; S00 ruling R-03; S05 OQ-2 |
 | Q05 | Does create-issue accept entity `properties`, and can `jira:entityProperty` index `procedureos.intent` for JQL `issue.property[...]` search? | Create with properties; search by alias | OPEN | — | S15-DR-037 idempotency; fallback label `pos-ijb-<jobId>` (S15 Q-2, A-3) |
 | Q06 | Does remote-link upsert by `globalId` behave idempotently? | Create the same remote link twice | OPEN | — | S15 backlinks |
-| Q07 | Which group-membership and site/product-admin check endpoints work with `read:jira-user` without admin permission; are groups addressed by stable ID; what rate limits apply? | Call as U01 and U06 | OPEN | — | S03-DR-024, S03-DR-028 bootstrap; S15 Q-4; S03 Q3 |
+| Q07 | Which group-membership and site/product-admin check endpoints work with `read:jira-user` without admin permission; are groups addressed by stable ID; what rate limits apply? | Call as U01 and U06 | PARTIAL | [q07](evidence/SPK-03/20261211-q07-site-admin-check.json) | S03-DR-024, S03-DR-028 bootstrap; S15 Q-4; S03 Q3 |
 | Q08 | Do Jira and Confluence on one site share the same account and group directory? | Compare identities and groups across products | OPEN | — | S03 A2; D-14 |
 | Q09 | Jira trigger event identifiers and payloads for issue created/updated/deleted; is "issue moved" distinct from "issue updated"? | Probe triggers; move an issue between projects | OPEN | — | S15-DR-007 mapping; S15 Q-3 |
 | Q10 | Is the Confluence page body available in ADF, and does storage format work as a fallback? | Fetch the test page in both representations as the user | OPEN | — | S04-D1; S04-DR-020 |
@@ -128,8 +128,12 @@ architecture.md §18). Some answers are needed by 12–13 Dec (S15 Q-4, S05 OQ-2
 
 ### Q07 — Group membership and admin checks
 
-- **Observation:** Not yet observed.
-- **Evidence:** —
+- **Observation:** As a site administrator (U01), `GET /rest/api/3/mypermissions` for `ADMINISTER`
+  and `SYSTEM_ADMIN`, called with the forwarded user token under `read:jira-user` and
+  `read:jira-work`, identified the caller as an administrator, and `claimTenantAdministration`
+  granted `ORG_ADMIN`. Still unobserved: whether `read:jira-user` alone suffices, the answer for a
+  non-administrator (U06), group membership endpoints, group IDs and rate limits.
+- **Evidence:** [q07](evidence/SPK-03/20261211-q07-site-admin-check.json)
 - **Consequence:** Fixes the S03 directory operations (IF-10 scope P-10); a broad scope or tight
   rate limit means direct user grants in the demo (S03 plan risk).
 

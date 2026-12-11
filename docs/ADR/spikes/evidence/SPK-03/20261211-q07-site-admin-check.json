@@ -1,0 +1,31 @@
+{
+  "spike": "SPK-03",
+  "label": "LIVE",
+  "environment": {
+    "site": "Forge CLI demo site (`forge site provision`), standing in for DEV-1; URL withheld",
+    "forgeEnvironment": "development",
+    "appVersion": "major version 5, deployed 2026-12-11T20:07:19Z and upgraded on the site",
+    "scopes": ["read:jira-user", "read:jira-work"],
+    "caller": "the operator's account, which administers the demo site (acting as U01); no other test user was available",
+    "controlPlane": "local `tsx watch` process, source at commit 2f53a73, behind an ngrok HTTPS tunnel (host withheld)",
+    "capture": "Request outcome from the ngrok inspector; resulting rows read from the local control-plane database. The Jira response body was not captured."
+  },
+  "observations": [
+    {
+      "q": "Q07",
+      "question": "Which group-membership and site/product-admin check endpoints work with read:jira-user without admin permission; are groups addressed by stable ID; what rate limits apply?",
+      "outcome": "PARTIAL",
+      "observed": {
+        "endpoint": "GET /rest/api/3/mypermissions?permissions=ADMINISTER,SYSTEM_ADMIN, called as the user with the forwarded user token (packages/atlassian-gateway isSiteOrProductAdmin)",
+        "request": "POST /v1/cmd/claimTenantAdministration at 2026-12-11T20:09:12Z returned 200",
+        "result": "the check reported the caller as an administrator: at least one of ADMINISTER and SYSTEM_ADMIN was true (which one was not recorded)",
+        "effects": [
+          "one ORG_ADMIN role member for the caller (principal type USER), created 2026-12-11T20:09:12.996Z",
+          "audit rows claimTenantAdministration (COMMAND, SUCCEEDED) and tenancy.administration.claimed (ADMIN, SUCCEEDED), surface UI_GLOBAL_PAGE",
+          "outbox events RoleAssignmentChanged and AuthorizationPolicyChanged"
+        ],
+        "notObserved": "whether read:jira-user alone suffices (read:jira-work was also granted); the answer for a non-administrator (U06); group membership endpoints and group IDs; rate limits"
+      }
+    }
+  ]
+}
