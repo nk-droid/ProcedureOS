@@ -198,6 +198,19 @@ export class Database {
     );
   }
 
+  /** Readiness probe (S02-DR-125): `SELECT 1` on one pool. Callers bound the wait. */
+  async ping(pool: PoolName): Promise<void> {
+    await pools(this)[pool].query('SELECT 1');
+  }
+
+  /** Newest applied migration file stem (e.g. `0002_kernel_audit`); `null` before any. */
+  async migrationHead(): Promise<string | null> {
+    const result = await pools(this).kernel.query<{ name: string }>(
+      'SELECT name FROM kernel.schema_migrations ORDER BY version DESC LIMIT 1',
+    );
+    return result.rows[0]?.name ?? null;
+  }
+
   async end(): Promise<void> {
     const { app, kernel } = pools(this);
     await Promise.all([app.end(), kernel.end()]);

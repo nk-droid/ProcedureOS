@@ -22,9 +22,9 @@ describe('kernel public surface', () => {
     }
   });
 
-  it('exposes only transaction helpers on Database', () => {
+  it('exposes only transaction helpers and fixed readiness probes on Database', () => {
     expectTypeOf<keyof kernel.Database>().toEqualTypeOf<
-      'withTenantTx' | 'withReadTx' | 'withUnboundTx' | 'end'
+      'withTenantTx' | 'withReadTx' | 'withUnboundTx' | 'ping' | 'migrationHead' | 'end'
     >();
   });
 
