@@ -68,6 +68,44 @@ export type {
   SubscriptionSpec,
 } from './outbox/subscriptions.js';
 export {
+  ConsumerRegistry,
+  DEFAULT_DELIVERY_BACKOFF,
+  DEFAULT_DELIVERY_MAX_ATTEMPTS,
+  DEFAULT_DELIVERY_TIMEOUT_MS,
+  DELIVERY_RESULTS,
+  DELIVERY_TASK,
+  DeliveryTaskPayload,
+  deliveryTask,
+  subscribe,
+} from './outbox/delivery.js';
+export type {
+  ConsumerSpec,
+  DeliveryCommand,
+  DeliveryContext,
+  DeliveryDeadLetterPayload,
+  DeliveryHooks,
+  DeliveryOutcome,
+  DeliveryResult,
+  DeliveryTaskOptions,
+  EventConsumer,
+} from './outbox/delivery.js';
+export {
+  INBOUND_RETENTION_DAYS,
+  INBOUND_SOURCES,
+  INBOUND_STATUSES,
+  InboundLedger,
+  SETTLED_INBOUND_STATUSES,
+} from './inbound/ledger.js';
+export type {
+  InboundClaim,
+  InboundLedgerOptions,
+  InboundOrdering,
+  InboundReceipt,
+  InboundSource,
+  InboundStatus,
+  SettledInboundStatus,
+} from './inbound/ledger.js';
+export {
   DEFAULT_PUBLISHER_BATCH_SIZE,
   DEFAULT_PUBLISHER_ERROR_RETRY_MS,
   DEFAULT_PUBLISHER_POLL_MS,
@@ -123,6 +161,7 @@ export {
 export type {
   AnyTaskDefinition,
   DeadLetterItem,
+  DeadLetterItemBase,
   JobContext,
   JobContextFor,
   JobErrorClass,
