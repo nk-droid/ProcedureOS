@@ -14,8 +14,10 @@
     "start:api": "node dist/main-api.js",
     "start:worker": "node dist/main-worker.js",
     "start:migrate": "node dist/migrate.js",
+    "start:ops": "node dist/ops-cli.js",
     "dev": "tsx watch --env-file-if-exists=../../.env.local src/main-api.ts",
-    "migrate": "tsx --env-file-if-exists=../../.env.local src/migrate.ts"
+    "migrate": "tsx --env-file-if-exists=../../.env.local src/migrate.ts",
+    "ops": "tsx --env-file-if-exists=../../.env.local src/ops-cli.ts"
   },
   "dependencies": {
     "@procedureos/atlassian-gateway": "workspace:*",

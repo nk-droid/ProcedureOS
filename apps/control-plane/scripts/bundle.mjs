@@ -1,4 +1,4 @@
-// Bundles the api, worker and migrate entry points into single ESM files (S01 design §2.2).
+// Bundles the api, worker, migrate and ops entry points into single ESM files (S01 design §2.2).
 import { build } from 'esbuild';
 
 await build({
@@ -6,6 +6,7 @@ await build({
     'main-api': 'src/main-api.ts',
     'main-worker': 'src/main-worker.ts',
     migrate: 'src/migrate.ts',
+    'ops-cli': 'src/ops-cli.ts',
   },
   outdir: 'dist',
   bundle: true,
