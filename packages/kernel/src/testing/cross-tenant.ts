@@ -15,6 +15,14 @@ export type CrossTenantTable = {
   readonly row: (n: number) => Readonly<Record<string, unknown>>;
   /** Runtime roles to probe; default `pos_app`. */
   readonly roles?: readonly LoginRole[];
+  /** Rows a tenant's rows reference, such as its `public.tenants` row; seeded first, once. */
+  readonly parents?: (tenant: TenantId) => readonly CrossTenantParent[];
+};
+
+export type CrossTenantParent = {
+  /** `table` or `schema.table`. */
+  readonly table: string;
+  readonly row: Readonly<Record<string, unknown>>;
 };
 
 export type CrossTenantCheck = {
@@ -91,15 +99,17 @@ export async function checkCrossTenantIsolation(
   const ids = new UlidGenerator();
   const tenantA = ids.next('tnt');
   const tenantB = ids.next('tnt');
-  const rowFor = (tenant: TenantId) => {
-    rowNumber += 1;
-    const values = { ...spec.row(rowNumber), tenant_id: tenant };
+  const insertable = (values: Readonly<Record<string, unknown>>) => {
     const columns = Object.keys(values).map(quote);
     return {
       columns: columns.join(', '),
       placeholders: columns.map((_, i) => `$${String(i + 1)}`).join(', '),
       params: Object.values(values),
     };
+  };
+  const rowFor = (tenant: TenantId) => {
+    rowNumber += 1;
+    return insertable({ ...spec.row(rowNumber), tenant_id: tenant });
   };
   const insertSql = (r: ReturnType<typeof rowFor>) =>
     `INSERT INTO ${table} (${r.columns}) VALUES (${r.placeholders})`;
@@ -119,6 +129,13 @@ export async function checkCrossTenantIsolation(
 
   // Seed one row per tenant as the superuser (bypasses RLS; triggers still run).
   for (const tenant of [tenantA, tenantB]) {
+    for (const parent of spec.parents?.(tenant) ?? []) {
+      const p = insertable(parent.row);
+      const target = parent.table.split('.').map(quote).join('.');
+      await postgres.sql(`INSERT INTO ${target} (${p.columns}) VALUES (${p.placeholders})`, [
+        ...p.params,
+      ]);
+    }
     const r = rowFor(tenant);
     await postgres.sql(insertSql(r), r.params);
   }
