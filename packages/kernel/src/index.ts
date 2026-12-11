@@ -76,7 +76,7 @@ export type { AnyCommandDefinition, CommandDescriptor } from './pipeline/registr
 export type { HandlerContext, HandlerResult } from './pipeline/handler-context.js';
 export { EMPTY_FLAG_SNAPSHOT, FLAG_KEY_PATTERN } from './flags/snapshot.js';
 export type { FlagReader, FlagSnapshot } from './flags/snapshot.js';
-export type { RejectedRequest } from './pipeline/rejection.js';
+export type { AuthzSummary, RejectedRequest } from './pipeline/rejection.js';
 export { principalPolicyViolation } from './pipeline/principal-policy.js';
 export type { PrincipalPolicyViolation } from './pipeline/principal-policy.js';
 export { parseEnvelope, resolveCommand } from './pipeline/stages/s03-envelope.js';

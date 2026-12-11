@@ -95,12 +95,15 @@ export function mapError(error: unknown, correlationId: string): MappedError {
       : { unexpected: false, response: errorResponse('UNAUTHENTICATED', correlationId) };
   }
   if (error instanceof StageRejection) {
+    // S9 fails closed on an authorization outage; clients back off like any other outage.
+    const outage = error.code === 'DEPENDENCY_UNAVAILABLE';
     return {
-      unexpected: false,
+      unexpected: outage,
       response: errorResponse(error.code, correlationId, {
         messageKey: error.messageKey,
         fieldErrors: error.fieldErrors,
         ...(error.remediation === undefined ? {} : { remediation: error.remediation }),
+        ...(outage ? { retryAfterSeconds: DEPENDENCY_RETRY_AFTER_SECONDS } : {}),
       }),
     };
   }

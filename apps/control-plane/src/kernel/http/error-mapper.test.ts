@@ -52,6 +52,37 @@ describe('mapError (S02 design §4.5)', () => {
     expect(JSON.stringify(forbidden.response.body)).not.toContain('S5');
   });
 
+  it('maps an S9 authorization outage to 503 with Retry-After', () => {
+    const outage = mapError(
+      new StageRejection('S9', 'DEPENDENCY_UNAVAILABLE', { reason: 'AUTHZ_TIMEOUT' }),
+      CID,
+    );
+    expect(outage.unexpected).toBe(true);
+    expect(outage.response.status).toBe(503);
+    expect(outage.response.headers).toEqual({ 'retry-after': '5' });
+    expect(outage.response.body.error).toMatchObject({ retryAfterSeconds: 5, retryable: true });
+    expect(JSON.stringify(outage.response.body)).not.toContain('AUTHZ_TIMEOUT');
+  });
+
+  it('answers a concealed S9 denial exactly like a missing resource at S8 (S02-AC-010)', () => {
+    const missing = mapError(
+      new StageRejection('S8', 'NOT_FOUND', { reason: 'RESOURCE_NOT_FOUND' }),
+      CID,
+    );
+    const concealed = mapError(
+      new StageRejection('S9', 'NOT_FOUND', {
+        reason: 'CONCEALED',
+        authz: {
+          policyVersionId: 'apv_1',
+          evaluatedPrincipal: 'user:acc-1',
+          reasons: ['NO_GRANT'],
+        },
+      }),
+      CID,
+    );
+    expect(JSON.stringify(concealed.response)).toBe(JSON.stringify(missing.response));
+  });
+
   it('produces bodies that satisfy the contracts Err schema', () => {
     const errors: unknown[] = [
       new BodyRejection('PAYLOAD_TOO_LARGE', []),

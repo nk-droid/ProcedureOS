@@ -25,6 +25,15 @@ export const PIPELINE_STAGES = [
 ] as const;
 export type PipelineStage = (typeof PIPELINE_STAGES)[number];
 
+/** The decision behind an S9 refusal, for the `REJECTION` audit (S02-DR-019, S02-AC-009). */
+export type AuthzSummary = {
+  readonly policyVersionId: string;
+  readonly evaluatedPrincipal: string;
+  readonly viaDelegationId?: string;
+  /** Reason codes only. */
+  readonly reasons: readonly string[];
+};
+
 /** The parsed request a rejection after S3 refers to; recorded in the `REJECTION` audit. */
 export type RejectedRequest = {
   readonly command: string;
@@ -40,6 +49,7 @@ export type StageRejectionOptions = {
   /** Machine reason for logs and the rejection audit, e.g. `PRINCIPAL_NOT_ALLOWED`; never sent. */
   readonly reason?: string;
   readonly request?: RejectedRequest;
+  readonly authz?: AuthzSummary;
   readonly cause?: unknown;
 };
 
@@ -55,6 +65,8 @@ export class StageRejection extends KernelError {
   readonly reason: string | undefined;
   /** Absent when the envelope could not be parsed. */
   readonly request: RejectedRequest | undefined;
+  /** Set on S9 denials. */
+  readonly authz: AuthzSummary | undefined;
 
   constructor(stage: PipelineStage, code: ErrorCode, options: StageRejectionOptions = {}) {
     super(code, `${stage} rejected the request with ${code}`, {
@@ -67,6 +79,7 @@ export class StageRejection extends KernelError {
     this.remediation = options.remediation;
     this.reason = options.reason;
     this.request = options.request;
+    this.authz = options.authz;
   }
 
   /** The same rejection, tied to the request it refused. */
@@ -77,6 +90,7 @@ export class StageRejection extends KernelError {
       ...(this.remediation === undefined ? {} : { remediation: this.remediation }),
       ...(this.reason === undefined ? {} : { reason: this.reason }),
       ...(this.cause === undefined ? {} : { cause: this.cause }),
+      ...(this.authz === undefined ? {} : { authz: this.authz }),
       request,
     });
   }
