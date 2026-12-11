@@ -4,10 +4,10 @@ import { nextMigrationNumber } from './gen.js';
 import { isMain, repoRoot } from './lib/fs.js';
 
 /**
- * `pnpm db:check` — the parts of `ci / migrations` (S01-DR-028) that exist before S02's migration
- * runner (IF-04): (g) migration files are numbered `NNNN_<module>_<desc>.sql`, contiguous from
- * 0001, with no duplicates. Steps (b)–(f) (apply twice, checksum verify, SQL lint, schema
- * snapshot) are added when the runner lands; until then this prints MIGRATION_RUNNER_PENDING_S02.
+ * `pnpm db:check` — the offline part of `ci / migrations` (S01-DR-028): (g) migration files are
+ * numbered `NNNN_<module>_<desc>.sql`, contiguous from 0001, with no duplicates. Apply-twice and
+ * checksum verification (b, c) run in `pnpm test:integration` against the IF-04 runner; SQL lint
+ * and the schema snapshot diff (d–f) are not wired yet, so this prints MIGRATION_CI_PENDING_S02.
  */
 export function checkMigrationFiles(files: string[]): string[] {
   const errors: string[] = [];
@@ -33,7 +33,7 @@ function main(): number {
     `db:check: ${String(files.filter((f) => f.endsWith('.sql')).length)} migration file(s), ${String(errors.length)} error(s)`,
   );
   console.log(
-    'MIGRATION_RUNNER_PENDING_S02: apply-twice, checksum verify, SQL lint and schema snapshot arrive with IF-04',
+    'MIGRATION_CI_PENDING_S02: SQL lint and schema snapshot diff are not in ci / migrations yet',
   );
   return errors.length > 0 ? 1 : 0;
 }
