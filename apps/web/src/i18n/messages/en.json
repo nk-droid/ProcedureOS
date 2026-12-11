@@ -98,6 +98,8 @@
   "pos.error.validationFailed": "The request is invalid.",
   "pos.error.versionImmutable": "Published versions cannot be changed.",
   "pos.error.waiverNotPermitted": "This control cannot be waived as requested.",
+  "pos.query.propagationNote": "Changes made in Jira or Confluence can take a little while to appear here.",
+  "pos.query.updated": "Updated {relative}",
   "pos.remediation.contactRole": "Contact an administrator for help.",
   "pos.remediation.refresh": "Refresh to load the latest version, then try again.",
   "pos.remediation.wait": "Wait a moment, then try again.",

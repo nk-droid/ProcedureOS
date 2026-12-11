@@ -11,6 +11,7 @@ import type { Transport } from './transport.js';
 export function createAppPosClient(options: {
   readonly harness: boolean;
   readonly onError?: PosClientOptions['onError'];
+  readonly onCommandSuccess?: PosClientOptions['onCommandSuccess'];
 }): PosClient {
   let transport: Transport = forgeRemoteTransport;
   let validateResult: PosClientOptions['validateResult'];
@@ -31,5 +32,8 @@ export function createAppPosClient(options: {
     guardMode: import.meta.env.PROD ? 'strip' : 'throw',
     ...(validateResult === undefined ? {} : { validateResult }),
     ...(options.onError === undefined ? {} : { onError: options.onError }),
+    ...(options.onCommandSuccess === undefined
+      ? {}
+      : { onCommandSuccess: options.onCommandSuccess }),
   });
 }

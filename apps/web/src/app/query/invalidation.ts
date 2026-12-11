@@ -1,0 +1,140 @@
+import type { QueryClient } from '@tanstack/react-query';
+import { ERROR_UI_RULES } from '../bridge/errors.js';
+import type { ErrorUiRule, PosError } from '../bridge/errors.js';
+import type { CommandName, QueryName } from '../bridge/operations.js';
+import { posKeys } from './keys.js';
+
+/**
+ * Owner read models the screens will query (design §5.9; italic names are proposals, PA-17-08).
+ * Listed so invalidation entries can name them before the owner publishes the query.
+ */
+export type PlannedQueryName =
+  | 'getUiBootstrap'
+  | 'getTenantSettings'
+  | 'getOverviewDashboard'
+  | 'listSavedViews'
+  | 'listProcedures'
+  | 'getProcedure'
+  | 'listProcedureVersions'
+  | 'listSources'
+  | 'listSourceSyncStatus'
+  | 'listExecutions'
+  | 'getExecutionSummary'
+  | 'getQualificationStatus'
+  | 'listActiveHolds'
+  | 'getContextDossier'
+  | 'getDecisionExplanation'
+  | 'listEvidenceForRun'
+  | 'getTaskView'
+  | 'listMyTasks'
+  | 'listDeviations'
+  | 'getDeviation'
+  | 'listEvidence'
+  | 'listChangeReviews'
+  | 'getChangeReview'
+  | 'getIssueProcedureContext'
+  | 'getSourceStatusForPage';
+
+export type InvalidatableQuery = QueryName | PlannedQueryName;
+
+/** The planned commands that change what an open screen shows (design §5.9). */
+export type PlannedCommandName =
+  | 'updateUserPreferences'
+  | 'createSavedView'
+  | 'updateSavedView'
+  | 'archiveSavedView'
+  | 'setDefaultSavedView'
+  | 'createProcedure'
+  | 'importSource'
+  | 'refreshSource'
+  | 'startExecution'
+  | 'pauseExecution'
+  | 'resumeExecution'
+  | 'cancelExecution'
+  | 'refreshExecutionContext'
+  | 'startStep'
+  | 'assignStep'
+  | 'completeStep'
+  | 'submitEvidence'
+  | 'decideApproval'
+  | 'raiseDeviation'
+  | 'classifyDeviation'
+  | 'requestWaiver'
+  | 'decideWaiver';
+
+const RUN_STATE: readonly InvalidatableQuery[] = [
+  'getExecutionSummary',
+  'listExecutions',
+  'getTaskView',
+  'listMyTasks',
+  'getOverviewDashboard',
+];
+
+/**
+ * Command → queries it makes stale (S17-DR-010). Every catalogued command must declare its entry;
+ * invalidation is by name prefix, so all params variants refetch.
+ */
+export const COMMAND_INVALIDATIONS: Readonly<
+  Record<CommandName | PlannedCommandName, readonly InvalidatableQuery[]>
+> = {
+  updateTenantSettings: ['getTenantSettings', 'getUiBootstrap'],
+  updateUserPreferences: ['getUiBootstrap'],
+  createSavedView: ['listSavedViews'],
+  updateSavedView: ['listSavedViews'],
+  archiveSavedView: ['listSavedViews'],
+  setDefaultSavedView: ['listSavedViews', 'getUiBootstrap'],
+  createProcedure: ['listProcedures', 'getOverviewDashboard'],
+  importSource: ['listSources', 'listSourceSyncStatus'],
+  refreshSource: ['listSources', 'listSourceSyncStatus', 'getSourceStatusForPage'],
+  startExecution: [...RUN_STATE, 'getIssueProcedureContext'],
+  pauseExecution: RUN_STATE,
+  resumeExecution: RUN_STATE,
+  cancelExecution: [...RUN_STATE, 'getIssueProcedureContext'],
+  refreshExecutionContext: [
+    'getExecutionSummary',
+    'getContextDossier',
+    'getDecisionExplanation',
+    'getTaskView',
+  ],
+  startStep: ['getExecutionSummary', 'getTaskView', 'listMyTasks'],
+  assignStep: ['getExecutionSummary', 'getTaskView', 'listMyTasks'],
+  completeStep: [...RUN_STATE, 'listEvidenceForRun'],
+  submitEvidence: ['getTaskView', 'listEvidenceForRun', 'listEvidence'],
+  decideApproval: [...RUN_STATE, 'getQualificationStatus'],
+  raiseDeviation: ['listDeviations', 'getExecutionSummary', 'getOverviewDashboard'],
+  classifyDeviation: ['getDeviation', 'listDeviations'],
+  requestWaiver: ['getDeviation', 'listDeviations', 'getExecutionSummary'],
+  decideWaiver: ['getDeviation', 'listDeviations', 'getExecutionSummary', 'getTaskView'],
+};
+
+export function invalidatedQueries(
+  command: CommandName | PlannedCommandName,
+): readonly InvalidatableQuery[] {
+  return COMMAND_INVALIDATIONS[command];
+}
+
+/** Marks the command's declared queries stale; mounted ones refetch now, the rest on next use. */
+export async function invalidateAfterCommand(
+  queryClient: QueryClient,
+  command: CommandName | PlannedCommandName,
+): Promise<void> {
+  await Promise.all(
+    invalidatedQueries(command).map((name) =>
+      queryClient.invalidateQueries({ queryKey: posKeys.all(name) }),
+    ),
+  );
+}
+
+/**
+ * S17-DR-020: after `FORBIDDEN`, `SOD_VIOLATION` or `DELEGATION_INVALID` the capability snapshot
+ * may be out of date, so it is refetched; the UI never decides authorization itself.
+ */
+export async function refreshCapabilitiesAfter(
+  queryClient: QueryClient,
+  error: PosError,
+): Promise<boolean> {
+  const rule: ErrorUiRule = ERROR_UI_RULES[error.code];
+  if (rule.refetchCapabilities !== true) return false;
+  await queryClient.invalidateQueries({ queryKey: posKeys.all('getMyCapabilities') });
+  return true;
+}

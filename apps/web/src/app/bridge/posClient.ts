@@ -44,6 +44,8 @@ export type PosClientOptions = {
   readonly validateResult?: (name: string, result: unknown) => void | Promise<void>;
   /** Observes every failure, e.g. to refetch capabilities after `FORBIDDEN` (S17-DR-020). */
   readonly onError?: (error: PosError, operation: OperationRef) => void;
+  /** Runs after a command succeeds, e.g. to invalidate the queries it declares (S17-DR-010). */
+  readonly onCommandSuccess?: (name: CommandName, ok: Ok<unknown>) => void;
 };
 
 export type QueryCallOptions = {
@@ -163,13 +165,24 @@ function send(
 }
 
 export function createPosClient(options: PosClientOptions): PosClient {
-  const { transport, guardMode, ulidSource, validateResult, onError } = options;
+  const { transport, guardMode, ulidSource, validateResult, onError, onCommandSuccess } = options;
   const queryTimeout = options.timeoutsMs?.query ?? QUERY_TIMEOUT_MS;
   const commandTimeout = options.timeoutsMs?.command ?? COMMAND_TIMEOUT_MS;
 
   const report = (error: unknown, operation: OperationRef): never => {
     if (isPosError(error)) onError?.(error, operation);
     throw error;
+  };
+
+  // An observer failure must not turn a committed command into a reported failure.
+  const notifySuccess = (name: CommandName, ok: Ok<unknown>): void => {
+    try {
+      onCommandSuccess?.(name, ok);
+    } catch (error) {
+      queueMicrotask(() => {
+        throw error;
+      });
+    }
   };
 
   const finish = async <T>(name: string, ok: Ok<unknown>): Promise<Ok<T>> => {
@@ -239,7 +252,12 @@ export function createPosClient(options: PosClientOptions): PosClient {
               commandTimeout,
               undefined,
             );
-            return await finish(name, parseResponse(response, correlationId));
+            const ok = await finish<CommandResult<typeof name>>(
+              name,
+              parseResponse(response, correlationId),
+            );
+            notifySuccess(name, ok);
+            return ok;
           } catch (error) {
             // S17-DR-008: one retry, same key, only when no response arrived.
             if (attempt === 0 && isPosError(error) && error.code === 'NETWORK') continue;

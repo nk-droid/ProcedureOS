@@ -228,6 +228,16 @@ body {
   margin: 0;
 }
 
+.pos-updated {
+  margin: 12px 0 0;
+  color: var(--ds-text-subtlest, #626f86);
+  font-size: 12px;
+}
+
+.pos-updated__note {
+  display: block;
+}
+
 .pos-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;

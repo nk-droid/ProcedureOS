@@ -42,6 +42,22 @@ export async function render(ui: ReactNode, options: { intl?: boolean } = {}): P
   };
 }
 
+/** Lets React and pending promises settle until `check` passes (real timers only). */
+export async function waitFor(check: () => void, timeoutMs = 1_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      check();
+      return;
+    } catch (error) {
+      if (Date.now() > deadline) throw error;
+    }
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+  }
+}
+
 /** Flushes pending promises and effects. */
 export async function flush(times = 3): Promise<void> {
   for (let i = 0; i < times; i += 1) {
