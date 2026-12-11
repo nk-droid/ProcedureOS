@@ -1,18 +1,25 @@
 import type { GatewayCall, GatewayMeta } from '../call.js';
 import type { JiraIssue, JiraSelectableField } from './fields.js';
+import {
+  findGroups,
+  getUserGroups,
+  getUsers,
+  groupMembers,
+  isSiteOrProductAdmin,
+} from './identity.js';
 import { getIssue } from './issues.js';
 import type { JiraIssueRef } from './issues.js';
 import { beginOperation } from './operation.js';
 import type { JiraClientDeps, JiraMethod, JiraOperation } from './operation.js';
 import { searchJql, visibleIssueIds } from './search.js';
 import type { JiraSearchQuery } from './search.js';
-import type { JiraIssueSummary, JiraPage } from './types.js';
+import type { JiraGroup, JiraIssueSummary, JiraPage, JiraUser } from './types.js';
 
 /**
  * Typed Jira client (S15 design §4.1, T15-009). Every method runs through the request pipeline, so
  * the principal policy is evaluated before any I/O; each method also checks that it fits the call's
- * operation class. Input is validated before I/O (`VALIDATION_FAILED`). Every refusal is a rejected
- * promise, never a synchronous throw.
+ * operation class (`JIRA_METHOD_CLASSES`). Input is validated before I/O (`VALIDATION_FAILED`).
+ * Every refusal is a rejected promise, never a synchronous throw.
  */
 export type JiraClient = {
   getIssue<const F extends JiraSelectableField = never>(
@@ -26,6 +33,24 @@ export type JiraClient = {
   visibleIssueIds(
     issueIds: readonly string[],
   ): Promise<{ visible: JiraIssueSummary[]; meta: GatewayMeta }>;
+
+  /** 1–200 account IDs; unknown accounts are left out. */
+  getUsers(accountIds: readonly string[]): Promise<{ users: JiraUser[]; meta: GatewayMeta }>;
+  /** A user's groups by stable ID, at most 2,000 (`truncated` beyond). `IDENTITY_LOOKUP` only. */
+  getUserGroups(
+    accountId: string,
+  ): Promise<{ groups: JiraGroup[]; truncated: boolean; meta: GatewayMeta }>;
+  findGroups(q: {
+    readonly query: string;
+    readonly max?: number;
+  }): Promise<{ groups: JiraGroup[]; meta: GatewayMeta }>;
+  /** Active members; default cap 200. */
+  groupMembers(
+    groupId: string,
+    page?: { readonly pageSize?: number; readonly maxResults?: number },
+  ): Promise<JiraPage<JiraUser>>;
+  /** As the user only; `IDENTITY_LOOKUP` only. */
+  isSiteOrProductAdmin(): Promise<{ admin: boolean; meta: GatewayMeta }>;
 };
 
 /** A Jira client bound to one call (`gateway.jira(call)`, design §4.1). */
@@ -38,5 +63,10 @@ export function createJiraClient(deps: JiraClientDeps, call: GatewayCall): JiraC
     getIssue: (ref, fields) => run('getIssue', (op) => getIssue(op, ref, fields)),
     searchJql: (q) => run('searchJql', (op) => searchJql(op, q)),
     visibleIssueIds: (issueIds) => run('visibleIssueIds', (op) => visibleIssueIds(op, issueIds)),
+    getUsers: (accountIds) => run('getUsers', (op) => getUsers(op, accountIds)),
+    getUserGroups: (accountId) => run('getUserGroups', (op) => getUserGroups(op, accountId)),
+    findGroups: (q) => run('findGroups', (op) => findGroups(op, q)),
+    groupMembers: (groupId, page) => run('groupMembers', (op) => groupMembers(op, groupId, page)),
+    isSiteOrProductAdmin: () => run('isSiteOrProductAdmin', (op) => isSiteOrProductAdmin(op)),
   };
 }

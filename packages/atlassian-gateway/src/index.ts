@@ -54,6 +54,13 @@ export type {
 } from './jira/fields.js';
 export type { JiraIssueRef } from './jira/issues.js';
 export {
+  JIRA_GET_USERS_MAX,
+  JIRA_GROUP_MEMBERS_CAP,
+  JIRA_GROUP_MEMBERS_PAGE_SIZE,
+  JIRA_GROUP_SEARCH,
+  JIRA_USER_GROUPS_MAX,
+} from './jira/identity.js';
+export {
   JIRA_SEARCH_CAP,
   JIRA_SEARCH_PAGE_SIZE,
   JIRA_VISIBLE_ISSUE_IDS_MAX,

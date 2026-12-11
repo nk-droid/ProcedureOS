@@ -65,6 +65,25 @@ export function requireMatch(value: unknown, pattern: RegExp): string {
   return value;
 }
 
+/** Control characters, line and paragraph separators, and unpaired surrogates. */
+const UNSAFE_TEXT = /[\p{Cc}\p{Zl}\p{Zp}\p{Cs}]/u;
+
+/**
+ * Single-line text a caller sends to Jira (a search term, a summary, a title): `min` to `max`
+ * UTF-16 units with no control characters; `VALIDATION_FAILED` otherwise.
+ */
+export function requireText(value: unknown, min: number, max: number): string {
+  if (
+    typeof value !== 'string' ||
+    value.length < min ||
+    value.length > max ||
+    UNSAFE_TEXT.test(value)
+  ) {
+    throw new GatewayError('VALIDATION_FAILED');
+  }
+  return value;
+}
+
 /** 1 to `max` validated identifiers (duplicates count), de-duplicated in first-seen order. */
 export function requireIds(values: readonly unknown[], pattern: RegExp, max: number): string[] {
   if (values.length === 0 || values.length > max) throw new GatewayError('VALIDATION_FAILED');
