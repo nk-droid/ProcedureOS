@@ -13,7 +13,12 @@ import type {
 import { ERROR_CATALOG } from '@procedureos/contracts';
 import type { Instant, TenantId } from '@procedureos/contracts';
 import { Secret } from '@procedureos/kernel';
-import { FIT_TEST, FakeTenantResolver, FixedClock } from '@procedureos/kernel/testing';
+import {
+  FIT_TEST,
+  FakeTenantResolver,
+  FixedClock,
+  trustedContext,
+} from '@procedureos/kernel/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ContextBuilder } from '../kernel/fit/context-builder.js';
 import { S01_SURFACES, SurfaceRegistry } from '../kernel/fit/surface-registry.js';
@@ -24,7 +29,8 @@ import type { RouteDispatcher } from '../kernel/http/dispatch.js';
 import { buildServer } from '../kernel/http/server.js';
 import type { KernelServer } from '../kernel/http/server.js';
 import { accountPseudonymizer, createLogger } from '../kernel/logging.js';
-import { composeAtlassianTokens } from './atlassian.js';
+import { directoryCall } from '../modules/iam/infra/gateway-directory.js';
+import { composeAtlassianTokens, composeJiraClients } from './atlassian.js';
 
 const USER_TOKEN = 'user-token-canary-Uv90';
 const SYSTEM_TOKEN = 'system-token-canary-Wx12';
@@ -237,5 +243,42 @@ describe('Forge Remote tokens through a full request (T15-006, S15-DR-018)', () 
     expect(res.json()).toEqual({ ok: false, code: 'UNAUTHENTICATED' });
     expect(fetchCalls).toHaveLength(0);
     expectNoToken(logLines.join(''), res.body);
+  });
+});
+
+describe('composeJiraClients (T03-015)', () => {
+  it('reads a user’s groups as the app with the request’s system token', async () => {
+    const calls: { url: string; init: FetchInit }[] = [];
+    const fetchGroups: FetchLike = (url, init) => {
+      calls.push({ url, init });
+      const body = new TextEncoder().encode(JSON.stringify([{ name: 'G', groupId: 'grp-1' }]));
+      return Promise.resolve({
+        status: 200,
+        headers: { get: () => null },
+        body: new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(body);
+            controller.close();
+          },
+        }),
+      });
+    };
+    const jira = composeJiraClients({ clock, tokens: tokens.provider, fetch: fetchGroups });
+    const ctx = trustedContext({ tenantId: TENANT, cloudId: FIT_TEST.cloudId });
+    const source: RequestTokenSource = {
+      cloudId: FIT_TEST.cloudId,
+      receivedAt: clock.now(),
+      read: (as) => (as === 'APP' ? SYSTEM_TOKEN : USER_TOKEN),
+    };
+    const result = await tokens.scope.run(source, () =>
+      jira(directoryCall(ctx, '2026-12-11T09:00:02.500Z' as Instant)).getUserGroups('acc-1'),
+    );
+    expect(result).toMatchObject({ groups: [{ groupId: 'grp-1' }], truncated: false });
+    expect(calls.map((c) => [c.url, c.init.headers['authorization']])).toEqual([
+      [
+        `https://api.atlassian.com/ex/jira/${FIT_TEST.cloudId}/rest/api/3/user/groups?accountId=acc-1`,
+        `Bearer ${SYSTEM_TOKEN}`,
+      ],
+    ]);
   });
 });

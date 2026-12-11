@@ -10,12 +10,13 @@ import {
   loadConfigOrExit,
 } from '@procedureos/kernel';
 import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
-import { composeAtlassianTokens } from './composition/atlassian.js';
+import { composeAtlassianTokens, composeJiraClients } from './composition/atlassian.js';
 import {
   authzTelemetry,
   capabilitiesTelemetry,
   checkRegistrationConformance,
   composeAuthorization,
+  groupTelemetry,
 } from './composition/iam.js';
 import { CompositionError, NO_FLAGS_YET } from './composition/ports.js';
 import { composeQueries } from './composition/queries.js';
@@ -122,18 +123,24 @@ async function main(): Promise<void> {
     registers: [metrics],
   });
 
+  // Forwarded Atlassian tokens reach the gateway only through this scope (S15 design §5.4).
+  const atlassianTokens = composeAtlassianTokens({ clock, read: claimGatewayTokenReader() });
+
   // No module command is composed yet (the api serves NO_ROUTES): continuations and the
   // registration conformance check read this sealed, empty registry until the command bus lands.
   const commands = new CommandRegistry().seal();
   const authorization = composeAuthorization({
     db,
     clock,
+    // The directory adds accounts and refreshes groups through the gateway (T03-015).
+    jira: composeJiraClients({ clock, tokens: atlassianTokens.provider }),
     continuations: {
       audit: new KernelAuditReader({ cursors: new CursorCodec(config.CURSOR_HMAC_KEYS, clock) }),
       commands,
     },
     onDecision: authzTelemetry(metrics),
     onCapabilities: capabilitiesTelemetry(metrics),
+    onGroupLookup: groupTelemetry(metrics),
   });
   // Kinds without a facts loader are omitted from capabilities until their modules register one.
   const { loaded, missing } = authorization.factsLoaders;
@@ -164,9 +171,6 @@ async function main(): Promise<void> {
   composedOrExit(() => {
     checkRegistrationConformance({ commands, queries: queries.registry });
   });
-
-  // Forwarded Atlassian tokens reach the gateway only through this scope (S15 design §5.4).
-  const atlassianTokens = composeAtlassianTokens({ clock, read: claimGatewayTokenReader() });
 
   const lag = new EventLoopMonitor();
   lag.start();

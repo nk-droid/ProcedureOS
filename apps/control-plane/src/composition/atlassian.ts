@@ -1,12 +1,19 @@
 import {
   RequestTokenScope,
   TokenLeaseStore,
+  createForgeRemoteTransport,
+  createGatewayCore,
+  createJiraClient,
   createTokenProvider,
 } from '@procedureos/atlassian-gateway';
 import type {
+  FetchLike,
   ForgeTokenProvider,
+  GatewayCall,
   GatewayMode,
+  JiraClient,
   RequestTokenSource,
+  TokenProvider,
 } from '@procedureos/atlassian-gateway';
 import type { Clock } from '@procedureos/contracts';
 import type { BuiltContext } from '../kernel/fit/context-builder.js';
@@ -59,4 +66,27 @@ export function composeAtlassianTokens(deps: {
         scope.run(requestTokenSource(input.built, deps.read), () => dispatcher.dispatch(input)),
     }),
   };
+}
+
+/**
+ * The S15 gateway's Jira client over the Forge Remote transport (D-10 transport (b)): one gateway
+ * core per process, so the rate limiter, breaker and concurrency cap are shared by every call. No
+ * policy-facts provider is bound yet, so fact-gated operation classes deny; the identity lookups
+ * the directory makes need none.
+ */
+export function composeJiraClients(deps: {
+  readonly clock: Clock;
+  readonly tokens: TokenProvider;
+  /** Injected by tests; production uses `globalThis.fetch`. */
+  readonly fetch?: FetchLike;
+}): (call: GatewayCall) => JiraClient {
+  const core = createGatewayCore({
+    transport: createForgeRemoteTransport({
+      fetch: deps.fetch ?? globalThis.fetch,
+      tokens: deps.tokens,
+      clock: deps.clock,
+    }),
+    clock: deps.clock,
+  });
+  return (call) => createJiraClient({ core, clock: deps.clock }, call);
 }

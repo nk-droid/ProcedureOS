@@ -10,6 +10,7 @@ import {
   capabilitiesTelemetry,
   checkRegistrationConformance,
   composeAuthorization,
+  groupTelemetry,
 } from './iam.js';
 import { CompositionError } from './ports.js';
 
@@ -66,8 +67,31 @@ describe('capabilitiesTelemetry (S03 design §8)', () => {
   });
 });
 
+describe('groupTelemetry (S03 design §8, T03-015)', () => {
+  it('counts refreshes by outcome and records the cache age by freshness class', async () => {
+    const metrics = new Registry();
+    const record = groupTelemetry(metrics);
+    record({ freshnessClass: 'controlled', cacheAgeSeconds: 30, outcome: 'cached' });
+    record({ freshnessClass: 'controlled', cacheAgeSeconds: 61, outcome: 'ok' });
+    record({ freshnessClass: 'other', cacheAgeSeconds: 1_000, outcome: 'stale_used' });
+    record({ freshnessClass: 'other', cacheAgeSeconds: null, outcome: 'failed' });
+    expect(await linesOf(metrics, 'pos_authz_group_refresh_total{')).toEqual([
+      'pos_authz_group_refresh_total{outcome="ok"} 1',
+      'pos_authz_group_refresh_total{outcome="stale_used"} 1',
+      'pos_authz_group_refresh_total{outcome="failed"} 1',
+    ]);
+    expect(await linesOf(metrics, 'pos_authz_group_cache_age_seconds_count')).toEqual([
+      'pos_authz_group_cache_age_seconds_count{class="controlled"} 2',
+      'pos_authz_group_cache_age_seconds_count{class="other"} 1',
+    ]);
+  });
+});
+
 describe('composeAuthorization', () => {
-  const noDatabase = { withReadTx: () => Promise.reject(new Error('no database in this test')) };
+  const noDatabase = {
+    withReadTx: () => Promise.reject(new Error('no database in this test')),
+    withTenantTx: () => Promise.reject(new Error('no database in this test')),
+  };
   const clock = new FixedClock('2026-12-11T09:00:00.000Z');
 
   it('fails closed when a controlled check arrives outside a command transaction', async () => {

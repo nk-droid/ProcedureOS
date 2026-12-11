@@ -6,6 +6,7 @@ import {
   CapabilitiesService,
   ContinuationSource,
   FactsLoaderRegistry,
+  GatewayDirectorySource,
   IamAuthorizationService,
   IdentityDirectory,
   PolicyStore,
@@ -18,7 +19,9 @@ import type {
   AuthzFactsLoader,
   CapabilitiesEvent,
   ContinuationSourceOptions,
+  DirectoryJiraClients,
   FactsLoaderReport,
+  GroupLookupEvent,
   OperationRegistries,
 } from '../modules/iam/index.js';
 import { CompositionError } from './ports.js';
@@ -79,9 +82,42 @@ export function capabilitiesTelemetry(metrics: Registry): (event: CapabilitiesEv
   };
 }
 
+/**
+ * `pos_authz_group_refresh_total` and `pos_authz_group_cache_age_seconds` (S03 design §8): every
+ * evaluation that needed groups, by refresh outcome and by the age of the cache it found.
+ */
+export function groupTelemetry(metrics: Registry): (event: GroupLookupEvent) => void {
+  const refreshes = new Counter({
+    name: 'pos_authz_group_refresh_total',
+    help: 'Group-membership refreshes, by outcome (ok, stale_used, failed).',
+    labelNames: ['outcome'],
+    registers: [metrics],
+  });
+  const age = new Histogram({
+    name: 'pos_authz_group_cache_age_seconds',
+    help: 'Age of the cached group memberships an evaluation found, by freshness class.',
+    labelNames: ['class'],
+    buckets: [5, 15, 30, 60, 120, 300, 900, 1_800, 3_600, 21_600, 86_400],
+    registers: [metrics],
+  });
+  return (event) => {
+    if (event.cacheAgeSeconds !== null) {
+      age.observe({ class: event.freshnessClass }, Math.max(0, event.cacheAgeSeconds));
+    }
+    if (event.outcome !== 'cached') refreshes.inc({ outcome: event.outcome });
+  };
+}
+
 export type AuthorizationDeps = {
-  readonly db: Pick<Database, 'withReadTx'>;
+  /** Reads for evaluations; the directory writes its caches and JIT rows in their own transaction. */
+  readonly db: Pick<Database, 'withReadTx' | 'withTenantTx'>;
   readonly clock: Clock;
+  /**
+   * The S15 gateway's Jira client (T03-015): accounts are added on their first request and stale
+   * groups refreshed through it. Without it the directory only reads, so controlled checks that
+   * need groups older than 60 s fail closed.
+   */
+  readonly jira?: DirectoryJiraClients;
   /** The modules' facts loaders (P-02); a resource kind without one is never visible. */
   readonly factsLoaders?: readonly AuthzFactsLoader[];
   /**
@@ -91,6 +127,7 @@ export type AuthorizationDeps = {
   readonly continuations?: ContinuationSourceOptions;
   readonly onDecision?: (event: AuthzDecisionEvent) => void;
   readonly onCapabilities?: (event: CapabilitiesEvent) => void;
+  readonly onGroupLookup?: (event: GroupLookupEvent) => void;
 };
 
 export type ComposedAuthorization = {
@@ -104,12 +141,23 @@ export type ComposedAuthorization = {
 
 /**
  * S03's authorization service (IF-09): `authorize` for the S9 stage and `getMyCapabilities`,
- * sharing the per-tenant policy cache, the principal directory (group refresh arrives with the S15
- * gateway, T03-015), the SoD engine and the sealed facts-loader registry.
+ * sharing the per-tenant policy cache, the principal directory (kept current through the S15
+ * gateway when one is given, T03-015), the SoD engine and the sealed facts-loader registry.
  */
 export function composeAuthorization(deps: AuthorizationDeps): ComposedAuthorization {
   const policies = new PolicyStore({ clock: deps.clock });
-  const directory = new IdentityDirectory({ clock: deps.clock });
+  const directory = new IdentityDirectory({
+    clock: deps.clock,
+    ...(deps.jira === undefined
+      ? {}
+      : {
+          sync: {
+            source: new GatewayDirectorySource({ jira: deps.jira, clock: deps.clock }),
+            db: deps.db,
+          },
+        }),
+    ...(deps.onGroupLookup === undefined ? {} : { onGroupLookup: deps.onGroupLookup }),
+  });
   const registry = new FactsLoaderRegistry({ clock: deps.clock });
   for (const loader of deps.factsLoaders ?? []) registry.registerFactsLoader(loader);
   registry.seal();
