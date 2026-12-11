@@ -20,3 +20,4 @@ export type { GroupSource, IdentityDirectoryOptions } from './app/identity-direc
 export { PolicyStore } from './app/policy-store.js';
 export type { PolicyStoreOptions } from './app/policy-store.js';
 export type { SodEvaluator, SodInput, SodOutcome } from './domain/evaluator/sod.js';
+export { sodEngine } from './domain/sod/rules/index.js';
