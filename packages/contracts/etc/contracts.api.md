@@ -1880,6 +1880,25 @@ export function okEnvelope<R extends z.ZodType>(result: R): z.ZodObject<{
 export const OPERATION_NAME_PATTERN: RegExp;
 
 // @public
+export type OutboxEventInput = {
+    readonly eventType: string;
+    readonly schemaVersion: number;
+    readonly aggregate: EventAggregate;
+    readonly data: unknown;
+    readonly occurredAt: Instant;
+    readonly tenantId?: TenantId;
+    readonly partitionKey?: string;
+    readonly dataOrigin?: DataOrigin;
+    readonly namespace?: string;
+};
+
+// @public
+export interface OutboxWriter {
+    // (undocumented)
+    enqueue(tx: Tx, event: OutboxEventInput): Promise<PrefixedId<'obx'>>;
+}
+
+// @public
 export type Page<T> = {
     items: T[];
     nextCursor?: string;

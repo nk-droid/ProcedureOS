@@ -1,10 +1,14 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import type { PrefixedId } from './ids.js';
 import type { AuditEventInput } from './audit.js';
-import type { AggregateLock, AuditWriter, Clock, IdGenerator, Tx } from './ports.js';
+import type { AggregateLock, AuditWriter, Clock, IdGenerator, OutboxWriter, Tx } from './ports.js';
 import type { Instant } from './time.js';
 
 describe('kernel ports', () => {
+  it('returns the assigned event id from the outbox writer', () => {
+    expectTypeOf<Awaited<ReturnType<OutboxWriter['enqueue']>>>().toEqualTypeOf<PrefixedId<'obx'>>();
+  });
+
   it('keeps transactions opaque', () => {
     expectTypeOf<{ query: () => void }>().not.toExtend<Tx>();
     expectTypeOf<keyof Tx>().not.toBeString();

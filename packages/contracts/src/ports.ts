@@ -4,6 +4,8 @@
  */
 import type { AuditEventId, AuditEventInput } from './audit.js';
 import type { TrustedContext } from './context.js';
+import type { DataOrigin } from './enums.js';
+import type { EventAggregate } from './events.js';
 import type { CapabilityMap } from './iam/capabilities.js';
 import type { AuthzDecision } from './iam/decision.js';
 import type { AuthzFacts } from './iam/facts.js';
@@ -49,6 +51,33 @@ export interface AggregateLock {
 /** Appends audit events in the caller's transaction (S00 §15, S02-DR-071). */
 export interface AuditWriter {
   append(tx: Tx, input: AuditEventInput): Promise<AuditEventId>;
+}
+
+/** One event as its producer supplies it; the writer fills in the rest (S02-DR-080). */
+export type OutboxEventInput = {
+  readonly eventType: string;
+  readonly schemaVersion: number;
+  readonly aggregate: EventAggregate;
+  readonly data: unknown;
+  /** The handler's single `now`. */
+  readonly occurredAt: Instant;
+  /** Cross-check only: must equal the transaction's tenant (E-07). */
+  readonly tenantId?: TenantId;
+  /** Default `<aggregate.type>:<aggregate.id>`. */
+  readonly partitionKey?: string;
+  /** Default `LIVE`. */
+  readonly dataOrigin?: DataOrigin;
+  /** Demo namespace for non-LIVE data. */
+  readonly namespace?: string;
+};
+
+/**
+ * Makes domain events durable in the caller's transaction (S00 §15, S02-DR-080): validates each
+ * against the event registry, assigns its `obx_` ID and takes tenant, correlation and causation
+ * from the transaction. A rollback discards them with the state change.
+ */
+export interface OutboxWriter {
+  enqueue(tx: Tx, event: OutboxEventInput): Promise<PrefixedId<'obx'>>;
 }
 
 /** Installation coordinates from a verified FIT (S02-DR-007). */
