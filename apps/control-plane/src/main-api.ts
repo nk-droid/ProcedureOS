@@ -6,11 +6,13 @@ import {
   KernelAuditReader,
   KernelAuditWriter,
   SystemClock,
+  TaskRegistry,
   UlidGenerator,
   loadConfigOrExit,
 } from '@procedureos/kernel';
 import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
 import { composeAtlassianTokens, composeJiraClients } from './composition/atlassian.js';
+import { commandTelemetry, composeCommands } from './composition/commands.js';
 import {
   authzTelemetry,
   capabilitiesTelemetry,
@@ -29,7 +31,6 @@ import { S01_SURFACES, SurfaceRegistry } from './kernel/fit/surface-registry.js'
 import { claimGatewayTokenReader } from './kernel/fit/token-vault.js';
 import { createFitVerifier } from './kernel/fit/verify-fit.js';
 import { apiReadinessChecks, buildAdminServer } from './kernel/http/admin-server.js';
-import { NO_ROUTES } from './kernel/http/dispatch.js';
 import { EventLoopMonitor } from './kernel/http/event-loop.js';
 import { DEFAULT_HTTP_LIMITS, buildServer } from './kernel/http/server.js';
 import { accountPseudonymizer, createLogger } from './kernel/logging.js';
@@ -128,9 +129,11 @@ async function main(): Promise<void> {
   // Forwarded Atlassian tokens reach the gateway only through this scope (S15 design §5.4).
   const atlassianTokens = composeAtlassianTokens({ clock, read: claimGatewayTokenReader() });
 
-  // No module command is composed yet (the api serves NO_ROUTES): continuations and the
-  // registration conformance check read this sealed, empty registry until the command bus lands.
+  // Module commands register here before the registry is sealed; the command bus, continuations
+  // and the registration conformance check share it. No module command has landed yet.
   const commands = new CommandRegistry().seal();
+  // Module tasks register here as in main-worker.ts: jobs scheduled by a command run there.
+  const tasks = new TaskRegistry().seal();
   const authorization = composeAuthorization({
     db,
     clock,
@@ -150,6 +153,18 @@ async function main(): Promise<void> {
   const { loaded, missing } = authorization.factsLoaders;
   logger.info({ loadedKinds: loaded, missingKinds: missing }, 'iam.facts_loaders.report');
 
+  const ids = new UlidGenerator();
+  const audit = new KernelAuditWriter({
+    clock,
+    ids,
+    payloads: new AuditPayloadRegistry(),
+    strictPayloads: config.POS_ENV === 'local' || config.POS_ENV === 'dev',
+  });
+  const onInvariant = (invariant: string, security: boolean): void => {
+    invariantViolations.inc({ invariant });
+    if (security) logger.warn({ invariant }, 'security.invariant_violation');
+  };
+
   const build = { version: config.POS_VERSION, buildSha: config.POS_BUILD_SHA };
   const queries = composeQueries({
     info: { ...build, environment: config.environment },
@@ -158,18 +173,23 @@ async function main(): Promise<void> {
     authz: authorization.authz,
     capabilities: authorization.capabilities,
     roleMappings: authorization.roleMappings,
-    audit: new KernelAuditWriter({
-      clock,
-      ids: new UlidGenerator(),
-      payloads: new AuditPayloadRegistry(),
-      strictPayloads: config.POS_ENV === 'local' || config.POS_ENV === 'dev',
-    }),
+    audit,
     cursorKeys: config.CURSOR_HMAC_KEYS,
     clock,
-    onInvariant: (invariant, security) => {
-      invariantViolations.inc({ invariant });
-      if (security) logger.warn({ invariant }, 'security.invariant_violation');
-    },
+    onInvariant,
+    onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
+  });
+  const commandBus = composeCommands({
+    registry: commands,
+    tasks,
+    db,
+    flags: NO_FLAGS_YET,
+    authz: authorization.authz,
+    audit,
+    clock,
+    ids,
+    pseudonymSalt: config.TELEMETRY_PSEUDONYM_SALT,
+    hooks: commandTelemetry(metrics, logger, onInvariant),
     onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
   });
   // S03-DR-051: refuse to start while any registration breaks the principal policy.
@@ -183,7 +203,7 @@ async function main(): Promise<void> {
     build,
     fitVerifier,
     contextBuilder,
-    commands: atlassianTokens.scoped(NO_ROUTES),
+    commands: atlassianTokens.scoped(commandBus.dispatcher),
     queries: atlassianTokens.scoped(queries.dispatcher),
     pseudonymize: accountPseudonymizer(config.TELEMETRY_PSEUDONYM_SALT),
     lag,
