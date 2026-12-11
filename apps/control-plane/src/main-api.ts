@@ -14,6 +14,7 @@ import {
   setFeatureFlagCommand,
 } from '@procedureos/kernel';
 import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
+import { registerAdministrationCommands } from './composition/administration.js';
 import { composeAtlassianTokens, composeJiraClients } from './composition/atlassian.js';
 import { commandTelemetry, composeCommands } from './composition/commands.js';
 import {
@@ -157,19 +158,22 @@ async function main(): Promise<void> {
   const auditPayloads = new AuditPayloadRegistry();
   // Module commands register here before the registry is sealed; the command bus, continuations
   // and the registration conformance check share it. `setFeatureFlag` is the kernel's (T02-021).
-  const commands = new CommandRegistry()
-    .register(setFeatureFlagCommand({ flags: flags.definitions, payloads: auditPayloads }))
-    .seal();
+  const commands = new CommandRegistry().register(
+    setFeatureFlagCommand({ flags: flags.definitions, payloads: auditPayloads }),
+  );
   // The aggregates registered commands name in `expected` (S11).
   const locks = new AggregateLockRegistry();
   locks.register(featureFlagLock);
   // Module tasks register here as in main-worker.ts: jobs scheduled by a command run there.
   const tasks = new TaskRegistry().seal();
+  // One gateway core for the process. Calls as the user need the invocation's user token, which
+  // Forge forwards only when the remote endpoint enables `appUserToken` [VERIFY: SPK-01].
+  const jira = composeJiraClients({ clock, tokens: atlassianTokens.provider });
   const authorization = composeAuthorization({
     db,
     clock,
     // The directory adds accounts and refreshes groups through the gateway (T03-015).
-    jira: composeJiraClients({ clock, tokens: atlassianTokens.provider }),
+    jira,
     continuations: {
       audit: new KernelAuditReader({ cursors: new CursorCodec(config.CURSOR_HMAC_KEYS, clock) }),
       commands,
@@ -180,6 +184,14 @@ async function main(): Promise<void> {
     onRoleMappingResolution: roleMappingTelemetry(metrics),
     onPolicyListener: policyListenerTelemetry(metrics, logger),
   });
+  // Role assignments (T03-013) and the bootstrap administration claim (T03-016) share the
+  // directory `authorize` reads; continuations read the registry only once it is sealed here.
+  registerAdministrationCommands(commands, locks, {
+    directory: authorization.directory,
+    jira,
+    clock,
+    payloads: auditPayloads,
+  }).seal();
   // Kinds without a facts loader are omitted from capabilities until their modules register one.
   const { loaded, missing } = authorization.factsLoaders;
   logger.info({ loadedKinds: loaded, missingKinds: missing }, 'iam.facts_loaders.report');
@@ -205,6 +217,9 @@ async function main(): Promise<void> {
     authz: authorization.authz,
     capabilities: authorization.capabilities,
     roleMappings: authorization.roleMappings,
+    ...(authorization.principalSearch === undefined
+      ? {}
+      : { principalSearch: authorization.principalSearch }),
     audit,
     cursorKeys: config.CURSOR_HMAC_KEYS,
     clock,

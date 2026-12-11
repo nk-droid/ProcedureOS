@@ -8,6 +8,7 @@ import {
   FactsLoaderRegistry,
   GatewayDirectorySource,
   GatewayGroupMemberSource,
+  GatewayPrincipalSearch,
   IamAuthorizationService,
   IdentityDirectory,
   PolicyChangeListener,
@@ -22,11 +23,12 @@ import type {
   AuthzFactsLoader,
   CapabilitiesEvent,
   ContinuationSourceOptions,
-  DirectoryJiraClients,
   FactsLoaderReport,
   GroupLookupEvent,
+  IdentityJiraClients,
   OperationRegistries,
   PolicyListenerEvent,
+  PrincipalSearchSource,
   RoleMappingResolutionEvent,
 } from '../modules/iam/index.js';
 import { CompositionError } from './ports.js';
@@ -176,9 +178,10 @@ export type AuthorizationDeps = {
   /**
    * The S15 gateway's Jira client (T03-015): accounts are added on their first request and stale
    * groups refreshed through it. Without it the directory only reads, so controlled checks that
-   * need groups older than 60 s fail closed, and role-mapping group expansion is `PARTIAL`.
+   * need groups older than 60 s fail closed, role-mapping group expansion is `PARTIAL`, and
+   * `searchPrincipals` answers from the directory alone (T03-013).
    */
-  readonly jira?: DirectoryJiraClients;
+  readonly jira?: IdentityJiraClients;
   /** The modules' facts loaders (P-02); a resource kind without one is never visible. */
   readonly factsLoaders?: readonly AuthzFactsLoader[];
   /**
@@ -208,6 +211,10 @@ export type ComposedAuthorization = {
    * non-controlled staleness.
    */
   readonly policyChanges: Pick<PolicyChangeListener, 'start' | 'close'>;
+  /** The principal directory `authorize` reads, for the role-assignment commands (T03-013/016). */
+  readonly directory: Pick<IdentityDirectory, 'lookup'>;
+  /** Atlassian's half of `searchPrincipals`, as the caller; absent without a gateway. */
+  readonly principalSearch: PrincipalSearchSource | undefined;
 };
 
 /**
@@ -271,6 +278,11 @@ export function composeAuthorization(deps: AuthorizationDeps): ComposedAuthoriza
     }),
     factsLoaders: registry.report(),
     policyChanges,
+    directory,
+    principalSearch:
+      deps.jira === undefined
+        ? undefined
+        : new GatewayPrincipalSearch({ jira: deps.jira, clock: deps.clock }),
   };
 }
 

@@ -8,8 +8,20 @@ import {
   getSystemStatusQuery,
 } from '../kernel/queries/get-system-status.js';
 import type { SystemInfo } from '../kernel/queries/get-system-status.js';
-import { getMyCapabilitiesQuery, previewRoleMappingQuery } from '../modules/iam/index.js';
-import type { CapabilitiesService, RoleMappingResolver } from '../modules/iam/index.js';
+import {
+  getMyCapabilitiesQuery,
+  getRoleQuery,
+  listRoleAssignmentsQuery,
+  listRolesQuery,
+  listTenantUsersQuery,
+  previewRoleMappingQuery,
+  searchPrincipalsQuery,
+} from '../modules/iam/index.js';
+import type {
+  CapabilitiesService,
+  PrincipalSearchSource,
+  RoleMappingResolver,
+} from '../modules/iam/index.js';
 
 export type QueryCompositionDeps = {
   readonly info: SystemInfo;
@@ -20,6 +32,8 @@ export type QueryCompositionDeps = {
   readonly authz: Pick<AuthorizationService, 'authorize'>;
   readonly capabilities: Pick<CapabilitiesService, 'getMyCapabilities'>;
   readonly roleMappings: Pick<RoleMappingResolver, 'previewRoleMapping'>;
+  /** Atlassian's half of `searchPrincipals`; without it the directory alone answers. */
+  readonly principalSearch?: PrincipalSearchSource;
   readonly audit: Pick<AuditWriter, 'append'>;
   readonly cursorKeys: Secret<readonly CursorKey[]>;
   readonly clock: Clock;
@@ -37,7 +51,8 @@ export type ComposedQueries = {
 /**
  * The queries the `api` role serves (S02-DR-034): kernel diagnostics, `getMyCapabilities`,
  * `listFeatureFlags` (T02-021), and module queries as their slices land (`previewRoleMapping`,
- * T03-017). The registry is sealed before the server starts.
+ * T03-017; roles, assignments, the directory and principal search, T03-013). The registry is
+ * sealed before the server starts.
  * `getMyCapabilities` answers any authenticated principal about itself, so it registers as a
  * kernel query: module queries must name a permission.
  */
@@ -47,6 +62,11 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
     .registerKernel(getMyCapabilitiesQuery(deps.capabilities))
     .register(listFeatureFlagsQuery(deps.flagDefinitions))
     .register(previewRoleMappingQuery(deps.roleMappings))
+    .register(listRolesQuery())
+    .register(getRoleQuery())
+    .register(listRoleAssignmentsQuery())
+    .register(listTenantUsersQuery())
+    .register(searchPrincipalsQuery(deps.principalSearch))
     .seal();
   const bus = new QueryBus({
     registry,
