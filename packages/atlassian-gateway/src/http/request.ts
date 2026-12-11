@@ -10,7 +10,7 @@ import type { GatewayHooks } from '../hooks.js';
 import { authorizeCall } from '../policy/enforce.js';
 import type { PolicyFactsProvider } from '../policy/enforce.js';
 import type { PolicyAllow } from '../policy/principal-policy.js';
-import { ATLASSIAN_PRODUCTS, TransportError } from '../transport/transport.js';
+import { ATLASSIAN_PRODUCTS, TransportError, TransportRefusal } from '../transport/transport.js';
 import type {
   AtlassianProduct,
   AtlassianTransport,
@@ -235,6 +235,9 @@ export function createGatewayCore(options: GatewayCoreOptions): GatewayCore {
           { as: call.as, ctx: call.ctx, signal: controller.signal },
         );
       } catch (error) {
+        if (error instanceof TransportRefusal) {
+          return { outcome: { kind: 'NOT_SENT', cause: error.reason } };
+        }
         if (error instanceof TransportError && error.phase === 'NOT_SENT') {
           return { outcome: { kind: 'NOT_SENT', cause: 'CONNECT_ERROR' } };
         }

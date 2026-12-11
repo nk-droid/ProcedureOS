@@ -261,6 +261,28 @@ describe('mapUpstream (design §5.3, S15-AC-008)', () => {
     expect(late).toMatchObject({ code: 'SOURCE_UNAVAILABLE', retryable: true, health: 'NONE' });
   });
 
+  it('maps transport refusals as not processed and never against the breaker', () => {
+    const map = (cause: 'NO_USER_TOKEN' | 'TOKEN_UNAVAILABLE' | 'HOST_NOT_ALLOWED') => ({
+      read: mapUpstream({ kind: 'NOT_SENT', cause }, { kind: 'READ', as: 'USER' }),
+      write: mapUpstream({ kind: 'NOT_SENT', cause }, { kind: 'WRITE', as: 'APP' }),
+    });
+    const quiet = { health: 'NONE', breaker: 'NEUTRAL', inlineRetry: false };
+    // E-01: a missing user token is UNAUTHENTICATED; the user's next request may retry the job.
+    expect(map('NO_USER_TOKEN')).toMatchObject({
+      read: { row: 'NO_USER_TOKEN', code: 'UNAUTHENTICATED', retryable: false, ...quiet },
+      write: { code: 'UNAUTHENTICATED', writeOutcome: 'FAILED_RETRYABLE', ...quiet },
+    });
+    // S15-DR-059: no lease, or a token that expired mid-request, leaves the job retryable.
+    expect(map('TOKEN_UNAVAILABLE')).toMatchObject({
+      read: { row: 'TOKEN_UNAVAILABLE', code: 'SOURCE_UNAVAILABLE', retryable: true, ...quiet },
+      write: { code: 'SOURCE_UNAVAILABLE', writeOutcome: 'FAILED_RETRYABLE', ...quiet },
+    });
+    expect(map('HOST_NOT_ALLOWED')).toMatchObject({
+      read: { row: 'HOST_NOT_ALLOWED', code: 'INTERNAL_ERROR', retryable: false, ...quiet },
+      write: { writeOutcome: 'FAILED_PERMANENT', retryable: false, ...quiet },
+    });
+  });
+
   it('has a spec for every row and only catalog codes', () => {
     expect(Object.keys(UPSTREAM_ERROR_TABLE)).toEqual([...UPSTREAM_ROWS]);
     for (const spec of Object.values(UPSTREAM_ERROR_TABLE)) {

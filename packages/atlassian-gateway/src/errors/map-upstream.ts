@@ -101,6 +101,23 @@ export const UPSTREAM_ERROR_TABLE: Readonly<Record<UpstreamRow, UpstreamRowSpec>
     write: 'FAILED_RETRYABLE',
     health: both('NONE'),
   },
+  // A USER-mode job stays retryable for the same user's next request (design §5.4).
+  NO_USER_TOKEN: {
+    read: { code: 'UNAUTHENTICATED', retryable: false },
+    write: 'FAILED_RETRYABLE',
+    health: both('NONE'),
+  },
+  // Token availability health comes from lease age, not single calls (design §10).
+  TOKEN_UNAVAILABLE: {
+    read: { code: 'SOURCE_UNAVAILABLE', retryable: true },
+    write: 'FAILED_RETRYABLE',
+    health: both('NONE'),
+  },
+  HOST_NOT_ALLOWED: {
+    read: { code: 'INTERNAL_ERROR', retryable: false },
+    write: 'FAILED_PERMANENT',
+    health: both('NONE'),
+  },
 });
 
 const HTTP_ROWS: Readonly<Partial<Record<number, UpstreamRow>>> = {
@@ -121,6 +138,9 @@ const NOT_SENT_ROWS: Readonly<
   BREAKER_OPEN: 'NOT_PROCESSED',
   LOCAL_RATE_LIMIT: 'LOCAL_RATE_LIMIT',
   DEADLINE: 'DEADLINE_NOT_SENT',
+  NO_USER_TOKEN: 'NO_USER_TOKEN',
+  TOKEN_UNAVAILABLE: 'TOKEN_UNAVAILABLE',
+  HOST_NOT_ALLOWED: 'HOST_NOT_ALLOWED',
 };
 
 /**

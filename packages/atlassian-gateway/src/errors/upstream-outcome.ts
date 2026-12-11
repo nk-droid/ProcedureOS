@@ -1,4 +1,5 @@
 import type { IntegrationJobStatus } from '@procedureos/contracts';
+import type { TransportRefusalReason } from '../transport/transport.js';
 
 /**
  * What happened to one upstream attempt, as the HTTP core observed it (S15 design §5.3 rows).
@@ -11,10 +12,11 @@ export type UpstreamOutcome =
   | { readonly kind: 'TOO_LARGE'; readonly status: number }
   /** Any status outside 2xx. `retryAfterMs` comes from a parsed `Retry-After` header. */
   | { readonly kind: 'HTTP_ERROR'; readonly status: number; readonly retryAfterMs?: number }
-  /** Nothing reached the upstream. */
+  /** Nothing reached the upstream, or (a transport refusal) nothing was processed. */
   | {
       readonly kind: 'NOT_SENT';
-      readonly cause: 'CONNECT_ERROR' | 'BREAKER_OPEN' | 'LOCAL_RATE_LIMIT' | 'DEADLINE';
+      readonly cause:
+        'CONNECT_ERROR' | 'BREAKER_OPEN' | 'LOCAL_RATE_LIMIT' | 'DEADLINE' | TransportRefusalReason;
       readonly retryAfterMs?: number;
     }
   /** Sent, but no complete response arrived. */
@@ -22,7 +24,7 @@ export type UpstreamOutcome =
 
 export type RequestKind = 'READ' | 'WRITE';
 
-/** Rows of the design §5.3 table, plus two gateway-local rows. */
+/** Rows of the design §5.3 table, plus gateway-local rows. */
 export const UPSTREAM_ROWS = [
   'OK',
   'BODY_INVALID',
@@ -43,6 +45,12 @@ export const UPSTREAM_ROWS = [
   'LOCAL_RATE_LIMIT',
   /** Gateway-local, not in §5.3: the call's deadline passed before anything was sent. */
   'DEADLINE_NOT_SENT',
+  /** Gateway-local: a USER call without a user token (E-01); never retried as the app. */
+  'NO_USER_TOKEN',
+  /** Gateway-local: no usable token or lease, or the token expired mid-request (S15-DR-059). */
+  'TOKEN_UNAVAILABLE',
+  /** Gateway-local: the derived URL fell outside the Atlassian host allow-list (S15-DR-019). */
+  'HOST_NOT_ALLOWED',
 ] as const;
 export type UpstreamRow = (typeof UPSTREAM_ROWS)[number];
 

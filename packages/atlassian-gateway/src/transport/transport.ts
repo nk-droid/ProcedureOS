@@ -58,3 +58,32 @@ export class TransportError extends Error {
     this.phase = phase;
   }
 }
+
+/** Why a transport refused a request (S15 design §5.4, S15-DR-019). */
+export const TRANSPORT_REFUSALS = [
+  /** A USER call found no user token: never retried as the app (E-01). */
+  'NO_USER_TOKEN',
+  /**
+   * No usable token: an APP call without a system token or lease (S15-DR-059), or a token that
+   * expired mid-request with no fresher one in scope.
+   */
+  'TOKEN_UNAVAILABLE',
+  /** The derived URL fell outside the Atlassian host allow-list (S15-DR-019). */
+  'HOST_NOT_ALLOWED',
+] as const;
+export type TransportRefusalReason = (typeof TRANSPORT_REFUSALS)[number];
+
+/**
+ * The transport did not send, or Atlassian rejected the token before processing anything, so a
+ * write may be retried. Unlike a network failure it never counts against the breaker and is never
+ * retried inline.
+ */
+export class TransportRefusal extends TransportError {
+  readonly reason: TransportRefusalReason;
+
+  constructor(reason: TransportRefusalReason) {
+    super('NOT_SENT', `transport refused: ${reason}`);
+    this.name = 'TransportRefusal';
+    this.reason = reason;
+  }
+}
