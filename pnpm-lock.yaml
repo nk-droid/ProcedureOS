@@ -68,6 +68,9 @@ importers:
       '@procedureos/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@procedureos/kernel':
+        specifier: workspace:*
+        version: link:../../packages/kernel
       fastify:
         specifier: 5.12.8
         version: 5.12.8

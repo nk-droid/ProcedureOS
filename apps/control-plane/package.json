@@ -9,12 +9,14 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint --max-warnings 0 .",
     "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "start:api": "node dist/main-api.js",
     "start:worker": "node dist/main-worker.js",
     "dev": "tsx watch --env-file-if-exists=../../.env.local src/main-api.ts"
   },
   "dependencies": {
     "@procedureos/contracts": "workspace:*",
+    "@procedureos/kernel": "workspace:*",
     "fastify": "5.12.8",
     "jose": "6.3.1",
     "pino": "10.4.0",
