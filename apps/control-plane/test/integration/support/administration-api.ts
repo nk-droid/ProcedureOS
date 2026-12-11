@@ -1,0 +1,365 @@
+import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import { createGatewayCore, createJiraClient } from '@procedureos/atlassian-gateway';
+import type {
+  AtlassianTransport,
+  GatewayCall,
+  JiraClient,
+  TransportResponse,
+} from '@procedureos/atlassian-gateway';
+import type { TenantId } from '@procedureos/contracts';
+import {
+  AggregateLockRegistry,
+  AuditPayloadRegistry,
+  CommandRegistry,
+  CursorCodec,
+  FlagRegistry,
+  KernelAuditReader,
+  KernelAuditWriter,
+  Secret,
+  TaskRegistry,
+  UlidGenerator,
+} from '@procedureos/kernel';
+import type { AnyCommandDefinition } from '@procedureos/kernel';
+import { FIT_TEST, FakeFlagReader, FitSigner, FixedClock } from '@procedureos/kernel/testing';
+import type { TestDatabase } from '@procedureos/kernel/testing';
+import { Registry } from 'prom-client';
+import { registerAdministrationCommands } from '../../../src/composition/administration.js';
+import { commandTelemetry, composeCommands } from '../../../src/composition/commands.js';
+import {
+  checkRegistrationConformance,
+  composeAuthorization,
+} from '../../../src/composition/iam.js';
+import type { ComposedAuthorization } from '../../../src/composition/iam.js';
+import { composeQueries } from '../../../src/composition/queries.js';
+import { composeTenantResolver, tenancyTelemetry } from '../../../src/composition/tenancy.js';
+import { ContextBuilder } from '../../../src/kernel/fit/context-builder.js';
+import { JwksCache } from '../../../src/kernel/fit/jwks-cache.js';
+import { S01_SURFACES, SurfaceRegistry } from '../../../src/kernel/fit/surface-registry.js';
+import { createFitVerifier } from '../../../src/kernel/fit/verify-fit.js';
+import { DEFAULT_HTTP_LIMITS, buildServer } from '../../../src/kernel/http/server.js';
+import type { KernelServer } from '../../../src/kernel/http/server.js';
+import { accountPseudonymizer, createLogger } from '../../../src/kernel/logging.js';
+
+/**
+ * The role-administration surface as `main-api.ts` composes it (T03-013, T03-016), over a
+ * migrated database: real tenant provisioning on first request, the IAM authorization service,
+ * the command and query buses behind the HTTP server, and the S15 gateway's Jira client over a
+ * scripted transport standing in for each Atlassian site. Every test takes a fresh site, so each
+ * gets its own tenant in the one database.
+ */
+
+/** One Atlassian site as the scripted transport answers for it. */
+export type ScriptedSite = {
+  readonly cloudId: string;
+  readonly installationId: string;
+  /** Accounts Jira knows, with display names. */
+  readonly accounts: Map<string, string>;
+  /** Accounts Jira says administer the site or Jira (`/mypermissions`). */
+  readonly admins: Set<string>;
+  /** Groups the group picker finds, by stable ID. */
+  readonly groups: Map<string, string>;
+  /** Every call to this site fails with 503. */
+  down: boolean;
+  /** How long the administrator check takes to answer. */
+  adminCheckMs: number;
+};
+
+export type GatewayCallSeen = {
+  readonly cloudId: string;
+  readonly path: string;
+  readonly as: 'USER' | 'APP';
+};
+
+/** Who calls, and whether Forge forwarded their user token (`appUserToken`). */
+export type Caller = {
+  readonly site: ScriptedSite;
+  readonly accountId: string;
+  readonly userToken?: boolean;
+};
+
+export type ApiResponse = {
+  readonly status: number;
+  readonly body: {
+    readonly ok: boolean;
+    readonly result?: Record<string, unknown>;
+    readonly revisions?: Record<string, number>;
+    readonly error?: {
+      readonly code: string;
+      readonly messageKey?: string;
+      readonly fieldErrors?: readonly { path: string; code: string }[];
+    };
+  };
+  readonly correlationId: string;
+};
+
+export type AdministrationApi = {
+  readonly clock: FixedClock;
+  readonly ids: UlidGenerator;
+  readonly metrics: Registry;
+  readonly authorization: ComposedAuthorization;
+  readonly calls: GatewayCallSeen[];
+  /** A site no other test uses: its first request provisions a tenant. */
+  site(): ScriptedSite;
+  /** The tenant the site's first request provisioned. */
+  tenantOf(site: ScriptedSite): Promise<TenantId>;
+  command(
+    caller: Caller,
+    name: string,
+    payload: Record<string, unknown>,
+    extra?: Record<string, unknown>,
+  ): Promise<ApiResponse>;
+  query(caller: Caller, name: string, params: Record<string, unknown>): Promise<ApiResponse>;
+  /** Lets the policy cache's 5 s TTL lapse, so the next check reads the latest version. */
+  expirePolicyCache(): void;
+  stop(): Promise<void>;
+};
+
+function reply(status: number, body?: unknown): Promise<TransportResponse> {
+  const bytes = body === undefined ? null : new TextEncoder().encode(JSON.stringify(body));
+  return Promise.resolve({
+    status,
+    headers: { get: () => null },
+    body:
+      bytes === null
+        ? null
+        : new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(bytes);
+              controller.close();
+            },
+          }),
+  });
+}
+
+function scriptedTransport(
+  sites: Map<string, ScriptedSite>,
+  calls: GatewayCallSeen[],
+): AtlassianTransport {
+  return {
+    kind: 'FORGE_REMOTE',
+    send(request, { ctx, as }) {
+      calls.push({ cloudId: ctx.cloudId, path: request.path, as });
+      const site = sites.get(ctx.cloudId);
+      if (site === undefined) return reply(404);
+      if (site.down) return reply(503);
+      const query = request.query ?? {};
+      switch (request.path) {
+        case '/rest/api/3/user': {
+          const accountId = query['accountId'] ?? '';
+          const displayName = site.accounts.get(accountId);
+          return displayName === undefined
+            ? reply(404)
+            : reply(200, { accountId, accountType: 'atlassian', active: true, displayName });
+        }
+        case '/rest/api/3/user/groups':
+          return reply(200, []);
+        case '/rest/api/3/mypermissions': {
+          const caller = ctx.principal.type === 'USER' ? ctx.principal.accountId : '';
+          const admin = site.admins.has(caller);
+          return delay(site.adminCheckMs).then(() =>
+            reply(200, {
+              permissions: {
+                ADMINISTER: { havePermission: admin },
+                SYSTEM_ADMIN: { havePermission: false },
+              },
+            }),
+          );
+        }
+        case '/rest/api/3/groups/picker': {
+          const text = (query['query'] ?? '').toLowerCase();
+          const groups = [...site.groups]
+            .filter(([, name]) => name.toLowerCase().includes(text))
+            .map(([groupId, name]) => ({ groupId, name }));
+          return reply(200, { groups });
+        }
+        default:
+          return reply(404);
+      }
+    },
+  };
+}
+
+export async function startAdministrationApi(
+  tdb: TestDatabase,
+  options: { readonly now: string; readonly extraCommands?: readonly AnyCommandDefinition[] },
+): Promise<AdministrationApi> {
+  const clock = new FixedClock(options.now);
+  const ids = new UlidGenerator();
+  const metrics = new Registry();
+  const signer = await FitSigner.start({ clock });
+  const sites = new Map<string, ScriptedSite>();
+  const calls: GatewayCallSeen[] = [];
+  const core = createGatewayCore({ transport: scriptedTransport(sites, calls), clock });
+  const jira = (call: GatewayCall): JiraClient => createJiraClient({ core, clock }, call);
+  const cursorKeys = new Secret([{ kid: 'k1', key: new Uint8Array(32).fill(3) }]);
+  const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
+  const tenancy = tenancyTelemetry(metrics, quiet, 'development');
+
+  const payloads = new AuditPayloadRegistry();
+  const audit = new KernelAuditWriter({ clock, ids, payloads, strictPayloads: true });
+  const commands = new CommandRegistry();
+  for (const extra of options.extraCommands ?? []) commands.register(extra);
+  const locks = new AggregateLockRegistry();
+  const authorization = composeAuthorization({
+    db: tdb.db,
+    clock,
+    jira,
+    continuations: {
+      audit: new KernelAuditReader({ cursors: new CursorCodec(cursorKeys, clock) }),
+      commands,
+    },
+  });
+  registerAdministrationCommands(commands, locks, {
+    directory: authorization.directory,
+    jira,
+    clock,
+    payloads,
+  }).seal();
+  const flags = new FakeFlagReader();
+  const commandBus = composeCommands({
+    registry: commands,
+    tasks: new TaskRegistry().seal(),
+    locks,
+    db: tdb.db,
+    flags,
+    authz: authorization.authz,
+    audit,
+    clock,
+    ids,
+    pseudonymSalt: new Secret(new Uint8Array(32).fill(7)),
+    hooks: commandTelemetry(metrics, quiet, () => undefined),
+    onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
+  });
+  const build = { version: '0.0.0-test', buildSha: 'abc1234'.padEnd(40, '0') };
+  const queries = composeQueries({
+    info: { ...build, environment: 'development' },
+    db: tdb.db,
+    flags,
+    flagDefinitions: new FlagRegistry().seal(),
+    authz: authorization.authz,
+    capabilities: authorization.capabilities,
+    roleMappings: authorization.roleMappings,
+    ...(authorization.principalSearch === undefined
+      ? {}
+      : { principalSearch: authorization.principalSearch }),
+    audit,
+    cursorKeys,
+    clock,
+    onInvariant: () => undefined,
+    onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
+  });
+  checkRegistrationConformance({ commands, queries: queries.registry });
+
+  const server: KernelServer = buildServer({
+    build,
+    fitVerifier: createFitVerifier({
+      keys: new JwksCache({ url: signer.jwksUrl, clock, allowInsecureHttp: true, timeoutMs: 500 }),
+      clock,
+      issuer: FIT_TEST.issuer,
+      appId: FIT_TEST.appId,
+      algorithms: ['RS256'],
+      allowedEnvironmentIds: [FIT_TEST.environmentId],
+      environmentType: 'development',
+      clockSkewSeconds: 60,
+      maxLifetimeSeconds: 3_600,
+    }),
+    contextBuilder: new ContextBuilder({
+      surfaces: new SurfaceRegistry(S01_SURFACES),
+      tenants: composeTenantResolver({
+        db: tdb.db,
+        clock,
+        posEnv: 'local',
+        appId: FIT_TEST.appId,
+        environment: 'development',
+        dataRegion: 'aws:us-west-2',
+        onResolverEvent: () => undefined,
+      }),
+      clock,
+      positiveTtlMs: 0,
+      negativeTtlMs: 0,
+    }),
+    commands: commandBus.dispatcher,
+    queries: queries.dispatcher,
+    pseudonymize: accountPseudonymizer(new Secret(new Uint8Array(32).fill(7))),
+    lag: { lagMs: () => 0 },
+    logger: createLogger({ level: 'fatal' }),
+    limits: DEFAULT_HTTP_LIMITS,
+  });
+  await server.ready();
+
+  let keys = 0;
+  const post = async (caller: Caller, url: string, body: Record<string, unknown>) => {
+    const token = await signer.sign({
+      principal: caller.accountId,
+      app: { installationId: caller.site.installationId },
+      context: { cloudId: caller.site.cloudId },
+    });
+    const res = await server.inject({
+      method: 'POST',
+      url,
+      headers: {
+        authorization: `Bearer ${token}`,
+        'x-forge-oauth-system': 'app-token',
+        ...(caller.userToken === true ? { 'x-forge-oauth-user': 'user-token' } : {}),
+      },
+      payload: body,
+    });
+    return {
+      status: res.statusCode,
+      body: res.json<ApiResponse['body']>(),
+      correlationId: String(res.headers['x-pos-correlation-id']),
+    };
+  };
+
+  return {
+    clock,
+    ids,
+    metrics,
+    authorization,
+    calls,
+    site() {
+      const id = randomUUID();
+      const site: ScriptedSite = {
+        cloudId: `cloud-${id.slice(0, 8)}`,
+        installationId: `ari:cloud:ecosystem::installation/${id}`,
+        accounts: new Map(),
+        admins: new Set(),
+        groups: new Map(),
+        down: false,
+        adminCheckMs: 0,
+      };
+      sites.set(site.cloudId, site);
+      return site;
+    },
+    async tenantOf(site) {
+      const [row] = await tdb.postgres.sql<{ id: TenantId }>(
+        'SELECT id FROM public.tenants WHERE cloud_id = $1',
+        [site.cloudId],
+      );
+      if (row === undefined) throw new Error(`site ${site.cloudId} has no tenant yet`);
+      return row.id;
+    },
+    command(caller, name, payload, extra = {}) {
+      keys += 1;
+      return post(caller, `/v1/cmd/${name}`, {
+        command: name,
+        schemaVersion: '1',
+        commandId: ids.next('cor').slice(4),
+        idempotencyKey: `administration-key-${String(keys)}`,
+        payload,
+        ...extra,
+      });
+    },
+    query(caller, name, params) {
+      return post(caller, `/v1/query/${name}`, { query: name, schemaVersion: '1', params });
+    },
+    expirePolicyCache() {
+      clock.advance(6_000);
+    },
+    async stop() {
+      await server.close();
+      await signer.stop();
+    },
+  };
+}
