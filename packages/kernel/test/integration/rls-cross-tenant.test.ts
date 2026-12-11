@@ -152,6 +152,26 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
     }),
     roles: ['pos_app'],
   },
+  {
+    // Tenant items only: platform items (tenant_id NULL) are probed in dlq-table.test.ts.
+    // pos_kernel (kernel_all) records fan-outs, replays platform items and purges every tenant.
+    table: 'kernel.dead_letter_items',
+    row: () => ({
+      id: ids.next('dlq'),
+      source_kind: 'JOB',
+      task: 'integration.dispatch',
+      job_key: 'ijb_probe',
+      original_payload: JSON.stringify({ jobId: 'ijb_probe' }),
+      attempts: 10,
+      first_failed_at: new Date(),
+      last_failed_at: new Date(),
+      last_error_code: 'DEPENDENCY_UNAVAILABLE',
+      last_error_class: 'TRANSIENT',
+      error_fingerprint: `sha256:${'0'.repeat(64)}`,
+      correlation_id: ids.next('cor'),
+    }),
+    roles: ['pos_app'],
+  },
   // S03 tenancy (T03-004): each references its tenant row. tenants itself is isolated by id and
   // probed in the control plane's tenancy tests.
   {
