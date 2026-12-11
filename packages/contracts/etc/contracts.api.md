@@ -67,6 +67,12 @@ export const ApprovalOutcome: z.ZodEnum<{
 // @public (undocumented)
 export type ApprovalOutcome = z.infer<typeof ApprovalOutcome>;
 
+// @public
+export const ATLASSIAN_OPERATION_CLASSES: readonly ["READ_CONTENT_FOR_DISPLAY", "IMPORT_SOURCE", "DETECT_SOURCE_VERSION_METADATA", "CONTEXT_RESOLUTION_INTERACTIVE", "CONTEXT_REFRESH_BACKGROUND", "JIRA_ISSUE_CREATE_LINK", "IDENTITY_LOOKUP", "CONTROLLED_COMMAND"];
+
+// @public (undocumented)
+export type AtlassianOperationClass = (typeof ATLASSIAN_OPERATION_CLASSES)[number];
+
 // @public (undocumented)
 export const AUDIT_KINDS: readonly ["COMMAND", "TRANSITION", "REJECTION", "SYSTEM", "ADMIN", "READ", "SECURITY"];
 
@@ -623,6 +629,15 @@ export function commandRejectedAggregate(tenantId: TenantId, target?: {
 // @public (undocumented)
 export type CommandRejectionStage = (typeof COMMAND_REJECTION_STAGES)[number];
 
+// @public (undocumented)
+export type Continuation = {
+    readonly permission: PermissionKey;
+    readonly command: string;
+};
+
+// @public
+export const CONTINUATIONS: readonly Continuation[];
+
 // @public
 export const CONTROLLED_PERMISSIONS: readonly PermissionKey[];
 
@@ -689,10 +704,10 @@ export type DecisionAuthorityMode = z.infer<typeof DecisionAuthorityMode>;
 
 // @public
 export const DecisionRoute: z.ZodEnum<{
+    HOLD: "HOLD";
     STANDARD: "STANDARD";
     ENHANCED: "ENHANCED";
     CONTEXT_REVIEW: "CONTEXT_REVIEW";
-    HOLD: "HOLD";
 }>;
 
 // @public (undocumented)
@@ -1310,8 +1325,8 @@ export type EvidenceAcceptance = z.infer<typeof EvidenceAcceptance>;
 
 // @public
 export const EvidenceCheckResult: z.ZodEnum<{
-    NOT_APPLICABLE: "NOT_APPLICABLE";
     PASS: "PASS";
+    NOT_APPLICABLE: "NOT_APPLICABLE";
     FAIL: "FAIL";
     NOT_EVALUATED: "NOT_EVALUATED";
 }>;
@@ -1385,10 +1400,10 @@ export type ExpectedRevision = z.infer<typeof ExpectedRevision>;
 
 // @public
 export const ExternalApplicationStatus: z.ZodEnum<{
+    NOT_APPLICABLE: "NOT_APPLICABLE";
     FAILED: "FAILED";
     UNKNOWN: "UNKNOWN";
     PENDING: "PENDING";
-    NOT_APPLICABLE: "NOT_APPLICABLE";
     ACKNOWLEDGED: "ACKNOWLEDGED";
 }>;
 
@@ -2520,8 +2535,22 @@ export type Principal = {
     readonly onBehalfOf?: string;
 };
 
+// @public
+export const PRINCIPAL_POLICY: Readonly<Record<AtlassianOperationClass, PrincipalPolicyRow>>;
+
 // @public (undocumented)
 export const PRINCIPAL_TYPES: readonly ["USER", "AGENT_ON_BEHALF_OF_USER", "APP", "SYSTEM_JOB"];
+
+// @public (undocumented)
+export type PrincipalPolicyRow = {
+    readonly USER: PrincipalPolicyRule;
+    readonly AGENT_ON_BEHALF_OF_USER: PrincipalPolicyRule;
+    readonly APP: PrincipalPolicyRule;
+    readonly SYSTEM_JOB: PrincipalPolicyRule;
+};
+
+// @public
+export type PrincipalPolicyRule = 'DENIED' | 'AS_USER' | 'AS_USER_OR_APP_WITH_GRANT' | 'AS_APP' | 'AS_APP_METADATA_ONLY' | 'AS_APP_IDENTITY_METADATA_ONLY' | 'AS_APP_WITH_GRANT' | 'DRAFT_ONLY' | 'IF_AUTHORIZED' | 'CONTINUATIONS_ONLY';
 
 // @public (undocumented)
 export type PrincipalType = (typeof PRINCIPAL_TYPES)[number];
@@ -2680,7 +2709,6 @@ export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 // @public
 export const ResourceRef: z.ZodObject<{
     kind: z.ZodEnum<{
-        HOLD: "HOLD";
         TENANT: "TENANT";
         PROCEDURE: "PROCEDURE";
         PROCEDURE_DRAFT: "PROCEDURE_DRAFT";
@@ -2696,6 +2724,7 @@ export const ResourceRef: z.ZodObject<{
         QUALIFICATION_RECORD: "QUALIFICATION_RECORD";
         CHANGE_REVIEW: "CHANGE_REVIEW";
         CHANGE_IMPACT: "CHANGE_IMPACT";
+        HOLD: "HOLD";
         MIGRATION_PLAN: "MIGRATION_PLAN";
         DOSSIER: "DOSSIER";
         ANALYTICS: "ANALYTICS";
@@ -2783,13 +2812,13 @@ export type StateRef = {
 
 // @public
 export const StepState: z.ZodEnum<{
+    ASSIGNED: "ASSIGNED";
     READY: "READY";
     BLOCKED: "BLOCKED";
     COMPLETED: "COMPLETED";
     FAILED: "FAILED";
     CANCELLED: "CANCELLED";
     LOCKED: "LOCKED";
-    ASSIGNED: "ASSIGNED";
     IN_PROGRESS: "IN_PROGRESS";
     WAITING_APPROVAL: "WAITING_APPROVAL";
     WAITING_EXTERNAL: "WAITING_EXTERNAL";
