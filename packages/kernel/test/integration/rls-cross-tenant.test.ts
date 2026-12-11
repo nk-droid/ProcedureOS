@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { UlidGenerator } from '../../src/ids/ulid-generator.js';
-import type { CrossTenantTable } from '../../src/testing/cross-tenant.js';
+import type { TenantId } from '@procedureos/contracts';
+import type { CrossTenantParent, CrossTenantTable } from '../../src/testing/cross-tenant.js';
 import {
   CrossTenantIsolationError,
   checkCrossTenantIsolation,
@@ -21,6 +22,21 @@ const REFERENCE_SQL = readFileSync(
  * the coverage test below until the table is listed here.
  */
 const ids = new UlidGenerator();
+
+/** The `public.tenants` row that S03 tables reference (S03-DR-012). */
+const tenantRow = (tenant: TenantId): readonly CrossTenantParent[] => [
+  {
+    table: 'public.tenants',
+    row: {
+      id: tenant,
+      cloud_id: `cloud-${tenant.slice(4).toLowerCase()}`,
+      environment: 'development',
+      status: 'ACTIVE',
+      provisioned_via: 'FIRST_INVOCATION',
+      data_region: 'aws:us-west-2',
+    },
+  },
+];
 
 const TENANT_TABLES: readonly CrossTenantTable[] = [
   {
@@ -76,6 +92,33 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
       envelope_bytes: 32,
     }),
     roles: ['pos_app'],
+  },
+  // S03 tenancy (T03-004): each references its tenant row. tenants itself is isolated by id and
+  // probed in the control plane's tenancy tests.
+  {
+    table: 'public.tenant_installations',
+    parents: tenantRow,
+    row: (n) => ({
+      id: ids.next('ins'),
+      installation_id: `installation-${String(n)}`,
+      installation_context: `ari:cloud:jira::site/cloud-${String(n)}`,
+      product: 'JIRA',
+      app_id: 'ari:cloud:ecosystem::app/test',
+      environment_id: 'environment-1',
+      environment_type: 'development',
+      provisioned_via: 'FIRST_INVOCATION',
+    }),
+  },
+  {
+    // One row per tenant: the insert probes are refused before the primary key matters.
+    table: 'public.tenant_settings',
+    parents: tenantRow,
+    row: () => ({ demo_data_enabled: true }),
+  },
+  {
+    table: 'public.tenant_users',
+    parents: tenantRow,
+    row: (n) => ({ account_id: `557058:user-${String(n)}`, account_type: 'atlassian' }),
   },
   {
     table: 'public.kernel_test_rls_ref',
