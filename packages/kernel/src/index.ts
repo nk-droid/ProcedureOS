@@ -14,3 +14,5 @@ export type { DatabaseOptions, Isolation, ReadTxOptions, TxOptions, UnboundTx } 
 export type { PoolsConfig } from './db/pools.js';
 export { mapPgError, toKernelError } from './db/pg-errors.js';
 export type { MapPgErrorOptions, PgErrorMapping } from './db/pg-errors.js';
+export { AggregateLockRegistry, tableAggregateLock } from './db/aggregate-locks.js';
+export type { TableLockSpec } from './db/aggregate-locks.js';
