@@ -32,13 +32,19 @@ const MAX_ATTEMPTS = 3;
  * Compiled authorization policies per tenant (S03 design §5.5, §9). A policy is compiled from the
  * live IAM rows, which every IAM write changes together with the version pointer under the tenant
  * row lock, and is checked against the stored version hash: a mismatch means a write skipped the
- * version bump and fails closed (`iam.policy_drift`). T03-023 adds NOTIFY-driven invalidation.
+ * version bump and fails closed (`iam.policy_drift`). Entries live at most `ttlMs`; the
+ * `pos_policy_changed` listener (`infra/policy-cache.ts`) evicts them sooner.
  */
 export class PolicyStore {
   readonly #clock: Clock;
   readonly #ttlMs: number;
   readonly #maxTenants: number;
   readonly #entries = new Map<TenantId, Entry>();
+  /**
+   * Counts invalidations. A load that overlaps one may have read the version that invalidation
+   * retired: its result serves the one evaluation that asked and is not kept.
+   */
+  #generation = 0;
 
   constructor(options: PolicyStoreOptions) {
     this.#clock = options.clock;
@@ -51,10 +57,11 @@ export class PolicyStore {
    * can commit before the caller does (controlled evaluations, S03-DR-048).
    */
   async locked(tx: Tx, tenantId: TenantId): Promise<TenantPolicy> {
+    const generation = this.#generation;
     const pointer = await readPolicyPointer(tx, tenantId, 'SHARE');
     const loaded = await this.#load(tx, tenantId, pointer);
     if (!loaded.consistent) throw drift(tenantId, pointer);
-    return this.#remember(tenantId, pointer, loaded.policy);
+    return this.#remember(tenantId, pointer, loaded.policy, generation);
   }
 
   /** A policy at most `ttlMs` old; a refresh reads without locks, so `tx` may be read-only. */
@@ -63,13 +70,14 @@ export class PolicyStore {
     if (entry !== undefined && this.#nowMs() - entry.loadedAtMs < this.#ttlMs) return entry.state;
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+      const generation = this.#generation;
       const before = await readPolicyPointer(tx, tenantId, 'NONE');
       const loaded = await this.#load(tx, tenantId, before);
       const after = await readPolicyPointer(tx, tenantId, 'NONE');
       // A bump committed while the rows were read: they may belong to either version.
       if (after.versionNo !== before.versionNo) continue;
       if (!loaded.consistent) throw drift(tenantId, before);
-      return this.#remember(tenantId, before, loaded.policy);
+      return this.#remember(tenantId, before, loaded.policy, generation);
     }
     throw new KernelInvariantError(
       'iam.policy_unstable',
@@ -77,8 +85,9 @@ export class PolicyStore {
     );
   }
 
-  /** Drops one tenant's policy, or all. */
+  /** Drops one tenant's policy, or all; loads in flight are not kept either. */
   invalidate(tenantId?: TenantId): void {
+    this.#generation += 1;
     if (tenantId === undefined) this.#entries.clear();
     else this.#entries.delete(tenantId);
   }
@@ -104,8 +113,14 @@ export class PolicyStore {
     };
   }
 
-  #remember(tenantId: TenantId, pointer: PolicyPointer, policy: CompiledPolicy | null) {
+  #remember(
+    tenantId: TenantId,
+    pointer: PolicyPointer,
+    policy: CompiledPolicy | null,
+    generation: number,
+  ) {
     const state: TenantPolicy = { status: pointer.status, policy };
+    if (generation !== this.#generation) return state;
     this.#entries.delete(tenantId);
     this.#entries.set(tenantId, {
       state,

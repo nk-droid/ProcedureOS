@@ -75,6 +75,12 @@ export { getMyCapabilitiesQuery } from './app/get-my-capabilities.js';
 export type { AuthzFactsLoader, FactsLoaderReport } from './app/facts-registry.js';
 export { PolicyStore } from './app/policy-store.js';
 export type { PolicyStoreOptions } from './app/policy-store.js';
+export {
+  MAX_RECONNECT_DELAY_MS,
+  PolicyChangeListener,
+  reconnectDelayMs,
+} from './infra/policy-cache.js';
+export type { PolicyChangeListenerOptions, PolicyListenerEvent } from './infra/policy-cache.js';
 export { authzAuditFragment } from './domain/evaluator/decision.js';
 export type { SodEvaluator, SodInput, SodOutcome } from './domain/evaluator/sod.js';
 export { sodEngine } from './domain/sod/rules/index.js';

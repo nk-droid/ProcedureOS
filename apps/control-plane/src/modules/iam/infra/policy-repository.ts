@@ -8,6 +8,7 @@ import {
   TENANT_STATUSES,
   formatInstant,
   isPermissionKey,
+  parseId,
 } from '@procedureos/contracts';
 import type {
   DelegationScope,
@@ -350,6 +351,16 @@ export async function notifyPolicyChanged(tx: Tx, tenantId: TenantId, versionNo:
         .as('notified'),
     )
     .execute();
+}
+
+const VERSION_NO = /^[1-9][0-9]{0,15}$/;
+
+/** The tenant a {@link POLICY_CHANGED_CHANNEL} payload names; `null` for any other payload. */
+export function policyChangedTenant(payload: string): TenantId | null {
+  const [tenant = '', versionNo = '', ...rest] = payload.split(':');
+  if (rest.length > 0 || !VERSION_NO.test(versionNo)) return null;
+  const parsed = parseId(tenant, 'tnt');
+  return parsed.ok ? parsed.value : null;
 }
 
 export async function existingRoleKeys(tx: Tx, tenantId: TenantId): Promise<Set<string>> {
