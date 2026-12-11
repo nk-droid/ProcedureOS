@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LoadingState } from '@procedureos/ui-kit';
+import { AdminLandingScreen, AdminSectionScreen } from '../features/admin/AdminScreens.js';
 import { OverviewScreen } from '../features/overview/OverviewScreen.js';
 import { AppDataProvider } from './AppDataProvider.js';
 import type { ShellBoot } from './AppRoot.js';
@@ -17,6 +18,8 @@ import type { ScreenRegistry } from './routing/screens.js';
 /** Screens built so far; every other route of the release renders "not available yet". */
 export const WORKSPACE_SCREENS: ScreenRegistry = {
   overview: (props) => <OverviewScreen {...props} />,
+  admin: (props) => <AdminLandingScreen {...props} />,
+  adminSection: (props) => <AdminSectionScreen {...props} />,
 };
 
 /** Where the workspace opens when the history holds no route: the project page starts scoped. */

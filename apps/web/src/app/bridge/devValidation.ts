@@ -1,26 +1,45 @@
 import {
   GetMyCapabilitiesResult,
   PreviewRoleMappingResult,
+  RoleAssignmentView,
+  RoleView,
+  SearchPrincipalsResult,
   SystemStatus,
   TenantSettingsView,
 } from '@procedureos/contracts';
 import type { QueryName } from './operations.js';
+
+type Schema = { parse(value: unknown): unknown };
+
+/** A LIST query's page (S00 §8.6): every item must match the owner's item schema. */
+function pageOf(item: Schema): Schema {
+  return {
+    parse(value) {
+      const items: unknown =
+        typeof value === 'object' && value !== null ? Reflect.get(value, 'items') : undefined;
+      if (!Array.isArray(items)) throw new TypeError('Expected a page of items');
+      for (const entry of items) item.parse(entry);
+      return value;
+    },
+  };
+}
 
 /**
  * Owner result schemas, checked in development and test builds only (design §4.2): a contract
  * drift fails loudly while developing instead of rendering wrong data. Loaded lazily, so Zod and
  * the schemas stay out of production bundles.
  */
-const RESULT_SCHEMAS: Readonly<Record<QueryName, { parse(value: unknown): unknown }>> = {
+const RESULT_SCHEMAS: Readonly<Record<QueryName, Schema>> = {
   getSystemStatus: SystemStatus,
   getMyCapabilities: GetMyCapabilitiesResult,
   previewRoleMapping: PreviewRoleMappingResult,
   getTenantSettings: TenantSettingsView,
+  listRoles: pageOf(RoleView),
+  listRoleAssignments: pageOf(RoleAssignmentView),
+  searchPrincipals: SearchPrincipalsResult,
 };
 
 export function validateKnownResult(name: string, result: unknown): void {
-  const schema = (RESULT_SCHEMAS as Readonly<Record<string, { parse(value: unknown): unknown }>>)[
-    name
-  ];
+  const schema = (RESULT_SCHEMAS as Readonly<Record<string, Schema>>)[name];
   schema?.parse(result);
 }

@@ -79,6 +79,9 @@ export const COMMAND_INVALIDATIONS: Readonly<
   updateTenantSettings: ['getTenantSettings', 'getUiBootstrap'],
   // The claimant becomes an administrator: navigation and the settings view change with it.
   claimTenantAdministration: ['getTenantSettings', 'getMyCapabilities', 'getUiBootstrap'],
+  // Holders and counts change; so may the caller's own capabilities.
+  assignRole: ['listRoles', 'listRoleAssignments', 'getMyCapabilities'],
+  revokeRoleAssignment: ['listRoles', 'listRoleAssignments', 'getMyCapabilities'],
   updateUserPreferences: ['getUiBootstrap'],
   createSavedView: ['listSavedViews'],
   updateSavedView: ['listSavedViews'],

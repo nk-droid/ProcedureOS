@@ -101,6 +101,36 @@ describe('selectNavItems once every key is evaluated tenant-wide (design intent)
     );
     expect(owner?.sub.map((sub) => sub.key)).toEqual(['procedures', 'sources', 'changes']);
   });
+
+  it('filters the admin side navigation per section (T17-018)', () => {
+    const adminSub = (template: RoleTemplateKey) =>
+      selectNavItems(capsFor(template, ALL))
+        .items.find((item) => item.key === 'admin')
+        ?.sub.map((sub) => sub.key);
+    expect(adminSub('ORG_ADMIN')).toEqual([
+      'installation',
+      'scopes',
+      'products',
+      'graph',
+      'agents',
+      'sources',
+      'jobs',
+      'health',
+      'retention',
+      'audit',
+      'settings',
+      'roles',
+      'sample-data',
+    ]);
+    // An analyst reaches the console through validation only.
+    expect(adminSub('PROCESS_ANALYST')).toEqual(['validation']);
+    expect(keysOf({ tenant: { 'roles.manage': 'ALLOWED' } })).toContain('admin');
+    expect(
+      selectNavItems({ tenant: { 'roles.manage': 'ALLOWED' } })
+        .items.find((item) => item.key === 'admin')
+        ?.sub.map((sub) => sub.key),
+    ).toEqual(['roles']);
+  });
 });
 
 describe('selectNavItems edge cases', () => {

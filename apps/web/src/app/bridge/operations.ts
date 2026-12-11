@@ -1,9 +1,20 @@
 import type {
+  AssignRolePayload,
+  AssignRoleResult,
   ClaimTenantAdministrationResult,
   GetMyCapabilitiesParams,
   GetMyCapabilitiesResult,
+  ListRoleAssignmentsParams,
+  ListRolesParams,
+  Page,
   PreviewRoleMappingParams,
   PreviewRoleMappingResult,
+  RevokeRoleAssignmentPayload,
+  RevokeRoleAssignmentResult,
+  RoleAssignmentView,
+  RoleView,
+  SearchPrincipalsParams,
+  SearchPrincipalsResult,
   SystemStatus,
   TenantSettingsView,
   UpdateTenantSettingsPayload,
@@ -19,6 +30,9 @@ export type QueryCatalog = {
   getMyCapabilities: { params: GetMyCapabilitiesParams; result: GetMyCapabilitiesResult };
   previewRoleMapping: { params: PreviewRoleMappingParams; result: PreviewRoleMappingResult };
   getTenantSettings: { params: Record<string, never>; result: TenantSettingsView };
+  listRoles: { params: ListRolesParams; result: Page<RoleView> };
+  listRoleAssignments: { params: ListRoleAssignmentsParams; result: Page<RoleAssignmentView> };
+  searchPrincipals: { params: SearchPrincipalsParams; result: SearchPrincipalsResult };
 };
 export type QueryName = keyof QueryCatalog;
 export type QueryParams<Q extends QueryName> = QueryCatalog[Q]['params'];
@@ -32,6 +46,11 @@ export type CommandCatalog = {
   claimTenantAdministration: {
     payload: Record<string, never>;
     result: ClaimTenantAdministrationResult;
+  };
+  assignRole: { payload: AssignRolePayload; result: AssignRoleResult };
+  revokeRoleAssignment: {
+    payload: RevokeRoleAssignmentPayload;
+    result: RevokeRoleAssignmentResult;
   };
 };
 export type CommandName = keyof CommandCatalog;

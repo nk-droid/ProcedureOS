@@ -41,8 +41,8 @@ export const ROUTE_AVAILABILITY: Readonly<Record<DeepLinkRouteName, RouteAvailab
   intelligence: 'NOT_AVAILABLE',
   integrations: 'COMING_SOON',
   integrationJob: 'COMING_SOON',
-  admin: 'COMING_SOON',
-  adminSection: 'COMING_SOON',
+  admin: 'READY',
+  adminSection: 'READY',
   onboarding: 'COMING_SOON',
   project: 'COMING_SOON',
   // Contextual single screens (IF-40); the workspace never renders them.

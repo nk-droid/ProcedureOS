@@ -6,6 +6,7 @@ import type {
   PermissionKey,
 } from '@procedureos/contracts';
 import type { MessageId } from '../i18n/messages.js';
+import { ADMIN_SECTION_RULES } from './adminSections.js';
 import { ADMIN_SECTION_TITLES, ROUTE_AVAILABILITY } from '../routing/routes.js';
 
 /**
@@ -183,10 +184,12 @@ export const NAV_MODEL: readonly NavItem[] = [
       'demo.manage',
       'validation.manage',
     ],
+    // The admin side navigation: one entry per section, each with its own rule.
     sub: ADMIN_SECTIONS.map((section) => ({
       key: section,
       labelId: ADMIN_SECTION_TITLES[section],
       to: buildDeepLink('adminSection', { section }),
+      anyOf: ADMIN_SECTION_RULES[section],
     })),
   },
 ];

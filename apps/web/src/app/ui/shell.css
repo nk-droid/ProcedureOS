@@ -212,3 +212,23 @@ body {
   font-size: 12px;
   user-select: all;
 }
+
+.pos-admin__back {
+  margin: 0 0 8px;
+}
+
+.pos-admin__sections {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pos-admin__sections li {
+  margin: 0 0 12px;
+}
+
+.pos-admin__summary {
+  margin: 0;
+  padding: 0 12px;
+  color: var(--ds-text-subtle, #44546f);
+}
