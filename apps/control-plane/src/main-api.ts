@@ -17,6 +17,7 @@ import {
   checkRegistrationConformance,
   composeAuthorization,
   groupTelemetry,
+  policyListenerTelemetry,
   roleMappingTelemetry,
 } from './composition/iam.js';
 import { CompositionError, NO_FLAGS_YET } from './composition/ports.js';
@@ -143,6 +144,7 @@ async function main(): Promise<void> {
     onCapabilities: capabilitiesTelemetry(metrics),
     onGroupLookup: groupTelemetry(metrics),
     onRoleMappingResolution: roleMappingTelemetry(metrics),
+    onPolicyListener: policyListenerTelemetry(metrics, logger),
   });
   // Kinds without a facts loader are omitted from capabilities until their modules register one.
   const { loaded, missing } = authorization.factsLoaders;
@@ -207,6 +209,7 @@ async function main(): Promise<void> {
     lag.stop();
     atlassianTokens.leases.clear();
     Promise.all([app.close(), admin.close()])
+      .then(() => authorization.policyChanges.close())
       .then(() => db.end())
       .then(
         () => process.exit(0),
@@ -220,6 +223,9 @@ async function main(): Promise<void> {
     shutdown('SIGINT');
   });
 
+  // Cached policies are evicted on `pos_policy_changed` from here on; should the first attempt
+  // fail, it retries in the background and the 5 s TTL bounds staleness meanwhile (T03-023).
+  await authorization.policyChanges.start();
   await admin.listen({ host: '0.0.0.0', port: config.POS_ADMIN_PORT });
   await app.listen({ host: '0.0.0.0', port: config.POS_PORT });
   logger.info(

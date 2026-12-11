@@ -11,6 +11,7 @@ import {
   checkRegistrationConformance,
   composeAuthorization,
   groupTelemetry,
+  policyListenerTelemetry,
   roleMappingTelemetry,
 } from './iam.js';
 import { CompositionError } from './ports.js';
@@ -102,12 +103,72 @@ describe('roleMappingTelemetry (S03 design §8, T03-017)', () => {
   });
 });
 
+describe('policyListenerTelemetry (T03-023)', () => {
+  it('reports whether the policy cache hears pos_policy_changed, and logs each change', async () => {
+    const metrics = new Registry();
+    const logged: string[] = [];
+    const logger = {
+      info: (_fields: object, event: string) => logged.push(event),
+      warn: (_fields: object, event: string) => logged.push(event),
+    };
+    const record = policyListenerTelemetry(metrics, logger);
+    const up = () => linesOf(metrics, 'pos_policy_cache_listener_up ');
+    expect(await up()).toEqual(['pos_policy_cache_listener_up 0']);
+    record({ type: 'listening', reconnected: false });
+    expect(await up()).toEqual(['pos_policy_cache_listener_up 1']);
+    record({ type: 'lost', errorName: 'Error' });
+    expect(await up()).toEqual(['pos_policy_cache_listener_up 0']);
+    record({ type: 'connect_failed', attempt: 1, retryInMs: 150, errorName: 'KernelError' });
+    record({ type: 'listening', reconnected: true });
+    expect(await up()).toEqual(['pos_policy_cache_listener_up 1']);
+    record({ type: 'closed' });
+    expect(await up()).toEqual(['pos_policy_cache_listener_up 0']);
+    expect(logged).toEqual([
+      'iam.policy_listener.listening',
+      'iam.policy_listener.lost',
+      'iam.policy_listener.connect_failed',
+      'iam.policy_listener.listening',
+    ]);
+  });
+});
+
 describe('composeAuthorization', () => {
   const noDatabase = {
     withReadTx: () => Promise.reject(new Error('no database in this test')),
     withTenantTx: () => Promise.reject(new Error('no database in this test')),
+    listen: () => Promise.reject(new Error('no database in this test')),
   };
   const clock = new FixedClock('2026-12-11T09:00:00.000Z');
+
+  it('listens for policy changes once started, until closed', async () => {
+    const channels: string[][] = [];
+    let closed = 0;
+    const events: string[] = [];
+    const { policyChanges } = composeAuthorization({
+      db: {
+        ...noDatabase,
+        listen: (_pool, listened) => {
+          channels.push([...listened]);
+          return Promise.resolve({
+            close: () => {
+              closed += 1;
+              return Promise.resolve();
+            },
+          });
+        },
+      },
+      clock,
+      onPolicyListener: (event) => events.push(event.type),
+    });
+    expect(channels).toEqual([]);
+    await policyChanges.start();
+    await policyChanges.close();
+    expect([channels, closed, events]).toEqual([
+      [['pos_policy_changed']],
+      1,
+      ['listening', 'closed'],
+    ]);
+  });
 
   it('fails closed when a controlled check arrives outside a command transaction', async () => {
     const events: string[] = [];

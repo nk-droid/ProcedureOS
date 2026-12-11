@@ -1,6 +1,6 @@
 import type { AuthorizationService, Clock } from '@procedureos/contracts';
 import type { Database } from '@procedureos/kernel';
-import { Counter, Histogram } from 'prom-client';
+import { Counter, Gauge, Histogram } from 'prom-client';
 import type { Registry } from 'prom-client';
 import {
   CapabilitiesService,
@@ -10,6 +10,7 @@ import {
   GatewayGroupMemberSource,
   IamAuthorizationService,
   IdentityDirectory,
+  PolicyChangeListener,
   PolicyStore,
   RoleMappingResolver,
   conformanceViolations,
@@ -25,9 +26,11 @@ import type {
   FactsLoaderReport,
   GroupLookupEvent,
   OperationRegistries,
+  PolicyListenerEvent,
   RoleMappingResolutionEvent,
 } from '../modules/iam/index.js';
 import { CompositionError } from './ports.js';
+import type { TelemetryLogger } from './tenancy.js';
 
 /** S03 authorization metrics (S03 design §8); permission keys and codes only. */
 export function authzTelemetry(metrics: Registry): (event: AuthzDecisionEvent) => void {
@@ -111,6 +114,43 @@ export function groupTelemetry(metrics: Registry): (event: GroupLookupEvent) => 
   };
 }
 
+/**
+ * `pos_policy_cache_listener_up` (T03-023, alerted by S22) and the listener's logs: at 0 only the
+ * 5 s TTL bounds how stale a non-controlled evaluation's policy may be.
+ */
+export function policyListenerTelemetry(
+  metrics: Registry,
+  logger: TelemetryLogger,
+): (event: PolicyListenerEvent) => void {
+  const up = new Gauge({
+    name: 'pos_policy_cache_listener_up',
+    help: 'Whether the policy cache hears pos_policy_changed (1) or relies on its TTL alone (0).',
+    registers: [metrics],
+  });
+  up.set(0);
+  return (event) => {
+    switch (event.type) {
+      case 'listening':
+        up.set(1);
+        logger.info({ reconnected: event.reconnected }, 'iam.policy_listener.listening');
+        return;
+      case 'lost':
+        up.set(0);
+        logger.warn({ errorName: event.errorName }, 'iam.policy_listener.lost');
+        return;
+      case 'connect_failed':
+        up.set(0);
+        logger.warn(
+          { attempt: event.attempt, retryInMs: event.retryInMs, errorName: event.errorName },
+          'iam.policy_listener.connect_failed',
+        );
+        return;
+      case 'closed':
+        up.set(0);
+    }
+  };
+}
+
 /** `pos_role_mapping_resolutions_total` (S03 design §8): resolutions by status and expansion. */
 export function roleMappingTelemetry(
   metrics: Registry,
@@ -127,8 +167,11 @@ export function roleMappingTelemetry(
 }
 
 export type AuthorizationDeps = {
-  /** Reads for evaluations; the directory writes its caches and JIT rows in their own transaction. */
-  readonly db: Pick<Database, 'withReadTx' | 'withTenantTx'>;
+  /**
+   * Reads for evaluations; the directory writes its caches and JIT rows in their own transaction,
+   * and the policy cache listens on `pos_policy_changed` (T03-023).
+   */
+  readonly db: Pick<Database, 'withReadTx' | 'withTenantTx' | 'listen'>;
   readonly clock: Clock;
   /**
    * The S15 gateway's Jira client (T03-015): accounts are added on their first request and stale
@@ -147,6 +190,7 @@ export type AuthorizationDeps = {
   readonly onCapabilities?: (event: CapabilitiesEvent) => void;
   readonly onGroupLookup?: (event: GroupLookupEvent) => void;
   readonly onRoleMappingResolution?: (event: RoleMappingResolutionEvent) => void;
+  readonly onPolicyListener?: (event: PolicyListenerEvent) => void;
 };
 
 export type ComposedAuthorization = {
@@ -158,16 +202,28 @@ export type ComposedAuthorization = {
   readonly roleMappings: Pick<RoleMappingResolver, 'resolveRoleMapping' | 'previewRoleMapping'>;
   /** The resource kinds with and without a facts loader, for the startup log. */
   readonly factsLoaders: FactsLoaderReport;
+  /**
+   * Evicts cached policies on `pos_policy_changed` (T03-023): the process starts it before
+   * serving and closes it before ending the database. Until it listens, the 5 s TTL alone bounds
+   * non-controlled staleness.
+   */
+  readonly policyChanges: Pick<PolicyChangeListener, 'start' | 'close'>;
 };
 
 /**
  * S03's authorization service (IF-09): `authorize` for the S9 stage, `getMyCapabilities` and
- * `resolveRoleMapping`, sharing the per-tenant policy cache, the principal directory (kept
- * current through the S15 gateway when one is given, T03-015), the SoD engine and the sealed
- * facts-loader registry. Role-mapping group expansion goes through the same gateway (T03-017).
+ * `resolveRoleMapping`, sharing the per-tenant policy cache (evicted on `pos_policy_changed`), the
+ * principal directory (kept current through the S15 gateway when one is given, T03-015), the SoD
+ * engine and the sealed facts-loader registry. Role-mapping group expansion goes through the same
+ * gateway (T03-017).
  */
 export function composeAuthorization(deps: AuthorizationDeps): ComposedAuthorization {
   const policies = new PolicyStore({ clock: deps.clock });
+  const policyChanges = new PolicyChangeListener({
+    db: deps.db,
+    policies,
+    ...(deps.onPolicyListener === undefined ? {} : { onEvent: deps.onPolicyListener }),
+  });
   const directory = new IdentityDirectory({
     clock: deps.clock,
     ...(deps.jira === undefined
@@ -214,6 +270,7 @@ export function composeAuthorization(deps: AuthorizationDeps): ComposedAuthoriza
         : { onResolution: deps.onRoleMappingResolution }),
     }),
     factsLoaders: registry.report(),
+    policyChanges,
   };
 }
 
