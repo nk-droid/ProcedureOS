@@ -20,14 +20,25 @@ regex = '''eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}'''
 keywords = ["eyj"]
 
 [[rules]]
-id = "pos-log-hash-salt"
-description = "Non-default POS_LOG_HASH_SALT value committed outside .env.example"
-regex = '''POS_LOG_HASH_SALT\s*[=:]\s*['"]?([A-Za-z0-9+/=_-]{16,})'''
+id = "telemetry-pseudonym-salt"
+description = "TELEMETRY_PSEUDONYM_SALT value committed outside .env.example"
+regex = '''TELEMETRY_PSEUDONYM_SALT\s*[=:]\s*['"]?([A-Za-z0-9+/]{40,}={0,2})'''
 secretGroup = 1
-keywords = ["pos_log_hash_salt"]
+keywords = ["telemetry_pseudonym_salt"]
 
 [[rules.allowlists]]
 description = "Fixture salts in unit tests are not production secrets"
+paths = ['''\.test\.tsx?$''']
+
+[[rules]]
+id = "cursor-hmac-key"
+description = "CURSOR_HMAC_KEYS key material committed outside .env.example"
+regex = '''CURSOR_HMAC_KEYS\s*[=:]\s*['"]?\[[^\]]*"key"\s*:\s*"([A-Za-z0-9+/]{40,}={0,2})"'''
+secretGroup = 1
+keywords = ["cursor_hmac_keys"]
+
+[[rules.allowlists]]
+description = "Fixture keys in unit tests are not production secrets"
 paths = ['''\.test\.tsx?$''']
 
 [allowlist]

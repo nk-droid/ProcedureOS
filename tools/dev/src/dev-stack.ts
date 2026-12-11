@@ -3,9 +3,10 @@ import { run } from './lib/proc.js';
 
 /**
  * `pnpm dev:up | dev:down | dev:reset` (S01-DR-034/035). `reset` refuses to run unless
- * POS_ENV=local and DATABASE_URL points at a local host.
+ * POS_ENV=local and every database URL that is set points at a local host.
  */
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', 'postgres']);
+const DATABASE_URL_KEYS = ['DATABASE_URL_APP', 'DATABASE_URL_KERNEL', 'DATABASE_URL_MIGRATOR'];
 
 export function resetAllowed(env: Record<string, string | undefined>): {
   ok: boolean;
@@ -13,16 +14,16 @@ export function resetAllowed(env: Record<string, string | undefined>): {
 } {
   if ((env['POS_ENV'] ?? 'local') !== 'local')
     return { ok: false, reason: `POS_ENV is "${env['POS_ENV'] ?? ''}", expected "local"` };
-  const url = env['DATABASE_URL'];
-  if (url !== undefined && url !== '') {
+  for (const key of DATABASE_URL_KEYS) {
+    const url = env[key];
+    if (url === undefined || url === '') continue;
     let host: string;
     try {
       host = new URL(url).hostname;
     } catch {
-      return { ok: false, reason: 'DATABASE_URL is not a valid URL' };
+      return { ok: false, reason: `${key} is not a valid URL` };
     }
-    if (!LOCAL_HOSTS.has(host))
-      return { ok: false, reason: `DATABASE_URL host "${host}" is not local` };
+    if (!LOCAL_HOSTS.has(host)) return { ok: false, reason: `${key} host "${host}" is not local` };
   }
   return { ok: true };
 }

@@ -147,14 +147,25 @@ describe('doctor and dev-stack helpers', () => {
     expect(parseEnvFile('A=1 # c\nB=\n')).toEqual({ A: '1', B: '' });
   });
   it('guards dev:reset (S01-DR-035)', () => {
+    const local = 'postgres://u:p@localhost:5432/x';
     expect(
-      resetAllowed({ POS_ENV: 'local', DATABASE_URL: 'postgres://u:p@localhost:5432/x' }).ok,
+      resetAllowed({
+        POS_ENV: 'local',
+        DATABASE_URL_APP: local,
+        DATABASE_URL_KERNEL: local,
+        DATABASE_URL_MIGRATOR: local,
+      }).ok,
     ).toBe(true);
-    expect(resetAllowed({ POS_ENV: 'production' }).ok).toBe(false);
-    expect(
-      resetAllowed({ POS_ENV: 'local', DATABASE_URL: 'postgres://u:p@prod.db:5432/x' }).ok,
-    ).toBe(false);
-    expect(resetAllowed({ POS_ENV: 'local', DATABASE_URL: '::' }).ok).toBe(false);
+    expect(resetAllowed({ POS_ENV: 'prod' }).ok).toBe(false);
+    for (const key of ['DATABASE_URL_APP', 'DATABASE_URL_KERNEL', 'DATABASE_URL_MIGRATOR']) {
+      const remote = resetAllowed({
+        POS_ENV: 'local',
+        DATABASE_URL_APP: local,
+        [key]: 'postgres://u:p@prod.db:5432/x',
+      });
+      expect(remote).toEqual({ ok: false, reason: `${key} host "prod.db" is not local` });
+    }
+    expect(resetAllowed({ POS_ENV: 'local', DATABASE_URL_APP: '::' }).ok).toBe(false);
   });
 });
 
