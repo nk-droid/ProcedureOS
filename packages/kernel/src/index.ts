@@ -358,3 +358,11 @@ export { checkPrincipalPolicy } from './pipeline/stages/s05-principal.js';
 export { FEATURE_DISABLED_REMEDIATION, gateFlag } from './pipeline/stages/s06-flag.js';
 export { runPreflight } from './pipeline/preflight.js';
 export type { Preflight, PreflightInput } from './pipeline/preflight.js';
+export {
+  PSEUDONYM_HEX_LENGTH,
+  cloudHash,
+  installationHash,
+  principalHash,
+  telemetryPseudonyms,
+} from './telemetry/principal-hash.js';
+export type { TelemetryPseudonyms } from './telemetry/principal-hash.js';

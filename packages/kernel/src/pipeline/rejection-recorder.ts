@@ -1,4 +1,3 @@
-import { createHmac } from 'node:crypto';
 import {
   COMMAND_REJECTION_STAGES,
   CommandRejected,
@@ -18,8 +17,8 @@ import type { KernelAuditWriter } from '../audit/writer.js';
 import type { Secret } from '../config/secret.js';
 import { withSavepoint } from '../db/tx.js';
 import type { Database } from '../db/tx.js';
-import { principalKey } from '../idempotency/principal-key.js';
 import type { KernelOutboxWriter } from '../outbox/writer.js';
+import { principalHash } from '../telemetry/principal-hash.js';
 import type { PipelineStage, StageRejection } from './rejection.js';
 import type { CommandTarget } from './target.js';
 
@@ -35,20 +34,13 @@ const EVENT_STAGES: ReadonlySet<string> = new Set(COMMAND_REJECTION_STAGES);
 const isEventStage = (stage: PipelineStage): stage is CommandRejectionStage =>
   EVENT_STAGES.has(stage);
 
-/** Length of `principalPseudonym` in hex characters (S02-DR-103). */
-const PSEUDONYM_LENGTH = 16;
-
 /**
- * The `principalPseudonym` of `CommandRejected` (S02-DR-103): HMAC-SHA-256 of the principal's
- * idempotency key with `TELEMETRY_PSEUDONYM_SALT`, first 16 hex characters. Stable per salt, so
- * repeated rejections of one principal correlate without naming it.
+ * The `principalPseudonym` of `CommandRejected` (S02-DR-103): the principal's `principalHash`
+ * (telemetry/principal-hash.ts, S02-DR-121), so a rejection event and the log lines of one
+ * principal carry the same pseudonym without naming it.
  */
-export function principalPseudonym(salt: Secret<Uint8Array>, principal: Principal): string {
-  return createHmac('sha256', salt.reveal())
-    .update(principalKey(principal))
-    .digest('hex')
-    .slice(0, PSEUDONYM_LENGTH);
-}
+export const principalPseudonym: (salt: Secret<Uint8Array>, principal: Principal) => string =
+  principalHash;
 
 /** A rejection that could not be recorded (E-16); the response is unchanged. */
 export type RejectionWriteFailure = {
