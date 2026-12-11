@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { ContextBuilder, asLifecycleContext } from './context-builder.js';
 import type { ContextBuilderOptions, TenantResolutionTiming } from './context-builder.js';
 import { S01_SURFACES, SurfaceRegistry } from './surface-registry.js';
+import { TokenVault } from './token-vault.js';
 import { FitVerificationError } from './types.js';
 import type { FitDerivedContext } from './types.js';
 
@@ -65,7 +66,7 @@ async function reasonOf(promise: Promise<unknown>): Promise<string> {
 const input = (f: FitDerivedContext, tenantBinding: 'REQUIRED' | 'OPTIONAL' = 'REQUIRED') => ({
   fit: f,
   correlationId: CORRELATION,
-  headers: {},
+  tokens: TokenVault.empty(),
   tenantBinding,
 });
 
@@ -236,12 +237,16 @@ describe('ContextBuilder (S02 design §5.2, context-builder)', () => {
   it('keeps only the app token on APP surfaces', async () => {
     const { builder } = setup();
     const headers = { 'x-forge-oauth-user': 'user-token', 'x-forge-oauth-system': 'app-token' };
-    const user = await builder.build({ ...input(fit()), headers });
+    const tokens = () => TokenVault.capture(headers, { userTokenAllowed: true });
+    const user = await builder.build({ ...input(fit()), tokens: tokens() });
     expect(user.context.tokens).toEqual({ user: true, app: true });
+    const appTokens = tokens();
     const app = await builder.build({
       ...input(fit({ moduleKey: 'pos-issue-trigger', principal: { kind: 'APP' } })),
-      headers,
+      tokens: appTokens,
     });
     expect(app.context.tokens).toEqual({ user: false, app: true });
+    expect(app.tokens).toBe(appTokens);
+    expect(appTokens.available).toEqual({ user: false, app: true });
   });
 });

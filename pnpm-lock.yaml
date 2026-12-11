@@ -65,6 +65,9 @@ importers:
 
   apps/control-plane:
     dependencies:
+      '@procedureos/atlassian-gateway':
+        specifier: workspace:*
+        version: link:../../packages/atlassian-gateway
       '@procedureos/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

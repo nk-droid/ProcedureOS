@@ -7,6 +7,7 @@ import {
   loadConfigOrExit,
 } from '@procedureos/kernel';
 import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
+import { composeAtlassianTokens } from './composition/atlassian.js';
 import { authzTelemetry, capabilitiesTelemetry, composeAuthorization } from './composition/iam.js';
 import { CompositionError, NO_FLAGS_YET } from './composition/ports.js';
 import { composeQueries } from './composition/queries.js';
@@ -14,6 +15,7 @@ import { composeTenantResolver, tenancyTelemetry } from './composition/tenancy.j
 import { ContextBuilder } from './kernel/fit/context-builder.js';
 import { JwksCache } from './kernel/fit/jwks-cache.js';
 import { S01_SURFACES, SurfaceRegistry } from './kernel/fit/surface-registry.js';
+import { claimGatewayTokenReader } from './kernel/fit/token-vault.js';
 import { createFitVerifier } from './kernel/fit/verify-fit.js';
 import { apiReadinessChecks, buildAdminServer } from './kernel/http/admin-server.js';
 import { NO_ROUTES } from './kernel/http/dispatch.js';
@@ -138,14 +140,17 @@ async function main(): Promise<void> {
     onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
   });
 
+  // Forwarded Atlassian tokens reach the gateway only through this scope (S15 design §5.4).
+  const atlassianTokens = composeAtlassianTokens({ clock, read: claimGatewayTokenReader() });
+
   const lag = new EventLoopMonitor();
   lag.start();
   const app = buildServer({
     build,
     fitVerifier,
     contextBuilder,
-    commands: NO_ROUTES,
-    queries,
+    commands: atlassianTokens.scoped(NO_ROUTES),
+    queries: atlassianTokens.scoped(queries),
     pseudonymize: accountPseudonymizer(config.TELEMETRY_PSEUDONYM_SALT),
     lag,
     logger,
@@ -168,6 +173,7 @@ async function main(): Promise<void> {
     shuttingDown = true;
     logger.info({ signal }, 'process.shutdown.started');
     lag.stop();
+    atlassianTokens.leases.clear();
     Promise.all([app.close(), admin.close()])
       .then(() => db.end())
       .then(

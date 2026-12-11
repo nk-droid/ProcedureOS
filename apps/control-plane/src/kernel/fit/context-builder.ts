@@ -1,4 +1,3 @@
-import type { IncomingHttpHeaders } from 'node:http';
 import type {
   Clock,
   CorrelationId,
@@ -12,7 +11,7 @@ import type {
 } from '@procedureos/contracts';
 import { KernelInvariantError } from '@procedureos/kernel';
 import type { SurfaceEntry, SurfaceRegistry } from './surface-registry.js';
-import { TokenVault } from './token-vault.js';
+import type { TokenVault } from './token-vault.js';
 import { FitVerificationError } from './types.js';
 import type { FitDerivedContext } from './types.js';
 
@@ -26,7 +25,8 @@ export type BuiltContext =
 export type BuildContextInput = {
   readonly fit: FitDerivedContext;
   readonly correlationId: CorrelationId;
-  readonly headers: IncomingHttpHeaders;
+  /** Tokens taken from the request headers (`takeForwardedTokens`). */
+  readonly tokens: TokenVault;
   /**
    * `REQUIRED`: an unbound installation is refused (401 `FIT_INSTALLATION_UNKNOWN`). `OPTIONAL`:
    * lifecycle ingress and kernel diagnostics only; the caller gets an unbound context.
@@ -125,9 +125,9 @@ export class ContextBuilder {
     }
     const principal = principalFor(entry, fit);
 
-    const tokens = TokenVault.capture(input.headers, {
-      userTokenAllowed: principal.type !== 'APP',
-    });
+    const { tokens } = input;
+    // A user token is kept only when the surface acts for a user.
+    if (principal.type === 'APP') tokens.dropUserToken();
     const context: UnboundRequestContext = {
       installationId: fit.installationId,
       cloudId: fit.cloudId,

@@ -49,6 +49,11 @@ export class TokenVault {
     return { user: (tokens?.user ?? null) !== null, app: (tokens?.app ?? null) !== null };
   }
 
+  /** Drops the user token; for surfaces that do not act for a user. */
+  dropUserToken(): void {
+    held.set(this, { user: null, app: held.get(this)?.app ?? null });
+  }
+
   /** Drops the values; called when the response ends. */
   clear(): void {
     held.set(this, { user: null, app: null });
@@ -65,6 +70,27 @@ export class TokenVault {
   [inspect.custom](): string {
     return PLACEHOLDER;
   }
+}
+
+const TOKEN_HEADER_NAMES: ReadonlySet<string> = new Set(Object.values(FORGE_TOKEN_HEADERS));
+
+/**
+ * Moves the forwarded tokens out of an inbound request (S15 design §5.4): captures both into a
+ * vault, then deletes the headers, and their `rawHeaders` entries, so no later hook, handler or
+ * log can read them. Runs for every request before authentication; the context builder later
+ * drops the user token for surfaces that do not act for a user.
+ */
+export function takeForwardedTokens(message: {
+  readonly headers: IncomingHttpHeaders;
+  readonly rawHeaders: string[];
+}): TokenVault {
+  const vault = TokenVault.capture(message.headers, { userTokenAllowed: true });
+  for (const name of TOKEN_HEADER_NAMES) Reflect.deleteProperty(message.headers, name);
+  const raw = message.rawHeaders;
+  for (let i = raw.length - 2; i >= 0; i -= 2) {
+    if (TOKEN_HEADER_NAMES.has((raw[i] ?? '').toLowerCase())) raw.splice(i, 2);
+  }
+  return vault;
 }
 
 export type GatewayTokenReader = (vault: TokenVault, kind: TokenKind) => string | null;

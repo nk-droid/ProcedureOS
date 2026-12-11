@@ -3,6 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 import type { CorrelationId } from '@procedureos/contracts';
 import type { ContextBuilder } from '../fit/context-builder.js';
+import { TokenVault, takeForwardedTokens } from '../fit/token-vault.js';
 import type { FitVerifier } from '../fit/types.js';
 import { FitVerificationError } from '../fit/types.js';
 import { installBodyGuard } from './body-guard.js';
@@ -69,6 +70,7 @@ export function buildServer(deps: ServerDeps): KernelServer {
   app.decorateRequest('correlationId', null as unknown as CorrelationId);
   app.decorateRequest('fit', null);
   app.decorateRequest('built', null);
+  app.decorateRequest('forwardedTokens', null);
   app.decorateRequest('deadline', null as unknown as AbortController);
 
   installResponseHeaders(app);
@@ -87,6 +89,8 @@ export function buildServer(deps: ServerDeps): KernelServer {
   const timers = new WeakMap<FastifyRequest, NodeJS.Timeout>();
 
   app.addHook('onRequest', (request, reply, done) => {
+    // Forwarded Atlassian tokens leave the headers before anything else reads them.
+    request.forwardedTokens = takeForwardedTokens(request.raw);
     request.correlationId = request.id as CorrelationId;
     request.deadline = new AbortController();
     // Note: `reply` is thenable — awaiting it in a hook would wait for the response.
@@ -113,7 +117,7 @@ export function buildServer(deps: ServerDeps): KernelServer {
 
   app.addHook('onResponse', (request, reply, done) => {
     clearTimeout(timers.get(request));
-    request.built?.tokens.clear();
+    request.forwardedTokens?.clear();
     request.log.info(
       {
         correlationId: request.correlationId,
@@ -137,7 +141,7 @@ export function buildServer(deps: ServerDeps): KernelServer {
         request.built = await contextBuilder.build({
           fit,
           correlationId: request.correlationId,
-          headers: request.headers,
+          tokens: request.forwardedTokens ?? TokenVault.empty(),
           tenantBinding,
         });
       } catch (error) {

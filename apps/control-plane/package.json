@@ -17,6 +17,7 @@
     "migrate": "tsx --env-file-if-exists=../../.env.local src/migrate.ts"
   },
   "dependencies": {
+    "@procedureos/atlassian-gateway": "workspace:*",
     "@procedureos/contracts": "workspace:*",
     "@procedureos/kernel": "workspace:*",
     "fastify": "5.12.8",
