@@ -1,7 +1,7 @@
 import type { TrustedContext } from '@procedureos/contracts';
 
-/** Flag keys (S02-DR-110), e.g. `pos.designer.aiDrafts`. */
-export const FLAG_KEY_PATTERN = /^pos\.[a-z0-9]+(\.[a-zA-Z0-9]+)+$/;
+/** Flag keys (S02-DR-110), e.g. `pos.designer.aiDrafts`; defined with the flag contracts. */
+export { FLAG_KEY_PATTERN } from '@procedureos/contracts';
 
 /**
  * Flag values one command sees (S02-DR-110): taken once at S6, so a flag change during the command
@@ -12,7 +12,7 @@ export interface FlagSnapshot {
   isEnabled(key: string): boolean;
 }
 
-/** Evaluates flags for a tenant: tenant row → global row → code default. T02-021 provides it. */
+/** Evaluates flags for a tenant: tenant row → global row → code default (`CachedFlagReader`). */
 export interface FlagReader {
   snapshot(ctx: TrustedContext, keys: readonly string[]): Promise<FlagSnapshot>;
 }

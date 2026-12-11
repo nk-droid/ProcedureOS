@@ -257,6 +257,14 @@ export type {
 export type { CommandTarget } from './pipeline/target.js';
 export { EMPTY_FLAG_SNAPSHOT, FLAG_KEY_PATTERN } from './flags/snapshot.js';
 export type { FlagReader, FlagSnapshot } from './flags/snapshot.js';
+export { FlagDefinitionError, FlagRegistry, defineFlag } from './flags/define-flag.js';
+export type {
+  BooleanFlagSpec,
+  FlagDefinition,
+  FlagSpec,
+  VariantFlagSpec,
+} from './flags/define-flag.js';
+export type { FlagEvaluation, FlagRows, StoredFlag } from './flags/evaluator.js';
 export type { AuthzSummary, RejectedRequest } from './pipeline/rejection.js';
 export { principalPolicyViolation } from './pipeline/principal-policy.js';
 export type { PrincipalPolicyViolation } from './pipeline/principal-policy.js';
