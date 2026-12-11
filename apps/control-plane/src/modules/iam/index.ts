@@ -9,6 +9,27 @@ export type {
   PolicyVersioningDeps,
 } from './app/policy-versioning.js';
 export { seedTenantAuthorization } from './app/seeding.js';
+export { assignRoleCommand } from './app/commands/assign-role.js';
+export type { AssignRoleDeps } from './app/commands/assign-role.js';
+export { revokeRoleAssignmentCommand } from './app/commands/revoke-role-assignment.js';
+export type { RevokeRoleAssignmentDeps } from './app/commands/revoke-role-assignment.js';
+export { ROLE_MEMBER_LOCK, registerAuditPayloadOnce } from './app/role-assignments.js';
+export {
+  ADMINISTRATOR_ROLE_KEY,
+  administrationWindow,
+  claimAdministration,
+} from './app/administration.js';
+export type { AdministrationClaim, AdministrationWindow } from './app/administration.js';
+export { getRoleQuery } from './app/queries/get-role.js';
+export { listRoleAssignmentsQuery } from './app/queries/list-role-assignments.js';
+export { listRolesQuery } from './app/queries/list-roles.js';
+export { listTenantUsersQuery } from './app/queries/list-tenant-users.js';
+export { searchPrincipalsQuery } from './app/queries/search-principals.js';
+export type {
+  AtlassianGroup,
+  AtlassianUser,
+  PrincipalSearchSource,
+} from './app/queries/search-principals.js';
 export { IamAuthorizationService } from './app/authorization-service.js';
 export type { AuthzDecisionEvent, IamAuthorizationOptions } from './app/authorization-service.js';
 export { ContinuationSource } from './app/continuations.js';
@@ -46,6 +67,8 @@ export {
   GROUP_EXPANSION_BUDGET_MS,
   GatewayDirectorySource,
   GatewayGroupMemberSource,
+  GatewayPrincipalSearch,
+  PRINCIPAL_SEARCH_BUDGET_MS,
   RATE_LIMIT_RETRY_BUDGET_MS,
 } from './infra/gateway-directory.js';
 export type {
@@ -53,6 +76,9 @@ export type {
   DirectoryJiraClients,
   GatewayDirectorySourceOptions,
   GatewayGroupMemberSourceOptions,
+  GatewayPrincipalSearchOptions,
+  IdentityJiraClients,
+  PrincipalSearchJiraClients,
 } from './infra/gateway-directory.js';
 export {
   MAX_EXPANDED_GROUPS,

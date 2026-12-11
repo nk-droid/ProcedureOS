@@ -8,3 +8,16 @@ export type {
   ResolutionOutcome,
   TenancyTenantResolverOptions,
 } from './app/tenant-resolver.js';
+export {
+  SiteAdminCheckUnavailableError,
+  claimTenantAdministrationCommand,
+} from './app/commands/claim-tenant-administration.js';
+export type {
+  ClaimTenantAdministrationDeps,
+  SiteAdminCheck,
+} from './app/commands/claim-tenant-administration.js';
+export { GatewaySiteAdminCheck, SITE_ADMIN_CHECK_BUDGET_MS } from './infra/site-admin-check.js';
+export type {
+  GatewaySiteAdminCheckOptions,
+  SiteAdminJiraClients,
+} from './infra/site-admin-check.js';
