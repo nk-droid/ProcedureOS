@@ -16,6 +16,7 @@ import {
   FlagRegistry,
   KernelAuditReader,
   KernelAuditWriter,
+  KernelJobScheduler,
   Secret,
   TaskRegistry,
   UlidGenerator,
@@ -26,6 +27,7 @@ import type { TestDatabase } from '@procedureos/kernel/testing';
 import { Registry } from 'prom-client';
 import { registerAdministrationCommands } from '../../../src/composition/administration.js';
 import { commandTelemetry, composeCommands } from '../../../src/composition/commands.js';
+import { registerDeadLetterCommands } from '../../../src/composition/dead-letters.js';
 import {
   checkRegistrationConformance,
   composeAuthorization,
@@ -182,7 +184,12 @@ function scriptedTransport(
 
 export async function startAdministrationApi(
   tdb: TestDatabase,
-  options: { readonly now: string; readonly extraCommands?: readonly AnyCommandDefinition[] },
+  options: {
+    readonly now: string;
+    readonly extraCommands?: readonly AnyCommandDefinition[];
+    /** Sealed; the tasks dead-letter items are replayed with. Default: none. */
+    readonly tasks?: TaskRegistry;
+  },
 ): Promise<AdministrationApi> {
   const clock = new FixedClock(options.now);
   const ids = new UlidGenerator();
@@ -201,6 +208,7 @@ export async function startAdministrationApi(
   const commands = new CommandRegistry();
   for (const extra of options.extraCommands ?? []) commands.register(extra);
   const locks = new AggregateLockRegistry();
+  const tasks = options.tasks ?? new TaskRegistry().seal();
   const authorization = composeAuthorization({
     db: tdb.db,
     clock,
@@ -209,6 +217,9 @@ export async function startAdministrationApi(
       audit: new KernelAuditReader({ cursors: new CursorCodec(cursorKeys, clock) }),
       commands,
     },
+  });
+  registerDeadLetterCommands(commands, locks, {
+    scheduler: new KernelJobScheduler({ tasks, ids }),
   });
   registerAdministrationCommands(commands, locks, {
     directory: authorization.directory,
@@ -219,7 +230,7 @@ export async function startAdministrationApi(
   const flags = new FakeFlagReader();
   const commandBus = composeCommands({
     registry: commands,
-    tasks: new TaskRegistry().seal(),
+    tasks,
     locks,
     db: tdb.db,
     flags,
