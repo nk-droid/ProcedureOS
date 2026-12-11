@@ -4174,13 +4174,21 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
-  - id: vf_3b6374a69fd6
+  - id: vf_78440330e3b6
     spec: S01
     file: apps/forge/manifest.yml
     section: code
     text: "[VERIFY: SPK-01 Q06]"
     spikes:
       - SPK-01
+    status: OPEN
+  - id: vf_00809bb14a30
+    spec: S01
+    file: apps/forge/manifest.yml
+    section: code
+    text: "[VERIFY: SPK-03 Q07]"
+    spikes:
+      - SPK-03
     status: OPEN
   - id: vf_1987a471fb48
     spec: S01
@@ -5078,3 +5086,12 @@ archived:
       - SPK-01
     status: OPEN
     archivedAt: 2026-12-11T12:34:27.526Z
+  - id: vf_3b6374a69fd6
+    spec: S01
+    file: apps/forge/manifest.yml
+    section: code
+    text: "[VERIFY: SPK-01 Q06]"
+    spikes:
+      - SPK-01
+    status: OPEN
+    archivedAt: 2026-12-11T19:47:58.702Z
