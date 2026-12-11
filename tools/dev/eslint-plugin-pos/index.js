@@ -4,6 +4,7 @@
  * without a build step; covered by tools/dev/test/eslint-plugin-pos.test.ts.
  */
 import eventSchema from './rules/event-schema.js';
+import noIoInHandlers from './rules/no-io-in-handlers.js';
 import zodBoundedStrings from './rules/zod-bounded-strings.js';
 
 const LOGGER_METHODS = new Set(['trace', 'debug', 'info', 'warn', 'error', 'fatal']);
@@ -63,26 +64,64 @@ const logLiteralMessage = {
   },
 };
 
+/**
+ * The name of a non-computed or string-keyed member.
+ * @param {import('estree').MemberExpression} node
+ */
+function memberName(node) {
+  if (!node.computed && node.property.type === 'Identifier') return node.property.name;
+  if (node.property.type === 'Literal' && typeof node.property.value === 'string') {
+    return node.property.value;
+  }
+  return null;
+}
+
 /** @type {import('eslint').Rule.RuleModule} */
 const noRawSql = {
   meta: {
     type: 'problem',
-    docs: { description: 'Ban sql.raw / sql.lit outside the allowed kernel paths.' },
+    docs: { description: 'Ban sql.raw / sql.lit outside packages/kernel/src/db (S02-DR-144).' },
     schema: [],
     messages: {
       raw: '`sql.{{name}}` bypasses parameterization; use typed Kysely queries (TB-06).',
     },
   },
   create(context) {
+    // Kysely's `sql` tag under any local name, and namespace imports of kysely.
+    const tags = new Set(['sql']);
+    const namespaces = new Set();
+    /** @type {import('estree').MemberExpression[]} */
+    const candidates = [];
+    /** @param {import('estree').Node} node */
+    const isSqlTag = (node) =>
+      (node.type === 'Identifier' && tags.has(node.name)) ||
+      (node.type === 'MemberExpression' &&
+        node.object.type === 'Identifier' &&
+        namespaces.has(node.object.name) &&
+        memberName(node) === 'sql');
     return {
+      ImportDeclaration(node) {
+        if (node.source.value !== 'kysely') return;
+        for (const specifier of node.specifiers) {
+          if (specifier.type === 'ImportNamespaceSpecifier') namespaces.add(specifier.local.name);
+          if (specifier.type !== 'ImportSpecifier') continue;
+          const imported =
+            specifier.imported.type === 'Identifier'
+              ? specifier.imported.name
+              : specifier.imported.value;
+          if (imported === 'sql') tags.add(specifier.local.name);
+        }
+      },
       MemberExpression(node) {
-        if (
-          node.object.type === 'Identifier' &&
-          node.object.name === 'sql' &&
-          node.property.type === 'Identifier' &&
-          (node.property.name === 'raw' || node.property.name === 'lit')
-        ) {
-          context.report({ node, messageId: 'raw', data: { name: node.property.name } });
+        const name = memberName(node);
+        if (name === 'raw' || name === 'lit') candidates.push(node);
+      },
+      // Imports are hoisted, so a use may precede the import that names the tag.
+      'Program:exit'() {
+        for (const node of candidates) {
+          if (isSqlTag(node.object)) {
+            context.report({ node, messageId: 'raw', data: { name: memberName(node) ?? '' } });
+          }
         }
       },
     };
@@ -148,6 +187,7 @@ const plugin = {
   rules: {
     'log-literal-message': logLiteralMessage,
     'no-raw-sql': noRawSql,
+    'no-io-in-handlers': noIoInHandlers,
     'no-atlassian-url': noAtlassianUrl,
     'kysely-type-only': kyselyTypeOnly,
     'event-schema': eventSchema,

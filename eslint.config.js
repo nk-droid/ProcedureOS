@@ -98,6 +98,8 @@ export default tseslint.config(
       'no-eval': 'error',
       'no-new-func': 'error',
       'pos/no-atlassian-url': 'error',
+      // S02-DR-144: raw SQL fragments only inside the kernel's db layer.
+      'pos/no-raw-sql': 'error',
     },
   },
   {
@@ -156,7 +158,6 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node } },
     rules: {
       'pos/log-literal-message': 'error',
-      'pos/no-raw-sql': 'error',
     },
   },
   {
@@ -199,8 +200,17 @@ export default tseslint.config(
       ],
     },
   },
+  // handlers and consumers run inside a transaction (S02-DR-022)
   {
-    files: ['packages/kernel/src/db/raw/**', 'apps/control-plane/src/kernel/db/raw/**'],
+    files: [
+      'apps/control-plane/src/modules/*/commands/**/*.ts',
+      'apps/control-plane/src/modules/*/consumers/**/*.ts',
+    ],
+    ignores: TESTS,
+    rules: { 'pos/no-io-in-handlers': 'error' },
+  },
+  {
+    files: ['packages/kernel/src/db/**'],
     rules: { 'pos/no-raw-sql': 'off' },
   },
   // web

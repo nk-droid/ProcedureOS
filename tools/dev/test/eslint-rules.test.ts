@@ -134,6 +134,38 @@ describe('layer rules', { timeout: 60_000 }, () => {
     ).toContain('no-restricted-syntax');
   });
 
+  it('module handlers and consumers: no external I/O (S02-DR-022)', async () => {
+    const io = "import { request } from 'undici';\nexport const r = request;";
+    for (const path of [
+      'apps/control-plane/src/modules/runtime/commands/fixture.ts',
+      'apps/control-plane/src/modules/integration/consumers/nested/fixture.ts',
+    ]) {
+      expect(await ruleIds(io, path)).toContain('pos/no-io-in-handlers');
+    }
+    const fetches = 'export const go = (u: string) => fetch(u);';
+    expect(
+      await ruleIds(fetches, 'apps/control-plane/src/modules/runtime/commands/fixture.ts'),
+    ).toContain('pos/no-io-in-handlers');
+    for (const path of [
+      'apps/control-plane/src/modules/runtime/commands/fixture.test.ts',
+      'apps/control-plane/src/modules/integration/jobs/fixture.ts',
+    ]) {
+      expect(await ruleIds(io, path)).not.toContain('pos/no-io-in-handlers');
+    }
+  });
+
+  it('raw SQL fragments only in the kernel db layer (S02-DR-144)', async () => {
+    const raw = "import { sql } from 'kysely';\nexport const f = (s: string) => sql.raw(s);";
+    for (const path of [
+      'packages/kernel/src/query/fixture.ts',
+      'apps/control-plane/src/kernel/fixture.ts',
+      'packages/extension-sdk/src/fixture.ts',
+    ]) {
+      expect(await ruleIds(raw, path)).toContain('pos/no-raw-sql');
+    }
+    expect(await ruleIds(raw, 'packages/kernel/src/db/fixture.ts')).not.toContain('pos/no-raw-sql');
+  });
+
   it('modules: kysely value imports are banned, type imports allowed', async () => {
     const file = 'apps/control-plane/src/modules/runtime/fixture.ts';
     expect(await ruleIds("import { sql } from 'kysely';\nexport const s = sql;", file)).toContain(
@@ -196,10 +228,81 @@ describe('eslint-plugin-pos rules (RuleTester)', () => {
 
   it('no-raw-sql', () => {
     tester.run('no-raw-sql', pos.rules['no-raw-sql'], {
-      valid: ['sql`select 1`;', 'db.selectFrom("t");'],
+      valid: [
+        'sql`select 1`;',
+        'db.selectFrom("t");',
+        'other.raw(input);',
+        "import { sql as q } from 'kysely';\nq`select 1`;",
+        "import * as k from 'kysely';\nk.sql`select 1`;",
+      ],
       invalid: [
         { code: 'sql.raw(input);', errors: [{ messageId: 'raw' }] },
         { code: 'sql.lit(input);', errors: [{ messageId: 'raw' }] },
+        { code: "sql['raw'](input);", errors: [{ messageId: 'raw' }] },
+        {
+          code: "import { sql as q } from 'kysely';\nq.raw(input);",
+          errors: [{ messageId: 'raw' }],
+        },
+        {
+          code: "import * as k from 'kysely';\nk.sql.lit(input);",
+          errors: [{ messageId: 'raw' }],
+        },
+        {
+          code: "q.raw(input);\nimport { sql as q } from 'kysely';",
+          errors: [{ messageId: 'raw' }],
+        },
+      ],
+    });
+  });
+
+  it('no-io-in-handlers', () => {
+    const module = (source: string) => ({ messageId: 'module', data: { source } });
+    tester.run('no-io-in-handlers', pos.rules['no-io-in-handlers'], {
+      valid: [
+        "import { z } from 'zod';",
+        "import type { JiraClient } from '@procedureos/atlassian-gateway';",
+        "import { type Agent } from 'undici';",
+        "export type { Dispatcher } from 'undici';",
+        "import { gateway } from '@procedureos/atlassian-gateway-fixtures';",
+        "const m = import('./local.js');",
+        'const fetch = (u: string) => u;\nfetch("x");',
+        'client.fetch(url);',
+      ],
+      invalid: [
+        {
+          code: "import { JiraClient } from '@procedureos/atlassian-gateway';",
+          errors: [module('@procedureos/atlassian-gateway')],
+        },
+        {
+          code: "import { issues } from '@procedureos/atlassian-gateway/jira';",
+          errors: [module('@procedureos/atlassian-gateway/jira')],
+        },
+        { code: "import http from 'node:http';", errors: [module('node:http')] },
+        { code: "import * as https from 'https';", errors: [module('https')] },
+        { code: "import { request } from 'undici';", errors: [module('undici')] },
+        {
+          code: "import Anthropic from '@anthropic-ai/sdk';",
+          errors: [module('@anthropic-ai/sdk')],
+        },
+        { code: "import OpenAI from 'openai';", errors: [module('openai')] },
+        { code: "export { request } from 'undici';", errors: [module('undici')] },
+        { code: "export * from 'node:net';", errors: [module('node:net')] },
+        { code: "const h = await import('node:https');", errors: [module('node:https')] },
+        { code: 'const u = await import(`undici`);', errors: [module('undici')] },
+        { code: 'const m = await import(name);', errors: [{ messageId: 'dynamic' }] },
+        { code: "const h = require('https');", errors: [module('https')] },
+        {
+          code: 'await fetch(url);',
+          errors: [{ messageId: 'global', data: { name: 'fetch' } }],
+        },
+        {
+          code: 'await globalThis.fetch(url);',
+          errors: [{ messageId: 'global', data: { name: 'fetch' } }],
+        },
+        {
+          code: 'const s = new WebSocket(url);',
+          errors: [{ messageId: 'global', data: { name: 'WebSocket' } }],
+        },
       ],
     });
   });

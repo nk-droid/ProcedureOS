@@ -4,6 +4,7 @@ declare module '*/eslint-plugin-pos/index.js' {
     rules: Record<
       | 'log-literal-message'
       | 'no-raw-sql'
+      | 'no-io-in-handlers'
       | 'no-atlassian-url'
       | 'kysely-type-only'
       | 'event-schema'
