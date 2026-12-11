@@ -38,6 +38,21 @@ const tenantRow = (tenant: TenantId): readonly CrossTenantParent[] => [
   },
 ];
 
+/** One custom role per tenant, with an ID derived from the tenant's. */
+const roleIdOf = (tenant: TenantId) => `rol_${tenant.slice(4)}`;
+const roleRow = (tenant: TenantId): CrossTenantParent => ({
+  table: 'public.roles',
+  row: {
+    id: roleIdOf(tenant),
+    tenant_id: tenant,
+    key: 'MEMBER_TARGET',
+    name: 'Member target',
+    kind: 'CUSTOM',
+    permissions: JSON.stringify([{ key: 'procedure.read', constraint: 'ANY' }]),
+    created_by: 'user:557058:admin',
+  },
+});
+
 const TENANT_TABLES: readonly CrossTenantTable[] = [
   {
     // Append-only; pos_kernel's kernel_all policy reads every tenant by design, so it is not probed.
@@ -119,6 +134,68 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
     table: 'public.tenant_users',
     parents: tenantRow,
     row: (n) => ({ account_id: `557058:user-${String(n)}`, account_type: 'atlassian' }),
+  },
+  // S03 IAM (T03-005).
+  {
+    table: 'public.roles',
+    parents: tenantRow,
+    row: (n) => ({
+      id: ids.next('rol'),
+      key: `CUSTOM_${String(n)}`,
+      name: `Custom ${String(n)}`,
+      kind: 'CUSTOM',
+      permissions: JSON.stringify([{ key: 'procedure.read', constraint: 'ANY' }]),
+      created_by: 'user:557058:admin',
+    }),
+  },
+  {
+    table: 'public.role_mappings',
+    parents: tenantRow,
+    row: (n) => ({
+      id: ids.next('rmp'),
+      key: `mapping-${String(n)}`,
+      name: `Mapping ${String(n)}`,
+      required_permissions: ['approval.decide'],
+      created_by: 'user:557058:admin',
+    }),
+  },
+  {
+    // Each member references its own tenant's role (composite foreign key, S03-DR-012).
+    table: 'public.role_members',
+    parents: (tenant) => [...tenantRow(tenant), roleRow(tenant)],
+    row: (n, tenant) => ({
+      id: ids.next('rmb'),
+      role_id: roleIdOf(tenant),
+      principal_type: 'USER',
+      principal_id: `557058:user-${String(n)}`,
+      granted_by: 'user:557058:admin',
+      granted_at: new Date(),
+    }),
+  },
+  {
+    table: 'public.sod_policies',
+    parents: tenantRow,
+    row: () => ({
+      id: ids.next('sod'),
+      rule_key: 'REQUESTER_SELF_APPROVAL',
+      scope_kind: 'PROCEDURE',
+      scope_id: ids.next('prc'),
+    }),
+  },
+  {
+    table: 'public.delegations',
+    parents: tenantRow,
+    row: (n) => ({
+      id: ids.next('dlg'),
+      delegator_account_id: `557058:user-${String(n)}`,
+      delegate_account_id: `557058:delegate-${String(n)}`,
+      permissions: ['approval.decide'],
+      resource_scope: JSON.stringify({ kind: 'TENANT' }),
+      valid_from: new Date(),
+      valid_until: new Date(Date.now() + 86_400_000),
+      reason: 'Leave cover',
+      created_by: 'user:557058:admin',
+    }),
   },
   {
     table: 'public.kernel_test_rls_ref',
