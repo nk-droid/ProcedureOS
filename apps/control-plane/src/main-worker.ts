@@ -1,21 +1,15 @@
 import {
   AuditPayloadRegistry,
-  ConsumerRegistry,
   Database,
   DeadLetterStore,
   JobRunner,
   KernelAuditWriter,
-  KernelJobScheduler,
   OutboxPublisher,
-  SubscriptionRegistry,
   SystemClock,
-  TaskRegistry,
   UlidGenerator,
-  deliveryTask,
   loadConfigOrExit,
 } from '@procedureos/kernel';
 import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
-import { COMMAND_EVENTS } from './composition/commands.js';
 import { deliveryTelemetry } from './composition/delivery.js';
 import { jobTelemetry } from './composition/jobs.js';
 import {
@@ -29,9 +23,10 @@ import {
   usageMeter,
 } from './composition/lifecycle.js';
 import { outboxTelemetry, publisherHeartbeatGauge } from './composition/outbox.js';
+import { composeTasks } from './composition/tasks.js';
 import { buildAdminServer, workerReadinessChecks } from './kernel/http/admin-server.js';
 import { processLogger } from './kernel/logging.js';
-import { composeMaintenance, maintenanceTelemetry } from './kernel/tasks/maintenance.js';
+import { maintenanceTelemetry } from './kernel/tasks/maintenance.js';
 
 /**
  * `worker` role entry point (D-21; S02-DR-081, S02-DR-091). Runs the Graphile Worker runner over the
@@ -66,23 +61,12 @@ async function main(): Promise<void> {
     },
   });
 
-  // Module tasks, crons and consumers register here before the registries are sealed; the
-  // scheduler, runner and publisher share them. The task registry is sealed once the delivery
-  // task joins it, below.
   const maintenance = maintenanceTelemetry(metrics, logger);
-  const tasks = new TaskRegistry();
-  const crons = composeMaintenance({ tasks, db, clock, hooks: maintenance.maintenance });
-  crons.seal();
-  const consumers = new ConsumerRegistry().seal();
-  const subscriptions = new SubscriptionRegistry();
-  for (const subscription of consumers.subscriptions()) subscriptions.register(subscription);
-  subscriptions.seal();
   const onInvariant = (invariant: string) => {
     invariantViolations.inc({ invariant });
   };
   const usage = usageMeter(clock, logger);
   const telemetry = jobTelemetry(metrics, logger, onInvariant);
-  const scheduler = new KernelJobScheduler({ tasks, ids });
   const deadLetters = new DeadLetterStore({ ids, clock });
   const audit = new KernelAuditWriter({
     clock,
@@ -93,20 +77,16 @@ async function main(): Promise<void> {
       logger.info({ reason: action }, 'audit.platform_event');
     },
   });
-  // No command bus yet: a consumer that dispatches fails as a code defect until one is composed.
-  tasks
-    .register(
-      deliveryTask({
-        db,
-        consumers,
-        events: COMMAND_EVENTS,
-        audit,
-        scheduler,
-        ids,
-        hooks: deliveryTelemetry(metrics, logger, onInvariant),
-      }),
-    )
-    .seal();
+  // The tasks, crons and consumers every role composes; the scheduler, runner and publisher
+  // share them.
+  const { tasks, crons, subscriptions, scheduler } = composeTasks({
+    db,
+    clock,
+    ids,
+    audit,
+    maintenance: maintenance.maintenance,
+    delivery: deliveryTelemetry(metrics, logger, onInvariant),
+  });
   const runner = new JobRunner({
     db,
     scheduler,

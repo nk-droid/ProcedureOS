@@ -7,7 +7,6 @@ import {
   KernelAuditReader,
   KernelAuditWriter,
   SystemClock,
-  TaskRegistry,
   UlidGenerator,
   featureFlagLock,
   loadConfigOrExit,
@@ -17,6 +16,7 @@ import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
 import { registerAdministrationCommands } from './composition/administration.js';
 import { composeAtlassianTokens, composeJiraClients } from './composition/atlassian.js';
 import { commandTelemetry, composeCommands } from './composition/commands.js';
+import { registerDeadLetterCommands } from './composition/dead-letters.js';
 import {
   checkFlagReferences,
   composeFlags,
@@ -42,6 +42,7 @@ import {
 } from './composition/lifecycle.js';
 import { CompositionError } from './composition/ports.js';
 import { composeQueries } from './composition/queries.js';
+import { composeTasks } from './composition/tasks.js';
 import { composeTenantResolver, tenancyTelemetry } from './composition/tenancy.js';
 import { ContextBuilder } from './kernel/fit/context-builder.js';
 import { JwksCache } from './kernel/fit/jwks-cache.js';
@@ -156,6 +157,13 @@ async function main(): Promise<void> {
   });
   // The audit writer's payload registry; commands that write their own audit rows register here.
   const auditPayloads = new AuditPayloadRegistry();
+  const ids = new UlidGenerator();
+  const audit = new KernelAuditWriter({
+    clock,
+    ids,
+    payloads: auditPayloads,
+    strictPayloads: config.POS_ENV === 'local' || config.POS_ENV === 'dev',
+  });
   // Module commands register here before the registry is sealed; the command bus, continuations
   // and the registration conformance check share it. `setFeatureFlag` is the kernel's (T02-021).
   const commands = new CommandRegistry().register(
@@ -164,8 +172,9 @@ async function main(): Promise<void> {
   // The aggregates registered commands name in `expected` (S11).
   const locks = new AggregateLockRegistry();
   locks.register(featureFlagLock);
-  // Module tasks register here as in main-worker.ts: jobs scheduled by a command run there.
-  const tasks = new TaskRegistry().seal();
+  // The worker's tasks (composeTasks): jobs scheduled by a command run there, and dead-letter
+  // items are replayed here (T02-035).
+  const { tasks, scheduler } = composeTasks({ db, clock, ids, audit });
   // One gateway core for the process. Calls as the user need the invocation's user token, which
   // Forge forwards only when the remote endpoint enables `appUserToken` [VERIFY: SPK-01].
   const jira = composeJiraClients({ clock, tokens: atlassianTokens.provider });
@@ -186,7 +195,9 @@ async function main(): Promise<void> {
   });
   // Role assignments (T03-013) and the bootstrap administration claim (T03-016) share the
   // directory `authorize` reads; tenant settings (T03-008) register with them. Continuations read
-  // the registry only once it is sealed here.
+  // the registry only once it is sealed here. Tenant admins replay and discard dead-letter items
+  // with them (T02-035).
+  registerDeadLetterCommands(commands, locks, { scheduler });
   registerAdministrationCommands(commands, locks, {
     directory: authorization.directory,
     jira,
@@ -197,13 +208,6 @@ async function main(): Promise<void> {
   const { loaded, missing } = authorization.factsLoaders;
   logger.info({ loadedKinds: loaded, missingKinds: missing }, 'iam.facts_loaders.report');
 
-  const ids = new UlidGenerator();
-  const audit = new KernelAuditWriter({
-    clock,
-    ids,
-    payloads: auditPayloads,
-    strictPayloads: config.POS_ENV === 'local' || config.POS_ENV === 'dev',
-  });
   const onInvariant = (invariant: string, security: boolean): void => {
     invariantViolations.inc({ invariant });
     if (security) logger.warn({ invariant }, 'security.invariant_violation');
