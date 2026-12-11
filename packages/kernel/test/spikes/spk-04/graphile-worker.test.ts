@@ -16,7 +16,8 @@ const TRANSFER_OWNERSHIP_SQL = `
 DO $$
 DECLARE r record;
 BEGIN
-  EXECUTE 'ALTER SCHEMA graphile_worker OWNER TO pos_kernel';
+  -- ALTER ... OWNER needs CREATE on the schema for the new owner.
+  EXECUTE 'GRANT CREATE ON SCHEMA graphile_worker TO pos_kernel';
   FOR r IN SELECT c.relname, c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
            WHERE n.nspname = 'graphile_worker' AND c.relkind IN ('r', 'p', 'v')
   LOOP
@@ -39,6 +40,9 @@ BEGIN
   LOOP
     EXECUTE format('ALTER TYPE graphile_worker.%I OWNER TO pos_kernel', r.typname);
   END LOOP;
+  -- Schema last: pos_migrator holds pos_kernel WITH INHERIT FALSE (bootstrap), so once the schema
+  -- belongs to pos_kernel it can no longer reach the objects inside it.
+  EXECUTE 'ALTER SCHEMA graphile_worker OWNER TO pos_kernel';
 END
 $$;`;
 
@@ -261,17 +265,19 @@ describe('SPK-04 Graphile Worker', () => {
     await env.sql(
       `
       CREATE SCHEMA IF NOT EXISTS kernel;
+      GRANT USAGE ON SCHEMA kernel TO pos_app;
+      -- Created as pos_kernel (SET ROLE; the migrator does not inherit its privileges, so it cannot
+      -- see graphile_worker itself). CREATE on kernel is granted only for the change.
+      GRANT USAGE, CREATE ON SCHEMA kernel TO pos_kernel;
+      SET ROLE pos_kernel;
       CREATE OR REPLACE FUNCTION kernel.enqueue_job(task text, payload json, run_at timestamptz DEFAULT NULL,
           job_key text DEFAULT NULL, job_key_mode text DEFAULT 'replace', max_attempts int DEFAULT NULL)
         RETURNS bigint LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
           SELECT (graphile_worker.add_job(task, payload, NULL, run_at, max_attempts, job_key, NULL, NULL, job_key_mode)).id
         $$;
       REVOKE ALL ON FUNCTION kernel.enqueue_job(text, json, timestamptz, text, text, int) FROM PUBLIC;
-      GRANT USAGE ON SCHEMA kernel TO pos_app;
       GRANT EXECUTE ON FUNCTION kernel.enqueue_job(text, json, timestamptz, text, text, int) TO pos_app;
-      -- New owner needs CREATE on the schema at ALTER OWNER time; granted only for the change.
-      GRANT USAGE, CREATE ON SCHEMA kernel TO pos_kernel;
-      ALTER FUNCTION kernel.enqueue_job(text, json, timestamptz, text, text, int) OWNER TO pos_kernel;
+      RESET ROLE;
       REVOKE CREATE ON SCHEMA kernel FROM pos_kernel;
     `,
       [],
