@@ -42,6 +42,23 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
     roles: ['pos_app', 'pos_analytics_ro'],
   },
   {
+    // Seeded completed: a placeholder cannot commit (S02-DR-043). pos_kernel purges every tenant.
+    table: 'kernel.idempotency_records',
+    row: (n) => ({
+      principal_key: 'USER:557058:test',
+      command: 'createProcedure',
+      idempotency_key: `key-${String(n).padStart(8, '0')}`,
+      request_hash: `sha256:${'0'.repeat(64)}`,
+      command_id: ids.next('cor').slice(4),
+      response_status: 200,
+      response_body: { ok: true },
+      response_bytes: 11,
+      correlation_id: ids.next('cor'),
+      expires_at: new Date(Date.now() + 7 * 86_400_000),
+    }),
+    roles: ['pos_app'],
+  },
+  {
     table: 'public.kernel_test_rls_ref',
     row: (n) => ({ id: `ref_${String(n)}`, label: `row ${String(n)}` }),
     roles: ['pos_app', 'pos_analytics_ro'],

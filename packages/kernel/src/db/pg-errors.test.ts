@@ -64,6 +64,15 @@ describe('mapPgError', () => {
     });
   });
 
+  it('maps an incomplete idempotency record to a non-security invariant', () => {
+    expect(mapPgError(pgError('P0001', 'POS_IDEMPOTENCY_INCOMPLETE'))).toEqual({
+      code: 'INTERNAL_ERROR',
+      sqlstate: 'P0001',
+      invariant: 'pg.idempotency_incomplete',
+      security: false,
+    });
+  });
+
   it('maps other errors to INTERNAL_ERROR without an invariant', () => {
     expect(mapPgError(pgError('P0001', 'custom raise'))).toMatchObject({
       code: 'INTERNAL_ERROR',

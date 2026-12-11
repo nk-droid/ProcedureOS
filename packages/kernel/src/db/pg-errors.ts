@@ -60,6 +60,11 @@ const IMMUTABLE_INVARIANTS: Readonly<Record<string, string>> = {
   POS_IMMUTABLE_COLUMN: 'pg.immutable_column',
 };
 
+/** Code defects caught by a database backstop that are not security relevant. */
+const DEFECT_INVARIANTS: Readonly<Record<string, string>> = {
+  POS_IDEMPOTENCY_INCOMPLETE: 'pg.idempotency_incomplete',
+};
+
 type PgLikeError = { code?: unknown; message?: unknown; constraint?: unknown };
 
 function fields(error: unknown): {
@@ -115,9 +120,8 @@ export function mapPgError(error: unknown, options: MapPgErrorOptions = {}): PgE
         return mapped('INTERNAL_ERROR', sqlstate, 'pg.read_only_write', true);
       case 'P0001': {
         const invariant = IMMUTABLE_INVARIANTS[message];
-        return invariant === undefined
-          ? mapped('INTERNAL_ERROR', sqlstate)
-          : mapped('INTERNAL_ERROR', sqlstate, invariant, true);
+        if (invariant !== undefined) return mapped('INTERNAL_ERROR', sqlstate, invariant, true);
+        return mapped('INTERNAL_ERROR', sqlstate, DEFECT_INVARIANTS[message]);
       }
       default:
         return mapped('INTERNAL_ERROR', sqlstate);
