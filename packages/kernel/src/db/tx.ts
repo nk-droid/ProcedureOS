@@ -41,6 +41,19 @@ export interface UnboundTx {
   bindTenant(tenantId: TenantId): Promise<Tx>;
 }
 
+/** The request context of a provisioning transaction: everything but the tenant, not yet known. */
+export type ProvisioningContext = Omit<TrustedContext, 'tenantId'>;
+
+/**
+ * Tenant resolution and lazy provisioning for a verified FIT (S03-DR-005). Before `bindTenant`,
+ * RLS shows the transaction no tenant rows; `unbound` exists for the tenancy resolver functions
+ * (`SECURITY DEFINER`), which look up and create tenants and installations. Both handles share one
+ * connection, so after `bindTenant` `unbound` sees the tenant too.
+ */
+export interface ProvisioningTx extends UnboundTx {
+  readonly unbound: Tx;
+}
+
 type TxState = {
   readonly client: pg.PoolClient;
   readonly pool: PoolName;
@@ -48,8 +61,8 @@ type TxState = {
   tenantId: TenantId | undefined;
   /** Aggregates locked in this transaction, as `aggregate:id` (S02-DR-021). */
   readonly locks: Set<string>;
-  /** Request context of tenant and lifecycle transactions; `undefined` on kernel transactions. */
-  readonly context: TrustedContext | UnboundContext | undefined;
+  /** Request context of tenant, lifecycle and provisioning transactions; `undefined` on kernel transactions. */
+  readonly context: TrustedContext | UnboundContext | ProvisioningContext | undefined;
   open: boolean;
 };
 
@@ -84,7 +97,9 @@ export function txTenant(tx: Tx): TenantId {
 }
 
 /** Kernel-internal: the context the transaction was opened with (audit, S02-DR-071). */
-export function txContext(tx: Tx): TrustedContext | UnboundContext | undefined {
+export function txContext(
+  tx: Tx,
+): TrustedContext | UnboundContext | ProvisioningContext | undefined {
   return openState(tx).context;
 }
 
@@ -174,27 +189,22 @@ export class Database {
       { tenantId: undefined, context: ctx },
       beginStatement('READ_COMMITTED', false),
       [...contextSettings('', ctx), ...timeoutSettings(undefined)],
-      (state) => {
-        let bound = false;
-        return fn({
-          bindTenant: async (tenantId) => {
-            if (bound) {
-              throw new KernelInvariantError('tx.bind_tenant_twice', 'bindTenant called twice');
-            }
-            if (!parseId(tenantId, 'tnt').ok) {
-              throw new KernelInvariantError(
-                'tx.invalid_tenant_id',
-                'bindTenant needs a tenant ID',
-              );
-            }
-            bound = true;
-            const tx = handleFor(state);
-            await txClient(tx).query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
-            state.tenantId = tenantId;
-            return tx;
-          },
-        });
-      },
+      (state) => fn({ bindTenant: tenantBinder(state) }),
+    );
+  }
+
+  /** Tenant resolution and lazy provisioning for a verified request (see {@link ProvisioningTx}). */
+  async withProvisioningTx<T>(
+    ctx: ProvisioningContext,
+    fn: (ptx: ProvisioningTx) => Promise<T>,
+  ): Promise<T> {
+    return runTx(
+      pools(this).app,
+      'app',
+      { tenantId: undefined, context: ctx },
+      beginStatement('READ_COMMITTED', false),
+      [...contextSettings('', ctx), ...timeoutSettings(undefined)],
+      (state) => fn({ unbound: handleFor(state), bindTenant: tenantBinder(state) }),
     );
   }
 
@@ -255,6 +265,24 @@ function handleFor(state: TxState): Tx {
   const handle = new TxHandle();
   txStates.set(handle, state);
   return handle as unknown as Tx;
+}
+
+/** `bindTenant` of unbound transactions: sets `app.tenant_id` once, for the rest of the transaction. */
+function tenantBinder(state: TxState): (tenantId: TenantId) => Promise<Tx> {
+  let bound = false;
+  return async (tenantId) => {
+    if (bound) {
+      throw new KernelInvariantError('tx.bind_tenant_twice', 'bindTenant called twice');
+    }
+    if (!parseId(tenantId, 'tnt').ok) {
+      throw new KernelInvariantError('tx.invalid_tenant_id', 'bindTenant needs a tenant ID');
+    }
+    bound = true;
+    const tx = handleFor(state);
+    await txClient(tx).query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+    state.tenantId = tenantId;
+    return tx;
+  };
 }
 
 function beginStatement(isolation: Isolation | undefined, readOnly: boolean): string {

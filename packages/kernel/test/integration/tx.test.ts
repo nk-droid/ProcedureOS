@@ -231,6 +231,45 @@ describe('withUnboundTx', () => {
   });
 });
 
+describe('withProvisioningTx', () => {
+  const provisioning = (): Omit<TrustedContext, 'tenantId'> => {
+    const rest: Omit<TrustedContext, 'tenantId'> & { tenantId?: TenantId } = ctx(tenantA);
+    delete rest.tenantId;
+    return rest;
+  };
+
+  it('sees no tenant rows until bound, then the bound tenant only', async () => {
+    const seen = await db.withProvisioningTx(provisioning(), async (ptx) => {
+      const before = await notes(ptx.unbound);
+      const after = await notes(await ptx.bindTenant(tenantB));
+      return { before, after, unboundAfter: await notes(ptx.unbound) };
+    });
+    expect(seen).toEqual({ before: [], after: ['b1'], unboundAfter: ['b1'] });
+  });
+
+  it('carries the request context, from any surface', async () => {
+    const [settings] = await db.withProvisioningTx(provisioning(), (ptx) =>
+      rows<{ correlation: string; principal: string; tenant: string }>(
+        ptx.unbound,
+        `SELECT current_setting('app.correlation_id') AS correlation,
+                current_setting('app.principal') AS principal,
+                current_setting('app.tenant_id') AS tenant`,
+      ),
+    );
+    expect(settings).toMatchObject({ principal: 'acc-1', tenant: '' });
+    expect(settings?.correlation).toMatch(/^cor_/);
+  });
+
+  it('allows bindTenant once', async () => {
+    await expect(
+      db.withProvisioningTx(provisioning(), async (ptx) => {
+        await ptx.bindTenant(tenantA);
+        await ptx.bindTenant(tenantB);
+      }),
+    ).rejects.toMatchObject({ invariant: 'tx.bind_tenant_twice' });
+  });
+});
+
 describe('fail closed', () => {
   it('shows no rows when the tenant setting is empty or was never set', async () => {
     expect(await db.withTenantTx(ctx('' as TenantId), {}, notes)).toEqual([]);
