@@ -45,6 +45,9 @@ export type AddAppContextGrantPayload = z.output<typeof AddAppContextGrantPayloa
 // @public (undocumented)
 export const ADMIN_SECTIONS: readonly ["installation", "scopes", "products", "graph", "agents", "sources", "jobs", "health", "retention", "audit", "settings", "roles", "sample-data", "validation"];
 
+// @public
+export const ADMINISTRATION_CLAIM_VERIFICATIONS: readonly ["SITE_OR_PRODUCT_ADMIN"];
+
 // @public (undocumented)
 export const AGENT_KINDS: readonly ["ROVO", "MCP"];
 
@@ -154,6 +157,50 @@ export type ApprovalOutcome = z.infer<typeof ApprovalOutcome>;
 export function assertAllowed(principalType: keyof PrincipalPolicyRow, operationClass: AtlassianOperationClass, mode: AtlassianCallMode): PrincipalPolicyAllowance;
 
 // @public
+export const AssignmentScope: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    kind: z.ZodLiteral<"TENANT">;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"PROCEDURE">;
+    id: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
+}, z.core.$strict>], "kind">;
+
+// @public (undocumented)
+export type AssignmentScope = z.output<typeof AssignmentScope>;
+
+// @public
+export const AssignRolePayload: z.ZodObject<{
+    roleKey: z.ZodString;
+    principal: z.ZodObject<{
+        type: z.ZodEnum<{
+            USER: "USER";
+            GROUP: "GROUP";
+        }>;
+        id: z.ZodString;
+    }, z.core.$strict>;
+    scope: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        kind: z.ZodLiteral<"TENANT">;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"PROCEDURE">;
+        id: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
+    }, z.core.$strict>], "kind">>;
+    validFrom: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    validUntil: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type AssignRolePayload = z.output<typeof AssignRolePayload>;
+
+// @public (undocumented)
+export const AssignRoleResult: z.ZodObject<{
+    roleMemberId: z.ZodType<`rmb_${string}`, string, z.core.$ZodTypeInternals<`rmb_${string}`, string>>;
+    policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
+    created: z.ZodBoolean;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type AssignRoleResult = z.output<typeof AssignRoleResult>;
+
+// @public
 export const ATLASSIAN_ACCOUNT_ID_PATTERN: RegExp;
 
 // @public
@@ -164,6 +211,9 @@ export const ATLASSIAN_OPERATION_CLASSES: readonly ["READ_CONTENT_FOR_DISPLAY", 
 
 // @public (undocumented)
 export const ATLASSIAN_PRODUCTS: readonly ["JIRA", "CONFLUENCE", "JSM", "OTHER"];
+
+// @public
+export const ATLASSIAN_SEARCH_STATUSES: readonly ["OK", "UNAVAILABLE"];
 
 // @public (undocumented)
 export type AtlassianCallMode = (typeof ATLASSIAN_CALL_MODES)[number];
@@ -465,6 +515,16 @@ export type AuthzFacts = FactsMeta & ({
     readonly plannedByAccountId: string;
     readonly secondReviewRequired: boolean;
     readonly execution: ExecutionFacts;
+} | {
+    readonly kind: 'ROLE';
+    readonly roleId: string;
+    readonly roleKey: string;
+    readonly grantsControlled: boolean;
+    readonly grantee?: {
+        readonly type: 'USER' | 'GROUP';
+        readonly id: string;
+        readonly memberAccountIds: readonly string[];
+    };
 } | {
     readonly kind: 'GENERIC';
     readonly ownerAccountIds?: readonly string[];
@@ -2428,6 +2488,14 @@ export const GetMyCapabilitiesResult: z.ZodObject<{
 export type GetMyCapabilitiesResult = z.output<typeof GetMyCapabilitiesResult>;
 
 // @public
+export const GetRoleParams: z.ZodObject<{
+    roleKey: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetRoleParams = z.output<typeof GetRoleParams>;
+
+// @public
 export const GetSystemStatusRequest: z.ZodObject<{
     query: z.ZodLiteral<"getSystemStatus">;
     schemaVersion: z.ZodLiteral<"1">;
@@ -2491,6 +2559,26 @@ APP_CONTEXT_GRANT_CHANGED: "APP_CONTEXT_GRANT_CHANGED";
 TEMPLATE_UPGRADE: "TEMPLATE_UPGRADE";
 PUBLICATION_POLICY_CHANGED: "PUBLICATION_POLICY_CHANGED";
 }>;
+}, z.core.$strict>>, EventDefinition<"RoleAssignmentChanged", z.ZodObject<{
+targetKind: z.ZodEnum<{
+ROLE: "ROLE";
+ROLE_MAPPING: "ROLE_MAPPING";
+}>;
+targetKey: z.ZodUnion<readonly [z.ZodString, z.ZodString]>;
+roleMemberId: z.ZodType<`rmb_${string}`, string, z.core.$ZodTypeInternals<`rmb_${string}`, string>>;
+principal: z.ZodObject<{
+type: z.ZodEnum<{
+USER: "USER";
+GROUP: "GROUP";
+}>;
+id: z.ZodString;
+}, z.core.$strict>;
+change: z.ZodEnum<{
+REVOKED: "REVOKED";
+GRANTED: "GRANTED";
+UPDATED: "UPDATED";
+}>;
+policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
 }, z.core.$strict>>];
 
 // @public
@@ -2765,6 +2853,42 @@ export const ListFeatureFlagsParams: z.ZodObject<{
 export type ListFeatureFlagsParams = z.output<typeof ListFeatureFlagsParams>;
 
 // @public
+export const ListRoleAssignmentsParams: z.ZodObject<{
+    roleKey: z.ZodOptional<z.ZodString>;
+    principal: z.ZodOptional<z.ZodObject<{
+        type: z.ZodEnum<{
+            USER: "USER";
+            GROUP: "GROUP";
+        }>;
+        id: z.ZodString;
+    }, z.core.$strict>>;
+    includeRevoked: z.ZodOptional<z.ZodBoolean>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ListRoleAssignmentsParams = z.output<typeof ListRoleAssignmentsParams>;
+
+// @public
+export const ListRolesParams: z.ZodObject<{
+    includeArchived: z.ZodOptional<z.ZodBoolean>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ListRolesParams = z.output<typeof ListRolesParams>;
+
+// @public
+export const ListTenantUsersParams: z.ZodObject<{
+    status: z.ZodOptional<z.ZodEnum<{
+        UNKNOWN: "UNKNOWN";
+        ACTIVE: "ACTIVE";
+        INACTIVE: "INACTIVE";
+    }>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ListTenantUsersParams = z.output<typeof ListTenantUsersParams>;
+
+// @public
 export const MappingMethod: z.ZodEnum<{
     STABLE_ID_EXACT: "STABLE_ID_EXACT";
     REVIEWED_MAPPING: "REVIEWED_MAPPING";
@@ -2794,6 +2918,9 @@ export const MAX_FLAG_VARIANTS = 16;
 
 // @public (undocumented)
 export const MAX_PAGE_LIMIT = 200;
+
+// @public
+export const MAX_PRINCIPAL_SEARCH_RESULTS = 20;
 
 // @public (undocumented)
 export const MAX_ROLE_MAPPING_PREVIEW_GROUPS = 1000;
@@ -2920,6 +3047,10 @@ export const MESSAGES_EN: {
     readonly 'pos.authz.sodAdminSelfGrantControlledRemediation': "Ask another administrator to make this change.";
     readonly 'pos.authz.sodDestructiveActionSelfConfirm': "You requested this action, so another person must confirm it.";
     readonly 'pos.authz.sodDestructiveActionSelfConfirmRemediation': "Ask another person with the role shown to confirm it.";
+    readonly 'pos.iam.lastAdmin': "This is the last active administrator. Assign another administrator before removing this one.";
+    readonly 'pos.tenant.administrationClaimed': "This organization already has an administrator. Ask them for the role you need.";
+    readonly 'pos.tenant.claimRequiresSiteAdmin': "Only an Atlassian site or Jira administrator can claim administration of ProcedureOS.";
+    readonly 'pos.tenant.adminCheckUnavailable': "Your Atlassian administrator status could not be checked. Try again shortly.";
 };
 
 // @public
@@ -3894,6 +4025,9 @@ export type Principal = {
 // @public
 export const PRINCIPAL_POLICY: Readonly<Record<AtlassianOperationClass, PrincipalPolicyRow>>;
 
+// @public
+export const PRINCIPAL_SEARCH_SOURCES: readonly ["DIRECTORY", "ATLASSIAN"];
+
 // @public (undocumented)
 export const PRINCIPAL_TYPES: readonly ["USER", "AGENT_ON_BEHALF_OF_USER", "APP", "SYSTEM_JOB"];
 
@@ -4210,16 +4344,153 @@ export const RevokeAppContextGrantPayload: z.ZodObject<{
 export type RevokeAppContextGrantPayload = z.output<typeof RevokeAppContextGrantPayload>;
 
 // @public
+export const RevokeRoleAssignmentPayload: z.ZodObject<{
+    roleMemberId: z.ZodType<`rmb_${string}`, string, z.core.$ZodTypeInternals<`rmb_${string}`, string>>;
+    reason: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RevokeRoleAssignmentPayload = z.output<typeof RevokeRoleAssignmentPayload>;
+
+// @public (undocumented)
+export const RevokeRoleAssignmentResult: z.ZodObject<{
+    policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RevokeRoleAssignmentResult = z.output<typeof RevokeRoleAssignmentResult>;
+
+// @public
+export const ROLE_ASSIGNED_AUDIT_ACTION = "iam.role.assigned";
+
+// @public
+export const ROLE_ASSIGNMENT_REVOKED_AUDIT_ACTION = "iam.role.revoked";
+
+// @public (undocumented)
+export const ROLE_ASSIGNMENT_STATUSES: readonly ["ACTIVE", "REVOKED"];
+
+// @public
+export const ROLE_KEY_PATTERN: RegExp;
+
+// @public
 export const ROLE_MAPPING_KEY_PATTERN: RegExp;
 
 // @public
 export const ROLE_MAPPING_STATUSES: readonly ["RESOLVED", "EMPTY", "UNMAPPED", "PARTIAL"];
 
 // @public
+export const ROLE_MEMBER_AGGREGATE = "role_member";
+
+// @public (undocumented)
+export const ROLE_PRINCIPAL_TYPES: readonly ["USER", "GROUP"];
+
+// @public
 export const ROLE_TEMPLATE_KEYS: readonly ["ORG_ADMIN", "INTEGRATION_ADMIN", "PROCEDURE_OWNER", "PROCEDURE_AUTHOR", "PROCEDURE_REVIEWER", "PUBLISHER_CONTROL_OWNER", "OPERATIONS_MANAGER", "PARTICIPANT", "APPROVER", "AUDITOR", "PROCESS_ANALYST"];
 
 // @public
 export const ROLE_TEMPLATE_VERSION = 1;
+
+// @public
+export const RoleAssignedAuditPayload: z.ZodObject<{
+    roleMemberId: z.ZodType<`rmb_${string}`, string, z.core.$ZodTypeInternals<`rmb_${string}`, string>>;
+    roleKey: z.ZodString;
+    principal: z.ZodObject<{
+        type: z.ZodEnum<{
+            USER: "USER";
+            GROUP: "GROUP";
+        }>;
+        id: z.ZodString;
+    }, z.core.$strict>;
+    scope: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        kind: z.ZodLiteral<"TENANT">;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"PROCEDURE">;
+        id: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
+    }, z.core.$strict>], "kind">;
+    validFrom: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    validUntil: z.ZodNullable<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
+    selfGrantOfControlledRole: z.ZodBoolean;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RoleAssignedAuditPayload = z.output<typeof RoleAssignedAuditPayload>;
+
+// @public
+export const RoleAssignmentChanged: EventDefinition<"RoleAssignmentChanged", z.ZodObject<{
+targetKind: z.ZodEnum<{
+ROLE: "ROLE";
+ROLE_MAPPING: "ROLE_MAPPING";
+}>;
+targetKey: z.ZodUnion<readonly [z.ZodString, z.ZodString]>;
+roleMemberId: z.ZodType<`rmb_${string}`, string, z.core.$ZodTypeInternals<`rmb_${string}`, string>>;
+principal: z.ZodObject<{
+type: z.ZodEnum<{
+USER: "USER";
+GROUP: "GROUP";
+}>;
+id: z.ZodString;
+}, z.core.$strict>;
+change: z.ZodEnum<{
+REVOKED: "REVOKED";
+GRANTED: "GRANTED";
+UPDATED: "UPDATED";
+}>;
+policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
+}, z.core.$strict>>;
+
+// @public
+export const RoleAssignmentRevokedAuditPayload: z.ZodObject<{
+    roleMemberId: z.ZodType<`rmb_${string}`, string, z.core.$ZodTypeInternals<`rmb_${string}`, string>>;
+    roleKey: z.ZodString;
+    principal: z.ZodObject<{
+        type: z.ZodEnum<{
+            USER: "USER";
+            GROUP: "GROUP";
+        }>;
+        id: z.ZodString;
+    }, z.core.$strict>;
+    reason: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+    policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RoleAssignmentRevokedAuditPayload = z.output<typeof RoleAssignmentRevokedAuditPayload>;
+
+// @public
+export const RoleAssignmentView: z.ZodObject<{
+    id: z.ZodType<`rmb_${string}`, string, z.core.$ZodTypeInternals<`rmb_${string}`, string>>;
+    roleKey: z.ZodString;
+    principal: z.ZodObject<{
+        type: z.ZodEnum<{
+            USER: "USER";
+            GROUP: "GROUP";
+        }>;
+        id: z.ZodString;
+    }, z.core.$strict>;
+    displayName: z.ZodOptional<z.ZodString>;
+    scope: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        kind: z.ZodLiteral<"TENANT">;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"PROCEDURE">;
+        id: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
+    }, z.core.$strict>], "kind">;
+    validFrom: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    validUntil: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    status: z.ZodEnum<{
+        ACTIVE: "ACTIVE";
+        REVOKED: "REVOKED";
+    }>;
+    effective: z.ZodBoolean;
+    grantedBy: z.ZodString;
+    grantedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    revokedBy: z.ZodOptional<z.ZodString>;
+    revokedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    revision: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RoleAssignmentView = z.output<typeof RoleAssignmentView>;
 
 // @public
 export type RoleMappingPreview = Omit<ResolvedPrincipals, 'users' | 'groups'> & {
@@ -4234,8 +4505,145 @@ export type RoleMappingPreview = Omit<ResolvedPrincipals, 'users' | 'groups'> & 
 // @public (undocumented)
 export type RoleMappingStatus = (typeof ROLE_MAPPING_STATUSES)[number];
 
+// @public
+export const RolePrincipal: z.ZodObject<{
+    type: z.ZodEnum<{
+        USER: "USER";
+        GROUP: "GROUP";
+    }>;
+    id: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RolePrincipal = z.output<typeof RolePrincipal>;
+
+// @public (undocumented)
+export type RolePrincipalType = (typeof ROLE_PRINCIPAL_TYPES)[number];
+
 // @public (undocumented)
 export type RoleTemplateKey = (typeof ROLE_TEMPLATE_KEYS)[number];
+
+// @public
+export const RoleView: z.ZodObject<{
+    id: z.ZodType<`rol_${string}`, string, z.core.$ZodTypeInternals<`rol_${string}`, string>>;
+    key: z.ZodString;
+    name: z.ZodString;
+    description: z.ZodString;
+    kind: z.ZodEnum<{
+        TEMPLATE: "TEMPLATE";
+        CUSTOM: "CUSTOM";
+    }>;
+    templateVersion: z.ZodOptional<z.ZodNumber>;
+    status: z.ZodEnum<{
+        ACTIVE: "ACTIVE";
+        ARCHIVED: "ARCHIVED";
+    }>;
+    permissions: z.ZodArray<z.ZodObject<{
+        key: z.ZodEnum<{
+            "tenant.admin": "tenant.admin";
+            "tenant.settings.manage": "tenant.settings.manage";
+            "roles.manage": "roles.manage";
+            "integrations.manage": "integrations.manage";
+            "retention.manage": "retention.manage";
+            "demo.manage": "demo.manage";
+            "procedure.read": "procedure.read";
+            "procedure.create": "procedure.create";
+            "procedure.author": "procedure.author";
+            "procedure.review": "procedure.review";
+            "procedure.publish": "procedure.publish";
+            "procedure.own": "procedure.own";
+            "source.import": "source.import";
+            "source.refresh": "source.refresh";
+            "source.clause.review": "source.clause.review";
+            "test.run": "test.run";
+            "sandbox.compare": "sandbox.compare";
+            "decision.replay": "decision.replay";
+            "execution.start": "execution.start";
+            "execution.read": "execution.read";
+            "execution.manage": "execution.manage";
+            "execution.terminate": "execution.terminate";
+            "approval.decide": "approval.decide";
+            "evidence.submit": "evidence.submit";
+            "evidence.assess": "evidence.assess";
+            "evidence.replace": "evidence.replace";
+            "evidence.delete": "evidence.delete";
+            "deviation.raise": "deviation.raise";
+            "deviation.classify": "deviation.classify";
+            "waiver.request": "waiver.request";
+            "waiver.decide": "waiver.decide";
+            "qualification.read": "qualification.read";
+            "qualification.decide": "qualification.decide";
+            "qualification.apply": "qualification.apply";
+            "qualification.reconcile": "qualification.reconcile";
+            "scope.resolve.override": "scope.resolve.override";
+            "change.classify": "change.classify";
+            "change.assess": "change.assess";
+            "change.dispose": "change.dispose";
+            "hold.place": "hold.place";
+            "hold.release": "hold.release";
+            "migration.plan": "migration.plan";
+            "migration.approve": "migration.approve";
+            "audit.read": "audit.read";
+            "dossier.export": "dossier.export";
+            "analytics.read": "analytics.read";
+            "analytics.propose": "analytics.propose";
+            "validation.manage": "validation.manage";
+            "claims.publish": "claims.publish";
+            "agent.use": "agent.use";
+        }>;
+        constraint: z.ZodEnum<{
+            ANY: "ANY";
+            OWNED: "OWNED";
+            PARTICIPATING: "PARTICIPATING";
+            ASSIGNED: "ASSIGNED";
+            SELF: "SELF";
+        }>;
+    }, z.core.$strict>>;
+    controlled: z.ZodBoolean;
+    activeAssignmentCount: z.ZodNumber;
+    revision: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RoleView = z.output<typeof RoleView>;
+
+// @public
+export const SearchPrincipalsParams: z.ZodObject<{
+    query: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SearchPrincipalsParams = z.output<typeof SearchPrincipalsParams>;
+
+// @public (undocumented)
+export const SearchPrincipalsResult: z.ZodObject<{
+    users: z.ZodArray<z.ZodObject<{
+        accountId: z.ZodString;
+        displayName: z.ZodOptional<z.ZodString>;
+        accountType: z.ZodOptional<z.ZodEnum<{
+            unknown: "unknown";
+            atlassian: "atlassian";
+            customer: "customer";
+            app: "app";
+        }>>;
+        active: z.ZodOptional<z.ZodBoolean>;
+        source: z.ZodEnum<{
+            DIRECTORY: "DIRECTORY";
+            ATLASSIAN: "ATLASSIAN";
+        }>;
+    }, z.core.$strict>>;
+    groups: z.ZodArray<z.ZodObject<{
+        groupId: z.ZodString;
+        displayName: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
+    atlassian: z.ZodEnum<{
+        UNAVAILABLE: "UNAVAILABLE";
+        OK: "OK";
+    }>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SearchPrincipalsResult = z.output<typeof SearchPrincipalsResult>;
 
 // @public
 export const SetDemoDataOptionsPayload: z.ZodObject<{
@@ -4508,6 +4916,9 @@ reasonKey: z.ZodString;
 export const TENANT_ADMIN_IMPLIES: readonly ["tenant.settings.manage", "roles.manage", "integrations.manage", "retention.manage", "demo.manage"];
 
 // @public
+export const TENANT_ADMINISTRATION_CLAIMED_AUDIT_ACTION = "tenancy.administration.claimed";
+
+// @public
 export const TENANT_SETTINGS_FIELDS: readonly ["orgName", "timezone", "defaultLanguage", "dateFormat", "timeFormat", "weekStart", "demoDataEnabled", "demoNamespacesAllowed", "aiAssistanceEnabled", "appContextGrants", "environmentOverrides", "publicationPolicy", "uninstallGraceDays"];
 
 // @public
@@ -4515,6 +4926,18 @@ export const TENANT_STATUSES: readonly ["PROVISIONING", "ACTIVE", "SUSPENDED", "
 
 // @public (undocumented)
 export const TENANT_USER_STATUSES: readonly ["ACTIVE", "INACTIVE", "UNKNOWN"];
+
+// @public
+export const TenantAdministrationClaimedAuditPayload: z.ZodObject<{
+    roleMemberId: z.ZodType<`rmb_${string}`, string, z.core.$ZodTypeInternals<`rmb_${string}`, string>>;
+    policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
+    verifiedBy: z.ZodEnum<{
+        SITE_OR_PRODUCT_ADMIN: "SITE_OR_PRODUCT_ADMIN";
+    }>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type TenantAdministrationClaimedAuditPayload = z.output<typeof TenantAdministrationClaimedAuditPayload>;
 
 // @public (undocumented)
 export type TenantId = PrefixedId<'tnt'>;
@@ -4900,6 +5323,28 @@ previousAppVersion: z.ZodOptional<z.ZodString>;
 // @public (undocumented)
 export type TenantUserStatus = (typeof TENANT_USER_STATUSES)[number];
 
+// @public
+export const TenantUserView: z.ZodObject<{
+    accountId: z.ZodString;
+    accountType: z.ZodEnum<{
+        unknown: "unknown";
+        atlassian: "atlassian";
+        customer: "customer";
+        app: "app";
+    }>;
+    status: z.ZodEnum<{
+        UNKNOWN: "UNKNOWN";
+        ACTIVE: "ACTIVE";
+        INACTIVE: "INACTIVE";
+    }>;
+    displayName: z.ZodOptional<z.ZodString>;
+    firstSeenAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    lastSeenAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type TenantUserView = z.output<typeof TenantUserView>;
+
 // @public (undocumented)
 export const TIME_FORMATS: readonly ["H24", "H12"];
 
@@ -5117,6 +5562,12 @@ export const zKey: z.ZodString;
 
 // @public
 export const zOrgName: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>;
+
+// @public
+export const zPrincipalId: z.ZodString;
+
+// @public (undocumented)
+export const zRoleKey: z.ZodString;
 
 // @public
 export function zSafeText(max: number, options?: {

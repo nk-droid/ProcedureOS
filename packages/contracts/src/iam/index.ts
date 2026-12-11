@@ -15,3 +15,4 @@ export * from './role-mapping.js';
 export * from './policy.js';
 export * from './events.js';
 export * from './commands.js';
+export * from './assignments.js';

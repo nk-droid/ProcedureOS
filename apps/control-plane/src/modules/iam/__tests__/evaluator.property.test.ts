@@ -674,11 +674,24 @@ function factsArb(kind: ResourceKind): fc.Arbitrary<AuthzFacts> {
           execution: executionArb,
         })
         .map((facts) => ({ kind, planId: 'mig_1', ...facts, ...LOADED }));
+    case 'ROLE':
+      return fc
+        .record(
+          {
+            grantsControlled: fc.boolean(),
+            grantee: fc.record({
+              type: fc.constantFrom(...(['USER', 'GROUP'] as const)),
+              id: accountArb,
+              memberAccountIds: accountsArb,
+            }),
+          },
+          { requiredKeys: ['grantsControlled'] },
+        )
+        .map((facts) => ({ kind, roleId: 'rol_1', roleKey: 'APPROVER', ...facts, ...LOADED }));
     case 'DOSSIER':
     case 'ANALYTICS':
     case 'CLAIM':
     case 'INTEGRATION':
-    case 'ROLE':
     case 'ROLE_MAPPING':
     case 'DELEGATION':
     case 'AGENT_DRAFT':

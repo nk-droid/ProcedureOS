@@ -71,6 +71,22 @@ export const ClaimTenantAdministrationResult = z.strictObject({
 });
 export type ClaimTenantAdministrationResult = z.output<typeof ClaimTenantAdministrationResult>;
 
+/** `ADMIN` audit action of a successful `claimTenantAdministration` (S03-DR-028). */
+export const TENANT_ADMINISTRATION_CLAIMED_AUDIT_ACTION = 'tenancy.administration.claimed';
+
+/** How a claim was verified: the caller administers the Atlassian site or Jira, as Atlassian says. */
+export const ADMINISTRATION_CLAIM_VERIFICATIONS = ['SITE_OR_PRODUCT_ADMIN'] as const;
+
+/** Payload of {@link TENANT_ADMINISTRATION_CLAIMED_AUDIT_ACTION}. */
+export const TenantAdministrationClaimedAuditPayload = z.strictObject({
+  roleMemberId: zId('rmb'),
+  policyVersionId: zId('apv'),
+  verifiedBy: z.enum(ADMINISTRATION_CLAIM_VERIFICATIONS),
+});
+export type TenantAdministrationClaimedAuditPayload = z.output<
+  typeof TenantAdministrationClaimedAuditPayload
+>;
+
 /** `setTenantStatus` — `SYSTEM_JOB` with an `ops:*` job key only (S03 design §5.1). */
 export const SetTenantStatusPayload = z.strictObject({
   status: z.enum(['SUSPENDED', 'ACTIVE']),

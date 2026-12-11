@@ -144,6 +144,24 @@ export type AuthzFacts = FactsMeta &
         readonly execution: ExecutionFacts;
       }
     | {
+        /** A role, as a role assignment changes it (T03-013). */
+        readonly kind: 'ROLE';
+        readonly roleId: string;
+        readonly roleKey: string;
+        /** The role grants a CONTROLLED permission (S03-DR-034). */
+        readonly grantsControlled: boolean;
+        /** Set for an assignment (`assignRole`): who would receive the role. */
+        readonly grantee?: {
+          readonly type: 'USER' | 'GROUP';
+          readonly id: string;
+          /**
+           * For a group: the evaluated accounts whose cached memberships place them in it, so a
+           * self-grant through a group counts too (S03-DR-059). Empty for a user.
+           */
+          readonly memberAccountIds: readonly string[];
+        };
+      }
+    | {
         readonly kind: 'GENERIC';
         readonly ownerAccountIds?: readonly string[];
         readonly participantAccountIds?: readonly string[];

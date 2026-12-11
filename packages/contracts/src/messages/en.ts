@@ -165,6 +165,15 @@ export const MESSAGES_EN = {
     'You requested this action, so another person must confirm it.',
   'pos.authz.sodDestructiveActionSelfConfirmRemediation':
     'Ask another person with the role shown to confirm it.',
+  // Role assignments and bootstrap administration (S03-DR-028, S03-DR-029).
+  'pos.iam.lastAdmin':
+    'This is the last active administrator. Assign another administrator before removing this one.',
+  'pos.tenant.administrationClaimed':
+    'This organization already has an administrator. Ask them for the role you need.',
+  'pos.tenant.claimRequiresSiteAdmin':
+    'Only an Atlassian site or Jira administrator can claim administration of ProcedureOS.',
+  'pos.tenant.adminCheckUnavailable':
+    'Your Atlassian administrator status could not be checked. Try again shortly.',
 } as const satisfies Record<(typeof ERROR_CATALOG)[ErrorCode]['messageKey'], string> &
   Record<`pos.${string}`, string>;
 
