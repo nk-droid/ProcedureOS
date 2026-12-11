@@ -26,3 +26,14 @@ export interface IdGenerator {
   /** Same as {@link IdGenerator.next} with the ULID timestamp bound to `at`. */
   nextAt<P extends IdPrefix>(prefix: P, at: Instant): PrefixedId<P>;
 }
+
+/**
+ * Row lock for one aggregate type (S02-DR-020, PA-S02-04). Registered by the aggregate's owner;
+ * the kernel provides a generic `(table, id, revision)` implementation.
+ */
+export interface AggregateLock {
+  /** Registry name, `^[a-z][a-z0-9_]{1,63}$`; unique across modules. */
+  readonly aggregate: string;
+  /** `SELECT … FOR UPDATE` with the tenant predicate; `null` when absent in this tenant. */
+  lock(tx: Tx, id: string): Promise<{ readonly revision: number } | null>;
+}

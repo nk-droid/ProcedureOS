@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import type { PrefixedId } from './ids.js';
-import type { Clock, IdGenerator, Tx } from './ports.js';
+import type { AggregateLock, Clock, IdGenerator, Tx } from './ports.js';
 import type { Instant } from './time.js';
 
 describe('kernel ports', () => {
@@ -22,5 +22,12 @@ describe('kernel ports', () => {
       ids.next('nope');
     };
     expectTypeOf(check).toBeFunction();
+  });
+
+  it('locks aggregates inside a kernel transaction only', () => {
+    expectTypeOf<Parameters<AggregateLock['lock']>>().toEqualTypeOf<[tx: Tx, id: string]>();
+    expectTypeOf<Awaited<ReturnType<AggregateLock['lock']>>>().toEqualTypeOf<{
+      readonly revision: number;
+    } | null>();
   });
 });

@@ -37,6 +37,14 @@ export type AgentToolClass = z.infer<typeof AgentToolClass>;
 export const AGGREGATE_NAME_PATTERN: RegExp;
 
 // @public
+export interface AggregateLock {
+    readonly aggregate: string;
+    lock(tx: Tx, id: string): Promise<{
+        readonly revision: number;
+    } | null>;
+}
+
+// @public
 export const AppPrincipalReason: z.ZodEnum<{
     LIFECYCLE: "LIFECYCLE";
     PRODUCT_TRIGGER: "PRODUCT_TRIGGER";
