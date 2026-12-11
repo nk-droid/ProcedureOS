@@ -69,6 +69,13 @@ const RUN_STATE: readonly InvalidatableQuery[] = [
   'getOverviewDashboard',
 ];
 
+const ROLE_MAPPING_STATE: readonly InvalidatableQuery[] = [
+  'listRoleMappings',
+  'getRoleMapping',
+  'previewRoleMapping',
+  'getMyCapabilities',
+];
+
 /**
  * Command → queries it makes stale (S17-DR-010). Every catalogued command must declare its entry;
  * invalidation is by name prefix, so all params variants refetch.
@@ -82,6 +89,13 @@ export const COMMAND_INVALIDATIONS: Readonly<
   // Holders and counts change; so may the caller's own capabilities.
   assignRole: ['listRoles', 'listRoleAssignments', 'getMyCapabilities'],
   revokeRoleAssignment: ['listRoles', 'listRoleAssignments', 'getMyCapabilities'],
+  // A mapping's details, member counts and resolution change; so may who can act on the items
+  // bound to it, the caller included.
+  createRoleMapping: ['listRoleMappings'],
+  updateRoleMapping: ROLE_MAPPING_STATE,
+  archiveRoleMapping: ROLE_MAPPING_STATE,
+  addRoleMappingMember: ROLE_MAPPING_STATE,
+  removeRoleMappingMember: ROLE_MAPPING_STATE,
   updateUserPreferences: ['getUiBootstrap'],
   createSavedView: ['listSavedViews'],
   updateSavedView: ['listSavedViews'],

@@ -1,7 +1,9 @@
 import {
   GetMyCapabilitiesResult,
+  GetRoleMappingResult,
   PreviewRoleMappingResult,
   RoleAssignmentView,
+  RoleMappingView,
   RoleView,
   SearchPrincipalsResult,
   SystemStatus,
@@ -37,6 +39,8 @@ const RESULT_SCHEMAS: Readonly<Record<QueryName, Schema>> = {
   listRoles: pageOf(RoleView),
   listRoleAssignments: pageOf(RoleAssignmentView),
   searchPrincipals: SearchPrincipalsResult,
+  listRoleMappings: pageOf(RoleMappingView),
+  getRoleMapping: GetRoleMappingResult,
 };
 
 export function validateKnownResult(name: string, result: unknown): void {

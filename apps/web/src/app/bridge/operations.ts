@@ -1,22 +1,34 @@
 import type {
+  AddRoleMappingMemberPayload,
+  AddRoleMappingMemberResult,
+  ArchiveRoleMappingPayload,
   AssignRolePayload,
   AssignRoleResult,
   ClaimTenantAdministrationResult,
+  CreateRoleMappingPayload,
   GetMyCapabilitiesParams,
   GetMyCapabilitiesResult,
+  GetRoleMappingParams,
+  GetRoleMappingResult,
   ListRoleAssignmentsParams,
+  ListRoleMappingsParams,
   ListRolesParams,
   Page,
   PreviewRoleMappingParams,
   PreviewRoleMappingResult,
+  RemoveRoleMappingMemberPayload,
+  RemoveRoleMappingMemberResult,
   RevokeRoleAssignmentPayload,
   RevokeRoleAssignmentResult,
   RoleAssignmentView,
+  RoleMappingChangeResult,
+  RoleMappingView,
   RoleView,
   SearchPrincipalsParams,
   SearchPrincipalsResult,
   SystemStatus,
   TenantSettingsView,
+  UpdateRoleMappingPayload,
   UpdateTenantSettingsPayload,
   UpdateTenantSettingsResult,
 } from '@procedureos/contracts';
@@ -33,6 +45,8 @@ export type QueryCatalog = {
   listRoles: { params: ListRolesParams; result: Page<RoleView> };
   listRoleAssignments: { params: ListRoleAssignmentsParams; result: Page<RoleAssignmentView> };
   searchPrincipals: { params: SearchPrincipalsParams; result: SearchPrincipalsResult };
+  listRoleMappings: { params: ListRoleMappingsParams; result: Page<RoleMappingView> };
+  getRoleMapping: { params: GetRoleMappingParams; result: GetRoleMappingResult };
 };
 export type QueryName = keyof QueryCatalog;
 export type QueryParams<Q extends QueryName> = QueryCatalog[Q]['params'];
@@ -51,6 +65,17 @@ export type CommandCatalog = {
   revokeRoleAssignment: {
     payload: RevokeRoleAssignmentPayload;
     result: RevokeRoleAssignmentResult;
+  };
+  createRoleMapping: { payload: CreateRoleMappingPayload; result: RoleMappingChangeResult };
+  updateRoleMapping: { payload: UpdateRoleMappingPayload; result: RoleMappingChangeResult };
+  archiveRoleMapping: { payload: ArchiveRoleMappingPayload; result: RoleMappingChangeResult };
+  addRoleMappingMember: {
+    payload: AddRoleMappingMemberPayload;
+    result: AddRoleMappingMemberResult;
+  };
+  removeRoleMappingMember: {
+    payload: RemoveRoleMappingMemberPayload;
+    result: RemoveRoleMappingMemberResult;
   };
 };
 export type CommandName = keyof CommandCatalog;

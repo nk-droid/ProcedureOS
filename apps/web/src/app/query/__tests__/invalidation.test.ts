@@ -17,6 +17,9 @@ const KEYS = {
   library: ['listProcedures', {}],
   caps: ['getMyCapabilities', { resources: [], includeTenant: true }],
   settings: ['getTenantSettings', {}],
+  mappings: ['listRoleMappings', {}, { limit: 50 }],
+  mapping: ['getRoleMapping', { mappingKey: 'finance-approvers' }],
+  preview: ['previewRoleMapping', { mappingKey: 'finance-approvers', expandGroups: true }],
 } as const;
 
 function seeded(): QueryClient {
@@ -48,10 +51,27 @@ describe('command invalidation (S17-DR-010)', () => {
     expect(invalidated(client, KEYS.summary)).toBe(false);
   });
 
+  it('a mapping member change invalidates the mapping list, the mapping and its resolution', async () => {
+    const client = seeded();
+    await invalidateAfterCommand(client, 'addRoleMappingMember');
+    expect(invalidated(client, KEYS.mappings)).toBe(true);
+    expect(invalidated(client, KEYS.mapping)).toBe(true);
+    expect(invalidated(client, KEYS.preview)).toBe(true);
+    expect(invalidated(client, KEYS.settings)).toBe(false);
+  });
+
+  it('a new mapping invalidates only the mapping list', async () => {
+    const client = seeded();
+    await invalidateAfterCommand(client, 'createRoleMapping');
+    expect(invalidated(client, KEYS.mappings)).toBe(true);
+    expect(invalidated(client, KEYS.mapping)).toBe(false);
+    expect(invalidated(client, KEYS.caps)).toBe(false);
+  });
+
   it('declares only read-model names, never itself or another command', () => {
     for (const [command, queries] of Object.entries(COMMAND_INVALIDATIONS)) {
       expect(queries).not.toContain(command);
-      expect(queries.every((name) => /^(get|list)[A-Z]/.test(name))).toBe(true);
+      expect(queries.every((name) => /^(get|list|preview)[A-Z]/.test(name))).toBe(true);
     }
   });
 
