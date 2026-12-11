@@ -25,3 +25,4 @@ export * from './http/size-guard.js';
 export * from './http/json-body.js';
 export * from './http/request.js';
 export * from './transport/transport.js';
+export * from './transport/token-provider.js';
