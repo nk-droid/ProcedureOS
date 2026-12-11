@@ -30,3 +30,34 @@ export async function getForgeContext(): Promise<unknown> {
   const { view } = await loadForgeBridge();
   return view.getContext();
 }
+
+/** The parts of Forge's page history (history v4 API) the router uses. */
+export type ForgeHistory = {
+  readonly location: { readonly pathname: string; readonly search: string };
+  push(path: string): void;
+  replace(path: string): void;
+  goBack(): void;
+  listen(listener: () => void): () => void;
+};
+
+/**
+ * Page history of the hosting Jira page, so reload, back and forward keep the in-app route
+ * (S17-DR-016) [VERIFY: SPK-01 Q01]: availability per module type and the path format.
+ */
+export async function createForgeHistory(): Promise<ForgeHistory> {
+  const { view } = await loadForgeBridge();
+  return view.createHistory();
+}
+
+/** `jira:globalPage` module key in `apps/forge/manifest.yml`. */
+export const WORKSPACE_MODULE_KEY = 'pos-workspace';
+
+/**
+ * Opens an in-app route on the global page from another surface (design §5.2): `module` target
+ * with the route as `path` [VERIFY: SPK-01 Q01]. `newTab` uses `router.open`.
+ */
+export async function openWorkspaceRoute(route: string, newTab: boolean): Promise<void> {
+  const { router } = await loadForgeBridge();
+  const location = { target: 'module', moduleKey: WORKSPACE_MODULE_KEY, path: route } as const;
+  await (newTab ? router.open(location) : router.navigate(location));
+}

@@ -132,8 +132,14 @@ body {
   line-height: 1.2;
 }
 
-.pos-page-title:focus {
+.pos-page-title:focus,
+.pos-state__title:focus {
   outline: none;
+}
+
+.pos-page-intro {
+  margin: 0 0 24px;
+  color: var(--ds-text-subtle, #44546f);
 }
 
 .pos-section {
