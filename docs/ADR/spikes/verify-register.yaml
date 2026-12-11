@@ -388,14 +388,6 @@ entries:
     spikes:
       - SPK-03
     status: OPEN
-  - id: vf_9443e6c2825d
-    spec: S02
-    file: plans/specs/02-platform-kernel/design.md
-    section: 3.7 Kernel schema objects
-    text: "[VERIFY: SPK-04]"
-    spikes:
-      - SPK-04
-    status: OPEN
   - id: vf_cc53df74b115
     spec: S02
     file: plans/specs/02-platform-kernel/design.md
@@ -548,7 +540,7 @@ entries:
     spikes:
       - SPK-04
     status: OPEN
-  - id: vf_2dd2018581e0
+  - id: vf_e708d0c6bc5e
     spec: S02
     file: plans/specs/02-platform-kernel/requirements.md
     section: 4.8 Outbox, delivery, jobs and dead-letter
@@ -4874,3 +4866,21 @@ archived:
       - SPK-03
     status: OPEN
     archivedAt: 2026-12-11T11:02:45.142Z
+  - id: vf_9443e6c2825d
+    spec: S02
+    file: plans/specs/02-platform-kernel/design.md
+    section: 3.7 Kernel schema objects
+    text: "[VERIFY: SPK-04]"
+    spikes:
+      - SPK-04
+    status: OPEN
+    archivedAt: 2026-12-11T12:10:10.416Z
+  - id: vf_2dd2018581e0
+    spec: S02
+    file: plans/specs/02-platform-kernel/requirements.md
+    section: 4.8 Outbox, delivery, jobs and dead-letter
+    text: "[VERIFY: SPK-04]"
+    spikes:
+      - SPK-04
+    status: OPEN
+    archivedAt: 2026-12-11T12:10:10.416Z
