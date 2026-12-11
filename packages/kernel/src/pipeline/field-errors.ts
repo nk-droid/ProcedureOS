@@ -66,11 +66,12 @@ function codeFor(issue: z.core.$ZodIssue, root: unknown): FieldErrorCode {
   }
 }
 
+/** An `undefined` value counts as missing: internal callers can build such objects, JSON cannot. */
 function hasPath(root: unknown, path: readonly PropertyKey[]): boolean {
   let node = root;
   for (const segment of path) {
     if (node === null || typeof node !== 'object' || !Object.hasOwn(node, segment)) return false;
     node = (node as Record<PropertyKey, unknown>)[segment];
   }
-  return true;
+  return node !== undefined;
 }

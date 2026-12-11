@@ -1,4 +1,10 @@
-import type { ErrorCode, FieldError, Remediation } from '@procedureos/contracts';
+import type {
+  ErrorCode,
+  ExpectedRevision,
+  FieldError,
+  Remediation,
+  Sha256,
+} from '@procedureos/contracts';
 import { KernelError } from '../errors/kernel-error.js';
 
 /** Command pipeline stages after authentication, in their fixed order (S02-DR-012). */
@@ -19,6 +25,13 @@ export const PIPELINE_STAGES = [
 ] as const;
 export type PipelineStage = (typeof PIPELINE_STAGES)[number];
 
+/** The parsed request a rejection after S3 refers to; recorded in the `REJECTION` audit. */
+export type RejectedRequest = {
+  readonly command: string;
+  readonly requestHash: Sha256;
+  readonly expected: readonly ExpectedRevision[];
+};
+
 export type StageRejectionOptions = {
   readonly fieldErrors?: readonly FieldError[];
   readonly remediation?: Remediation;
@@ -26,6 +39,7 @@ export type StageRejectionOptions = {
   readonly messageKey?: `pos.${string}`;
   /** Machine reason for logs and the rejection audit, e.g. `PRINCIPAL_NOT_ALLOWED`; never sent. */
   readonly reason?: string;
+  readonly request?: RejectedRequest;
   readonly cause?: unknown;
 };
 
@@ -39,6 +53,8 @@ export class StageRejection extends KernelError {
   readonly fieldErrors: readonly FieldError[];
   readonly remediation: Remediation | undefined;
   readonly reason: string | undefined;
+  /** Absent when the envelope could not be parsed. */
+  readonly request: RejectedRequest | undefined;
 
   constructor(stage: PipelineStage, code: ErrorCode, options: StageRejectionOptions = {}) {
     super(code, `${stage} rejected the request with ${code}`, {
@@ -50,6 +66,19 @@ export class StageRejection extends KernelError {
     this.fieldErrors = options.fieldErrors ?? [];
     this.remediation = options.remediation;
     this.reason = options.reason;
+    this.request = options.request;
+  }
+
+  /** The same rejection, tied to the request it refused. */
+  withRequest(request: RejectedRequest): StageRejection {
+    return new StageRejection(this.stage, this.code, {
+      fieldErrors: this.fieldErrors,
+      messageKey: this.messageKey,
+      ...(this.remediation === undefined ? {} : { remediation: this.remediation }),
+      ...(this.reason === undefined ? {} : { reason: this.reason }),
+      ...(this.cause === undefined ? {} : { cause: this.cause }),
+      request,
+    });
   }
 }
 

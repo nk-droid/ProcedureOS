@@ -76,3 +76,13 @@ export type { AnyCommandDefinition, CommandDescriptor } from './pipeline/registr
 export type { HandlerContext, HandlerResult } from './pipeline/handler-context.js';
 export { EMPTY_FLAG_SNAPSHOT, FLAG_KEY_PATTERN } from './flags/snapshot.js';
 export type { FlagReader, FlagSnapshot } from './flags/snapshot.js';
+export type { RejectedRequest } from './pipeline/rejection.js';
+export { principalPolicyViolation } from './pipeline/principal-policy.js';
+export type { PrincipalPolicyViolation } from './pipeline/principal-policy.js';
+export { parseEnvelope, resolveCommand } from './pipeline/stages/s03-envelope.js';
+export type { ParsedEnvelope } from './pipeline/stages/s03-envelope.js';
+export { validatePayload } from './pipeline/stages/s04-validate.js';
+export { checkPrincipalPolicy } from './pipeline/stages/s05-principal.js';
+export { FEATURE_DISABLED_REMEDIATION, gateFlag } from './pipeline/stages/s06-flag.js';
+export { runPreflight } from './pipeline/preflight.js';
+export type { Preflight, PreflightInput } from './pipeline/preflight.js';
