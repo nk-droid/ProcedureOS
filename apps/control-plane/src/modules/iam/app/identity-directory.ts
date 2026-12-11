@@ -1,4 +1,4 @@
-import type { Clock, Instant, TrustedContext, Tx } from '@procedureos/contracts';
+import type { Clock, Instant, TenantId, TrustedContext, Tx } from '@procedureos/contracts';
 import type { Database } from '@procedureos/kernel';
 import { z } from 'zod';
 import type { GroupMembershipView, PrincipalStanding } from '../domain/evaluator/evaluate.js';
@@ -106,6 +106,19 @@ function entryOf(row: StoredDirectoryEntry): DirectoryEntry {
       ? { groupIds: new Set(cache.data.groupIds), syncedAt: cache.data.syncedAt as Instant }
       : null,
   };
+}
+
+/**
+ * The account's directory entry as cached, without any lookup: `null` when the directory has not
+ * met the account. For facts that may be stale, such as R1's recorded-only SoD checks.
+ */
+export async function cachedDirectoryEntry(
+  tx: Tx,
+  tenantId: TenantId,
+  accountId: string,
+): Promise<DirectoryEntry | null> {
+  const row = await readDirectoryEntry(tx, tenantId, accountId);
+  return row === null ? null : entryOf(row);
 }
 
 export type IdentityDirectoryOptions = {

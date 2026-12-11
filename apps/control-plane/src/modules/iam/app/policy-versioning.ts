@@ -4,7 +4,7 @@ import type {
   CorrelationId,
   IdGenerator,
   Instant,
-  OutboxWriter,
+  OutboxEventInput,
   PolicyChangeCause,
   PrefixedId,
   TenantId,
@@ -21,7 +21,11 @@ import {
 
 export type PolicyVersioningDeps = {
   readonly ids: IdGenerator;
-  readonly outbox: OutboxWriter;
+  /**
+   * The kernel `OutboxWriter`, or a command handler's `emit` (the S13 stage writes the event in
+   * the same transaction).
+   */
+  readonly outbox: { enqueue(tx: Tx, event: OutboxEventInput): Promise<unknown> };
 };
 
 /** One IAM change, inside the caller's tenant transaction. */
