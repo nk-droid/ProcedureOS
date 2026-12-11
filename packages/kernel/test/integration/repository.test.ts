@@ -229,12 +229,12 @@ describe('TenantRepository.pageByKeyset', () => {
     expect(await collect('desc')).toEqual([...ascending].reverse());
   });
 
-  it('rejects limits outside 1 to 200 and unknown sort keys', async () => {
+  it('rejects limits outside 1 to 201 and unknown sort keys', async () => {
     await inTenant(tenantA, async (tx) => {
       await expect(widgets.pageByKeyset(tx, { limit: 0 })).rejects.toMatchObject({
         invariant: 'repo.page_limit',
       });
-      await expect(widgets.pageByKeyset(tx, { limit: 201 })).rejects.toMatchObject({
+      await expect(widgets.pageByKeyset(tx, { limit: 202 })).rejects.toMatchObject({
         invariant: 'repo.page_limit',
       });
       await expect(

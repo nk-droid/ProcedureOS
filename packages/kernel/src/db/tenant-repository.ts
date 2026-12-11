@@ -36,6 +36,9 @@ export type KeysetPage<Row> = {
 
 type Values = Record<string, unknown>;
 
+/** The page size cap plus the row a query fetches to detect a next page. */
+const MAX_REPOSITORY_LIMIT = MAX_PAGE_LIMIT + 1;
+
 /**
  * Defense-in-depth base for module repositories (S02-DR-054): every statement repeats the
  * `tenant_id` predicate that RLS enforces, `tenant_id` is set from the transaction on insert, and
@@ -159,12 +162,15 @@ export class TenantRepository<Row extends Values> {
     );
   }
 
-  /** Keyset page: `WHERE (keys…, id) > after ORDER BY keys…, id LIMIT limit + 1`. */
+  /**
+   * Keyset page: `WHERE (keys…, id) > after ORDER BY keys…, id LIMIT limit + 1`. Query handlers
+   * pass `page.fetch` (a client limit plus one) and return `rows` as they are.
+   */
   async pageByKeyset(tx: Tx, page: KeysetPageRequest): Promise<KeysetPage<Row>> {
-    if (!Number.isInteger(page.limit) || page.limit < 1 || page.limit > MAX_PAGE_LIMIT) {
+    if (!Number.isInteger(page.limit) || page.limit < 1 || page.limit > MAX_REPOSITORY_LIMIT) {
       throw new KernelInvariantError(
         'repo.page_limit',
-        `limit must be 1 to ${String(MAX_PAGE_LIMIT)}`,
+        `limit must be 1 to ${String(MAX_REPOSITORY_LIMIT)}`,
       );
     }
     const keys = [...(page.sortKeys ?? []), this.#id];
