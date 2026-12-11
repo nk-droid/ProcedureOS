@@ -2,7 +2,13 @@ import { Writable } from 'node:stream';
 import { Registry } from 'prom-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLogger } from '../logging.js';
-import { apiReadinessChecks, buildAdminServer, readiness } from './admin-server.js';
+import type { JobRunnerState } from '@procedureos/kernel';
+import {
+  apiReadinessChecks,
+  buildAdminServer,
+  readiness,
+  workerReadinessChecks,
+} from './admin-server.js';
 
 const lines: string[] = [];
 const logger = createLogger(
@@ -110,6 +116,23 @@ describe('admin server (S02-DR-125, health-ready)', () => {
       expectedMigrationHead: undefined,
     });
     expect((await readiness(empty)).checks['migrations']).toBe('fail');
+  });
+
+  it('reports the worker ready only while its job runner is running', async () => {
+    const runner = { state: 'starting' as JobRunnerState };
+    const worker = workerReadinessChecks({
+      db: { ping: () => Promise.resolve(), migrationHead: () => Promise.resolve('0013_x') },
+      runner,
+      expectedMigrationHead: '0013_x',
+    });
+    expect(await readiness(worker)).toEqual({
+      status: 'not_ready',
+      checks: { db_app: 'ok', db_kernel: 'ok', migrations: 'ok', job_runner: 'fail' },
+    });
+    runner.state = 'running';
+    expect((await readiness(worker)).status).toBe('ready');
+    runner.state = 'stopping';
+    expect((await readiness(worker)).checks['job_runner']).toBe('fail');
   });
 
   it('serves Prometheus metrics and nothing else', async () => {

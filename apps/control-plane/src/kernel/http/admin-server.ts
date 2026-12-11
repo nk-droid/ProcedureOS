@@ -1,6 +1,6 @@
 import Fastify, { LogController } from 'fastify';
 import type { Logger } from 'pino';
-import type { Database } from '@procedureos/kernel';
+import type { Database, JobRunner } from '@procedureos/kernel';
 import type { JwksCache } from '../fit/jwks-cache.js';
 import type { KernelServer } from './types.js';
 
@@ -56,16 +56,16 @@ export async function readiness(
   };
 }
 
-/**
- * API-role checks (S02-DR-125): both pools answer `SELECT 1`, the newest applied migration is the
- * one this build expects, and a JWKS key set is held. Without an expected head (local), any
- * applied migration passes.
- */
-export function apiReadinessChecks(deps: {
+type DatabaseReadinessDeps = {
   readonly db: Pick<Database, 'ping' | 'migrationHead'>;
-  readonly jwks: Pick<JwksCache, 'prefetch'>;
   readonly expectedMigrationHead: string | undefined;
-}): ReadinessCheck[] {
+};
+
+/**
+ * Both pools answer `SELECT 1` and the newest applied migration is the one this build expects.
+ * Without an expected head (local), any applied migration passes.
+ */
+function databaseChecks(deps: DatabaseReadinessDeps): ReadinessCheck[] {
   return [
     {
       name: 'db_app',
@@ -90,7 +90,23 @@ export function apiReadinessChecks(deps: {
           : head === deps.expectedMigrationHead;
       },
     },
-    { name: 'jwks', check: () => deps.jwks.prefetch() },
+  ];
+}
+
+/** API-role checks (S02-DR-125): the database checks and a held JWKS key set. */
+export function apiReadinessChecks(
+  deps: DatabaseReadinessDeps & { readonly jwks: Pick<JwksCache, 'prefetch'> },
+): ReadinessCheck[] {
+  return [...databaseChecks(deps), { name: 'jwks', check: () => deps.jwks.prefetch() }];
+}
+
+/** Worker-role checks (S02-DR-125): the database checks and a running job runner. */
+export function workerReadinessChecks(
+  deps: DatabaseReadinessDeps & { readonly runner: Pick<JobRunner, 'state'> },
+): ReadinessCheck[] {
+  return [
+    ...databaseChecks(deps),
+    { name: 'job_runner', check: () => Promise.resolve(deps.runner.state === 'running') },
   ];
 }
 

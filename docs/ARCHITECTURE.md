@@ -13,7 +13,7 @@ ProcedureOS is a Forge app with a remote control plane (D-01, [ADR-001](ADR/ADR-
 | Custom UI                    | React 18 in Forge Custom UI iframes       | Presentation only. Never trusted for identity, tenant, permission or state                               | `apps/web`                              |
 | Forge functions              | Forge Node.js runtime                     | Thin adapters (resolvers now; triggers, Rovo and MCP later). No domain decisions, no authoritative state | `apps/forge`                            |
 | Control plane, `api` role    | Node.js 22, Fastify 5                     | Verifies Forge Invocation Tokens (FITs), derives the caller's context, runs queries and commands         | `apps/control-plane/src/main-api.ts`    |
-| Control plane, `worker` role | Same image; Graphile Worker (pending S02) | Outbox publication, timers, retries, projections. Today it only starts and idles                         | `apps/control-plane/src/main-worker.ts` |
+| Control plane, `worker` role | Same image; Graphile Worker 0.18 (DL-006) | Outbox publication, timers, retries, projections. Today it runs the job runner with no tasks registered  | `apps/control-plane/src/main-worker.ts` |
 | PostgreSQL 16                | Managed service; local Docker             | Authoritative state, audit, outbox, jobs. Roles in `apps/control-plane/db/bootstrap-roles.sql`           | —                                       |
 | Object storage               | S3-compatible                             | Evidence files and exports. Locally a SeaweedFS S3 gateway (DL-005)                                      | —                                       |
 
