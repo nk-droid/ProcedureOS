@@ -254,6 +254,14 @@ export default tseslint.config(
       ],
     },
   },
+  // web: user-facing text comes from the message catalog (S17-DR-062, S17-AC-034)
+  {
+    files: ['apps/web/src/**/*.tsx'],
+    ignores: TESTS,
+    rules: {
+      'react/jsx-no-literals': ['error', { noStrings: true, ignoreProps: true }],
+    },
+  },
   // forge
   {
     files: ['apps/forge/**/*.ts'],

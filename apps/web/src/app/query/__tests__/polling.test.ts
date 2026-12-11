@@ -164,4 +164,14 @@ describe('relativeTimeParts', () => {
   ])('%i ms ago is %i %s', (elapsed, value, unit) => {
     expect(relativeTimeParts(1_000_000_000 - elapsed, 1_000_000_000)).toEqual({ value, unit });
   });
+
+  it.each([
+    [5_000, 0, 'second'],
+    [30_000, 30, 'second'],
+    [90_000, 1, 'minute'],
+    [2 * 3_600_000, 2, 'hour'],
+    [3 * 86_400_000, 3, 'day'],
+  ])('%i ms ahead is in %i %s', (ahead, value, unit) => {
+    expect(relativeTimeParts(1_000_000_000 + ahead, 1_000_000_000)).toEqual({ value, unit });
+  });
 });

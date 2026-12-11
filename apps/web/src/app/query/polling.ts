@@ -83,18 +83,23 @@ export function pollInterval<TData>(
 
 export type RelativeTimeUnit = 'second' | 'minute' | 'hour' | 'day';
 
-/** Value and unit for "Updated ‹relative time›" (negative: in the past). */
+/**
+ * Value and unit for `Intl.RelativeTimeFormat`, e.g. "Updated ‹relative time›": negative in the
+ * past, positive in the future, `0` seconds ("now") within 10 s.
+ */
 export function relativeTimeParts(
-  updatedAt: number,
+  instant: number,
   now: number,
 ): { readonly value: number; readonly unit: RelativeTimeUnit } {
-  const seconds = Math.max(0, Math.round((now - updatedAt) / 1000));
-  if (seconds < 60) return { value: seconds < 10 ? 0 : -seconds, unit: 'second' };
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return { value: -minutes, unit: 'minute' };
+  const seconds = Math.round((instant - now) / 1000);
+  const size = Math.abs(seconds);
+  const sign = Math.sign(seconds);
+  if (size < 60) return { value: size < 10 ? 0 : seconds, unit: 'second' };
+  const minutes = Math.floor(size / 60);
+  if (minutes < 60) return { value: sign * minutes, unit: 'minute' };
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return { value: -hours, unit: 'hour' };
-  return { value: -Math.floor(hours / 24), unit: 'day' };
+  if (hours < 24) return { value: sign * hours, unit: 'hour' };
+  return { value: sign * Math.floor(hours / 24), unit: 'day' };
 }
 
 /**

@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { AppErrorBoundary } from './AppErrorBoundary.js';
 import { BridgeUnavailableError, getForgeContext } from './bridge/forge.js';
 import { PosIntlProvider } from './i18n/IntlProvider.js';
+import { effectiveLocale, effectiveTimezone } from './i18n/locale.js';
+import type { EffectiveLocale } from './i18n/locale.js';
 import { resolveSurface } from './surface.js';
 import type { Entry, UiSurface } from './surface.js';
 import { LoadingState, ReloadButton, StateMessage } from './ui/states.js';
@@ -68,6 +70,25 @@ export function toBootState(entry: Entry, context: unknown): BootState {
 }
 
 /**
+ * Locale and timezone for the shell (design §5.7.5). User preferences and tenant settings arrive
+ * with `getUiBootstrap` (not yet served); until then the Forge context decides, then `en`/`UTC`.
+ * Development builds accept `?locale=en-XA` (or any tag) as the preference, for pseudo-locale runs.
+ */
+export function intlSettings(
+  boot: Pick<ShellBoot, 'forgeLocale' | 'forgeTimezone'> | undefined,
+  preferredLocale?: string,
+): { readonly locale: EffectiveLocale; readonly timeZone: string } {
+  return {
+    locale: effectiveLocale({ preference: preferredLocale, forge: boot?.forgeLocale }),
+    timeZone: effectiveTimezone({ forge: boot?.forgeTimezone }),
+  };
+}
+
+function developmentLocale(search: string): string | undefined {
+  return new URLSearchParams(search).get('locale') ?? undefined;
+}
+
+/**
  * Root of every entry (T17-001): i18n, the top-level error boundary, Forge context and surface
  * detection; then the entry's own app.
  */
@@ -97,11 +118,15 @@ export function AppRoot({
     };
   }, [entry, loadContext]);
 
+  const intl = intlSettings(
+    state.kind === 'ready' ? state.boot : undefined,
+    import.meta.env.DEV ? developmentLocale(window.location.search) : undefined,
+  );
   return (
     <PosIntlProvider
-      {...(state.kind === 'ready' && state.boot.forgeTimezone !== undefined
-        ? { timeZone: state.boot.forgeTimezone }
-        : {})}
+      locale={intl.locale.format}
+      messagesLocale={intl.locale.messages}
+      timeZone={intl.timeZone}
     >
       <AppErrorBoundary>
         <BootContent state={state} render={render} />

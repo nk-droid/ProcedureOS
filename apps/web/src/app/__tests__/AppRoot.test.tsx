@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppErrorBoundary, isChunkLoadError } from '../AppErrorBoundary.js';
-import { AppRoot, toBootState } from '../AppRoot.js';
+import { AppRoot, intlSettings, toBootState } from '../AppRoot.js';
 import { flush, render } from '../../test/render.js';
 import type { Rendered } from '../../test/render.js';
 
@@ -69,6 +69,21 @@ describe('AppRoot', () => {
         forgeTimezone: 'UTC',
         harness: false,
       },
+    });
+  });
+
+  it('resolves the effective locale and timezone from the Forge context (S17-DR-063)', () => {
+    expect(intlSettings({ forgeLocale: 'de_DE', forgeTimezone: 'Europe/Berlin' })).toEqual({
+      locale: { messages: 'en', format: 'de-DE' },
+      timeZone: 'Europe/Berlin',
+    });
+    expect(intlSettings(undefined)).toEqual({
+      locale: { messages: 'en', format: 'en' },
+      timeZone: 'UTC',
+    });
+    expect(intlSettings({ forgeLocale: 'en_US', forgeTimezone: 'Bad/Zone' }, 'en-XA')).toEqual({
+      locale: { messages: 'en-XA', format: 'en' },
+      timeZone: 'UTC',
     });
   });
 });

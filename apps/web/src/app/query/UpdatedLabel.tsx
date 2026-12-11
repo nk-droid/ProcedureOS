@@ -1,22 +1,9 @@
-import { useEffect, useState } from 'react';
 import { useIntl } from 'react-intl';
 import { Msg } from '../i18n/Msg.js';
+import { useNow } from '../ui/useNow.js';
 import { relativeTimeParts } from './polling.js';
 
 const TICK_MS = 15_000;
-
-function useNow(tickMs: number): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const id = setInterval(() => {
-      setNow(Date.now());
-    }, tickMs);
-    return () => {
-      clearInterval(id);
-    };
-  }, [tickMs]);
-  return now;
-}
 
 /**
  * "Updated ‹relative time›" for polled views (S17-DR-011). The note says plainly that changes made

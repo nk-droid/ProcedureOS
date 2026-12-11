@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { precompiledMessages, withoutRuntimeParser } from './vite-plugins/messages.js';
 
 /**
  * One SPA, four Custom UI entry points (D-16, S17-DR-001). Each entry builds into its own Forge
@@ -22,10 +23,11 @@ if (!isEntry(requested)) {
 const entry: Entry = requested;
 const here = (p: string): string => fileURLToPath(new URL(p, import.meta.url));
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   root: here(`./entries/${entry}`),
   base: './',
-  plugins: [react()],
+  plugins: [precompiledMessages(), react()],
+  resolve: { alias: command === 'build' ? [withoutRuntimeParser()] : [] },
   build: {
     outDir: here(`../forge/static/${entry}`),
     emptyOutDir: true,
@@ -34,4 +36,4 @@ export default defineConfig({
     cssCodeSplit: false,
     modulePreload: { polyfill: false },
   },
-});
+}));

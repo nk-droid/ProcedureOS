@@ -9,6 +9,7 @@
     "build:entry": "vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint --max-warnings 0 .",
+    "lint:i18n": "vitest run --config vitest.config.ts src/app/i18n vite-plugins",
     "test": "vitest run --config vitest.config.ts",
     "dev": "vite"
   },
