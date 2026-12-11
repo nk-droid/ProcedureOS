@@ -49,3 +49,7 @@ export {
 } from './limits/json-guard.js';
 export type { JsonLimits, JsonPath, JsonViolation } from './limits/json-guard.js';
 export { fieldError, fieldErrorsFromZod, formatPath } from './pipeline/field-errors.js';
+export { PIPELINE_STAGES, StageRejection, validationFailed } from './pipeline/rejection.js';
+export type { PipelineStage, StageRejectionOptions } from './pipeline/rejection.js';
+export { requestHash } from './idempotency/request-hash.js';
+export type { RequestHashInput } from './idempotency/request-hash.js';

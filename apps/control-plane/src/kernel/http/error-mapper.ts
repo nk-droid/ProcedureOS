@@ -1,6 +1,6 @@
 import { ERROR_CATALOG, MESSAGES_EN } from '@procedureos/contracts';
-import type { Err, ErrorCode, FieldError } from '@procedureos/contracts';
-import { KernelError, fieldError } from '@procedureos/kernel';
+import type { Err, ErrorCode, FieldError, Remediation } from '@procedureos/contracts';
+import { KernelError, StageRejection, fieldError } from '@procedureos/kernel';
 import { FitVerificationError } from '../fit/types.js';
 import { BodyRejection } from './body-guard.js';
 
@@ -23,9 +23,10 @@ export function errorResponse(
   code: ErrorCode,
   correlationId: string,
   extra: {
-    readonly fieldErrors?: FieldError[];
+    readonly fieldErrors?: readonly FieldError[];
     readonly retryAfterSeconds?: number;
     readonly messageKey?: string;
+    readonly remediation?: Remediation;
   } = {},
 ): ErrorResponse {
   const entry = ERROR_CATALOG[code];
@@ -46,12 +47,15 @@ export function errorResponse(
         code,
         message: MESSAGES_EN[messageKey],
         messageKey,
-        ...(extra.fieldErrors === undefined ? {} : { fieldErrors: extra.fieldErrors }),
+        ...(extra.fieldErrors === undefined || extra.fieldErrors.length === 0
+          ? {}
+          : { fieldErrors: [...extra.fieldErrors] }),
         retryable: entry.retryable,
         ...(extra.retryAfterSeconds === undefined
           ? {}
           : { retryAfterSeconds: extra.retryAfterSeconds }),
         correlationId,
+        ...(extra.remediation === undefined ? {} : { remediation: extra.remediation }),
       },
     },
   };
@@ -89,6 +93,16 @@ export function mapError(error: unknown, correlationId: string): MappedError {
           }),
         }
       : { unexpected: false, response: errorResponse('UNAUTHENTICATED', correlationId) };
+  }
+  if (error instanceof StageRejection) {
+    return {
+      unexpected: false,
+      response: errorResponse(error.code, correlationId, {
+        messageKey: error.messageKey,
+        fieldErrors: error.fieldErrors,
+        ...(error.remediation === undefined ? {} : { remediation: error.remediation }),
+      }),
+    };
   }
   if (error instanceof KernelError) {
     const retryAfterSeconds =

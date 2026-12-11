@@ -1,4 +1,10 @@
-import { KernelError, KernelInvariantError } from '@procedureos/kernel';
+import {
+  KernelError,
+  KernelInvariantError,
+  StageRejection,
+  fieldError,
+  validationFailed,
+} from '@procedureos/kernel';
 import { describe, expect, it } from 'vitest';
 import { FitVerificationError } from '../fit/types.js';
 import { BodyRejection } from './body-guard.js';
@@ -17,6 +23,32 @@ describe('mapError (S02 design §4.5)', () => {
     expect(response.body.error.fieldErrors).toEqual([
       expect.objectContaining({ path: 'payload.x[0].__proto__', code: 'PROTOTYPE_POLLUTION' }),
     ]);
+  });
+
+  it('maps stage rejections with their field errors and remediation', () => {
+    const invalid = mapError(
+      validationFailed('S4', [fieldError(['payload', 'name'], 'REQUIRED')]),
+      CID,
+    );
+    expect(invalid.unexpected).toBe(false);
+    expect(invalid.response.status).toBe(400);
+    expect(invalid.response.body.error.fieldErrors).toEqual([
+      { path: 'payload.name', code: 'REQUIRED', message: 'This field is required.' },
+    ]);
+
+    const remediation = {
+      kind: 'CONTACT_ROLE',
+      messageKey: 'pos.remediation.contactRole',
+      roleKey: 'tenant.admin',
+    } as const;
+    const gated = mapError(new StageRejection('S6', 'PRECONDITION_FAILED', { remediation }), CID);
+    expect(gated.response.status).toBe(412);
+    expect(gated.response.body.error.remediation).toEqual(remediation);
+    expect(gated.response.body.error).not.toHaveProperty('fieldErrors');
+
+    const forbidden = mapError(new StageRejection('S5', 'FORBIDDEN', { reason: 'X' }), CID);
+    expect(forbidden.response.status).toBe(403);
+    expect(JSON.stringify(forbidden.response.body)).not.toContain('S5');
   });
 
   it('maps FIT failures to 401, and outages to 503 with Retry-After', () => {
