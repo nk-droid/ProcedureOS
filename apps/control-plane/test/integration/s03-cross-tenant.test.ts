@@ -115,8 +115,10 @@ import {
   activateTenant,
   ensureTenantSettings,
   provisionInstallation,
+  readTenantSettings,
   resolveInstallation,
   touchLastSeen,
+  writeTenantSettings,
 } from '../../src/modules/tenancy/infra/tenancy-repository.js';
 
 /**
@@ -846,6 +848,13 @@ const newAssignment = (roleId: string) => ({
 
 const revocation = { revision: 1, revokedBy: BY_ADMIN, reason: 'Cross-tenant probe', now: NOW };
 
+/** A settings update at the revision both tenants' settings start at. */
+const renaming = {
+  revision: 1,
+  values: { orgName: 'Renamed', timezone: 'Asia/Kolkata' },
+  now: NOW,
+};
+
 const adminTarget = (roleId: string) => ({
   roleId,
   principalType: 'USER' as const,
@@ -914,6 +923,34 @@ function repositoryCases(): readonly RepositoryCase[] {
             [a.installationRowId],
           ),
         ).toEqual([{ seen: true }]);
+      },
+    },
+    {
+      fn: 'tenancy/infra/tenancy-repository#readTenantSettings',
+      rls: async ({ b, inA }) => {
+        expect(await inA((tx) => readTenantSettings(tx, b.tenantId))).toBeNull();
+      },
+      app: async ({ a, inA }) => {
+        expect(await inA((tx) => readTenantSettings(tx, a.tenantId))).toMatchObject({
+          orgName: 'Site A',
+          publicationPolicy: { requireIndependentReview: true, minIndependentApprovals: 1 },
+          revision: 1,
+        });
+      },
+    },
+    {
+      fn: 'tenancy/infra/tenancy-repository#writeTenantSettings',
+      rls: async ({ b, inA }) => {
+        expect(await inA((tx) => writeTenantSettings(tx, b.tenantId, renaming))).toBeNull();
+      },
+      app: async ({ a, inA }) => {
+        expect(await inA((tx) => writeTenantSettings(tx, a.tenantId, renaming))).toMatchObject({
+          orgName: 'Renamed',
+          timezone: 'Asia/Kolkata',
+          revision: 2,
+        });
+        // At a revision the row no longer has, nothing is written.
+        expect(await inA((tx) => writeTenantSettings(tx, a.tenantId, renaming))).toBeNull();
       },
     },
     {

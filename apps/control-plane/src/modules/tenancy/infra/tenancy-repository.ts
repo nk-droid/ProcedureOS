@@ -15,6 +15,7 @@ import type {
   Tx,
 } from '@procedureos/contracts';
 import { KernelInvariantError, moduleDb } from '@procedureos/kernel';
+import type { SettingsValues, TenantSettings } from '../domain/settings.js';
 import type { TenancyTables } from './schema.js';
 
 /** `last_seen_at` is written at most once per 5 minutes per installation (S03-DR-010). */
@@ -164,6 +165,108 @@ export async function ensureTenantSettings(tx: Tx, tenantId: TenantId, environme
     .values({ tenant_id: tenantId, demo_data_enabled: defaultDemoDataEnabled(environment) })
     .onConflict((oc) => oc.column('tenant_id').doNothing())
     .execute();
+}
+
+const SETTINGS_COLUMNS = [
+  'org_name',
+  'timezone',
+  'default_language',
+  'date_format',
+  'time_format',
+  'week_start',
+  'demo_data_enabled',
+  'demo_namespaces_allowed',
+  'ai_assistance_enabled',
+  'app_context_grants',
+  'environment_overrides',
+  'publication_policy',
+  'uninstall_grace_days',
+  'revision',
+] as const;
+
+type SettingsRow = {
+  org_name: string;
+  timezone: string;
+  default_language: TenantSettings['defaultLanguage'];
+  date_format: TenantSettings['dateFormat'];
+  time_format: TenantSettings['timeFormat'];
+  week_start: number;
+  demo_data_enabled: boolean;
+  demo_namespaces_allowed: string[];
+  ai_assistance_enabled: boolean;
+  app_context_grants: TenantSettings['appContextGrants'];
+  environment_overrides: TenantSettings['environmentOverrides'];
+  publication_policy: TenantSettings['publicationPolicy'];
+  uninstall_grace_days: number;
+  revision: string;
+};
+
+function settingsOf(row: SettingsRow): TenantSettings {
+  return {
+    orgName: row.org_name,
+    timezone: row.timezone,
+    defaultLanguage: row.default_language,
+    dateFormat: row.date_format,
+    timeFormat: row.time_format,
+    weekStart: row.week_start,
+    demoDataEnabled: row.demo_data_enabled,
+    demoNamespacesAllowed: row.demo_namespaces_allowed,
+    aiAssistanceEnabled: row.ai_assistance_enabled,
+    appContextGrants: row.app_context_grants,
+    environmentOverrides: row.environment_overrides,
+    publicationPolicy: row.publication_policy,
+    uninstallGraceDays: row.uninstall_grace_days,
+    revision: Number(row.revision),
+  };
+}
+
+/** The tenant's settings; `null` only before provisioning wrote them. */
+export async function readTenantSettings(
+  tx: Tx,
+  tenantId: TenantId,
+): Promise<TenantSettings | null> {
+  const row = await db(tx)
+    .selectFrom('tenant_settings')
+    .select(SETTINGS_COLUMNS)
+    .where('tenant_id', '=', tenantId)
+    .executeTakeFirst();
+  return row === undefined ? null : settingsOf(row);
+}
+
+export type SettingsWrite = {
+  /** The revision the caller locked (`expected`); the row is written only at it. */
+  readonly revision: number;
+  readonly values: SettingsValues;
+  readonly now: Instant;
+};
+
+/**
+ * Writes changed presentation settings and moves the row to the next revision; `null` when the
+ * row is no longer at `write.revision`. The caller holds the row lock.
+ */
+export async function writeTenantSettings(
+  tx: Tx,
+  tenantId: TenantId,
+  write: SettingsWrite,
+): Promise<TenantSettings | null> {
+  const { values } = write;
+  const row = await db(tx)
+    .updateTable('tenant_settings')
+    .set({
+      ...(values.orgName === undefined ? {} : { org_name: values.orgName }),
+      ...(values.timezone === undefined ? {} : { timezone: values.timezone }),
+      ...(values.defaultLanguage === undefined ? {} : { default_language: values.defaultLanguage }),
+      ...(values.dateFormat === undefined ? {} : { date_format: values.dateFormat }),
+      ...(values.timeFormat === undefined ? {} : { time_format: values.timeFormat }),
+      ...(values.weekStart === undefined ? {} : { week_start: values.weekStart }),
+      revision: write.revision + 1,
+      updated_at: write.now,
+    })
+    .where('tenant_id', '=', tenantId)
+    .where('revision', '=', String(write.revision))
+    .returning(SETTINGS_COLUMNS)
+    .executeTakeFirst();
+  return row === undefined ? null : settingsOf(row);
 }
 
 /**
