@@ -2,9 +2,13 @@ import { SystemStatus } from '@procedureos/contracts';
 import type { TrustedContext } from '@procedureos/contracts';
 import { CursorCodec, QueryBus, QueryRegistry, Secret, StageRejection } from '@procedureos/kernel';
 import type { OptionalTenantContext } from '@procedureos/kernel';
-import { FakeAuthorizationService, FixedClock, trustedContext } from '@procedureos/kernel/testing';
+import {
+  FakeAuthorizationService,
+  FakeFlagReader,
+  FixedClock,
+  trustedContext,
+} from '@procedureos/kernel/testing';
 import { describe, expect, it } from 'vitest';
-import { NO_FLAGS_YET } from '../../composition/ports.js';
 import { getSystemStatusQuery } from './get-system-status.js';
 
 const clock = new FixedClock('2026-12-11T09:30:00.000Z');
@@ -16,7 +20,7 @@ const noDatabase = () => Promise.reject(new Error('getSystemStatus must not touc
 const bus = new QueryBus({
   registry: new QueryRegistry().registerKernel(definition).seal(),
   db: { withReadTx: noDatabase, withTenantTx: noDatabase },
-  flags: NO_FLAGS_YET,
+  flags: new FakeFlagReader(),
   authz,
   cursors: new CursorCodec(new Secret([{ kid: 'k1', key: new Uint8Array(32).fill(5) }]), clock),
   audit: { append: noDatabase },

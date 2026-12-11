@@ -1,6 +1,3 @@
-import { KernelInvariantError } from '@procedureos/kernel';
-import type { FlagReader } from '@procedureos/kernel';
-
 /** A composition the deployment must not run; the process exits with EX_CONFIG. */
 export class CompositionError extends Error {
   constructor(message: string) {
@@ -8,12 +5,3 @@ export class CompositionError extends Error {
     this.name = 'CompositionError';
   }
 }
-
-/**
- * Interim flag reader until T02-021: a flag-gated operation fails as a defect rather than run
- * ungated. No operation registered so far declares a flag.
- */
-export const NO_FLAGS_YET: FlagReader = {
-  snapshot: () =>
-    Promise.reject(new KernelInvariantError('composition.no_flags', 'no FlagReader is bound')),
-};

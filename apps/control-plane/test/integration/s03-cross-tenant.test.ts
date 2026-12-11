@@ -32,6 +32,7 @@ import {
   AuditPayloadRegistry,
   CommandRegistry,
   CursorCodec,
+  FlagRegistry,
   KernelAuditReader,
   KernelAuditWriter,
   KernelOutboxWriter,
@@ -42,6 +43,7 @@ import {
 import type { CursorKey } from '@procedureos/kernel';
 import {
   FIT_TEST,
+  FakeFlagReader,
   FitSigner,
   FixedClock,
   createTestDatabase,
@@ -52,7 +54,6 @@ import { Registry } from 'prom-client';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { composeAuthorization } from '../../src/composition/iam.js';
-import { NO_FLAGS_YET } from '../../src/composition/ports.js';
 import { composeQueries } from '../../src/composition/queries.js';
 import { composeTenantResolver, tenancyTelemetry } from '../../src/composition/tenancy.js';
 import { ContextBuilder } from '../../src/kernel/fit/context-builder.js';
@@ -1805,7 +1806,8 @@ describe('INV-01 S03-AC-004: identity fields in a request body', () => {
     const queries = composeQueries({
       info: { ...build, environment: 'development' },
       db: tdb.db,
-      flags: NO_FLAGS_YET,
+      flags: new FakeFlagReader(),
+      flagDefinitions: new FlagRegistry().seal(),
       authz: authorization.authz,
       capabilities: authorization.capabilities,
       roleMappings: authorization.roleMappings,

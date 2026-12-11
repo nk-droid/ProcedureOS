@@ -1,6 +1,6 @@
 import type { AuditWriter, AuthorizationService, Clock } from '@procedureos/contracts';
-import { CursorCodec, QueryBus, QueryRegistry } from '@procedureos/kernel';
-import type { CursorKey, Database, FlagReader, Secret } from '@procedureos/kernel';
+import { CursorCodec, QueryBus, QueryRegistry, listFeatureFlagsQuery } from '@procedureos/kernel';
+import type { CursorKey, Database, FlagReader, FlagRegistry, Secret } from '@procedureos/kernel';
 import { queryDispatcher } from '../kernel/http/query-dispatcher.js';
 import type { RouteDispatcher } from '../kernel/http/dispatch.js';
 import {
@@ -15,6 +15,8 @@ export type QueryCompositionDeps = {
   readonly info: SystemInfo;
   readonly db: Pick<Database, 'withReadTx' | 'withTenantTx'>;
   readonly flags: FlagReader;
+  /** The flags `listFeatureFlags` shows (S02-DR-110). */
+  readonly flagDefinitions: Pick<FlagRegistry, 'list'>;
   readonly authz: Pick<AuthorizationService, 'authorize'>;
   readonly capabilities: Pick<CapabilitiesService, 'getMyCapabilities'>;
   readonly roleMappings: Pick<RoleMappingResolver, 'previewRoleMapping'>;
@@ -33,8 +35,9 @@ export type ComposedQueries = {
 };
 
 /**
- * The queries the `api` role serves (S02-DR-034): kernel diagnostics, `getMyCapabilities`, and
- * module queries as their slices land (`previewRoleMapping`, T03-017). The registry is sealed before the server starts.
+ * The queries the `api` role serves (S02-DR-034): kernel diagnostics, `getMyCapabilities`,
+ * `listFeatureFlags` (T02-021), and module queries as their slices land (`previewRoleMapping`,
+ * T03-017). The registry is sealed before the server starts.
  * `getMyCapabilities` answers any authenticated principal about itself, so it registers as a
  * kernel query: module queries must name a permission.
  */
@@ -42,6 +45,7 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
   const registry = new QueryRegistry()
     .registerKernel(getSystemStatusQuery(deps.info))
     .registerKernel(getMyCapabilitiesQuery(deps.capabilities))
+    .register(listFeatureFlagsQuery(deps.flagDefinitions))
     .register(previewRoleMappingQuery(deps.roleMappings))
     .seal();
   const bus = new QueryBus({

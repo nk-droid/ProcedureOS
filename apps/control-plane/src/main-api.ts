@@ -1,4 +1,5 @@
 import {
+  AggregateLockRegistry,
   AuditPayloadRegistry,
   CommandRegistry,
   CursorCodec,
@@ -8,11 +9,19 @@ import {
   SystemClock,
   TaskRegistry,
   UlidGenerator,
+  featureFlagLock,
   loadConfigOrExit,
+  setFeatureFlagCommand,
 } from '@procedureos/kernel';
 import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
 import { composeAtlassianTokens, composeJiraClients } from './composition/atlassian.js';
 import { commandTelemetry, composeCommands } from './composition/commands.js';
+import {
+  checkFlagReferences,
+  composeFlags,
+  flagDefinitions,
+  flagTelemetry,
+} from './composition/flags.js';
 import {
   authzTelemetry,
   capabilitiesTelemetry,
@@ -22,7 +31,7 @@ import {
   policyListenerTelemetry,
   roleMappingTelemetry,
 } from './composition/iam.js';
-import { CompositionError, NO_FLAGS_YET } from './composition/ports.js';
+import { CompositionError } from './composition/ports.js';
 import { composeQueries } from './composition/queries.js';
 import { composeTenantResolver, tenancyTelemetry } from './composition/tenancy.js';
 import { ContextBuilder } from './kernel/fit/context-builder.js';
@@ -129,9 +138,23 @@ async function main(): Promise<void> {
   // Forwarded Atlassian tokens reach the gateway only through this scope (S15 design §5.4).
   const atlassianTokens = composeAtlassianTokens({ clock, read: claimGatewayTokenReader() });
 
+  // Flags gate features per tenant (S02-DR-110); the cache evicts keys on `NOTIFY pos_flags`.
+  const flags = composeFlags({
+    definitions: flagDefinitions(),
+    db,
+    clock,
+    telemetry: flagTelemetry(metrics, logger),
+  });
+  // The audit writer's payload registry; commands that write their own audit rows register here.
+  const auditPayloads = new AuditPayloadRegistry();
   // Module commands register here before the registry is sealed; the command bus, continuations
-  // and the registration conformance check share it. No module command has landed yet.
-  const commands = new CommandRegistry().seal();
+  // and the registration conformance check share it. `setFeatureFlag` is the kernel's (T02-021).
+  const commands = new CommandRegistry()
+    .register(setFeatureFlagCommand({ flags: flags.definitions, payloads: auditPayloads }))
+    .seal();
+  // The aggregates registered commands name in `expected` (S11).
+  const locks = new AggregateLockRegistry();
+  locks.register(featureFlagLock);
   // Module tasks register here as in main-worker.ts: jobs scheduled by a command run there.
   const tasks = new TaskRegistry().seal();
   const authorization = composeAuthorization({
@@ -157,7 +180,7 @@ async function main(): Promise<void> {
   const audit = new KernelAuditWriter({
     clock,
     ids,
-    payloads: new AuditPayloadRegistry(),
+    payloads: auditPayloads,
     strictPayloads: config.POS_ENV === 'local' || config.POS_ENV === 'dev',
   });
   const onInvariant = (invariant: string, security: boolean): void => {
@@ -169,7 +192,8 @@ async function main(): Promise<void> {
   const queries = composeQueries({
     info: { ...build, environment: config.environment },
     db,
-    flags: NO_FLAGS_YET,
+    flags: flags.reader,
+    flagDefinitions: flags.definitions,
     authz: authorization.authz,
     capabilities: authorization.capabilities,
     roleMappings: authorization.roleMappings,
@@ -182,8 +206,9 @@ async function main(): Promise<void> {
   const commandBus = composeCommands({
     registry: commands,
     tasks,
+    locks,
     db,
-    flags: NO_FLAGS_YET,
+    flags: flags.reader,
     authz: authorization.authz,
     audit,
     clock,
@@ -192,9 +217,11 @@ async function main(): Promise<void> {
     hooks: commandTelemetry(metrics, logger, onInvariant),
     onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
   });
-  // S03-DR-051: refuse to start while any registration breaks the principal policy.
+  // S03-DR-051: refuse to start while any registration breaks the principal policy, and while an
+  // operation is gated by a flag S6 cannot evaluate.
   composedOrExit(() => {
     checkRegistrationConformance({ commands, queries: queries.registry });
+    checkFlagReferences({ definitions: flags.definitions, commands, queries: queries.registry });
   });
 
   const lag = new EventLoopMonitor();
@@ -246,6 +273,8 @@ async function main(): Promise<void> {
   // Cached policies are evicted on `pos_policy_changed` from here on; should the first attempt
   // fail, it retries in the background and the 5 s TTL bounds staleness meanwhile (T03-023).
   await authorization.policyChanges.start();
+  // Changed flags are evicted on `pos_flags` likewise; the 30 s TTL bounds staleness meanwhile.
+  await flags.changes.start();
   await admin.listen({ host: '0.0.0.0', port: config.POS_ADMIN_PORT });
   await app.listen({ host: '0.0.0.0', port: config.POS_PORT });
   logger.info(

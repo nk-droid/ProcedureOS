@@ -1,15 +1,15 @@
 import { Writable } from 'node:stream';
 import type { TenantId } from '@procedureos/contracts';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { Secret } from '@procedureos/kernel';
+import { FlagRegistry, Secret } from '@procedureos/kernel';
 import {
   FIT_TEST,
   FakeAuthorizationService,
+  FakeFlagReader,
   FakeTenantResolver,
   FitSigner,
   FixedClock,
 } from '@procedureos/kernel/testing';
-import { NO_FLAGS_YET } from '../../composition/ports.js';
 import { composeQueries } from '../../composition/queries.js';
 import { ContextBuilder } from '../fit/context-builder.js';
 import { JwksCache } from '../fit/jwks-cache.js';
@@ -56,7 +56,8 @@ const QUERIES = composeQueries({
     withReadTx: () => Promise.reject(new Error('no database in this test')),
     withTenantTx: () => Promise.reject(new Error('no database in this test')),
   },
-  flags: NO_FLAGS_YET,
+  flags: new FakeFlagReader(),
+  flagDefinitions: new FlagRegistry().seal(),
   authz: new FakeAuthorizationService(),
   capabilities: {
     getMyCapabilities: () => Promise.reject(new Error('no capabilities in this test')),

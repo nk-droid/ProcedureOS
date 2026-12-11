@@ -12,6 +12,7 @@ import {
 import {
   FIT_TEST,
   FakeAuthorizationService,
+  FakeFlagReader,
   FakeTenantResolver,
   FitSigner,
   FixedClock,
@@ -22,7 +23,6 @@ import { Registry } from 'prom-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { commandTelemetry, composeCommands } from '../../src/composition/commands.js';
-import { NO_FLAGS_YET } from '../../src/composition/ports.js';
 import { ContextBuilder } from '../../src/kernel/fit/context-builder.js';
 import { JwksCache } from '../../src/kernel/fit/jwks-cache.js';
 import { S01_SURFACES, SurfaceRegistry } from '../../src/kernel/fit/surface-registry.js';
@@ -65,7 +65,7 @@ beforeAll(async () => {
     registry: new CommandRegistry().register(noteProbe).seal(),
     tasks: new TaskRegistry().seal(),
     db: tdb.db,
-    flags: NO_FLAGS_YET,
+    flags: new FakeFlagReader(),
     authz: new FakeAuthorizationService().allow('procedure.author'),
     audit: new KernelAuditWriter({
       clock,
