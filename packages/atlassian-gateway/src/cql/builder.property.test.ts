@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { lex, op, punct, str, word } from '../../test/support/cql-lexer.js';
+import type { Token } from '../../test/support/cql-lexer.js';
 import { intBetween, seededRandom } from '../../test/support/prng.js';
 import { MAX_CQL_LENGTH } from '../confluence/search.js';
 import { GatewayError } from '../errors/gateway-error.js';
@@ -61,60 +63,6 @@ const pick = <T>(random: () => number, items: readonly T[]): T =>
 function randomText(random: () => number): string {
   const length = intBetween(random, 0, random() < 0.1 ? 260 : 40);
   return Array.from({ length }, () => pick(random, ALPHABET)).join('');
-}
-
-type Token =
-  | { readonly kind: 'word'; readonly value: string }
-  | { readonly kind: 'op'; readonly value: string }
-  | { readonly kind: 'punct'; readonly value: string }
-  | { readonly kind: 'string'; readonly value: string };
-
-const word = (value: string): Token => ({ kind: 'word', value });
-const op = (value: string): Token => ({ kind: 'op', value });
-const punct = (value: string): Token => ({ kind: 'punct', value });
-const str = (value: string): Token => ({ kind: 'string', value });
-
-/** A minimal CQL lexer: double-quoted literals with backslash escapes, words, `=`/`~`, `(),`. */
-function lex(input: string): Token[] {
-  const tokens: Token[] = [];
-  let i = 0;
-  while (i < input.length) {
-    const char = input[i]!;
-    if (char === ' ') {
-      i += 1;
-    } else if (char === '"') {
-      let value = '';
-      i += 1;
-      for (;;) {
-        if (i >= input.length) throw new Error(`unterminated literal in ${input}`);
-        const c = input[i]!;
-        if (c === '\\') {
-          if (i + 1 >= input.length) throw new Error(`dangling escape in ${input}`);
-          value += input[i + 1]!;
-          i += 2;
-        } else if (c === '"') {
-          i += 1;
-          break;
-        } else {
-          value += c;
-          i += 1;
-        }
-      }
-      tokens.push(str(value));
-    } else if (char === '=' || char === '~') {
-      tokens.push(op(char));
-      i += 1;
-    } else if (char === '(' || char === ')' || char === ',') {
-      tokens.push(punct(char));
-      i += 1;
-    } else {
-      const match = /^[A-Za-z][A-Za-z.]*/.exec(input.slice(i));
-      if (match === null) throw new Error(`unexpected ${JSON.stringify(char)} in ${input}`);
-      tokens.push(word(match[0]));
-      i += match[0].length;
-    }
-  }
-  return tokens;
 }
 
 function attempt(fn: () => Token[]): { readonly tokens?: Token[]; readonly error?: unknown } {

@@ -1,5 +1,7 @@
 import { inspect } from 'node:util';
 import { describe, expect, it } from 'vitest';
+import { FakeFetch, fetchFails, ok, status } from '../../test/support/fake-fetch.js';
+import type { FetchReply } from '../../test/support/fake-fetch.js';
 import type { Instant, Principal } from '@procedureos/contracts';
 import { PRINCIPALS, TENANT, contextFor } from '../testing/context.js';
 import { ManualTime } from '../testing/manual-time.js';
@@ -17,11 +19,10 @@ import {
   forgeRemoteUrl,
   isAllowedApiUrl,
 } from './forge-remote.js';
-import type { FetchInit, FetchLike } from './forge-remote.js';
 import { RequestTokenScope, TokenLeaseStore, createTokenProvider } from './token-provider.js';
 import type { RequestTokenSource } from './token-provider.js';
 import { TransportError, TransportRefusal } from './transport.js';
-import type { TransportRequest, TransportResponse } from './transport.js';
+import type { TransportRequest } from './transport.js';
 
 const USER_TOKEN = 'user-token-canary-Gh78';
 const SYSTEM_TOKEN = 'system-token-canary-Ij90';
@@ -32,47 +33,6 @@ const START = '2026-12-10T12:00:00.000Z' as Instant;
 const START_MS = Date.parse(START);
 const MINUTE = 60_000;
 const at = (ms: number): Instant => new Date(ms).toISOString() as Instant;
-
-type FetchReply = (url: string, init: FetchInit) => Promise<TransportResponse>;
-
-/** Plays `replies` in order, then repeats the last; records every call. Never touches a network. */
-class FakeFetch {
-  readonly calls: { readonly url: string; readonly init: FetchInit }[] = [];
-  readonly #replies: FetchReply[];
-
-  constructor(replies: readonly FetchReply[]) {
-    this.#replies = [...replies];
-  }
-
-  readonly fetch: FetchLike = (url, init) => {
-    this.calls.push({ url, init });
-    const reply = this.#replies.length > 1 ? this.#replies.shift() : this.#replies[0];
-    if (reply === undefined) return Promise.reject(new Error('no scripted reply'));
-    return reply(url, init);
-  };
-
-  bearers(): (string | undefined)[] {
-    return this.calls.map((call) => call.init.headers['authorization']);
-  }
-}
-
-const ok =
-  (value: unknown): FetchReply =>
-  () =>
-    Promise.resolve(response(200, JSON.stringify(value), { 'content-type': 'application/json' }));
-const status =
-  (code: number): FetchReply =>
-  () =>
-    Promise.resolve(response(code, '{"message":"upstream text"}'));
-const fetchFails =
-  (code?: string): FetchReply =>
-  () =>
-    Promise.reject(
-      new TypeError(
-        'fetch failed',
-        code === undefined ? undefined : { cause: Object.assign(new Error(code), { code }) },
-      ),
-    );
 
 /** A request source like the kernel builds from its vault. */
 function source(
