@@ -5,7 +5,7 @@
     "build": { "dependsOn": ["^build"], "outputs": ["dist/**", "static/**"] },
     "typecheck": { "dependsOn": ["^build"], "outputs": [] },
     "lint": { "dependsOn": ["^build"], "outputs": [] },
-    "test": { "dependsOn": ["^build"], "outputs": [] },
+    "test": { "dependsOn": ["^build"], "env": ["POS_PROPERTY_RUNS"], "outputs": [] },
     "test:integration": {
       "dependsOn": ["^build"],
       "cache": false,
