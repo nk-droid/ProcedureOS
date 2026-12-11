@@ -200,6 +200,24 @@ describe('loadConfig', () => {
     ).toEqual([{ key: 'RATE_LIMITS_JSON', reason: 'invalid' }]);
   });
 
+  it('accepts Forge environment ARIs as FITs carry them and rejects other values', () => {
+    const ari =
+      'ari:cloud:ecosystem::environment/00000000-0000-4000-8000-000000000001/11111111-1111-4111-8111-111111111111';
+    expect(
+      loadConfig('api', { ...LOCAL_API, FORGE_ALLOWED_ENVIRONMENT_IDS: `${ari},env-1` }, opts)
+        .FORGE_ALLOWED_ENVIRONMENT_IDS,
+    ).toEqual([ari, 'env-1']);
+    expect(
+      problemsOf(() =>
+        loadConfig(
+          'api',
+          { ...LOCAL_API, FORGE_ALLOWED_ENVIRONMENT_IDS: 'ari:cloud:ecosystem::app/x' },
+          opts,
+        ),
+      ),
+    ).toEqual([{ key: 'FORGE_ALLOWED_ENVIRONMENT_IDS', reason: 'invalid' }]);
+  });
+
   it('only accepts asymmetric FIT algorithms and https JWKS URLs', () => {
     expect(
       problemsOf(() => loadConfig('api', { ...LOCAL_API, FIT_ALLOWED_ALGS: 'RS256,HS256' }, opts)),

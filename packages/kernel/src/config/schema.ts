@@ -215,8 +215,13 @@ const apiSchema = z.object({
   FORGE_JWKS_URL: zHttpsUrl().default(
     'https://forge.cdn.prod.atlassian-dev.net/.well-known/jwks.json',
   ),
+  /** Full environment ARIs as FITs carry them (SPK-01 Q04, 10 Dec run); bare IDs are also accepted. */
   FORGE_ALLOWED_ENVIRONMENT_IDS: csv(
-    pattern(/^[A-Za-z0-9-]+$/, 64, 'must be a Forge environment ID'),
+    pattern(
+      /^(?:ari:cloud:ecosystem::environment\/[0-9a-f-]{36}\/[0-9a-f-]{36}|[A-Za-z0-9-]{1,64})$/,
+      128,
+      'must be a Forge environment ARI or ID',
+    ),
     50,
   ),
   /** [VERIFY: SPK-01 Q04] */
