@@ -9,3 +9,6 @@ export * from './clock/system-clock.js';
 export * from './ids/ulid-generator.js';
 export * from './errors/kernel-error.js';
 export * from './errors/invariant.js';
+export { Database, DEFAULT_STATEMENT_TIMEOUT_MS, MAX_STATEMENT_TIMEOUT_MS } from './db/tx.js';
+export type { DatabaseOptions, Isolation, ReadTxOptions, TxOptions, UnboundTx } from './db/tx.js';
+export type { PoolsConfig } from './db/pools.js';

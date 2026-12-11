@@ -1,0 +1,281 @@
+import type pg from 'pg';
+import { parseId } from '@procedureos/contracts';
+import type { TenantId, TrustedContext, Tx, UnboundContext } from '@procedureos/contracts';
+import { principalRef } from '../context/principal-ref.js';
+import { KernelInvariantError } from '../errors/invariant.js';
+import { KernelError } from '../errors/kernel-error.js';
+import { createPools } from './pools.js';
+import type { PoolErrorHandler, PoolName, Pools, PoolsConfig } from './pools.js';
+
+/**
+ * Transaction helpers (S02-DR-017, S02-DR-051): the only ways to reach the database. Every
+ * transaction starts by setting its tenant, correlation and principal plus local timeouts; the
+ * settings vanish at commit or rollback, so a pooled connection never carries a tenant forward.
+ */
+
+export const DEFAULT_STATEMENT_TIMEOUT_MS = 5_000;
+export const MAX_STATEMENT_TIMEOUT_MS = 30_000;
+export const LOCK_TIMEOUT = '2s';
+
+/** Serialization failure and deadlock: safe to retry the whole transaction. */
+export const RETRYABLE_SQLSTATES: ReadonlySet<string> = new Set(['40001', '40P01']);
+
+export type Isolation = 'READ_COMMITTED' | 'SERIALIZABLE';
+
+export type TxOptions = {
+  readonly isolation?: Isolation;
+  /** `statement_timeout` in ms; default 5,000, max 30,000. */
+  readonly timeoutMs?: number;
+  /** Extra attempts after `40001`/`40P01`, with 10–100 ms full-jitter backoff; default 0. */
+  readonly retries?: number;
+  readonly onRetry?: (attempt: number, error: unknown) => void;
+};
+
+export type ReadTxOptions = { readonly timeoutMs?: number };
+
+export type KernelTxOptions = { readonly isolation?: Isolation; readonly timeoutMs?: number };
+
+/** Lifecycle-only transaction before a tenant exists (PA-S02-05). */
+export interface UnboundTx {
+  /** Sets `app.tenant_id` for the rest of the transaction; callable once. */
+  bindTenant(tenantId: TenantId): Promise<Tx>;
+}
+
+type TxState = {
+  readonly client: pg.PoolClient;
+  readonly pool: PoolName;
+  open: boolean;
+};
+
+class TxHandle {
+  toString(): string {
+    return '[Tx]';
+  }
+}
+
+const txStates = new WeakMap<object, TxState>();
+const databasePools = new WeakMap<Database, Pools>();
+
+/** Kernel-internal: the connection behind an open transaction. */
+export function txClient(tx: Tx): pg.PoolClient {
+  const state = txStates.get(tx);
+  if (state === undefined) throw new KernelInvariantError('tx.unknown', 'not a kernel transaction');
+  if (!state.open) throw new KernelInvariantError('tx.closed', 'transaction already finished');
+  return state.client;
+}
+
+/** Kernel-internal: which pool a transaction runs on. */
+export function txPool(tx: Tx): PoolName {
+  const state = txStates.get(tx);
+  if (state === undefined) throw new KernelInvariantError('tx.unknown', 'not a kernel transaction');
+  return state.pool;
+}
+
+export type DatabaseOptions = {
+  /** Errors from idle pooled connections; telemetry logs them. */
+  readonly onPoolError?: PoolErrorHandler;
+};
+
+/** The process database: owns the `app` and `kernel` pools (S02-DR-050). */
+export class Database {
+  constructor(config: PoolsConfig, options: DatabaseOptions = {}) {
+    databasePools.set(this, createPools(config, options.onPoolError ?? (() => undefined)));
+  }
+
+  /** Read-write tenant transaction on the app pool. */
+  async withTenantTx<T>(
+    ctx: TrustedContext,
+    opts: TxOptions,
+    fn: (tx: Tx) => Promise<T>,
+  ): Promise<T> {
+    const retries = opts.retries ?? 0;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await runTx(
+          pools(this).app,
+          'app',
+          beginStatement(opts.isolation, false),
+          [...contextSettings(ctx.tenantId, ctx), ...timeoutSettings(opts.timeoutMs)],
+          (state) => fn(handleFor(state)),
+        );
+      } catch (error) {
+        if (attempt > retries || !isRetryable(error)) throw error;
+        opts.onRetry?.(attempt, error);
+        await sleep(10 + Math.floor(Math.random() * 91));
+      }
+    }
+  }
+
+  /** Read-only tenant transaction on the app pool; writes fail with `25006`. */
+  async withReadTx<T>(
+    ctx: TrustedContext,
+    fn: (tx: Tx) => Promise<T>,
+    opts: ReadTxOptions = {},
+  ): Promise<T> {
+    return runTx(
+      pools(this).app,
+      'app',
+      beginStatement('READ_COMMITTED', true),
+      [...contextSettings(ctx.tenantId, ctx), ...timeoutSettings(opts.timeoutMs)],
+      (state) => fn(handleFor(state)),
+    );
+  }
+
+  /**
+   * Lifecycle transaction with no tenant: it sees no tenant rows until `bindTenant`, which the
+   * `installed` handler calls once the tenant ID is known.
+   */
+  async withUnboundTx<T>(ctx: UnboundContext, fn: (utx: UnboundTx) => Promise<T>): Promise<T> {
+    if ((ctx.surface as string) !== 'LIFECYCLE') {
+      throw new KernelInvariantError(
+        'tx.unbound_surface',
+        'unbound transactions are lifecycle-only',
+      );
+    }
+    return runTx(
+      pools(this).app,
+      'app',
+      beginStatement('READ_COMMITTED', false),
+      [...contextSettings('', ctx), ...timeoutSettings(undefined)],
+      (state) => {
+        let bound = false;
+        return fn({
+          bindTenant: async (tenantId) => {
+            if (bound) {
+              throw new KernelInvariantError('tx.bind_tenant_twice', 'bindTenant called twice');
+            }
+            if (!parseId(tenantId, 'tnt').ok) {
+              throw new KernelInvariantError(
+                'tx.invalid_tenant_id',
+                'bindTenant needs a tenant ID',
+              );
+            }
+            bound = true;
+            const tx = handleFor(state);
+            await txClient(tx).query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+            return tx;
+          },
+        });
+      },
+    );
+  }
+
+  async end(): Promise<void> {
+    const { app, kernel } = pools(this);
+    await Promise.all([app.end(), kernel.end()]);
+  }
+}
+
+/**
+ * Kernel-internal transaction on the kernel pool (publisher, purges, sweeper). Not exported from
+ * the package: `pos_kernel` reaches kernel tables only, through their `kernel_all` policies.
+ */
+export async function withKernelTx<T>(
+  db: Database,
+  fn: (tx: Tx) => Promise<T>,
+  opts: KernelTxOptions = {},
+): Promise<T> {
+  return runTx(
+    pools(db).kernel,
+    'kernel',
+    beginStatement(opts.isolation, false),
+    timeoutSettings(opts.timeoutMs),
+    (state) => fn(handleFor(state)),
+  );
+}
+
+export function isRetryable(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    RETRYABLE_SQLSTATES.has(error.code)
+  );
+}
+
+function pools(db: Database): Pools {
+  const found = databasePools.get(db);
+  if (found === undefined) throw new KernelInvariantError('db.unknown', 'not a kernel database');
+  return found;
+}
+
+function handleFor(state: TxState): Tx {
+  const handle = new TxHandle();
+  txStates.set(handle, state);
+  return handle as unknown as Tx;
+}
+
+function beginStatement(isolation: Isolation | undefined, readOnly: boolean): string {
+  const level = isolation === 'SERIALIZABLE' ? 'SERIALIZABLE' : 'READ COMMITTED';
+  return `BEGIN ISOLATION LEVEL ${level}${readOnly ? ' READ ONLY' : ''}`;
+}
+
+type Setting = readonly [name: string, value: string];
+
+function contextSettings(
+  tenantId: string,
+  ctx: Pick<TrustedContext, 'correlationId' | 'principal'>,
+): Setting[] {
+  return [
+    ['app.tenant_id', tenantId],
+    ['app.correlation_id', ctx.correlationId],
+    ['app.principal', principalRef(ctx.principal)],
+  ];
+}
+
+function timeoutSettings(timeoutMs: number | undefined): Setting[] {
+  const ms = timeoutMs ?? DEFAULT_STATEMENT_TIMEOUT_MS;
+  if (!Number.isInteger(ms) || ms < 1 || ms > MAX_STATEMENT_TIMEOUT_MS) {
+    throw new KernelInvariantError('tx.timeout_out_of_range', 'statement timeout out of range');
+  }
+  return [
+    ['statement_timeout', String(ms)],
+    ['lock_timeout', LOCK_TIMEOUT],
+  ];
+}
+
+async function runTx<T>(
+  pool: pg.Pool,
+  name: PoolName,
+  begin: string,
+  settings: readonly Setting[],
+  fn: (state: TxState) => Promise<T>,
+): Promise<T> {
+  const client = await acquire(pool, name);
+  const state: TxState = { client, pool: name, open: true };
+  let broken = false;
+  try {
+    await client.query(begin);
+    await client.query(
+      `SELECT ${settings.map((_, i) => `set_config($${String(2 * i + 1)}, $${String(2 * i + 2)}, true)`).join(', ')}`,
+      settings.flat(),
+    );
+    const result = await fn(state);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      broken = true;
+    }
+    throw error;
+  } finally {
+    state.open = false;
+    client.release(broken);
+  }
+}
+
+async function acquire(pool: pg.Pool, name: PoolName): Promise<pg.PoolClient> {
+  try {
+    return await pool.connect();
+  } catch (cause) {
+    throw new KernelError('DEPENDENCY_UNAVAILABLE', `${name} pool: no connection available`, {
+      cause,
+    });
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}

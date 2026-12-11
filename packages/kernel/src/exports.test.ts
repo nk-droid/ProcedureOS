@@ -1,0 +1,25 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import * as kernel from './index.js';
+
+/** S02-DR-051 / T02-007: module code can reach the database only through transaction helpers. */
+describe('kernel public surface', () => {
+  it('does not export raw database access', () => {
+    for (const internal of ['txClient', 'txPool', 'withKernelTx', 'createPools', 'poolOptions']) {
+      expect(kernel).not.toHaveProperty(internal);
+    }
+  });
+
+  it('exposes only transaction helpers on Database', () => {
+    expectTypeOf<keyof kernel.Database>().toEqualTypeOf<
+      'withTenantTx' | 'withReadTx' | 'withUnboundTx' | 'end'
+    >();
+  });
+
+  it('publishes only the root and testing entry points', () => {
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+      exports: Record<string, unknown>;
+    };
+    expect(Object.keys(pkg.exports)).toEqual(['.', './testing']);
+  });
+});
