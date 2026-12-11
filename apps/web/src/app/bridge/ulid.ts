@@ -11,7 +11,7 @@ const MAX_TIME = 2 ** 48 - 1;
 export type UlidSource = {
   readonly now: () => number;
   /** Fills the array with random bytes. */
-  readonly random: (bytes: Uint8Array) => void;
+  readonly random: (bytes: Uint8Array<ArrayBuffer>) => void;
 };
 
 export const defaultUlidSource: UlidSource = {
