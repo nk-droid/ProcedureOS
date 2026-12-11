@@ -18,9 +18,12 @@ modules:
     - key: pos-control-plane-endpoint
       remote: pos-control-plane
       # The app system token lets the control plane call Jira as the app (directory lookups for
-      # role mappings, S15 §2.4); header forwarding is [VERIFY: SPK-01 Q06].
+      # role mappings, S15 §2.4); the user token lets it act as the signed-in user (the site admin
+      # check behind claimTenantAdministration, T03-016). Header forwarding is [VERIFY: SPK-01 Q06].
       auth:
         appSystemToken:
+          enabled: true
+        appUserToken:
           enabled: true
   function:
     - key: resolver
