@@ -7,13 +7,7 @@ import {
 } from '@procedureos/contracts';
 import type {
   AssignRoleResult as Result,
-  AuthzDecision,
-  FieldError,
-  Instant,
   RoleAssignedAuditPayload as AssignedAudit,
-  RolePrincipal,
-  TrustedContext,
-  Tx,
 } from '@procedureos/contracts';
 import {
   DomainRejection,
@@ -21,18 +15,21 @@ import {
   defineCommand,
   fieldError,
 } from '@procedureos/kernel';
-import type { AuditPayloadRegistry, HandlerContext, HandlerResult } from '@procedureos/kernel';
+import type { AuditPayloadRegistry, HandlerResult } from '@procedureos/kernel';
 import { lockTenantPolicy } from '../../infra/policy-repository.js';
 import { findActiveAssignment, readRoleByKey } from '../../infra/role-assignment-repository.js';
-import { cachedDirectoryEntry } from '../identity-directory.js';
 import type { IdentityDirectory } from '../identity-directory.js';
 import {
   actingAccountId,
+  checkGrantee,
+  granteeMembers,
   insertLockedAssignment,
-  isEffective,
+  memberValidity,
   recordAssignmentChange,
   registerAuditPayloadOnce,
   roleFacts,
+  selfGrantFlagged,
+  stillApplies,
   supersede,
 } from '../role-assignments.js';
 
@@ -42,77 +39,6 @@ export type AssignRoleDeps = {
   /** The audit writer's payload registry; `iam.role.assigned` is registered with it once. */
   readonly payloads: AuditPayloadRegistry;
 };
-
-const invalid = (fieldErrors: readonly FieldError[], reason: string) =>
-  new DomainRejection('VALIDATION_FAILED', { fieldErrors, reason });
-
-/** `[validFrom, validUntil)` must end after `now` and after it starts (S03-DR-033). */
-function validity(
-  payload: AssignRolePayload,
-  now: Instant,
-): { readonly validFrom: Instant; readonly validUntil: Instant | null } {
-  const validFrom = payload.validFrom ?? now;
-  const validUntil = payload.validUntil ?? null;
-  if (validUntil !== null) {
-    if (Date.parse(validUntil) <= Date.parse(now)) {
-      throw invalid([fieldError(['payload', 'validUntil'], 'CUSTOM:IN_THE_PAST')], 'EXPIRED');
-    }
-    if (Date.parse(validUntil) <= Date.parse(validFrom)) {
-      throw invalid(
-        [fieldError(['payload', 'validUntil'], 'CUSTOM:NOT_AFTER_VALID_FROM')],
-        'EMPTY_VALIDITY',
-      );
-    }
-  }
-  return { validFrom, validUntil };
-}
-
-/**
- * A user grantee must be an active Atlassian account; one the directory has not met is looked up
- * (and added) as the app. A group is addressed by its stable ID and may have no members yet: the
- * admin overview shows that gap (S03-DR-071).
- */
-async function checkGrantee(
-  deps: AssignRoleDeps,
-  ctx: HandlerContext,
-  principal: RolePrincipal,
-): Promise<void> {
-  if (principal.type === 'GROUP') return;
-  const path = ['payload', 'principal', 'id'];
-  let entry;
-  try {
-    entry = await deps.directory.lookup(ctx.tx, ctx.trusted, principal.id);
-  } catch {
-    // Atlassian could not say whether the account exists: nothing is granted.
-    throw new DomainRejection('DEPENDENCY_UNAVAILABLE', { reason: 'DIRECTORY_UNAVAILABLE' });
-  }
-  if (entry === null)
-    throw invalid([fieldError(path, 'CUSTOM:UNKNOWN_ACCOUNT')], 'UNKNOWN_ACCOUNT');
-  if (entry.standing.accountType !== 'atlassian') {
-    throw invalid([fieldError(path, 'CUSTOM:ACCOUNT_NOT_ELIGIBLE')], 'ACCOUNT_NOT_ELIGIBLE');
-  }
-  if (entry.standing.status !== 'ACTIVE') {
-    throw invalid([fieldError(path, 'CUSTOM:ACCOUNT_INACTIVE')], 'ACCOUNT_INACTIVE');
-  }
-}
-
-/** The caller, when the grantee is them or a group their cached memberships include. */
-async function granteeMembers(
-  tx: Tx,
-  ctx: TrustedContext,
-  principal: RolePrincipal,
-): Promise<string[]> {
-  if (principal.type !== 'GROUP' || ctx.principal.type !== 'USER') return [];
-  const caller = ctx.principal.accountId;
-  const entry = await cachedDirectoryEntry(tx, ctx.tenantId, caller);
-  return entry?.groups?.groupIds.has(principal.id) === true ? [caller] : [];
-}
-
-/** `ADMIN_SELF_GRANT_CONTROLLED` found a violation; recorded only while it is not enforced (R1). */
-const selfGrantFlagged = (decision: AuthzDecision | null): boolean =>
-  decision?.trace?.sod.some(
-    (outcome) => outcome.rule === 'ADMIN_SELF_GRANT_CONTROLLED' && outcome.result === 'VIOLATION',
-  ) === true;
 
 /**
  * `assignRole` (S03 design §4.5, T03-013): grants a role to an Atlassian user or group, tenant-wide
@@ -147,16 +73,19 @@ export function assignRoleCommand(deps: AssignRoleDeps) {
 
     async handler(ctx, payload): Promise<HandlerResult<Result>> {
       actingAccountId(ctx.trusted);
-      const { validFrom, validUntil } = validity(payload, ctx.now);
+      const { validFrom, validUntil } = memberValidity(payload, ctx.now);
       const scope = payload.scope ?? { kind: 'TENANT' as const };
       // Before any lock: the lookup may reach Atlassian.
-      await checkGrantee(deps, ctx, payload.principal);
+      await checkGrantee(deps.directory, ctx, payload.principal);
 
       const pointer = await lockTenantPolicy(ctx.tx, ctx.trusted.tenantId);
       const role = await readRoleByKey(ctx.tx, ctx.trusted.tenantId, payload.roleKey);
       if (role === null) throw new DomainRejection('NOT_FOUND', { reason: 'ROLE_NOT_FOUND' });
       if (role.status !== 'ACTIVE') {
-        throw invalid([fieldError(['payload', 'roleKey'], 'CUSTOM:ROLE_ARCHIVED')], 'ARCHIVED');
+        throw new DomainRejection('VALIDATION_FAILED', {
+          fieldErrors: [fieldError(['payload', 'roleKey'], 'CUSTOM:ROLE_ARCHIVED')],
+          reason: 'ARCHIVED',
+        });
       }
       const target = {
         roleId: role.id,
@@ -168,9 +97,7 @@ export function assignRoleCommand(deps: AssignRoleDeps) {
 
       const existing = await findActiveAssignment(ctx.tx, ctx.trusted.tenantId, target);
       if (existing !== null) {
-        const stillApplies =
-          isEffective(existing, ctx.now) || existing.validFrom.getTime() > Date.parse(ctx.now);
-        if (stillApplies) {
+        if (stillApplies(existing, ctx.now)) {
           if (pointer.versionId === null) {
             throw new KernelInvariantError('iam.policy_unversioned', 'the tenant has no policy');
           }

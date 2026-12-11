@@ -7,9 +7,12 @@ import {
 } from '@procedureos/contracts';
 import type {
   AssignmentScope,
+  AuthzDecision,
   AuthzFacts,
+  FieldError,
   Instant,
   PermissionKey,
+  PolicyChangeCause,
   PrefixedId,
   RolePrincipal,
   TenantId,
@@ -34,12 +37,15 @@ import type {
   StoredAssignment,
   StoredRole,
 } from '../infra/role-assignment-repository.js';
+import { cachedDirectoryEntry } from './identity-directory.js';
+import type { IdentityDirectory } from './identity-directory.js';
 import { bumpPolicyVersion } from './policy-versioning.js';
 import type { PolicyVersionRef, PolicyVersioningDeps } from './policy-versioning.js';
 
 /*
- * What the role-assignment commands share (T03-013, T03-016): which roles administer the tenant,
- * who administers it now, and how an assignment change is recorded (policy version, event).
+ * What the role-assignment and role-mapping commands share (T03-013, T03-016, T03-017): which
+ * roles administer the tenant, who administers it now, how a grantee and a validity are checked,
+ * and how a change is recorded (policy version, event).
  */
 
 /** `revokeRoleAssignment` names the assignment in `expected` (S02-DR-020). */
@@ -115,11 +121,22 @@ function handlerOutbox(ctx: HandlerContext): PolicyVersioningDeps['outbox'] {
   };
 }
 
+/** A `role_members` row as the validity checks read it: a role assignment or a mapping member. */
+type MemberValidity = {
+  readonly status: 'ACTIVE' | 'REVOKED';
+  readonly validFrom: Date;
+  readonly validUntil: Date | null;
+};
+
 /** `ACTIVE` and within its validity at `now`. */
-export const isEffective = (assignment: StoredAssignment, now: Instant): boolean =>
-  assignment.status === 'ACTIVE' &&
-  assignment.validFrom.getTime() <= Date.parse(now) &&
-  (assignment.validUntil === null || assignment.validUntil.getTime() > Date.parse(now));
+export const isEffective = (member: MemberValidity, now: Instant): boolean =>
+  member.status === 'ACTIVE' &&
+  member.validFrom.getTime() <= Date.parse(now) &&
+  (member.validUntil === null || member.validUntil.getTime() > Date.parse(now));
+
+/** In effect at `now`, or due to start later: what an identical new member would duplicate. */
+export const stillApplies = (member: MemberValidity, now: Instant): boolean =>
+  isEffective(member, now) || member.validFrom.getTime() > Date.parse(now);
 
 export const principalOf = (assignment: StoredAssignment): RolePrincipal => ({
   type: assignment.principalType,
@@ -138,6 +155,60 @@ export function scopeOf(assignment: StoredAssignment): AssignmentScope {
   }
 }
 
+/**
+ * The handler's IAM change as the next policy version (S03 design §5.5): bumped, with
+ * `AuthorizationPolicyChanged` and the cache notification, unless the snapshot is unchanged.
+ */
+export function recordPolicyChange(
+  ctx: HandlerContext,
+  change: { readonly command: string; readonly cause: PolicyChangeCause },
+): Promise<PolicyVersionRef> {
+  return bumpPolicyVersion(
+    ctx.tx,
+    { ids: ctx.ids, outbox: handlerOutbox(ctx) },
+    {
+      tenantId: ctx.trusted.tenantId,
+      cause: change.cause,
+      command: change.command,
+      correlationId: ctx.trusted.correlationId,
+      createdBy: evaluatedPrincipalOf(ctx.trusted.principal),
+      now: ctx.now,
+    },
+  );
+}
+
+/** A role or role-mapping membership changed (`RoleAssignmentChanged`, S03 design §4.7). */
+export type MembershipChange = {
+  readonly targetKind: 'ROLE' | 'ROLE_MAPPING';
+  /** The role key, or the role-mapping key. */
+  readonly targetKey: string;
+  readonly roleMemberId: string;
+  /** The member's revision after the change. */
+  readonly revision: number;
+  readonly principal: RolePrincipal;
+  readonly change: 'GRANTED' | 'REVOKED' | 'UPDATED';
+};
+
+export function emitMembershipChanged(
+  ctx: HandlerContext,
+  change: MembershipChange,
+  version: PolicyVersionRef,
+): void {
+  ctx.emit({
+    eventType: RoleAssignmentChanged.type,
+    schemaVersion: RoleAssignmentChanged.schemaVersion,
+    aggregate: { type: ROLE_MEMBER_AGGREGATE, id: change.roleMemberId, revision: change.revision },
+    data: {
+      targetKind: change.targetKind,
+      targetKey: change.targetKey,
+      roleMemberId: change.roleMemberId,
+      principal: change.principal,
+      change: change.change,
+      policyVersionId: version.policyVersionId,
+    },
+  });
+}
+
 /** The assignment change as one policy version and one `RoleAssignmentChanged` (S03 §4.7, §5.5). */
 export async function recordAssignmentChange(
   ctx: HandlerContext,
@@ -150,31 +221,22 @@ export async function recordAssignmentChange(
     readonly change: 'GRANTED' | 'REVOKED';
   },
 ): Promise<PolicyVersionRef> {
-  const version = await bumpPolicyVersion(
-    ctx.tx,
-    { ids: ctx.ids, outbox: handlerOutbox(ctx) },
+  const version = await recordPolicyChange(ctx, {
+    command: change.command,
+    cause: 'MEMBER_CHANGED',
+  });
+  emitMembershipChanged(
+    ctx,
     {
-      tenantId: ctx.trusted.tenantId,
-      cause: 'MEMBER_CHANGED',
-      command: change.command,
-      correlationId: ctx.trusted.correlationId,
-      createdBy: evaluatedPrincipalOf(ctx.trusted.principal),
-      now: ctx.now,
-    },
-  );
-  ctx.emit({
-    eventType: RoleAssignmentChanged.type,
-    schemaVersion: RoleAssignmentChanged.schemaVersion,
-    aggregate: { type: ROLE_MEMBER_AGGREGATE, id: change.roleMemberId, revision: change.revision },
-    data: {
       targetKind: 'ROLE',
       targetKey: change.roleKey,
       roleMemberId: change.roleMemberId,
+      revision: change.revision,
       principal: change.principal,
       change: change.change,
-      policyVersionId: version.policyVersionId,
     },
-  });
+    version,
+  );
   return version;
 }
 
@@ -182,15 +244,20 @@ export async function recordAssignmentChange(
 export const SUPERSEDED_REASON = 'Superseded by a new assignment of the same role.';
 
 /**
- * Revokes an `ACTIVE` assignment that no longer applies (expired, or not yet valid) so a new one
- * can take its place under `role_members_active_key`; locks it first (S02-DR-021).
+ * Revokes an `ACTIVE` member a new one replaces under `role_members_active_key` (an assignment
+ * that no longer applies, or a mapping member whose decision grant changes); locks it first
+ * (S02-DR-021).
  */
-export async function supersede(ctx: HandlerContext, assignment: StoredAssignment): Promise<void> {
-  const locked = await ctx.lock(ROLE_MEMBER_AGGREGATE, assignment.id);
-  const revoked = await revokeAssignment(ctx.tx, ctx.trusted.tenantId, assignment.id, {
+export async function supersede(
+  ctx: HandlerContext,
+  member: { readonly id: string },
+  reason: string = SUPERSEDED_REASON,
+): Promise<void> {
+  const locked = await ctx.lock(ROLE_MEMBER_AGGREGATE, member.id);
+  const revoked = await revokeAssignment(ctx.tx, ctx.trusted.tenantId, member.id, {
     revision: locked.revision,
     revokedBy: evaluatedPrincipalOf(ctx.trusted.principal),
-    reason: SUPERSEDED_REASON,
+    reason,
     now: ctx.now,
   });
   if (!revoked) {
@@ -260,3 +327,75 @@ export function registerAuditPayloadOnce(
     .some(([key, registered]) => registered === schema && key.startsWith(`${action}@`));
   if (!known) payloads.register(action, schema);
 }
+
+const invalid = (fieldErrors: readonly FieldError[], reason: string) =>
+  new DomainRejection('VALIDATION_FAILED', { fieldErrors, reason });
+
+/** `[validFrom, validUntil)` must end after `now` and after it starts (S03-DR-033). */
+export function memberValidity(
+  payload: { readonly validFrom?: Instant | undefined; readonly validUntil?: Instant | undefined },
+  now: Instant,
+): { readonly validFrom: Instant; readonly validUntil: Instant | null } {
+  const validFrom = payload.validFrom ?? now;
+  const validUntil = payload.validUntil ?? null;
+  if (validUntil !== null) {
+    if (Date.parse(validUntil) <= Date.parse(now)) {
+      throw invalid([fieldError(['payload', 'validUntil'], 'CUSTOM:IN_THE_PAST')], 'EXPIRED');
+    }
+    if (Date.parse(validUntil) <= Date.parse(validFrom)) {
+      throw invalid(
+        [fieldError(['payload', 'validUntil'], 'CUSTOM:NOT_AFTER_VALID_FROM')],
+        'EMPTY_VALIDITY',
+      );
+    }
+  }
+  return { validFrom, validUntil };
+}
+
+/**
+ * A user grantee must be an active Atlassian account; one the directory has not met is looked up
+ * (and added) as the app (JIT, S03-DR-022). A group is addressed by its stable ID and may have no
+ * members yet: the admin overview shows that gap (S03-DR-071). Call it before any lock: the lookup
+ * may reach Atlassian.
+ */
+export async function checkGrantee(
+  directory: Pick<IdentityDirectory, 'lookup'>,
+  ctx: HandlerContext,
+  principal: RolePrincipal,
+): Promise<void> {
+  if (principal.type === 'GROUP') return;
+  const path = ['payload', 'principal', 'id'];
+  let entry;
+  try {
+    entry = await directory.lookup(ctx.tx, ctx.trusted, principal.id);
+  } catch {
+    // Atlassian could not say whether the account exists: nothing is granted.
+    throw new DomainRejection('DEPENDENCY_UNAVAILABLE', { reason: 'DIRECTORY_UNAVAILABLE' });
+  }
+  if (entry === null)
+    throw invalid([fieldError(path, 'CUSTOM:UNKNOWN_ACCOUNT')], 'UNKNOWN_ACCOUNT');
+  if (entry.standing.accountType !== 'atlassian') {
+    throw invalid([fieldError(path, 'CUSTOM:ACCOUNT_NOT_ELIGIBLE')], 'ACCOUNT_NOT_ELIGIBLE');
+  }
+  if (entry.standing.status !== 'ACTIVE') {
+    throw invalid([fieldError(path, 'CUSTOM:ACCOUNT_INACTIVE')], 'ACCOUNT_INACTIVE');
+  }
+}
+
+/** The caller, when the grantee is them or a group their cached memberships include. */
+export async function granteeMembers(
+  tx: Tx,
+  ctx: TrustedContext,
+  principal: RolePrincipal,
+): Promise<string[]> {
+  if (principal.type !== 'GROUP' || ctx.principal.type !== 'USER') return [];
+  const caller = ctx.principal.accountId;
+  const entry = await cachedDirectoryEntry(tx, ctx.tenantId, caller);
+  return entry?.groups?.groupIds.has(principal.id) === true ? [caller] : [];
+}
+
+/** `ADMIN_SELF_GRANT_CONTROLLED` found a violation; recorded only while it is not enforced (R1). */
+export const selfGrantFlagged = (decision: AuthzDecision | null): boolean =>
+  decision?.trace?.sod.some(
+    (outcome) => outcome.rule === 'ADMIN_SELF_GRANT_CONTROLLED' && outcome.result === 'VIOLATION',
+  ) === true;
