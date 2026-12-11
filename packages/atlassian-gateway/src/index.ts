@@ -52,7 +52,16 @@ export type {
   JiraStandardFieldValues,
   JiraUserRef,
 } from './jira/fields.js';
-export type { JiraIssueRef } from './jira/issues.js';
+export { JIRA_CREATE_LIMITS } from './jira/issues.js';
+export type { JiraCreateIssue, JiraIssueRef } from './jira/issues.js';
+export {
+  JIRA_INTENT_SEARCH_ALIAS,
+  JIRA_PROPERTY_KEY,
+  intentFallbackLabel,
+  intentLookupJql,
+} from './jira/properties.js';
+export type { JiraPropertyKey, WorkItemIntent } from './jira/properties.js';
+export type { JiraRemoteLink } from './jira/remote-links.js';
 export {
   JIRA_GET_USERS_MAX,
   JIRA_GROUP_MEMBERS_CAP,

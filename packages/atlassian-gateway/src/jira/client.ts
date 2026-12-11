@@ -1,3 +1,4 @@
+import type { JsonValue } from '@procedureos/contracts';
 import type { GatewayCall, GatewayMeta } from '../call.js';
 import type { JiraIssue, JiraSelectableField } from './fields.js';
 import {
@@ -7,10 +8,14 @@ import {
   groupMembers,
   isSiteOrProductAdmin,
 } from './identity.js';
-import { getIssue } from './issues.js';
-import type { JiraIssueRef } from './issues.js';
+import { createIssue, getIssue } from './issues.js';
+import type { JiraCreateIssue, JiraIssueRef } from './issues.js';
 import { beginOperation } from './operation.js';
 import type { JiraClientDeps, JiraMethod, JiraOperation } from './operation.js';
+import { getIssueProperty, setIssueProperty } from './properties.js';
+import type { JiraPropertyKey } from './properties.js';
+import { upsertRemoteLink } from './remote-links.js';
+import type { JiraRemoteLink } from './remote-links.js';
 import { searchJql, visibleIssueIds } from './search.js';
 import type { JiraSearchQuery } from './search.js';
 import type { JiraGroup, JiraIssueSummary, JiraPage, JiraUser } from './types.js';
@@ -51,6 +56,27 @@ export type JiraClient = {
   ): Promise<JiraPage<JiraUser>>;
   /** As the user only; `IDENTITY_LOOKUP` only. */
   isSiteOrProductAdmin(): Promise<{ admin: boolean; meta: GatewayMeta }>;
+
+  /** `WORK_ITEM_WRITE`; carries the intent property and fallback label. Never retried inline. */
+  createIssue(
+    req: JiraCreateIssue,
+  ): Promise<{ issueId: string; issueKey: string; meta: GatewayMeta }>;
+  /** `WORK_ITEM_WRITE`; upserts by `globalId`. */
+  upsertRemoteLink(
+    issueId: string,
+    link: JiraRemoteLink,
+  ): Promise<{ remoteLinkId: string; meta: GatewayMeta }>;
+  /** `WORK_ITEM_WRITE` or `STATUS_REFLECTION_WRITE`; at most 32 KiB of JSON. */
+  setIssueProperty(
+    issueId: string,
+    key: JiraPropertyKey,
+    value: JsonValue,
+  ): Promise<{ meta: GatewayMeta }>;
+  /** `null` when Jira answers 404 (property or issue missing). */
+  getIssueProperty(
+    issueId: string,
+    key: JiraPropertyKey,
+  ): Promise<{ value: JsonValue | null; meta: GatewayMeta }>;
 };
 
 /** A Jira client bound to one call (`gateway.jira(call)`, design §4.1). */
@@ -68,5 +94,12 @@ export function createJiraClient(deps: JiraClientDeps, call: GatewayCall): JiraC
     findGroups: (q) => run('findGroups', (op) => findGroups(op, q)),
     groupMembers: (groupId, page) => run('groupMembers', (op) => groupMembers(op, groupId, page)),
     isSiteOrProductAdmin: () => run('isSiteOrProductAdmin', (op) => isSiteOrProductAdmin(op)),
+    createIssue: (req) => run('createIssue', (op) => createIssue(op, req)),
+    upsertRemoteLink: (issueId, link) =>
+      run('upsertRemoteLink', (op) => upsertRemoteLink(op, issueId, link)),
+    setIssueProperty: (issueId, key, value) =>
+      run('setIssueProperty', (op) => setIssueProperty(op, issueId, key, value)),
+    getIssueProperty: (issueId, key) =>
+      run('getIssueProperty', (op) => getIssueProperty(op, issueId, key)),
   };
 }
