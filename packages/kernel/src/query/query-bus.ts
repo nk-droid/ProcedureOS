@@ -165,6 +165,7 @@ export class QueryBus {
           ctx,
           resource: target,
           authz: this.#options.authz,
+          tx,
           ...(this.#options.authorizeTimeoutMs === undefined
             ? {}
             : { timeoutMs: this.#options.authorizeTimeoutMs }),

@@ -229,9 +229,14 @@ PUBLICATION_POLICY_CHANGED: "PUBLICATION_POLICY_CHANGED";
 }, z.core.$strict>>;
 
 // @public
+export type AuthorizationScope = {
+    readonly tx: Tx;
+    readonly controlled: boolean;
+};
+
+// @public
 export interface AuthorizationService {
-    // (undocumented)
-    authorize(ctx: TrustedContext, action: PermissionKey, resource: ResourceRef, facts?: AuthzFacts): Promise<AuthzDecision>;
+    authorize(ctx: TrustedContext, action: PermissionKey, resource: ResourceRef, facts?: AuthzFacts, scope?: AuthorizationScope): Promise<AuthzDecision>;
     // (undocumented)
     getMyCapabilities(ctx: TrustedContext, resources: readonly ResourceRef[]): Promise<CapabilityMap>;
     resolveRoleMapping(ctx: TrustedContext, mappingKey: string, at: Instant): Promise<ResolvedPrincipals>;

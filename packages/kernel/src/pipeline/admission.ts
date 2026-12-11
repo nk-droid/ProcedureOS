@@ -52,6 +52,7 @@ export async function admitCommand(tx: Tx, input: AdmissionInput): Promise<Admis
       ctx: input.ctx,
       resource,
       authz: input.authz,
+      tx,
       ...(input.authorizeTimeoutMs === undefined ? {} : { timeoutMs: input.authorizeTimeoutMs }),
     });
     const replay = await claimCommand(tx, input.ctx, {

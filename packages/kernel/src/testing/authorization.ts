@@ -8,6 +8,7 @@ import type {
   PermissionKey,
   ResolvedPrincipals,
   ResourceRef,
+  AuthorizationScope,
   TrustedContext,
 } from '@procedureos/contracts';
 
@@ -21,6 +22,9 @@ export type AuthorizeCall = {
   readonly action: PermissionKey;
   readonly resource: ResourceRef;
   readonly facts: AuthzFacts | undefined;
+  /** Whether the caller passed its transaction. */
+  readonly inTx: boolean;
+  readonly controlled: boolean;
 };
 
 type Rule = { readonly allowed: true } | ({ readonly allowed: false } & FakeDenial);
@@ -65,8 +69,16 @@ export class FakeAuthorizationService implements AuthorizationService {
     action: PermissionKey,
     resource: ResourceRef,
     facts?: AuthzFacts,
+    scope?: AuthorizationScope,
   ): Promise<AuthzDecision> {
-    this.calls.push({ ctx, action, resource, facts });
+    this.calls.push({
+      ctx,
+      action,
+      resource,
+      facts,
+      inTx: scope !== undefined,
+      controlled: scope?.controlled ?? false,
+    });
     if (this.#delayMs > 0) {
       const ms = this.#delayMs;
       await new Promise((resolve) => setTimeout(resolve, ms));

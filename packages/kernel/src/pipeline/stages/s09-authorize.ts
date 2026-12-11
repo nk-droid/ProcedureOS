@@ -3,6 +3,7 @@ import type {
   AuthzDecision,
   PermissionKey,
   TrustedContext,
+  Tx,
 } from '@procedureos/contracts';
 import { isAuthenticatedOnly } from '../define-command.js';
 import type { CommandDefinition, ResolvedResource } from '../define-command.js';
@@ -13,10 +14,15 @@ import type { AuthzSummary } from '../rejection.js';
 export const AUTHORIZE_TIMEOUT_MS = 2_000;
 
 export type AuthorizeInput = {
-  readonly definition: Pick<CommandDefinition, 'permission' | 'readPermission'>;
+  /** Queries have no `controlled` flag; their checks are never controlled decisions. */
+  readonly definition: Pick<CommandDefinition, 'permission' | 'readPermission'> & {
+    readonly controlled?: boolean;
+  };
   readonly ctx: TrustedContext;
   readonly resource: ResolvedResource;
   readonly authz: Pick<AuthorizationService, 'authorize'>;
+  /** The S7 transaction; controlled permissions are evaluated in it (S03-DR-048). */
+  readonly tx: Tx;
   readonly timeoutMs?: number;
 };
 
@@ -39,7 +45,11 @@ export function authzSummary(decision: AuthzDecision): AuthzSummary {
   };
 }
 
-async function decide(input: AuthorizeInput, permission: PermissionKey): Promise<AuthzDecision> {
+async function decide(
+  input: AuthorizeInput,
+  permission: PermissionKey,
+  controlled: boolean,
+): Promise<AuthzDecision> {
   const timeoutMs = input.timeoutMs ?? AUTHORIZE_TIMEOUT_MS;
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -49,7 +59,10 @@ async function decide(input: AuthorizeInput, permission: PermissionKey): Promise
   });
   try {
     const call = Promise.resolve().then(() =>
-      input.authz.authorize(input.ctx, permission, input.resource.ref, input.resource.facts),
+      input.authz.authorize(input.ctx, permission, input.resource.ref, input.resource.facts, {
+        tx: input.tx,
+        controlled,
+      }),
     );
     return await Promise.race([call, timeout]);
   } catch (error) {
@@ -71,10 +84,10 @@ async function decide(input: AuthorizeInput, permission: PermissionKey): Promise
 export async function authorizeCommand(input: AuthorizeInput): Promise<AuthzDecision | null> {
   const { permission, readPermission } = input.definition;
   if (isAuthenticatedOnly(permission)) return null;
-  const decision = await decide(input, permission);
+  const decision = await decide(input, permission, input.definition.controlled === true);
   if (decision.allowed) return decision;
   const authz = authzSummary(decision);
-  if (readPermission !== undefined && !(await decide(input, readPermission)).allowed) {
+  if (readPermission !== undefined && !(await decide(input, readPermission, false)).allowed) {
     throw new StageRejection('S9', 'NOT_FOUND', { reason: 'CONCEALED', authz });
   }
   throw new StageRejection('S9', decision.code ?? 'FORBIDDEN', { reason: 'DENIED', authz });

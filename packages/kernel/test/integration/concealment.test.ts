@@ -122,9 +122,9 @@ describe('concealment', () => {
       reasons: ['NO_GRANT'],
     });
     expect(r.request?.command).toBe('renameProcedure');
-    expect(authz.calls.map((c) => [c.action, c.resource])).toEqual([
-      ['procedure.author', { kind: 'PROCEDURE', id: mine }],
-      ['procedure.read', { kind: 'PROCEDURE', id: mine }],
+    expect(authz.calls.map((c) => [c.action, c.resource, c.inTx])).toEqual([
+      ['procedure.author', { kind: 'PROCEDURE', id: mine }, true],
+      ['procedure.read', { kind: 'PROCEDURE', id: mine }, true],
     ]);
     expect(await storedKeys(tdb, body['idempotencyKey'])).toBe(0);
   });

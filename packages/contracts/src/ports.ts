@@ -110,16 +110,30 @@ export interface TenantResolver {
   resolve(key: TenantResolverKey, request: TenantResolutionRequest): Promise<TenantId | null>;
 }
 
+/** Where the kernel runs an authorization check (S03-DR-034/048). */
+export type AuthorizationScope = {
+  /** The caller's transaction for `ctx.tenantId`. */
+  readonly tx: Tx;
+  /** The command is a controlled decision even when its permission is not. */
+  readonly controlled: boolean;
+};
+
 /**
  * Authorization (S00 §15, IF-09; semantics owned by S03). The kernel calls `authorize` at S9 with
  * a 2 s budget; a thrown error or timeout fails closed as `DEPENDENCY_UNAVAILABLE`.
  */
 export interface AuthorizationService {
+  /**
+   * A controlled check reads the current policy in `scope.tx` under a share lock, so a revocation
+   * that commits first is always seen (S03-DR-048); without a scope it fails. Other checks may use
+   * a policy cached for up to 5 s.
+   */
   authorize(
     ctx: TrustedContext,
     action: PermissionKey,
     resource: ResourceRef,
     facts?: AuthzFacts,
+    scope?: AuthorizationScope,
   ): Promise<AuthzDecision>;
   getMyCapabilities(ctx: TrustedContext, resources: readonly ResourceRef[]): Promise<CapabilityMap>;
   /** `at` is the trusted clock value of the caller (S03-DR-038). */

@@ -100,11 +100,24 @@ describe('S9 authorization', () => {
   it('skips AUTHENTICATED_ONLY commands and returns allowing decisions', async () => {
     const authz = new FakeAuthorizationService().allow('procedure.author');
     const open = command({ permission: AUTHENTICATED_ONLY });
-    expect(await authorizeCommand({ definition: open, ctx, resource, authz })).toBeNull();
-    const decision = await authorizeCommand({ definition: command(), ctx, resource, authz });
+    expect(await authorizeCommand({ tx: TX, definition: open, ctx, resource, authz })).toBeNull();
+    const decision = await authorizeCommand({
+      tx: TX,
+      definition: command(),
+      ctx,
+      resource,
+      authz,
+    });
     expect(decision?.allowed).toBe(true);
     expect(authz.calls).toEqual([
-      { ctx, action: 'procedure.author', resource: PROCEDURE, facts: resource.facts },
+      {
+        ctx,
+        action: 'procedure.author',
+        resource: PROCEDURE,
+        facts: resource.facts,
+        inTx: true,
+        controlled: false,
+      },
     ]);
   });
 
@@ -114,7 +127,7 @@ describe('S9 authorization', () => {
       reasons: ['SOD_AUTHOR_SELF_PUBLISH'],
     });
     const forbidden = await rejection(
-      authorizeCommand({ definition: command(), ctx, resource, authz }),
+      authorizeCommand({ tx: TX, definition: command(), ctx, resource, authz }),
     );
     expect([forbidden.stage, forbidden.code, forbidden.reason]).toEqual([
       'S9',
@@ -128,6 +141,7 @@ describe('S9 authorization', () => {
     });
     const sod = await rejection(
       authorizeCommand({
+        tx: TX,
         definition: command({ permission: 'procedure.publish' }),
         ctx,
         resource,
@@ -140,7 +154,13 @@ describe('S9 authorization', () => {
   it('conceals the resource when the read permission is denied too (IAM-009)', async () => {
     const definition = command({ readPermission: 'procedure.read' });
     const concealed = await rejection(
-      authorizeCommand({ definition, ctx, resource, authz: new FakeAuthorizationService() }),
+      authorizeCommand({
+        tx: TX,
+        definition,
+        ctx,
+        resource,
+        authz: new FakeAuthorizationService(),
+      }),
     );
     expect([concealed.stage, concealed.code, concealed.reason]).toEqual([
       'S9',
@@ -153,15 +173,27 @@ describe('S9 authorization', () => {
 
     const readable = new FakeAuthorizationService().allow('procedure.read');
     const denied = await rejection(
-      authorizeCommand({ definition, ctx, resource, authz: readable }),
+      authorizeCommand({ tx: TX, definition, ctx, resource, authz: readable }),
     );
     expect(denied.code).toBe('FORBIDDEN');
     expect(readable.calls.map((c) => c.action)).toEqual(['procedure.author', 'procedure.read']);
   });
 
+  it('flags the check of a controlled command, never its read check (S03-DR-034)', async () => {
+    const authz = new FakeAuthorizationService();
+    const suspend = command({ controlled: true, readPermission: 'procedure.read' });
+    await rejection(authorizeCommand({ tx: TX, definition: suspend, ctx, resource, authz }));
+    expect(authz.calls.map((c) => [c.action, c.controlled, c.inTx])).toEqual([
+      ['procedure.author', true, true],
+      ['procedure.read', false, true],
+    ]);
+  });
+
   it('fails closed when the service throws', async () => {
     const authz = new FakeAuthorizationService().fail(new Error('policy store down'));
-    const r = await rejection(authorizeCommand({ definition: command(), ctx, resource, authz }));
+    const r = await rejection(
+      authorizeCommand({ tx: TX, definition: command(), ctx, resource, authz }),
+    );
     expect([r.stage, r.code, r.reason]).toEqual(['S9', 'DEPENDENCY_UNAVAILABLE', 'AUTHZ_FAILED']);
     expect(r.cause).toEqual(new Error('policy store down'));
   });
@@ -169,7 +201,9 @@ describe('S9 authorization', () => {
   it('fails closed after the 2 s budget', async () => {
     vi.useFakeTimers();
     const authz = new FakeAuthorizationService().allow('procedure.author').delay(60_000);
-    const pending = rejection(authorizeCommand({ definition: command(), ctx, resource, authz }));
+    const pending = rejection(
+      authorizeCommand({ tx: TX, definition: command(), ctx, resource, authz }),
+    );
     await vi.advanceTimersByTimeAsync(AUTHORIZE_TIMEOUT_MS);
     const r = await pending;
     expect([r.code, r.reason]).toEqual(['DEPENDENCY_UNAVAILABLE', 'AUTHZ_TIMEOUT']);
@@ -177,7 +211,14 @@ describe('S9 authorization', () => {
 
     const quick = new FakeAuthorizationService().allow('procedure.author').delay(100);
     const late = rejection(
-      authorizeCommand({ definition: command(), ctx, resource, authz: quick, timeoutMs: 50 }),
+      authorizeCommand({
+        tx: TX,
+        definition: command(),
+        ctx,
+        resource,
+        authz: quick,
+        timeoutMs: 50,
+      }),
     );
     await vi.advanceTimersByTimeAsync(50);
     expect((await late).reason).toBe('AUTHZ_TIMEOUT');

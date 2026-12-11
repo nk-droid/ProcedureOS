@@ -289,6 +289,8 @@ describe('GET queries', () => {
     const hidden = await rejection(get({ id: seeded[0]!.id }));
     const missing = await rejection(get({ id: ids.next('prc') }));
     expect([hidden.code, missing.code]).toEqual(['NOT_FOUND', 'NOT_FOUND']);
+    expect(authz.calls.length).toBeGreaterThan(0);
+    expect(authz.calls.every((c) => c.inTx)).toBe(true);
     authz.allow('procedure.author');
     const paged = await rejection(get({ id: 'x' }, { page: { limit: 1 } }));
     expect(paged.fieldErrors.map((e) => [e.path, e.code])).toEqual([['page', 'UNRECOGNIZED_KEY']]);
