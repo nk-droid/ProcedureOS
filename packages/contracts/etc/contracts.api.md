@@ -2252,6 +2252,36 @@ export type IsoDuration = string & {
 export function isPermissionKey(value: string): value is PermissionKey;
 
 // @public
+export type JobBackoff = {
+    readonly baseMs: number;
+    readonly capMs: number;
+};
+
+// @public
+export type JobKeyMode = 'replace' | 'preserve_run_at' | 'unsafe_dedupe';
+
+// @public
+export interface JobScheduler {
+    cancel(tx: Tx, jobKey: string): Promise<boolean>;
+    schedule(tx: Tx, job: JobSpec): Promise<void>;
+}
+
+// @public
+export type JobSpec<P = unknown> = {
+    readonly task: string;
+    readonly payload: P;
+    readonly tenantId?: TenantId;
+    readonly runAt?: Instant;
+    readonly jobKey?: string;
+    readonly jobKeyMode?: JobKeyMode;
+    readonly maxAttempts?: number;
+    readonly priority?: number;
+    readonly queue?: string;
+    readonly backoff?: JobBackoff;
+    readonly timeoutMs?: number;
+};
+
+// @public
 export const JoinPolicy: z.ZodEnum<{
     any: "any";
     all: "all";

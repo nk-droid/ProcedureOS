@@ -8,6 +8,8 @@ import type {
   AuditWriter,
   Clock,
   IdGenerator,
+  JobScheduler,
+  JobSpec,
   OutboxWriter,
   Tx,
 } from './ports.js';
@@ -50,6 +52,12 @@ describe('kernel ports', () => {
       'TRANSITION' | 'SYSTEM' | 'ADMIN' | 'READ' | 'SECURITY'
     >();
     expectTypeOf<ReturnType<AuditWriter['append']>>().toEqualTypeOf<Promise<PrefixedId<'aud'>>>();
+  });
+
+  it('schedules and cancels jobs inside a kernel transaction', () => {
+    expectTypeOf<Parameters<JobScheduler['schedule']>>().toEqualTypeOf<[tx: Tx, job: JobSpec]>();
+    expectTypeOf<ReturnType<JobScheduler['cancel']>>().toEqualTypeOf<Promise<boolean>>();
+    expectTypeOf<JobSpec<{ id: string }>['payload']>().toEqualTypeOf<{ id: string }>();
   });
 
   it('reads audit pages inside a kernel transaction, with coverage', () => {

@@ -101,6 +101,55 @@ export interface OutboxWriter {
   enqueue(tx: Tx, event: OutboxEventInput): Promise<PrefixedId<'obx'>>;
 }
 
+/** What a job key does to a pending job with the same key (S02-DR-085; Graphile `job_key_mode`). */
+export type JobKeyMode = 'replace' | 'preserve_run_at' | 'unsafe_dedupe';
+
+/** Logical retry delays: `random(0, min(capMs, baseMs·2^(n−1)))`, at least 1 s (S02-DR-087). */
+export type JobBackoff = { readonly baseMs: number; readonly capMs: number };
+
+/**
+ * A job to run once the scheduling transaction commits (S02-DR-085). The payload is checked against
+ * the task's schema and must stay within 32 KiB of JSON; correlation and causation are taken from
+ * the transaction.
+ */
+export type JobSpec<P = unknown> = {
+  /** A registered task key, e.g. `integration.dispatch`. */
+  readonly task: string;
+  readonly payload: P;
+  /** Required for `TENANT` tasks and equal to the transaction's tenant; absent for platform tasks. */
+  readonly tenantId?: TenantId;
+  /** Not before this instant; an instant in the past runs at once. */
+  readonly runAt?: Instant;
+  /** One pending job per key and tenant; built from IDs, without `#`, at most 200 characters. */
+  readonly jobKey?: string;
+  /** Default `replace`. */
+  readonly jobKeyMode?: JobKeyMode;
+  /** Logical attempts; default 10 or the task's, at most 25. */
+  readonly maxAttempts?: number;
+  /** Lower runs first; -1000 to 1000. */
+  readonly priority?: number;
+  /** Jobs in one named queue run one at a time, in order (S02-DR-091). */
+  readonly queue?: string;
+  readonly backoff?: JobBackoff;
+  /** Per-attempt timeout; default 60 s, at most 15 min (S02-DR-088). */
+  readonly timeoutMs?: number;
+};
+
+/**
+ * Durable background jobs, enqueued in the caller's transaction so they commit or roll back with
+ * its state change (S00 §15, S02-DR-085, S02-DR-086).
+ */
+export interface JobScheduler {
+  /** Enqueues `job` in `tx`; an unknown task, invalid or oversize payload or wrong tenant throws. */
+  schedule(tx: Tx, job: JobSpec): Promise<void>;
+  /**
+   * Removes the pending job with `jobKey` in the transaction's tenant, including its scheduled
+   * retries (PA-S02-03). `false` when no such job is pending or when it is running: a running job
+   * is never cancelled, its handler re-checks state.
+   */
+  cancel(tx: Tx, jobKey: string): Promise<boolean>;
+}
+
 /** Installation coordinates from a verified FIT (S02-DR-007). */
 export type TenantResolverKey = {
   readonly cloudId: string;
