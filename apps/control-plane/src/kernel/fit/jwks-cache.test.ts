@@ -244,6 +244,20 @@ describe('JwksCache state machine (S02 design §5.1)', () => {
     });
   });
 
+  it('prefetches once, then reports keys held without refetching', async () => {
+    const cache = makeCache();
+    signer.setJwksAvailable(false);
+    await expect(cache.prefetch()).resolves.toBe(false);
+    await expect(cache.prefetch()).resolves.toBe(false);
+    expect(failures()).toHaveLength(1);
+    signer.setJwksAvailable(true);
+    clock.advance(1_000);
+    await expect(cache.prefetch()).resolves.toBe(true);
+    const fetched = await requestsDuring(() => cache.prefetch());
+    expect(fetched).toBe(0);
+    expect(cache.state).toBe('WARM');
+  });
+
   it('requires https except for loopback URLs in tests', () => {
     const base = { clock: new FixedClock(START) };
     expect(() => new JwksCache({ ...base, url: new URL('http://example.com/jwks') })).toThrow(

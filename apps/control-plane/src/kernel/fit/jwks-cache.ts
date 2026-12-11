@@ -202,6 +202,20 @@ export class JwksCache implements FitKeySource {
     return this.#keys === null ? 0 : this.#refreshAtMs;
   }
 
+  /**
+   * Loads a key set if none is held (startup, readiness). `true` once keys are held; never
+   * refetches a held set and respects the cold retry throttle.
+   */
+  async prefetch(): Promise<boolean> {
+    const now = this.#nowMs();
+    this.#expireIfTooOld(now);
+    if (this.#current() !== null) return true;
+    if (this.#lastColdFailureMs !== null && now - this.#lastColdFailureMs < this.#coldRetryMs) {
+      return false;
+    }
+    return this.#refresh('cold');
+  }
+
   async getKey(kid: string, alg: string): Promise<JwksLookup> {
     const now = this.#nowMs();
     this.#expireIfTooOld(now);
