@@ -15,6 +15,7 @@ import {
   replayDeadLetterItem,
 } from '../../src/jobs/dead-letter.js';
 import type { DeadLetterChangeResult } from '../../src/jobs/dead-letter.js';
+import { PlatformDeadLetters } from '../../src/jobs/platform-dead-letters.js';
 import { TaskRegistry, defineTask } from '../../src/jobs/define-task.js';
 import type { DeadLetteredItem } from '../../src/jobs/define-task.js';
 import { KernelJobScheduler } from '../../src/jobs/scheduler.js';
@@ -355,6 +356,80 @@ describe('dead-lettered jobs (S02-DR-094)', () => {
     expect(item).toMatchObject({ tenant_id: null, source_kind: 'JOB', task: 'dlq.platform' });
     expect(jobs.platformEvents).toContain('kernel.job.deadLettered');
     expect(await replay(item.id)).toBeNull();
+  });
+
+  it('of platform tasks are replayed by operators, who never reach a tenant item', async () => {
+    const item = await itemOf('dlqjob-p');
+    const tenantItem = await itemOf('dlqjob-a', 'RESOLVED');
+    const operators = new PlatformDeadLetters({ db: tdb.db, scheduler, clock });
+    const listed = await operators.list({ status: 'OPEN' }, 50);
+    expect(listed.map((row) => row.id)).toContain(item.id);
+    expect(listed.map((row) => row.id)).not.toContain(tenantItem.id);
+    expect(listed.find((row) => row.id === item.id)).not.toHaveProperty('originalPayload');
+    expect(await operators.replay(tenantItem.id)).toEqual({ found: false });
+
+    failing.delete('p');
+    const before = runs.get('p') ?? 0;
+    expect(await operators.replay(item.id)).toEqual({
+      found: true,
+      before: {
+        id: item.id,
+        sourceKind: 'JOB',
+        task: 'dlq.platform',
+        status: 'OPEN',
+        revision: 1,
+        correlationId: item.correlation_id,
+      },
+      result: {
+        ok: true,
+        dlqId: item.id,
+        status: 'REPLAYING',
+        revision: 2,
+        jobKey: `replay:${item.id}:1`,
+      },
+    });
+    expect(await itemOf('dlqjob-p', 'RESOLVED')).toMatchObject({
+      tenant_id: null,
+      replay_count: 1,
+      resolved_by: `job:replay:${item.id}:1`,
+    });
+    expect(runs.get('p')).toBe(before + 1);
+    expect(jobs.platformEvents).toContain('kernel.dlq.resolved');
+    expect((await operators.list({ status: 'OPEN' }, 50)).map((row) => row.id)).not.toContain(
+      item.id,
+    );
+  });
+
+  it('of platform tasks are discarded by operators with a reason', async () => {
+    failing.add('q');
+    await withKernelTx(tdb.db, (tx) =>
+      scheduler.schedule(
+        tx,
+        { task: 'dlq.platform', payload: { label: 'q' }, jobKey: 'dlqjob-q' },
+        { correlationId: ids.next('cor') },
+      ),
+    );
+    const item = await itemOf('dlqjob-q');
+    const operators = new PlatformDeadLetters({ db: tdb.db, scheduler, clock });
+    const discard = () =>
+      operators.discard(item.id, {
+        operator: 'oncall-ana',
+        reason: 'Superseded by the nightly rebuild',
+      });
+
+    expect(await discard()).toMatchObject({
+      found: true,
+      before: { status: 'OPEN', revision: 1 },
+      result: { ok: true, dlqId: item.id, status: 'DISCARDED', revision: 2 },
+    });
+    expect(await itemOf('dlqjob-q', 'DISCARDED')).toMatchObject({
+      resolved_by: 'ops:oncall-ana',
+      resolution_note: 'Superseded by the nightly rebuild',
+    });
+    expect(await discard()).toMatchObject({ result: { ok: false, reason: 'DLQ_NOT_OPEN' } });
+    expect(await operators.replay(item.id)).toMatchObject({
+      result: { ok: false, reason: 'DLQ_NOT_OPEN' },
+    });
   });
 });
 

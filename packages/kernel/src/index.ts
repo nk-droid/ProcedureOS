@@ -206,6 +206,15 @@ export {
   resolvedByOperator,
 } from './jobs/dead-letter.js';
 export { backgroundJobHealth } from './jobs/health.js';
+export {
+  PLATFORM_DEAD_LETTER_LIST_MAX,
+  PlatformDeadLetters,
+} from './jobs/platform-dead-letters.js';
+export type {
+  PlatformDeadLetterBefore,
+  PlatformDeadLetterOutcome,
+  PlatformDeadLettersOptions,
+} from './jobs/platform-dead-letters.js';
 export type {
   DeadLetterChangeResult,
   DeadLetterFilter,
