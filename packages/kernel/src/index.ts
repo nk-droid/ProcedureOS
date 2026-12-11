@@ -43,6 +43,8 @@ export type {
   RejectionAuditInput,
   SystemAuditInput,
 } from './audit/writer.js';
+export { KernelAuditReader, MAX_AUDIT_FILTER_VALUES } from './audit/reader.js';
+export type { AuditReaderOptions } from './audit/reader.js';
 export { KernelOutboxWriter } from './outbox/writer.js';
 export type { OutboxWriterOptions } from './outbox/writer.js';
 export { CLIENT_IDENTITY_FIELDS, stripClientIdentityFields } from './pipeline/identity-fields.js';
