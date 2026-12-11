@@ -5,10 +5,14 @@ import type {
   TransportResponse,
   TransportSendOptions,
 } from '@procedureos/atlassian-gateway';
-import type { TenantId } from '@procedureos/contracts';
+import type { Instant, TenantId } from '@procedureos/contracts';
 import { FixedClock, trustedContext } from '@procedureos/kernel/testing';
 import { describe, expect, it } from 'vitest';
-import { GatewayDirectorySource } from './gateway-directory.js';
+import {
+  GatewayDirectorySource,
+  GatewayGroupMemberSource,
+  expansionCall,
+} from './gateway-directory.js';
 
 const TENANT: TenantId = 'tnt_01JF0000000000000000000001';
 const USER_CTX = trustedContext({
@@ -152,5 +156,66 @@ describe('GatewayDirectorySource (T03-015)', () => {
       code: 'SOURCE_UNAVAILABLE',
     });
     expect([down.waits, down.transport.calls.length]).toEqual([[], 1]);
+  });
+});
+
+describe('GatewayGroupMemberSource (T03-017)', () => {
+  const page = (values: unknown[], isLast: boolean): Reply => ({
+    status: 200,
+    body: { startAt: 0, maxResults: 50, isLast, values },
+  });
+  const m1 = { accountId: 'acc-m1', accountType: 'atlassian', active: true, displayName: 'M One' };
+
+  function members(replies: Reply[]) {
+    const clock = new FixedClock('2026-12-11T10:00:00.000Z');
+    const transport = new ScriptedTransport(replies);
+    const core = createGatewayCore({ transport, clock });
+    const source = new GatewayGroupMemberSource({
+      jira: (call) => createJiraClient({ core, clock }, call),
+      clock,
+    });
+    return { source, transport };
+  }
+
+  it('lists a group as the asking user, names included', async () => {
+    const { source, transport } = members([page([m1], true)]);
+    expect(await source.membersOf(USER_CTX, 'grp-finance')).toEqual({
+      members: [m1],
+      truncated: false,
+    });
+    const [call] = transport.calls;
+    expect(call?.request).toMatchObject({
+      path: '/rest/api/3/group/member',
+      query: { groupId: 'grp-finance', startAt: '0', includeInactiveUsers: 'false' },
+    });
+    expect(call?.options.as).toBe('USER');
+    expect(call?.options.ctx.principal).toEqual(USER_CTX.principal);
+  });
+
+  it('lists as the app, without names, for an app principal', async () => {
+    const appCtx = trustedContext({
+      tenantId: TENANT,
+      principal: { type: 'APP', reason: 'SCHEDULED_RECONCILIATION' },
+    });
+    expect(expansionCall(appCtx, '2026-12-11T10:00:05.000Z' as Instant)).toMatchObject({
+      operationClass: 'IDENTITY_LOOKUP',
+      as: 'APP',
+    });
+    const { source, transport } = members([page([m1], true)]);
+    expect(await source.membersOf(appCtx, 'grp-finance')).toEqual({
+      members: [{ accountId: 'acc-m1', accountType: 'atlassian', active: true }],
+      truncated: false,
+    });
+    expect(transport.calls[0]?.options.as).toBe('APP');
+  });
+
+  it('flags a listing that stopped before the last page', async () => {
+    const { source } = members([page([m1], false), page([], false)]);
+    expect(await source.membersOf(USER_CTX, 'grp-finance')).toMatchObject({ truncated: true });
+  });
+
+  it('lets a failure through for the resolver to report PARTIAL', async () => {
+    const { source } = members([{ status: 503 }]);
+    await expect(source.membersOf(USER_CTX, 'grp-finance')).rejects.toBeInstanceOf(GatewayError);
   });
 });

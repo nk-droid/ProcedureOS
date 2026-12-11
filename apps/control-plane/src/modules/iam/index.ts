@@ -43,14 +43,31 @@ export type {
 } from './app/identity-directory.js';
 export {
   DIRECTORY_LOOKUP_BUDGET_MS,
+  GROUP_EXPANSION_BUDGET_MS,
   GatewayDirectorySource,
+  GatewayGroupMemberSource,
   RATE_LIMIT_RETRY_BUDGET_MS,
 } from './infra/gateway-directory.js';
 export type {
   DirectoryJiraClient,
   DirectoryJiraClients,
   GatewayDirectorySourceOptions,
+  GatewayGroupMemberSourceOptions,
 } from './infra/gateway-directory.js';
+export {
+  MAX_EXPANDED_GROUPS,
+  MAX_GROUP_MEMBERS,
+  RoleMappingResolver,
+} from './app/role-mapping-resolver.js';
+export type {
+  GroupMember,
+  GroupMemberList,
+  GroupMemberSource,
+  RoleMappingRequest,
+  RoleMappingResolutionEvent,
+  RoleMappingResolverOptions,
+} from './app/role-mapping-resolver.js';
+export { previewRoleMappingQuery } from './app/preview-role-mapping.js';
 export { denialRejection, isVisible, shapeDenialFor } from './app/denials.js';
 export type { DeniedCheck } from './app/denials.js';
 export { FactsLoaderRegistrationError, FactsLoaderRegistry } from './app/facts-registry.js';

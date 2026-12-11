@@ -61,6 +61,8 @@ export type RoleMembersTable = {
   role_mapping_id: string | null;
   principal_type: 'USER' | 'GROUP';
   principal_id: string;
+  /** CONFIDENTIAL, presentation only (migration 0007). */
+  principal_display_cache: Generated<string | null>;
   scope_kind: Generated<'TENANT' | 'PROCEDURE' | 'ORG_UNIT'>;
   scope_id: string | null;
   member_decision_grant: Generated<boolean>;

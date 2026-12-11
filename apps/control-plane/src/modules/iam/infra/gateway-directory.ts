@@ -4,9 +4,11 @@ import type { GatewayCall, JiraClient } from '@procedureos/atlassian-gateway';
 import { formatInstant } from '@procedureos/contracts';
 import type { Clock, Instant, Principal, TrustedContext } from '@procedureos/contracts';
 import type { AccountProfile, DirectorySource, GroupListing } from '../app/identity-directory.js';
+import { MAX_GROUP_MEMBERS } from '../app/role-mapping-resolver.js';
+import type { GroupMemberList, GroupMemberSource } from '../app/role-mapping-resolver.js';
 
-/** The Jira client methods the directory uses, bound to one gateway call. */
-export type DirectoryJiraClient = Pick<JiraClient, 'getUsers' | 'getUserGroups'>;
+/** The Jira client methods the directory and role-mapping expansion use, bound to one call. */
+export type DirectoryJiraClient = Pick<JiraClient, 'getUsers' | 'getUserGroups' | 'groupMembers'>;
 export type DirectoryJiraClients = (call: GatewayCall) => DirectoryJiraClient;
 
 /**
@@ -117,5 +119,57 @@ export class GatewayDirectorySource implements DirectorySource {
 
   #nowMs(): number {
     return Date.parse(this.#clock.now());
+  }
+}
+
+/** Total time one group's member listing may take, its pages included (queries have 8 s). */
+export const GROUP_EXPANSION_BUDGET_MS = 5_000;
+
+/**
+ * The gateway call that lists a group's members for `ctx`: as the caller when a person asks (an
+ * administrator's preview, with names their Atlassian permissions allow), as the app with
+ * identity metadata only for app and job principals (S15 design §5.1). Never as the app on a
+ * person's behalf: what they see of a group is what Atlassian lets them see.
+ */
+export function expansionCall(ctx: TrustedContext, deadlineAt: Instant): GatewayCall {
+  const person = ctx.principal.type === 'USER' || ctx.principal.type === 'AGENT_ON_BEHALF_OF_USER';
+  return { ctx, operationClass: 'IDENTITY_LOOKUP', as: person ? 'USER' : 'APP', deadlineAt };
+}
+
+export type GatewayGroupMemberSourceOptions = {
+  readonly jira: DirectoryJiraClients;
+  readonly clock: Clock;
+  readonly budgetMs?: number;
+};
+
+/**
+ * Role-mapping group expansion (S03 design §5.6) through the S15 gateway's `groupMembers`: active
+ * members by stable group ID, at most {@link MAX_GROUP_MEMBERS}, `truncated` beyond.
+ */
+export class GatewayGroupMemberSource implements GroupMemberSource {
+  readonly #jira: DirectoryJiraClients;
+  readonly #clock: Clock;
+  readonly #budgetMs: number;
+
+  constructor(options: GatewayGroupMemberSourceOptions) {
+    this.#jira = options.jira;
+    this.#clock = options.clock;
+    this.#budgetMs = options.budgetMs ?? GROUP_EXPANSION_BUDGET_MS;
+  }
+
+  async membersOf(ctx: TrustedContext, groupId: string): Promise<GroupMemberList> {
+    const deadlineAt = formatInstant(new Date(Date.parse(this.#clock.now()) + this.#budgetMs));
+    const page = await this.#jira(expansionCall(ctx, deadlineAt)).groupMembers(groupId, {
+      maxResults: MAX_GROUP_MEMBERS,
+    });
+    return {
+      members: page.items.map((user) => ({
+        accountId: user.accountId,
+        accountType: user.accountType,
+        active: user.active,
+        ...(user.displayName === undefined ? {} : { displayName: user.displayName }),
+      })),
+      truncated: page.truncated,
+    };
   }
 }
