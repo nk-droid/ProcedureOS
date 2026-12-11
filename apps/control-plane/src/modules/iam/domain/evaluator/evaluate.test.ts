@@ -1,0 +1,548 @@
+import { DEFAULT_PUBLICATION_POLICY } from '@procedureos/contracts';
+import type {
+  AuthzDecision,
+  AuthzFacts,
+  ExecutionFacts,
+  Instant,
+  PermissionKey,
+  PolicySnapshotMember,
+  PolicySnapshotRoleMapping,
+  Principal,
+  ResourceRef,
+  RoleTemplateKey,
+  TenantId,
+} from '@procedureos/contracts';
+import { describe, expect, it, vi } from 'vitest';
+import { buildPolicySnapshot } from '../policy-snapshot.js';
+import { TEMPLATE_ROLE_SEEDS } from '../seed-defaults.js';
+import { compilePolicy } from './compiled-policy.js';
+import type { CompiledPolicy } from './compiled-policy.js';
+import { evaluate } from './evaluate.js';
+import type { EvaluationInput, GroupMembershipView } from './evaluate.js';
+import { factsDigest } from './facts.js';
+import type { SodEvaluator } from './sod.js';
+
+const TENANT: TenantId = 'tnt_01JF0000000000000000000001';
+const NOW = '2026-12-11T10:00:00.000Z' as Instant;
+const EARLIER = '2026-12-01T00:00:00.000Z' as Instant;
+const LATER = '2026-12-31T00:00:00.000Z' as Instant;
+const U = 'acc-u';
+const OTHER = 'acc-other';
+const LOADED = { loadedAt: NOW, loadedBy: 'test' };
+
+type Member = {
+  readonly role?: RoleTemplateKey;
+  readonly mapping?: string;
+  readonly user?: string;
+  readonly group?: string;
+  readonly procedure?: string;
+  readonly validFrom?: Instant;
+  readonly validUntil?: Instant | null;
+  readonly decisionGrant?: boolean;
+};
+
+function policy(
+  members: readonly Member[],
+  mappings: readonly Partial<PolicySnapshotRoleMapping>[] = [],
+): CompiledPolicy {
+  const roleMappings: PolicySnapshotRoleMapping[] = mappings.map((m) => ({
+    id: `rmp_${m.key ?? 'x'}`,
+    key: 'x',
+    purpose: 'APPROVAL',
+    requiredPermissions: [],
+    status: 'ACTIVE',
+    ...m,
+  }));
+  const snapshotMembers: PolicySnapshotMember[] = members.map((m, i) => ({
+    id: `rmb_${String(i).padStart(4, '0')}`,
+    target:
+      m.mapping === undefined
+        ? { kind: 'ROLE', id: `rol_${m.role ?? 'PARTICIPANT'}` }
+        : { kind: 'ROLE_MAPPING', id: `rmp_${m.mapping}` },
+    principal:
+      m.group === undefined ? { type: 'USER', id: m.user ?? U } : { type: 'GROUP', id: m.group },
+    scope: m.procedure === undefined ? { kind: 'TENANT' } : { kind: 'PROCEDURE', id: m.procedure },
+    validFrom: m.validFrom ?? EARLIER,
+    validUntil: m.validUntil ?? null,
+    memberDecisionGrant: m.decisionGrant ?? false,
+  }));
+  const snapshot = buildPolicySnapshot({
+    tenantId: TENANT,
+    templateVersion: 1,
+    roles: TEMPLATE_ROLE_SEEDS.map((seed) => ({
+      id: `rol_${seed.key}`,
+      key: seed.key,
+      kind: 'TEMPLATE',
+      status: 'ACTIVE',
+      permissions: seed.permissions,
+    })),
+    members: snapshotMembers,
+    roleMappings,
+    sodPolicies: [],
+    delegations: [],
+    appContextGrants: [],
+    publicationPolicy: DEFAULT_PUBLICATION_POLICY,
+  });
+  return compilePolicy(snapshot, { id: 'apv_0001', no: 3 });
+}
+
+const PROCEDURE_A = 'prc_A';
+const PROCEDURE_B = 'prc_B';
+
+const procedure = (id = PROCEDURE_A, owners: string[] = []): AuthzFacts => ({
+  kind: 'PROCEDURE',
+  procedureId: id,
+  ownerAccountIds: owners,
+  ...LOADED,
+});
+
+const execution = (overrides: Partial<ExecutionFacts> = {}): ExecutionFacts => ({
+  runId: 'run_1',
+  procedureId: PROCEDURE_A,
+  versionId: 'prv_1',
+  requesterAccountId: OTHER,
+  initiatorAccountId: OTHER,
+  ownerAccountIds: [],
+  participantAccountIds: [],
+  procedureOwnerAccountIds: [],
+  policies: {},
+  ...overrides,
+});
+
+const approval = (binding = 'role-mapping:finance-approvers'): AuthzFacts => ({
+  kind: 'APPROVAL',
+  stepId: 'stp_1',
+  nodeId: 'financeApproval',
+  approvalRoleBinding: binding,
+  requiredApprovals: 1,
+  existingApprovals: [],
+  coveredPerformerAccountIds: [],
+  approversOfRelatedNodes: {},
+  execution: execution(),
+  ...LOADED,
+});
+
+const ref = (kind: ResourceRef['kind'], id = 'res_1'): ResourceRef => ({ kind, id });
+const user: Principal = { type: 'USER', accountId: U };
+
+function run(
+  p: CompiledPolicy | null,
+  permission: PermissionKey,
+  resource: ResourceRef,
+  facts: AuthzFacts | undefined,
+  overrides: Partial<EvaluationInput> = {},
+) {
+  return evaluate({
+    tenantId: TENANT,
+    tenantStatus: 'ACTIVE',
+    policy: p,
+    principal: user,
+    standing: { status: 'ACTIVE', accountType: 'atlassian' },
+    permission,
+    controlled: false,
+    resource,
+    facts,
+    sod: () => [],
+    now: NOW,
+    ...overrides,
+  });
+}
+
+function decided(result: ReturnType<typeof evaluate>): AuthzDecision {
+  if (result.kind !== 'DECIDED') throw new Error(`expected a decision, got ${result.kind}`);
+  return result.decision;
+}
+
+const outcome = (result: ReturnType<typeof evaluate>) => {
+  const d = decided(result);
+  return [d.allowed, d.code ?? null, d.reasons];
+};
+
+const ALLOWED = [true, null, ['GRANT_VIA_ROLE']];
+const denied = (reason: string) => [false, 'FORBIDDEN', [reason]];
+const TENANT_REF = ref('TENANT', TENANT);
+
+describe('deny by default (S03-DR-041)', () => {
+  const author = policy([{ role: 'PROCEDURE_AUTHOR' }]);
+
+  it('denies a user without roles', () => {
+    expect(outcome(run(policy([]), 'procedure.read', ref('PROCEDURE'), procedure()))).toEqual(
+      denied('NO_GRANT'),
+    );
+  });
+
+  it('denies an unknown permission', () => {
+    const unknown = 'procedure.teleport' as PermissionKey;
+    expect(outcome(run(author, unknown, ref('PROCEDURE'), procedure()))).toEqual(
+      denied('NO_GRANT'),
+    );
+  });
+
+  it('denies a resource without facts, with facts of another kind, or of another tenant', () => {
+    expect(outcome(run(author, 'procedure.read', ref('PROCEDURE'), undefined))).toEqual(
+      denied('NO_GRANT'),
+    );
+    expect(outcome(run(author, 'procedure.read', ref('PROCEDURE'), approval()))).toEqual(
+      denied('NO_GRANT'),
+    );
+    const generic: AuthzFacts = { kind: 'GENERIC', procedureIds: [PROCEDURE_A], ...LOADED };
+    expect(outcome(run(author, 'procedure.read', ref('PROCEDURE'), generic))).toEqual(
+      denied('NO_GRANT'),
+    );
+    const foreign = ref('TENANT', 'tnt_01JF0000000000000000000099');
+    expect(outcome(run(author, 'agent.use', foreign, undefined))).toEqual(denied('NO_GRANT'));
+    expect(outcome(run(author, 'agent.use', TENANT_REF, undefined))).toEqual(ALLOWED);
+  });
+
+  it('denies inactive tenants, unknown, inactive and non-Atlassian accounts', () => {
+    const read = (overrides: Partial<EvaluationInput>) =>
+      outcome(run(author, 'procedure.read', ref('PROCEDURE'), procedure(), overrides));
+    expect(read({ tenantStatus: 'SUSPENDED' })).toEqual(denied('TENANT_NOT_ACTIVE'));
+    expect(read({ policy: null })).toEqual(denied('TENANT_NOT_ACTIVE'));
+    expect(read({ standing: null })).toEqual(denied('PRINCIPAL_INACTIVE'));
+    expect(read({ standing: { status: 'INACTIVE', accountType: 'atlassian' } })).toEqual(
+      denied('PRINCIPAL_INACTIVE'),
+    );
+    expect(read({ standing: { status: 'ACTIVE', accountType: 'customer' } })).toEqual(
+      denied('PRINCIPAL_INACTIVE'),
+    );
+  });
+});
+
+describe('principal-type gate (S03-DR-043/044)', () => {
+  const approver = policy(
+    [{ role: 'APPROVER' }, { role: 'PROCEDURE_AUTHOR' }, { mapping: 'finance-approvers' }],
+    [{ key: 'finance-approvers' }],
+  );
+
+  it('denies an agent every controlled permission (S03-AC-020)', () => {
+    const agent: Principal = {
+      type: 'AGENT_ON_BEHALF_OF_USER',
+      accountId: U,
+      agent: 'ROVO',
+      toolKey: 'approval.decide',
+    };
+    const d = decided(
+      run(approver, 'approval.decide', ref('APPROVAL'), approval(), {
+        principal: agent,
+        controlled: true,
+      }),
+    );
+    expect([d.allowed, d.reasons]).toEqual([false, ['AGENT_CONTROLLED_ACTION']]);
+    expect(d.trace?.principalType).toBe('AGENT_ON_BEHALF_OF_USER');
+    expect(d.evaluatedPrincipal).toBe(`agent:ROVO:approval.decide:user:${U}`);
+  });
+
+  it('evaluates an agent with the user grants once agent.use is held', () => {
+    const agent: Principal = {
+      type: 'AGENT_ON_BEHALF_OF_USER',
+      accountId: U,
+      agent: 'MCP',
+      toolKey: 'procedure.get',
+    };
+    const read = (p: CompiledPolicy) =>
+      outcome(run(p, 'procedure.read', ref('PROCEDURE'), procedure(), { principal: agent }));
+    expect(read(policy([{ role: 'PROCEDURE_AUTHOR' }]))).toEqual(ALLOWED);
+    expect(read(policy([{ role: 'ORG_ADMIN' }, { role: 'AUDITOR', user: OTHER }]))).toEqual(
+      denied('NO_GRANT'),
+    );
+  });
+
+  it('allows an app only non-controlled work (S03-AC-021)', () => {
+    const app: Principal = { type: 'APP', reason: 'SCHEDULED_RECONCILIATION' };
+    const refresh = decided(
+      run(policy([]), 'source.refresh', ref('SOURCE'), undefined, { principal: app }),
+    );
+    expect([refresh.allowed, refresh.evaluatedPrincipal]).toEqual([
+      true,
+      'app:SCHEDULED_RECONCILIATION',
+    ]);
+    const publish = run(policy([]), 'procedure.publish', ref('PROCEDURE_VERSION'), undefined, {
+      principal: app,
+      controlled: true,
+    });
+    expect(outcome(publish)).toEqual(denied('PRINCIPAL_TYPE_NOT_PERMITTED'));
+  });
+
+  it('denies a job without a valid continuation', () => {
+    const job: Principal = { type: 'SYSTEM_JOB', jobKey: 'applyMigration', onBehalfOf: U };
+    expect(
+      outcome(
+        run(approver, 'migration.approve', ref('MIGRATION_PLAN'), undefined, { principal: job }),
+      ),
+    ).toEqual(denied('CONTINUATION_INVALID'));
+  });
+});
+
+describe('grants by scope, constraint and validity (S03-DR-033)', () => {
+  it('honours assignment and revocation (S03-AC-010)', () => {
+    const save = (p: CompiledPolicy) =>
+      outcome(run(p, 'procedure.author', ref('PROCEDURE'), procedure()));
+    expect(save(policy([]))).toEqual(denied('NO_GRANT'));
+    expect(save(policy([{ role: 'PROCEDURE_AUTHOR' }]))).toEqual(ALLOWED);
+    expect(save(policy([{ role: 'PROCEDURE_AUTHOR', validUntil: EARLIER }]))).toEqual(
+      denied('NO_GRANT'),
+    );
+    expect(save(policy([{ role: 'PROCEDURE_AUTHOR', validFrom: LATER }]))).toEqual(
+      denied('NO_GRANT'),
+    );
+    expect(save(policy([{ role: 'PROCEDURE_AUTHOR', validUntil: LATER }]))).toEqual(ALLOWED);
+  });
+
+  it('limits procedure-scoped grants to that procedure (S03-AC-027)', () => {
+    const owner = policy([{ role: 'PROCEDURE_OWNER', procedure: PROCEDURE_A }]);
+    const change = (procedureId: string, owners: string[]): AuthzFacts => ({
+      kind: 'CHANGE_REVIEW',
+      id: 'chr_1',
+      procedureIds: [procedureId],
+      ownerAccountIds: owners,
+      secondReviewRequired: false,
+      ...LOADED,
+    });
+    const classify = (facts: AuthzFacts) =>
+      outcome(run(owner, 'change.classify', ref('CHANGE_REVIEW'), facts, { controlled: true }));
+    expect(classify(change(PROCEDURE_A, [U]))).toEqual(ALLOWED);
+    expect(classify(change(PROCEDURE_B, [U]))).toEqual(denied('NO_GRANT'));
+    expect(classify(change(PROCEDURE_A, [OTHER]))).toEqual(denied('CONSTRAINT_NOT_MET'));
+    expect(outcome(run(owner, 'procedure.create', TENANT_REF, undefined))).toEqual(
+      denied('NO_GRANT'),
+    );
+  });
+
+  it('checks PARTICIPATING, ASSIGNED and SELF against the facts', () => {
+    const participant = policy([{ role: 'PARTICIPANT' }]);
+    const exec = (participants: string[]): AuthzFacts => ({
+      kind: 'EXECUTION',
+      execution: execution({ participantAccountIds: participants }),
+      ...LOADED,
+    });
+    expect(outcome(run(participant, 'execution.read', ref('EXECUTION'), exec([U])))).toEqual(
+      ALLOWED,
+    );
+    expect(outcome(run(participant, 'execution.read', ref('EXECUTION'), exec([])))).toEqual(
+      denied('CONSTRAINT_NOT_MET'),
+    );
+
+    const step = (assignees: string[]): AuthzFacts => ({
+      kind: 'STEP',
+      stepId: 'stp_1',
+      nodeId: 'n1',
+      assigneeAccountIds: assignees,
+      performerAccountIds: [],
+      execution: execution(),
+      ...LOADED,
+    });
+    expect(outcome(run(participant, 'evidence.submit', ref('STEP'), step([U])))).toEqual(ALLOWED);
+    expect(outcome(run(participant, 'evidence.submit', ref('STEP'), step([OTHER])))).toEqual(
+      denied('CONSTRAINT_NOT_MET'),
+    );
+
+    const evidence = (by: string): AuthzFacts => ({
+      kind: 'EVIDENCE',
+      evidenceId: 'evd_1',
+      submittedByAccountId: by,
+      acceptance: 'PENDING',
+      ...LOADED,
+    });
+    expect(outcome(run(participant, 'evidence.replace', ref('EVIDENCE'), evidence(U)))).toEqual(
+      ALLOWED,
+    );
+    expect(outcome(run(participant, 'evidence.replace', ref('EVIDENCE'), evidence(OTHER)))).toEqual(
+      denied('CONSTRAINT_NOT_MET'),
+    );
+  });
+
+  it('gives tenant.admin the administrative keys and nothing controlled (S03-DR-035)', () => {
+    const admin = policy([{ role: 'ORG_ADMIN' }]);
+    expect(outcome(run(admin, 'roles.manage', TENANT_REF, undefined))).toEqual(ALLOWED);
+    expect(outcome(run(admin, 'demo.manage', TENANT_REF, undefined))).toEqual(ALLOWED);
+    expect(
+      outcome(run(admin, 'approval.decide', ref('APPROVAL'), approval(), { controlled: true })),
+    ).toEqual(denied('NO_GRANT'));
+  });
+
+  it('records the grant path, policy version and a facts digest without load metadata', () => {
+    const d = decided(
+      run(
+        policy([{ role: 'PROCEDURE_OWNER', procedure: PROCEDURE_A }]),
+        'procedure.read',
+        ref('PROCEDURE'),
+        procedure(),
+      ),
+    );
+    expect(d.policyVersionId).toBe('apv_0001');
+    expect(d.evaluatedPrincipal).toBe(`user:${U}`);
+    expect(d.trace?.grantPath).toEqual([
+      {
+        via: 'ROLE',
+        roleKey: 'PROCEDURE_OWNER',
+        scope: `PROCEDURE:${PROCEDURE_A}`,
+        constraint: 'ANY',
+      },
+    ]);
+    expect(d.trace?.factsDigest).toBe(
+      factsDigest({ ...procedure(), loadedAt: LATER, loadedBy: 'elsewhere' }),
+    );
+    expect(d.trace?.evaluatedAt).toBe(NOW);
+  });
+});
+
+describe('group grants', () => {
+  const groups = (ids: string[]): GroupMembershipView => ({
+    groupIds: new Set(ids),
+    syncedAt: '2026-12-11T09:59:00.000Z' as Instant,
+  });
+  const viaGroup = policy([{ role: 'PROCEDURE_AUTHOR', group: 'grp-authors' }]);
+
+  it('asks for groups only when a group grant could apply', () => {
+    expect(run(viaGroup, 'procedure.author', ref('PROCEDURE'), procedure()).kind).toBe(
+      'NEEDS_GROUPS',
+    );
+    expect(run(viaGroup, 'tenant.admin', TENANT_REF, undefined).kind).toBe('DECIDED');
+    const both = policy([
+      { role: 'PROCEDURE_AUTHOR', group: 'grp-authors' },
+      { role: 'PROCEDURE_AUTHOR' },
+    ]);
+    expect(run(both, 'procedure.author', ref('PROCEDURE'), procedure()).kind).toBe('DECIDED');
+  });
+
+  it('allows through a group the user belongs to and records its freshness', () => {
+    const d = decided(
+      run(viaGroup, 'procedure.author', ref('PROCEDURE'), procedure(), {
+        groups: groups(['grp-authors']),
+      }),
+    );
+    expect(d.reasons).toEqual(['GRANT_VIA_GROUP']);
+    expect(d.trace?.grantPath[1]).toEqual({
+      via: 'GROUP',
+      groupId: 'grp-authors',
+      syncedAt: '2026-12-11T09:59:00.000Z',
+    });
+    expect(d.trace?.groupFreshnessSeconds).toBe(60);
+    expect(
+      outcome(
+        run(viaGroup, 'procedure.author', ref('PROCEDURE'), procedure(), {
+          groups: groups(['grp-other']),
+        }),
+      ),
+    ).toEqual(denied('NO_GRANT'));
+  });
+});
+
+describe('role-mapping binding (§5.3 step 4)', () => {
+  const mapping = { key: 'finance-approvers' };
+
+  it('denies an unmapped or unreadable binding', () => {
+    const p = policy([{ role: 'APPROVER' }], [mapping]);
+    const decide = (facts: AuthzFacts) =>
+      outcome(run(p, 'approval.decide', ref('APPROVAL'), facts, { controlled: true }));
+    expect(decide(approval('role-mapping:unknown-key'))).toEqual(denied('ROLE_MAPPING_UNMAPPED'));
+    expect(decide(approval('APPROVER'))).toEqual(denied('ROLE_MAPPING_UNMAPPED'));
+    const archived = policy([{ role: 'APPROVER' }], [{ ...mapping, status: 'ARCHIVED' }]);
+    expect(
+      outcome(run(archived, 'approval.decide', ref('APPROVAL'), approval(), { controlled: true })),
+    ).toEqual(denied('ROLE_MAPPING_UNMAPPED'));
+  });
+
+  it('requires membership on top of the grant', () => {
+    const notMember = policy(
+      [{ role: 'APPROVER' }, { mapping: 'finance-approvers', user: OTHER }],
+      [mapping],
+    );
+    expect(
+      outcome(run(notMember, 'approval.decide', ref('APPROVAL'), approval(), { controlled: true })),
+    ).toEqual(denied('NOT_IN_ROLE_MAPPING'));
+
+    const member = policy(
+      [{ role: 'APPROVER' }, { mapping: 'finance-approvers', decisionGrant: true }],
+      [mapping],
+    );
+    const d = decided(
+      run(member, 'approval.decide', ref('APPROVAL'), approval(), { controlled: true }),
+    );
+    expect(d.allowed).toBe(true);
+    expect(d.trace?.grantPath.at(-1)).toEqual({
+      via: 'ROLE_MAPPING',
+      mappingKey: 'finance-approvers',
+      memberDecisionGrant: true,
+    });
+  });
+
+  it('resolves group members and the mapping’s required permissions', () => {
+    const viaGroup = policy(
+      [{ role: 'APPROVER' }, { mapping: 'finance-approvers', group: 'grp-finance' }],
+      [{ ...mapping, requiredPermissions: ['qualification.read'] }],
+    );
+    const decide = (groups?: GroupMembershipView) =>
+      run(viaGroup, 'approval.decide', ref('APPROVAL'), approval(), {
+        controlled: true,
+        ...(groups === undefined ? {} : { groups }),
+      });
+    expect(decide().kind).toBe('NEEDS_GROUPS');
+    const finance = { groupIds: new Set(['grp-finance']), syncedAt: NOW };
+    expect(outcome(decide(finance))).toEqual(denied('NOT_IN_ROLE_MAPPING'));
+
+    const qualified = policy(
+      [
+        { role: 'APPROVER' },
+        { role: 'AUDITOR' },
+        { mapping: 'finance-approvers', group: 'grp-finance' },
+      ],
+      [{ ...mapping, requiredPermissions: ['qualification.read'] }],
+    );
+    expect(
+      outcome(
+        run(qualified, 'approval.decide', ref('APPROVAL'), approval(), {
+          controlled: true,
+          groups: finance,
+        }),
+      ),
+    ).toEqual(ALLOWED);
+  });
+});
+
+describe('separation of duties hook (S03-DR-042)', () => {
+  const approver = policy(
+    [{ role: 'APPROVER' }, { mapping: 'finance-approvers' }],
+    [{ key: 'finance-approvers' }],
+  );
+
+  it('runs only after a grant and denies on an enforced violation', () => {
+    const sod = vi.fn<SodEvaluator>(() => [
+      { rule: 'DISTINCT_APPROVERS', mode: 'DISABLED', result: 'VIOLATION' },
+      { rule: 'REQUESTER_SELF_APPROVAL', mode: 'ENFORCE', result: 'VIOLATION' },
+    ]);
+    const d = decided(
+      run(approver, 'approval.decide', ref('APPROVAL'), approval(), { controlled: true, sod }),
+    );
+    expect([d.allowed, d.code, d.reasons]).toEqual([
+      false,
+      'SOD_VIOLATION',
+      ['SOD_REQUESTER_SELF_APPROVAL'],
+    ]);
+    expect(d.trace?.sod).toHaveLength(2);
+    expect(sod).toHaveBeenCalledWith(
+      expect.objectContaining({
+        permission: 'approval.decide',
+        subjects: [U],
+        membership: { mappingKey: 'finance-approvers', via: 'DIRECT', memberDecisionGrant: false },
+      }),
+    );
+
+    sod.mockClear();
+    run(policy([]), 'approval.decide', ref('APPROVAL'), approval(), { controlled: true, sod });
+    expect(sod).not.toHaveBeenCalled();
+  });
+
+  it('allows when every enforced rule passes', () => {
+    const sod: SodEvaluator = () => [
+      { rule: 'REQUESTER_SELF_APPROVAL', mode: 'ENFORCE', result: 'PASS' },
+      { rule: 'PERFORMER_SOLE_APPROVER', mode: 'ENFORCE', result: 'NOT_APPLICABLE' },
+    ];
+    expect(
+      outcome(
+        run(approver, 'approval.decide', ref('APPROVAL'), approval(), { controlled: true, sod }),
+      ),
+    ).toEqual(ALLOWED);
+  });
+});
