@@ -223,7 +223,34 @@ export { QueryBus } from './query/query-bus.js';
 export type { QueryBusOptions, QueryRequest } from './query/query-bus.js';
 export { QueryRegistry } from './query/registry.js';
 export type { AnyQueryDefinition } from './query/registry.js';
-export type { HandlerContext, HandlerResult } from './pipeline/handler-context.js';
+export type {
+  HandlerContext,
+  HandlerEvent,
+  HandlerResult,
+  HandlerTransition,
+  LockedAggregate,
+  ScheduleOptions,
+} from './pipeline/handler-context.js';
+export { DomainRejection } from './pipeline/domain-rejection.js';
+export type { DomainRejectionOptions } from './pipeline/domain-rejection.js';
+export { CommandBus, MAX_COMMAND_ATTEMPTS, UNKNOWN_COMMAND } from './pipeline/command-bus.js';
+export type {
+  CommandBusHooks,
+  CommandBusOptions,
+  CommandOutcome,
+  CommandRequest,
+  CommandResponse,
+  CommandSummary,
+  DispatchOptions,
+  TxRetryReason,
+} from './pipeline/command-bus.js';
+export { REJECTION_TX_TIMEOUT_MS, RejectionRecorder } from './pipeline/rejection-recorder.js';
+export type {
+  CommandRejection,
+  RejectionRecorderOptions,
+  RejectionWriteFailure,
+} from './pipeline/rejection-recorder.js';
+export type { CommandTarget } from './pipeline/target.js';
 export { EMPTY_FLAG_SNAPSHOT, FLAG_KEY_PATTERN } from './flags/snapshot.js';
 export type { FlagReader, FlagSnapshot } from './flags/snapshot.js';
 export type { AuthzSummary, RejectedRequest } from './pipeline/rejection.js';

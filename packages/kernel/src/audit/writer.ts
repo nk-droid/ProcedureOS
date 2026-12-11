@@ -75,6 +75,8 @@ export type RejectionAuditInput = {
   /** Pipeline stage that refused, `S2`–`S14`. */
   readonly stage: string;
   readonly errorCode: ErrorCode;
+  /** `ERROR` for failures (defects, outages) rather than refusals; default `REJECTED`. */
+  readonly result?: Exclude<AuditResult, 'SUCCEEDED'>;
   readonly requestHash?: Sha256;
   /** The command's target: its resource, or the first `expected` aggregate. */
   readonly aggregate?: { readonly type: string; readonly id: string };
@@ -249,7 +251,7 @@ export class KernelAuditWriter implements AuditWriter {
     };
     const common: CommonInput = {
       action: input.action,
-      result: 'REJECTED',
+      result: input.result ?? 'REJECTED',
       errorCode: input.errorCode,
       ...(input.aggregate === undefined
         ? {}

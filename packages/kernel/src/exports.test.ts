@@ -13,6 +13,7 @@ describe('kernel public surface', () => {
       'markLocked',
       'isLocked',
       'withKernelTx',
+      'withSavepoint',
       'createPools',
       'poolOptions',
       'listenerOptions',
