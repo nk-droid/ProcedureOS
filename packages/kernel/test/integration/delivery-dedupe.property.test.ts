@@ -162,7 +162,11 @@ describe('re-published events and re-run jobs (S02-AC-026, end to end)', () => {
       scheduler: h.scheduler,
       subscriptions,
       audit: auditWriter(),
-      deadLetters: { deadLetterEvent: () => Promise.resolve() },
+      deadLetters: {
+        deadLetterEvent: () =>
+          Promise.resolve({ dlqId: ids.next('dlq'), revision: 1, reopened: false }),
+        resolvePublished: () => Promise.resolve([]),
+      },
       clock,
     });
     const runnerDb = jobDatabase(tdb.postgres);

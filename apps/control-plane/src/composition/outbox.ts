@@ -1,22 +1,8 @@
 import { MAX_FANOUT_ATTEMPTS } from '@procedureos/kernel';
-import type {
-  FanoutFailure,
-  OutboxDeadLetterSink,
-  OutboxPublisher,
-  OutboxPublisherHooks,
-} from '@procedureos/kernel';
+import type { FanoutFailure, OutboxPublisher, OutboxPublisherHooks } from '@procedureos/kernel';
 import { Counter, Gauge, Histogram } from 'prom-client';
 import type { Registry } from 'prom-client';
 import type { JobLogger } from './jobs.js';
-
-/**
- * Interim dead-letter sink until T02-035 (`dead_letter_items`). A dead-lettered fan-out loses
- * nothing meanwhile: its outbox row keeps `DEAD_LETTERED`, the attempts and `last_error_code`, next
- * to the `SYSTEM` audit row, so T02-035 can create the `OUTBOX_FANOUT` items from those rows.
- */
-export const OUTBOX_ROW_DEAD_LETTERS: OutboxDeadLetterSink = {
-  deadLetterEvent: () => Promise.resolve(),
-};
 
 const LAG_BUCKETS = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60, 300];
 

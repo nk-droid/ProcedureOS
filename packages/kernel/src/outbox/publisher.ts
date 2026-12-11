@@ -1,5 +1,5 @@
 import { performance } from 'node:perf_hooks';
-import { ERROR_CATALOG } from '@procedureos/contracts';
+import { DEAD_LETTER_ITEM_AGGREGATE, ERROR_CATALOG } from '@procedureos/contracts';
 import type {
   Clock,
   CorrelationId,
@@ -23,6 +23,7 @@ import type { RandomSource } from '../jobs/backoff.js';
 import type { JobErrorClass } from '../jobs/define-task.js';
 import type { JobOrigin, KernelJobScheduler, PreparedJob } from '../jobs/scheduler.js';
 import { errorFingerprint } from '../jobs/task-wrapper.js';
+import type { DeadLetterRecord, ResolvedDeadLetter } from '../jobs/task-wrapper.js';
 import { deliveryJob } from './subscriptions.js';
 import type { Subscription, SubscriptionRegistry } from './subscriptions.js';
 
@@ -62,8 +63,8 @@ export const PUBLISHER_JOB_KEY = 'outbox.publish';
 export const MAX_LISTEN_RETRY_MS = 30_000;
 
 /**
- * A fan-out that failed for the last time (S02-DR-081). T02-035 stores it as a `dead_letter_items`
- * row of kind `OUTBOX_FANOUT`; the outbox row itself stays `DEAD_LETTERED` until a replay resets it.
+ * A fan-out that failed for the last time (S02-DR-081), stored as a `dead_letter_items` row of
+ * kind `OUTBOX_FANOUT`; the outbox row itself stays `DEAD_LETTERED` until a replay resets it.
  */
 export type OutboxDeadLetterItem = {
   readonly sourceKind: 'OUTBOX_FANOUT';
@@ -83,14 +84,23 @@ export type OutboxDeadLetterItem = {
   readonly dataOrigin: DataOrigin;
 };
 
-/** Where dead-lettered fan-outs go; T02-035 stores them as `dead_letter_items`. */
+/** Where dead-lettered fan-outs go: `dead_letter_items` (`DeadLetterStore`). */
 export type OutboxDeadLetterSink = {
   /**
-   * Records `item` in `tx`, the publisher's kernel transaction, once the row is `DEAD_LETTERED`.
-   * Throwing undoes the dead-lettering: the row stays `PENDING` at its last attempt and is
-   * dead-lettered again after its next failure.
+   * Records `item` in `tx`, the publisher's kernel transaction, once the row is `DEAD_LETTERED`;
+   * a row put back by a replay reopens its item. Throwing undoes the dead-lettering: the row stays
+   * `PENDING` at its last attempt and is dead-lettered again after its next failure.
    */
-  deadLetterEvent(tx: Tx, item: OutboxDeadLetterItem): Promise<void>;
+  deadLetterEvent(tx: Tx, item: OutboxDeadLetterItem): Promise<DeadLetterRecord>;
+  /**
+   * Resolves the items of replayed rows the batch published, in its transaction (S02 design
+   * §5.10). Throwing rolls the batch back.
+   */
+  resolvePublished(
+    tx: Tx,
+    eventIds: readonly PrefixedId<'obx'>[],
+    resolvedBy: string,
+  ): Promise<readonly ResolvedDeadLetter[]>;
 };
 
 /** A row published by a batch. */
@@ -200,6 +210,8 @@ type PendingRow = {
   readonly correlation_id: CorrelationId;
   readonly data_origin: DataOrigin;
   readonly attempts: number;
+  /** Set once a fan-out of the row failed; a replayed row keeps it. */
+  readonly last_error_code: string | null;
   readonly age_ms: number;
 };
 
@@ -209,7 +221,7 @@ type BatchResult = Pick<PublishedBatch, 'selected' | 'published' | 'failures'>;
 const SELECT_DUE = `
   SELECT id, tenant_id, event_type, schema_version, aggregate_type, aggregate_id,
          aggregate_revision::text AS aggregate_revision, partition_key, correlation_id,
-         data_origin, attempts,
+         data_origin, attempts, last_error_code,
          (extract(epoch FROM clock_timestamp() - created_at) * 1000)::float8 AS age_ms
     FROM kernel.outbox_events
    WHERE status = 'PENDING' AND available_at <= now()
@@ -439,8 +451,43 @@ export class OutboxPublisher {
     }
     if (published.length > 0) {
       await client.query(MARK_PUBLISHED, [published.map((event) => event.eventId)]);
+      await this.#resolveReplayed(tx, rows, published);
     }
     return { selected: rows.length, published, failures };
+  }
+
+  /**
+   * A published row that had failed before may be a replayed fan-out: its item is resolved, with a
+   * `SYSTEM` audit row `kernel.dlq.resolved` for its tenant (S02 design §5.10).
+   */
+  async #resolveReplayed(
+    tx: Tx,
+    rows: readonly PendingRow[],
+    published: readonly PublishedEvent[],
+  ): Promise<void> {
+    const done = new Set(published.map((event) => event.eventId));
+    const failedBefore = rows.filter((row) => row.last_error_code !== null && done.has(row.id));
+    if (failedBefore.length === 0) return;
+    const { audit, deadLetters } = this.#options;
+    const resolved = await deadLetters.resolvePublished(
+      tx,
+      failedBefore.map((row) => row.id),
+      `job:${PUBLISHER_JOB_KEY}`,
+    );
+    for (const item of resolved) {
+      if (item.tenantId === null) continue;
+      await audit.appendSystem(tx, {
+        tenantId: item.tenantId,
+        action: 'kernel.dlq.resolved',
+        jobKey: PUBLISHER_JOB_KEY,
+        correlationId: item.correlationId,
+        causationId: item.dlqId,
+        aggregate: { type: DEAD_LETTER_ITEM_AGGREGATE, id: item.dlqId, revision: item.revision },
+        before: { state: 'REPLAYING', revision: item.revision - 1 },
+        after: { state: 'RESOLVED', revision: item.revision },
+        dataOrigin: item.dataOrigin,
+      });
+    }
   }
 
   /**
@@ -547,10 +594,10 @@ export class OutboxPublisher {
     try {
       await inSavepoint(tx, 'pos_dead_letter', async () => {
         await txClient(tx).query(MARK_DEAD_LETTERED, [row.id, MAX_FANOUT_ATTEMPTS, mapped.code]);
-        await deadLetters.deadLetterEvent(tx, item);
+        const record = await deadLetters.deadLetterEvent(tx, item);
         await audit.appendSystem(tx, {
           tenantId: row.tenant_id,
-          action: 'kernel.outbox.deadLettered',
+          action: record.reopened ? 'kernel.dlq.replayFailed' : 'kernel.outbox.deadLettered',
           result: 'ERROR',
           errorCode: mapped.code,
           jobKey: PUBLISHER_JOB_KEY,
@@ -561,6 +608,7 @@ export class OutboxPublisher {
             id: row.aggregate_id,
             revision: Number(row.aggregate_revision),
           },
+          refs: { subjects: [{ type: DEAD_LETTER_ITEM_AGGREGATE, id: record.dlqId }] },
           dataOrigin: row.data_origin,
           occurredAt: item.lastFailedAt,
         });

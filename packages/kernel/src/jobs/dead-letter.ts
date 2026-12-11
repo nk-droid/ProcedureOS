@@ -16,7 +16,7 @@ import type {
 import { tableAggregateLock } from '../db/aggregate-locks.js';
 import { txClient, txPool, txTenant } from '../db/tx.js';
 import { KernelInvariantError } from '../errors/invariant.js';
-import type { OutboxDeadLetterItem } from '../outbox/publisher.js';
+import type { OutboxDeadLetterItem, OutboxDeadLetterSink } from '../outbox/publisher.js';
 import type { DeadLetterItem } from './define-task.js';
 import type { KernelJobScheduler, PreparedJob } from './scheduler.js';
 import type { DeadLetterRecord, DeadLetterSink, ResolvedDeadLetter } from './task-wrapper.js';
@@ -141,7 +141,7 @@ export type DeadLetterStoreOptions = {
  * publisher ({@link OutboxDeadLetterSink}), in their transactions: a job's tenant transaction, or
  * a kernel transaction for platform jobs and the publisher.
  */
-export class DeadLetterStore implements DeadLetterSink {
+export class DeadLetterStore implements DeadLetterSink, OutboxDeadLetterSink {
   readonly #ids: IdGenerator;
   readonly #clock: Clock;
 

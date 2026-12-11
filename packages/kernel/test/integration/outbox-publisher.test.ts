@@ -20,6 +20,7 @@ import { MIN_RETRY_DELAY_MS, backoffCeilingMs } from '../../src/jobs/backoff.js'
 import { TaskRegistry, defineTask } from '../../src/jobs/define-task.js';
 import { KernelJobScheduler } from '../../src/jobs/scheduler.js';
 import type { JobOrigin, PreparedJob } from '../../src/jobs/scheduler.js';
+import type { DeadLetterRecord, ResolvedDeadLetter } from '../../src/jobs/task-wrapper.js';
 import {
   FANOUT_BACKOFF,
   MAX_FANOUT_ATTEMPTS,
@@ -200,12 +201,18 @@ class FaultyScheduler extends KernelJobScheduler {
 
 class RecordingDeadLetters implements OutboxDeadLetterSink {
   readonly items: OutboxDeadLetterItem[] = [];
+  readonly resolved: string[][] = [];
   failing = false;
 
-  deadLetterEvent(_tx: Tx, item: OutboxDeadLetterItem): Promise<void> {
+  deadLetterEvent(_tx: Tx, item: OutboxDeadLetterItem): Promise<DeadLetterRecord> {
     if (this.failing) return Promise.reject(new Error('dead-letter store unavailable'));
     this.items.push(item);
-    return Promise.resolve();
+    return Promise.resolve({ dlqId: ids.next('dlq'), revision: 1, reopened: false });
+  }
+
+  resolvePublished(_tx: Tx, eventIds: readonly string[]): Promise<readonly ResolvedDeadLetter[]> {
+    this.resolved.push([...eventIds]);
+    return Promise.resolve([]);
   }
 }
 

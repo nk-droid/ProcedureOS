@@ -28,11 +28,7 @@ import {
   stopAll,
   usageMeter,
 } from './composition/lifecycle.js';
-import {
-  OUTBOX_ROW_DEAD_LETTERS,
-  outboxTelemetry,
-  publisherHeartbeatGauge,
-} from './composition/outbox.js';
+import { outboxTelemetry, publisherHeartbeatGauge } from './composition/outbox.js';
 import { buildAdminServer, workerReadinessChecks } from './kernel/http/admin-server.js';
 import { processLogger } from './kernel/logging.js';
 import { composeMaintenance, maintenanceTelemetry } from './kernel/tasks/maintenance.js';
@@ -137,7 +133,7 @@ async function main(): Promise<void> {
     scheduler,
     subscriptions,
     audit,
-    deadLetters: OUTBOX_ROW_DEAD_LETTERS,
+    deadLetters,
     clock,
     batchSize: config.PUBLISHER_BATCH_SIZE,
     pollIntervalMs: config.PUBLISHER_POLL_MS,

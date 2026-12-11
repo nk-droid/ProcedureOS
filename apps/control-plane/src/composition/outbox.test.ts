@@ -1,8 +1,8 @@
-import type { CorrelationId, Instant, PrefixedId, TenantId, Tx } from '@procedureos/contracts';
+import type { CorrelationId, PrefixedId, TenantId } from '@procedureos/contracts';
 import type { FanoutFailure, PublishedBatch } from '@procedureos/kernel';
 import { Registry } from 'prom-client';
 import { describe, expect, it } from 'vitest';
-import { OUTBOX_ROW_DEAD_LETTERS, outboxTelemetry, publisherHeartbeatGauge } from './outbox.js';
+import { outboxTelemetry, publisherHeartbeatGauge } from './outbox.js';
 
 const tenantId = 'tnt_01JF0000000000000000000009' as TenantId;
 const correlationId = 'cor_01JF0000000000000000000002' as CorrelationId;
@@ -159,27 +159,5 @@ describe('publisherHeartbeatGauge', () => {
     expect(await linesOf(metrics, 'pos_publisher_heartbeat_age_seconds ')).toEqual([
       'pos_publisher_heartbeat_age_seconds 1.5',
     ]);
-  });
-});
-
-describe('OUTBOX_ROW_DEAD_LETTERS', () => {
-  it('accepts the item: the DEAD_LETTERED row is the record until T02-035', async () => {
-    await expect(
-      OUTBOX_ROW_DEAD_LETTERS.deadLetterEvent(Object.freeze({}) as Tx, {
-        sourceKind: 'OUTBOX_FANOUT',
-        tenantId,
-        outboxEventId: eventId(9),
-        eventType: 'ExecutionStarted',
-        schemaVersion: 1,
-        consumerKeys: ['run-board'],
-        attempts: 10,
-        lastFailedAt: '2026-12-11T10:00:00.000Z' as Instant,
-        lastErrorCode: 'DEPENDENCY_UNAVAILABLE',
-        lastErrorClass: 'TRANSIENT',
-        errorFingerprint: 'sha256:00',
-        correlationId,
-        dataOrigin: 'LIVE',
-      }),
-    ).resolves.toBeUndefined();
   });
 });
