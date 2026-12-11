@@ -117,17 +117,39 @@ export function readCaCert(config: PoolsConfig): string | undefined {
     : readFileSync(config.DB_CA_CERT_PATH, 'utf8');
 }
 
+/** Prefix of every job runner's ID; the crash-recovery sweeper only touches locks it carries. */
+export const RUNNER_ID_PREFIX = 'pos-worker-';
+
+/**
+ * A job runner's ID (S02-DR-093): `pos-worker-<instance>-<token>`, within the PostgreSQL
+ * identifier limit. It is both the `application_name` of the runner's sessions and the
+ * `locked_by` of the jobs it runs, so a lock whose ID has no session in `pg_stat_activity`
+ * belongs to a dead process. The per-process `token` keeps a restarted process with the same
+ * `POS_INSTANCE_ID` (a restarted container keeps its hostname) from vouching for its
+ * predecessor's locks.
+ */
+export function runnerId(instanceId: string, token: string): string {
+  const suffix = `-${token}`;
+  return `${RUNNER_ID_PREFIX}${instanceId}`.slice(0, MAX_APPLICATION_NAME - suffix.length) + suffix;
+}
+
 /**
  * A separate `pos_kernel` pool with the kernel pool's settings, for the Graphile Worker runner
- * (owner of `graphile_worker`, PRG-DEC-01). Its `application_name` (`pos-worker-<instance>`) is how
- * the crash-recovery sweeper recognizes live workers (S02-DR-093).
+ * (owner of `graphile_worker`, PRG-DEC-01). Its `application_name` is the runner's ID (see
+ * {@link runnerId}), which is how the crash-recovery sweeper recognizes live runners
+ * (S02-DR-093); without one it is the kernel pool's `pos-<role>-<instance>`.
  */
 export function createKernelPool(
   config: PoolsConfig,
   max: number,
   onError: (error: Error) => void,
+  name?: string,
 ): pg.Pool {
-  const pool = new pg.Pool({ ...poolOptions('kernel', config, readCaCert(config)), max });
+  const pool = new pg.Pool({
+    ...poolOptions('kernel', config, readCaCert(config)),
+    ...(name === undefined ? {} : { application_name: name }),
+    max,
+  });
   // Idle and checked-out clients both report connection loss; neither may crash the process.
   pool.on('error', onError);
   pool.on('connect', (client) => {

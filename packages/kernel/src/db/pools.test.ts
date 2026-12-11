@@ -1,7 +1,15 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
 import { Secret } from '../config/secret.js';
-import { createPools, listenerOptions, poolOptions, sslOptions, stripSslParams } from './pools.js';
+import {
+  createKernelPool,
+  createPools,
+  listenerOptions,
+  poolOptions,
+  runnerId,
+  sslOptions,
+  stripSslParams,
+} from './pools.js';
 import type { PoolsConfig } from './pools.js';
 
 const config: PoolsConfig = {
@@ -86,6 +94,32 @@ describe('createPools', () => {
       expect(reported).toEqual(['app:idle client lost', 'kernel:idle client lost']);
     } finally {
       await Promise.all([pools.app.end(), pools.kernel.end()]);
+    }
+  });
+});
+
+describe('runnerId', () => {
+  it('names a job runner by instance and per-process token (S02-DR-093)', () => {
+    expect(runnerId('host-1', 'a1b2c3d4e5f6')).toBe('pos-worker-host-1-a1b2c3d4e5f6');
+  });
+
+  it('keeps the token when the instance name is long', () => {
+    const id = runnerId('x'.repeat(100), 'a1b2c3d4e5f6');
+    expect(id).toHaveLength(63);
+    expect(id.startsWith('pos-worker-x')).toBe(true);
+    expect(id.endsWith('-a1b2c3d4e5f6')).toBe(true);
+  });
+});
+
+describe('createKernelPool', () => {
+  it('names its sessions after the runner when given a name', async () => {
+    const named = createKernelPool({ ...config, DB_SSL_MODE: 'disable' }, 3, () => undefined, 'r1');
+    const unnamed = createKernelPool({ ...config, DB_SSL_MODE: 'disable' }, 3, () => undefined);
+    try {
+      expect(named.options).toMatchObject({ application_name: 'r1', max: 3 });
+      expect(unnamed.options).toMatchObject({ application_name: 'pos-api-host-1', max: 3 });
+    } finally {
+      await Promise.all([named.end(), unnamed.end()]);
     }
   });
 });
