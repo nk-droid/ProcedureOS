@@ -28,6 +28,21 @@ BEGIN
 END
 $$;
 
+-- Fail closed if any ProcedureOS role can bypass RLS (S02-DR-055, NFR-SEC-001). Roles are never
+-- altered here: an operator must fix a drifted role deliberately.
+DO $$
+DECLARE
+  offending text;
+BEGIN
+  SELECT string_agg(rolname, ', ' ORDER BY rolname) INTO offending
+  FROM pg_roles
+  WHERE rolname LIKE 'pos\_%' AND (rolbypassrls OR rolsuper);
+  IF offending IS NOT NULL THEN
+    RAISE EXCEPTION 'ProcedureOS roles must be NOSUPERUSER NOBYPASSRLS: %', offending;
+  END IF;
+END
+$$;
+
 GRANT pos_retention TO pos_kernel;
 
 ALTER ROLE pos_migrator SET search_path = public, kernel;
@@ -35,6 +50,19 @@ ALTER ROLE pos_app SET search_path = public, kernel;
 ALTER ROLE pos_kernel SET search_path = public, kernel;
 ALTER ROLE pos_analytics_ro SET search_path = public, kernel;
 ALTER ROLE pos_qa_readonly SET search_path = public, kernel;
+
+-- A transaction left idle (e.g. a crashed handler holding locks) is terminated (T02-007).
+ALTER ROLE pos_app SET idle_in_transaction_session_timeout = '60s';
+ALTER ROLE pos_kernel SET idle_in_transaction_session_timeout = '60s';
+ALTER ROLE pos_analytics_ro SET idle_in_transaction_session_timeout = '60s';
+ALTER ROLE pos_qa_readonly SET idle_in_transaction_session_timeout = '60s';
+
+-- The migrator creates the `kernel` and `graphile_worker` schemas (S02 design §3.7).
+DO $$
+BEGIN
+  EXECUTE format('GRANT CREATE ON DATABASE %I TO pos_migrator', current_database());
+END
+$$;
 
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT CREATE ON SCHEMA public TO pos_migrator;
