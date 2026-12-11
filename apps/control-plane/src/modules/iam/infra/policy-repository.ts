@@ -5,6 +5,7 @@ import {
   PublicationPolicy,
   SOD_MODES,
   SOD_RULE_KEYS,
+  TENANT_STATUSES,
   formatInstant,
   isPermissionKey,
 } from '@procedureos/contracts';
@@ -20,6 +21,7 @@ import type {
   PolicySnapshotSodPolicy,
   PrefixedId,
   TenantId,
+  TenantStatus,
   Tx,
 } from '@procedureos/contracts';
 import { KernelInvariantError, moduleDb } from '@procedureos/kernel';
@@ -109,6 +111,47 @@ export async function lockTenantPolicy(tx: Tx, tenantId: TenantId): Promise<Tena
         : prefixed('apv', row.current_policy_version_id),
     versionNo: Number(row.current_policy_version_no),
     revision: Number(row.revision),
+  };
+}
+
+export type PolicyPointer = {
+  readonly status: TenantStatus;
+  readonly templateVersion: number;
+  readonly versionId: PrefixedId<'apv'> | null;
+  readonly versionNo: number;
+};
+
+/**
+ * The tenant's status and current policy version for an evaluation. `SHARE` holds the row until
+ * the transaction ends, so no policy bump commits in between (S03-DR-048); a read-only
+ * transaction must use `NONE`.
+ */
+export async function readPolicyPointer(
+  tx: Tx,
+  tenantId: TenantId,
+  lock: 'SHARE' | 'NONE',
+): Promise<PolicyPointer> {
+  const query = db(tx)
+    .selectFrom('tenants')
+    .select([
+      'status',
+      'template_version',
+      'current_policy_version_id',
+      'current_policy_version_no',
+    ])
+    .where('id', '=', tenantId);
+  const row = await (lock === 'SHARE' ? query.forShare() : query).executeTakeFirst();
+  if (row === undefined) {
+    throw new KernelInvariantError('iam.tenant_missing', 'the bound tenant has no tenants row');
+  }
+  return {
+    status: oneOf(TENANT_STATUSES, row.status, 'tenant status'),
+    templateVersion: row.template_version,
+    versionId:
+      row.current_policy_version_id === null
+        ? null
+        : prefixed('apv', row.current_policy_version_id),
+    versionNo: Number(row.current_policy_version_no),
   };
 }
 

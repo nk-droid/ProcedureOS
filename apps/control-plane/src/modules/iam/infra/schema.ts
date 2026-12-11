@@ -14,6 +14,7 @@ export type StoredPermissionGrant = { readonly key: string; readonly constraint:
 /** The policy pointer and template columns of `tenants`; the row itself belongs to tenancy. */
 export type TenantsTable = {
   id: ColumnType<string, never, never>;
+  status: ColumnType<string, never, never>;
   template_version: ColumnType<number, never, number>;
   current_policy_version_id: ColumnType<string | null, never, string | null>;
   current_policy_version_no: ColumnType<string, never, number | string>;
@@ -109,9 +110,19 @@ export type AuthorizationPolicyVersionsTable = {
   created_at: CreatedAt;
 };
 
+/** The directory columns authorization reads; tenancy owns the table. */
+export type TenantUsersTable = {
+  tenant_id: ColumnType<string, never, never>;
+  account_id: ColumnType<string, never, never>;
+  account_type: ColumnType<string, never, never>;
+  status: ColumnType<string, never, never>;
+  group_memberships: ColumnType<unknown, never, never>;
+};
+
 export type IamTables = {
   tenants: TenantsTable;
   tenant_settings: TenantSettingsTable;
+  tenant_users: TenantUsersTable;
   roles: RolesTable;
   role_mappings: RoleMappingsTable;
   role_members: RoleMembersTable;
