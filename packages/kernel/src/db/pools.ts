@@ -63,17 +63,23 @@ export function stripSslParams(connectionString: string): string {
   return url.toString();
 }
 
+/** `pos-<role>-<instance>[suffix]`, within the PostgreSQL identifier limit. */
+function applicationName(config: PoolsConfig, suffix = ''): string {
+  const base = `pos-${config.POS_ROLE}-${config.POS_INSTANCE_ID}`;
+  return base.slice(0, MAX_APPLICATION_NAME - suffix.length) + suffix;
+}
+
+function connectionString(name: PoolName, config: PoolsConfig): string {
+  return stripSslParams(
+    (name === 'app' ? config.DATABASE_URL_APP : config.DATABASE_URL_KERNEL).reveal(),
+  );
+}
+
 export function poolOptions(name: PoolName, config: PoolsConfig, ca?: string): pg.PoolConfig {
-  const app = name === 'app';
   return {
-    connectionString: stripSslParams(
-      (app ? config.DATABASE_URL_APP : config.DATABASE_URL_KERNEL).reveal(),
-    ),
-    max: app ? config.DB_POOL_APP_MAX : config.DB_POOL_KERNEL_MAX,
-    application_name: `pos-${config.POS_ROLE}-${config.POS_INSTANCE_ID}`.slice(
-      0,
-      MAX_APPLICATION_NAME,
-    ),
+    connectionString: connectionString(name, config),
+    max: name === 'app' ? config.DB_POOL_APP_MAX : config.DB_POOL_KERNEL_MAX,
+    application_name: applicationName(config),
     ssl: sslOptions(config.DB_SSL_MODE, ca),
     connectionTimeoutMillis: POOL_ACQUIRE_TIMEOUT_MS,
     idleTimeoutMillis: 30_000,
@@ -81,9 +87,41 @@ export function poolOptions(name: PoolName, config: PoolsConfig, ca?: string): p
   };
 }
 
-export function createPools(config: PoolsConfig, onError: PoolErrorHandler): Pools {
-  const ca =
-    config.DB_CA_CERT_PATH === undefined ? undefined : readFileSync(config.DB_CA_CERT_PATH, 'utf8');
+/** How long opening a LISTEN connection may take. */
+export const LISTEN_CONNECT_TIMEOUT_MS = 5_000;
+
+/** Idle time before TCP keepalive probes start on a LISTEN connection. */
+export const LISTEN_KEEPALIVE_DELAY_MS = 10_000;
+
+/**
+ * A LISTEN session outside the pools (S02-DR-158): notifications reach only the session that
+ * listens, so it holds one connection for its lifetime, as the pool's role and with the pool's TLS.
+ * TCP keepalive makes a silently dropped peer end the session instead of leaving it deaf.
+ */
+export function listenerOptions(name: PoolName, config: PoolsConfig, ca?: string): pg.ClientConfig {
+  return {
+    connectionString: connectionString(name, config),
+    application_name: applicationName(config, '-listen'),
+    ssl: sslOptions(config.DB_SSL_MODE, ca),
+    connectionTimeoutMillis: LISTEN_CONNECT_TIMEOUT_MS,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: LISTEN_KEEPALIVE_DELAY_MS,
+    statement_timeout: POOL_STATEMENT_TIMEOUT_MS,
+  };
+}
+
+/** The CA bundle `DB_CA_CERT_PATH` names, read once per process database. */
+export function readCaCert(config: PoolsConfig): string | undefined {
+  return config.DB_CA_CERT_PATH === undefined
+    ? undefined
+    : readFileSync(config.DB_CA_CERT_PATH, 'utf8');
+}
+
+export function createPools(
+  config: PoolsConfig,
+  onError: PoolErrorHandler,
+  ca: string | undefined = readCaCert(config),
+): Pools {
   const pools: Pools = {
     app: new pg.Pool(poolOptions('app', config, ca)),
     kernel: new pg.Pool(poolOptions('kernel', config, ca)),

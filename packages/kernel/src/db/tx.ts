@@ -4,7 +4,9 @@ import type { TenantId, TrustedContext, Tx, UnboundContext } from '@procedureos/
 import { principalRef } from '../context/principal-ref.js';
 import { KernelInvariantError } from '../errors/invariant.js';
 import { KernelError } from '../errors/kernel-error.js';
-import { createPools } from './pools.js';
+import { openListener } from './listen.js';
+import type { NotificationHandlers, NotificationListener } from './listen.js';
+import { createPools, listenerOptions, readCaCert } from './pools.js';
 import type { PoolErrorHandler, PoolName, Pools, PoolsConfig } from './pools.js';
 
 /**
@@ -72,8 +74,16 @@ class TxHandle {
   }
 }
 
+/** What a {@link Database} owns: its pools and its open LISTEN sessions. */
+type DatabaseState = {
+  readonly pools: Pools;
+  readonly listenerConfig: (pool: PoolName) => pg.ClientConfig;
+  readonly listeners: Set<NotificationListener>;
+  ended: boolean;
+};
+
 const txStates = new WeakMap<object, TxState>();
-const databasePools = new WeakMap<Database, Pools>();
+const databaseStates = new WeakMap<Database, DatabaseState>();
 
 function openState(tx: Tx): TxState {
   const state = txStates.get(tx);
@@ -128,7 +138,13 @@ export type DatabaseOptions = {
 /** The process database: owns the `app` and `kernel` pools (S02-DR-050). */
 export class Database {
   constructor(config: PoolsConfig, options: DatabaseOptions = {}) {
-    databasePools.set(this, createPools(config, options.onPoolError ?? (() => undefined)));
+    const ca = readCaCert(config);
+    databaseStates.set(this, {
+      pools: createPools(config, options.onPoolError ?? (() => undefined), ca),
+      listenerConfig: (pool) => listenerOptions(pool, config, ca),
+      listeners: new Set(),
+      ended: false,
+    });
   }
 
   /** Read-write tenant transaction on the app pool. */
@@ -221,9 +237,43 @@ export class Database {
     return result.rows[0]?.name ?? null;
   }
 
+  /**
+   * A dedicated LISTEN session on `channels` (S02-DR-081, S02-DR-158): its own connection outside
+   * the pools, as the pool's role. It runs no statement but `LISTEN` and only delivers
+   * notifications. Resolves once listening; after `onLost` the caller listens again and must
+   * assume it missed notifications in between. `end()` closes the sessions still open.
+   */
+  async listen(
+    pool: PoolName,
+    channels: readonly string[],
+    handlers: NotificationHandlers,
+  ): Promise<NotificationListener> {
+    const state = stateOf(this);
+    const ended = () => new KernelInvariantError('db.ended', 'the database was ended');
+    if (state.ended) throw ended();
+    const listener = await openListener(
+      state.listenerConfig(pool),
+      channels,
+      handlers,
+      state.listeners,
+    );
+    // `end()` ran while it connected and could not close it.
+    if (stateOf(this).ended) {
+      await listener.close();
+      throw ended();
+    }
+    return listener;
+  }
+
   async end(): Promise<void> {
-    const { app, kernel } = pools(this);
-    await Promise.all([app.end(), kernel.end()]);
+    const state = stateOf(this);
+    state.ended = true;
+    const { app, kernel } = state.pools;
+    await Promise.all([
+      app.end(),
+      kernel.end(),
+      ...[...state.listeners].map((listener) => listener.close()),
+    ]);
   }
 }
 
@@ -255,10 +305,14 @@ export function isRetryable(error: unknown): boolean {
   );
 }
 
-function pools(db: Database): Pools {
-  const found = databasePools.get(db);
+function stateOf(db: Database): DatabaseState {
+  const found = databaseStates.get(db);
   if (found === undefined) throw new KernelInvariantError('db.unknown', 'not a kernel database');
   return found;
+}
+
+function pools(db: Database): Pools {
+  return stateOf(db).pools;
 }
 
 function handleFor(state: TxState): Tx {

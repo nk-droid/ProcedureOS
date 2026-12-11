@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Secret } from '../config/secret.js';
-import { poolOptions, sslOptions, stripSslParams } from './pools.js';
+import { listenerOptions, poolOptions, sslOptions, stripSslParams } from './pools.js';
 import type { PoolsConfig } from './pools.js';
 
 const config: PoolsConfig = {
@@ -40,6 +40,29 @@ describe('poolOptions', () => {
   it('truncates application_name to the PostgreSQL identifier limit', () => {
     const long = poolOptions('app', { ...config, POS_INSTANCE_ID: 'x'.repeat(100) });
     expect(long.application_name).toHaveLength(63);
+  });
+});
+
+describe('listenerOptions', () => {
+  it('connects as the pool role with its TLS, named apart and kept alive (S02-DR-158)', () => {
+    const options = listenerOptions('app', config, 'CA');
+    expect(options).toMatchObject({
+      connectionString: 'postgres://pos_app:pw@db:5432/procedureos',
+      application_name: 'pos-api-host-1-listen',
+      ssl: { rejectUnauthorized: true, ca: 'CA' },
+      connectionTimeoutMillis: 5_000,
+      keepAlive: true,
+    });
+    expect(options).not.toHaveProperty('max');
+    expect(listenerOptions('kernel', config).connectionString).toBe(
+      'postgres://pos_kernel:pw@db:5432/procedureos',
+    );
+  });
+
+  it('keeps the suffix when the instance name is long', () => {
+    const long = listenerOptions('app', { ...config, POS_INSTANCE_ID: 'x'.repeat(100) });
+    expect(long.application_name).toHaveLength(63);
+    expect(long.application_name?.endsWith('-listen')).toBe(true);
   });
 });
 

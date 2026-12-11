@@ -20,6 +20,7 @@ export type {
   UnboundTx,
 } from './db/tx.js';
 export type { PoolsConfig } from './db/pools.js';
+export type { NotificationHandlers, NotificationListener } from './db/listen.js';
 export { mapPgError, toKernelError } from './db/pg-errors.js';
 export type { MapPgErrorOptions, PgErrorMapping } from './db/pg-errors.js';
 export { AggregateLockRegistry, tableAggregateLock } from './db/aggregate-locks.js';
