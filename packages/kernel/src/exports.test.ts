@@ -9,6 +9,7 @@ describe('kernel public surface', () => {
       'txClient',
       'txPool',
       'txTenant',
+      'txContext',
       'markLocked',
       'isLocked',
       'withKernelTx',
