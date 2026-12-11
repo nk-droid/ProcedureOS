@@ -1,8 +1,12 @@
-// Bundles the api and worker entry points into single ESM files (S01 design §2.2).
+// Bundles the api, worker and migrate entry points into single ESM files (S01 design §2.2).
 import { build } from 'esbuild';
 
 await build({
-  entryPoints: { 'main-api': 'src/main-api.ts', 'main-worker': 'src/main-worker.ts' },
+  entryPoints: {
+    'main-api': 'src/main-api.ts',
+    'main-worker': 'src/main-worker.ts',
+    migrate: 'src/migrate.ts',
+  },
   outdir: 'dist',
   bundle: true,
   platform: 'node',

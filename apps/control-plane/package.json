@@ -12,7 +12,9 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "start:api": "node dist/main-api.js",
     "start:worker": "node dist/main-worker.js",
-    "dev": "tsx watch --env-file-if-exists=../../.env.local src/main-api.ts"
+    "start:migrate": "node dist/migrate.js",
+    "dev": "tsx watch --env-file-if-exists=../../.env.local src/main-api.ts",
+    "migrate": "tsx --env-file-if-exists=../../.env.local src/migrate.ts"
   },
   "dependencies": {
     "@procedureos/contracts": "workspace:*",
