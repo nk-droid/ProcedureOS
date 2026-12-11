@@ -3,6 +3,12 @@
  * Components take display-ready props, never fetch, render text through react-intl and take
  * colors and spacing from Atlaskit design tokens.
  */
+export * from './components/CorrelationIdChip/index.js';
+export * from './components/DataOriginLabel/index.js';
+export * from './components/NamespaceBanner/index.js';
+export * from './components/StatusBadge/index.js';
+export type { BadgeSize } from './components/internal/ToneBadge.js';
+export type { HeadingLevel } from './components/internal/SectionHeading.js';
 export { UI_KIT_MESSAGES_EN } from './i18n/messages.en.js';
 export type { UiKitMessageKey } from './i18n/messages.en.js';
 export { STATUS_MESSAGES_EN } from './i18n/statusMessages.en.js';
