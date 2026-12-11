@@ -2,6 +2,7 @@
  * Kernel ports (S00 §15 and §19.4; S02 design §4.2). Pure types only: implementations live in
  * `@procedureos/kernel`, so pure packages receive time and IDs through these interfaces.
  */
+import type { AuditEventId, AuditEventInput } from './audit.js';
 import type { IdPrefix, PrefixedId } from './ids.js';
 import type { Instant } from './time.js';
 
@@ -36,4 +37,9 @@ export interface AggregateLock {
   readonly aggregate: string;
   /** `SELECT … FOR UPDATE` with the tenant predicate; `null` when absent in this tenant. */
   lock(tx: Tx, id: string): Promise<{ readonly revision: number } | null>;
+}
+
+/** Appends audit events in the caller's transaction (S00 §15, S02-DR-071). */
+export interface AuditWriter {
+  append(tx: Tx, input: AuditEventInput): Promise<AuditEventId>;
 }

@@ -1,6 +1,7 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import type { PrefixedId } from './ids.js';
-import type { AggregateLock, Clock, IdGenerator, Tx } from './ports.js';
+import type { AuditEventInput } from './audit.js';
+import type { AggregateLock, AuditWriter, Clock, IdGenerator, Tx } from './ports.js';
 import type { Instant } from './time.js';
 
 describe('kernel ports', () => {
@@ -29,5 +30,12 @@ describe('kernel ports', () => {
     expectTypeOf<Awaited<ReturnType<AggregateLock['lock']>>>().toEqualTypeOf<{
       readonly revision: number;
     } | null>();
+  });
+
+  it('keeps COMMAND and REJECTION audit rows kernel-only', () => {
+    expectTypeOf<AuditEventInput['kind']>().toEqualTypeOf<
+      'TRANSITION' | 'SYSTEM' | 'ADMIN' | 'READ' | 'SECURITY'
+    >();
+    expectTypeOf<ReturnType<AuditWriter['append']>>().toEqualTypeOf<Promise<PrefixedId<'aud'>>>();
   });
 });
