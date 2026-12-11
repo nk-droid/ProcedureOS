@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import type { Principal } from '@procedureos/contracts';
 import { describe, expect, it } from 'vitest';
 import { Secret } from '../config/secret.js';
+import { MAX_PRINCIPAL_KEY_LENGTH } from '../idempotency/principal-key.js';
 import { principalPseudonym } from '../pipeline/rejection-recorder.js';
 import {
   PSEUDONYM_HEX_LENGTH,
@@ -43,6 +44,11 @@ describe('principalHash', () => {
 
   it('never contains the accountId', () => {
     expect(principalHash(SALT, USER)).not.toContain(USER.accountId.slice(0, 8));
+  });
+
+  it('hashes a principal whose idempotency key would be too long instead of throwing', () => {
+    const accountId = 'a'.repeat(MAX_PRINCIPAL_KEY_LENGTH);
+    expect(principalHash(SALT, { type: 'USER', accountId })).toBe(hmac(`USER:${accountId}`));
   });
 
   it('is the pseudonym of CommandRejected: one implementation for logs and events', () => {

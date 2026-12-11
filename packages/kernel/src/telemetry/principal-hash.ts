@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import type { Principal } from '@procedureos/contracts';
 import type { Secret } from '../config/secret.js';
-import { principalKey } from '../idempotency/principal-key.js';
+import { unboundedPrincipalKey } from '../idempotency/principal-key.js';
 
 /**
  * Pseudonyms for personal and installation identifiers in telemetry (S02-DR-121, S02-DR-103): the
@@ -28,7 +28,7 @@ function pseudonym(salt: Secret<Uint8Array>, key: string): string {
  * `SYSTEM_JOB:<jobKey>`), so an agent acting for a user is told apart from the user.
  */
 export function principalHash(salt: Secret<Uint8Array>, principal: Principal): string {
-  return pseudonym(salt, principalKey(principal));
+  return pseudonym(salt, unboundedPrincipalKey(principal));
 }
 
 /** `installationHash` of logs: installation IDs are never logged raw (S02 design §8.1). */
