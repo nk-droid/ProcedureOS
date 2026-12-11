@@ -11,6 +11,8 @@ export type {
 export { seedTenantAuthorization } from './app/seeding.js';
 export { IamAuthorizationService } from './app/authorization-service.js';
 export type { AuthzDecisionEvent, IamAuthorizationOptions } from './app/authorization-service.js';
+export { ContinuationSource } from './app/continuations.js';
+export type { ContinuationSourceOptions } from './app/continuations.js';
 export { ACTIONS_BY_RESOURCE_KIND, CapabilitiesService } from './app/capabilities.js';
 export type {
   CapabilitiesEvent,

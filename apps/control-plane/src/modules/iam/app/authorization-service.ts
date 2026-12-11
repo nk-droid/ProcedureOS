@@ -14,6 +14,7 @@ import type {
 import { KernelInvariantError } from '@procedureos/kernel';
 import type { Database } from '@procedureos/kernel';
 import type { SodEvaluator } from '../domain/evaluator/sod.js';
+import type { ContinuationSource } from './continuations.js';
 import { EvaluationSession } from './evaluation-session.js';
 import type { IdentityDirectory } from './identity-directory.js';
 import type { PolicyStore } from './policy-store.js';
@@ -36,6 +37,8 @@ export type IamAuthorizationOptions = {
   readonly policies: PolicyStore;
   readonly directory: IdentityDirectory;
   readonly sod: SodEvaluator;
+  /** Finds what a `SYSTEM_JOB` continues; without it every job is denied (S03-DR-044). */
+  readonly continuations?: Pick<ContinuationSource, 'evidence'>;
   readonly onDecision?: (event: AuthzDecisionEvent) => void;
 };
 

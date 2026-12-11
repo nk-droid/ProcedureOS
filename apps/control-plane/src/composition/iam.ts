@@ -4,6 +4,7 @@ import { Counter, Histogram } from 'prom-client';
 import type { Registry } from 'prom-client';
 import {
   CapabilitiesService,
+  ContinuationSource,
   FactsLoaderRegistry,
   IamAuthorizationService,
   IdentityDirectory,
@@ -14,6 +15,7 @@ import type {
   AuthzDecisionEvent,
   AuthzFactsLoader,
   CapabilitiesEvent,
+  ContinuationSourceOptions,
   FactsLoaderReport,
 } from '../modules/iam/index.js';
 
@@ -78,6 +80,11 @@ export type AuthorizationDeps = {
   readonly clock: Clock;
   /** The modules' facts loaders (P-02); a resource kind without one is never visible. */
   readonly factsLoaders?: readonly AuthzFactsLoader[];
+  /**
+   * The audit reader and sealed command registry `SYSTEM_JOB` continuations are checked against
+   * (S03-DR-044); without them every job is denied.
+   */
+  readonly continuations?: ContinuationSourceOptions;
   readonly onDecision?: (event: AuthzDecisionEvent) => void;
   readonly onCapabilities?: (event: CapabilitiesEvent) => void;
 };
@@ -102,7 +109,16 @@ export function composeAuthorization(deps: AuthorizationDeps): ComposedAuthoriza
   const registry = new FactsLoaderRegistry({ clock: deps.clock });
   for (const loader of deps.factsLoaders ?? []) registry.registerFactsLoader(loader);
   registry.seal();
-  const shared = { db: deps.db, clock: deps.clock, policies, directory, sod: sodEngine };
+  const shared = {
+    db: deps.db,
+    clock: deps.clock,
+    policies,
+    directory,
+    sod: sodEngine,
+    ...(deps.continuations === undefined
+      ? {}
+      : { continuations: new ContinuationSource(deps.continuations) }),
+  };
   return {
     authz: new IamAuthorizationService({
       ...shared,

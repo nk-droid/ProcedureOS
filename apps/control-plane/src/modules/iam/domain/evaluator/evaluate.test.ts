@@ -279,6 +279,45 @@ describe('principal-type gate (S03-DR-043/044)', () => {
       ),
     ).toEqual(denied('CONTINUATION_INVALID'));
   });
+
+  it('allows a job continuing a recent user decision, for that user and without grants', () => {
+    const job: Principal = { type: 'SYSTEM_JOB', jobKey: 'applyMigration', onBehalfOf: U };
+    const continueFrom = (occurredAt: Instant) =>
+      decided(
+        run(policy([]), 'migration.approve', ref('MIGRATION_PLAN'), undefined, {
+          principal: job,
+          controlled: true,
+          continuation: {
+            ref: {
+              command: 'applyMigration',
+              auditEventId: 'aud_01JF0000000000000000000003',
+              correlationId: 'cor_01JF0000000000000000000004',
+            },
+            origin: {
+              id: 'aud_01JF0000000000000000000003',
+              tenantId: TENANT,
+              kind: 'COMMAND',
+              result: 'SUCCEEDED',
+              controlled: true,
+              principal: { type: 'USER', ref: U, onBehalfOf: null, agent: null, toolKey: null },
+              evaluatedPrincipal: `user:${U}`,
+              command: 'approveMigration',
+              occurredAt,
+            },
+            originPermission: 'migration.approve',
+          },
+        }),
+      );
+    const allowed = continueFrom('2026-12-11T09:00:00.000Z' as Instant);
+    expect([allowed.allowed, allowed.reasons, allowed.evaluatedPrincipal]).toEqual([
+      true,
+      [],
+      `job:applyMigration:for:${U}`,
+    ]);
+    expect(allowed.trace).toMatchObject({ principalType: 'SYSTEM_JOB', onBehalfOfAccountId: U });
+    const expired = continueFrom(EARLIER);
+    expect([expired.allowed, expired.reasons]).toEqual([false, ['CONTINUATION_INVALID']]);
+  });
 });
 
 describe('grants by scope, constraint and validity (S03-DR-033)', () => {

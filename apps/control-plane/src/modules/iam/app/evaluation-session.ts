@@ -11,7 +11,9 @@ import type {
 import { KernelInvariantError } from '@procedureos/kernel';
 import { NO_POLICY_VERSION, evaluate } from '../domain/evaluator/evaluate.js';
 import type { EvaluationInput, GroupMembershipView } from '../domain/evaluator/evaluate.js';
+import type { ContinuationEvidence } from '../domain/evaluator/principal-gate.js';
 import type { SodEvaluator } from '../domain/evaluator/sod.js';
+import type { ContinuationSource } from './continuations.js';
 import type { DirectoryEntry, IdentityDirectory } from './identity-directory.js';
 import type { PolicyStore, TenantPolicy } from './policy-store.js';
 
@@ -20,7 +22,21 @@ export type EvaluationDeps = {
   readonly policies: Pick<PolicyStore, 'locked' | 'cached'>;
   readonly directory: Pick<IdentityDirectory, 'lookup' | 'groupsFor'>;
   readonly sod: SodEvaluator;
+  /** Without it no continuation is found, so every `SYSTEM_JOB` is denied. */
+  readonly continuations?: Pick<ContinuationSource, 'evidence'>;
 };
+
+/** A job's continuation and its originating command as the tenant's audit holds it. */
+async function continuationOf(
+  tx: Tx,
+  ctx: TrustedContext,
+  deps: EvaluationDeps,
+): Promise<ContinuationEvidence | undefined> {
+  const ref = ctx.continuationOf;
+  if (ref === undefined) return undefined;
+  if (deps.continuations === undefined) return { ref, origin: null, originPermission: null };
+  return deps.continuations.evidence(tx, ref);
+}
 
 /**
  * How the session reads the policy: `LOCKED` under `FOR SHARE` in the caller's read-write
@@ -41,6 +57,7 @@ export class EvaluationSession {
   readonly #tenant: TenantPolicy;
   readonly #accountId: string | null;
   readonly #entry: DirectoryEntry | null;
+  readonly #continuation: ContinuationEvidence | undefined;
   readonly #now: Instant;
   /** Pending group loads by freshness class (`true`: controlled). */
   readonly #groups = new Map<boolean, Promise<GroupMembershipView>>();
@@ -54,6 +71,7 @@ export class EvaluationSession {
     tenant: TenantPolicy,
     accountId: string | null,
     entry: DirectoryEntry | null,
+    continuation: ContinuationEvidence | undefined,
   ) {
     this.#tx = tx;
     this.#ctx = ctx;
@@ -61,6 +79,7 @@ export class EvaluationSession {
     this.#tenant = tenant;
     this.#accountId = accountId;
     this.#entry = entry;
+    this.#continuation = continuation;
     this.#latest = entry?.groups ?? null;
     this.#now = deps.clock.now();
   }
@@ -81,7 +100,9 @@ export class EvaluationSession {
         ? principal.accountId
         : null;
     const entry = accountId === null ? null : await deps.directory.lookup(tx, tenantId, accountId);
-    return new EvaluationSession(tx, ctx, deps, tenant, accountId, entry);
+    const continuation =
+      principal.type === 'SYSTEM_JOB' ? await continuationOf(tx, ctx, deps) : undefined;
+    return new EvaluationSession(tx, ctx, deps, tenant, accountId, entry, continuation);
   }
 
   /** The policy version every decision of this session names. */
@@ -120,6 +141,7 @@ export class EvaluationSession {
       resource,
       facts,
       sod: this.#deps.sod,
+      ...(this.#continuation === undefined ? {} : { continuation: this.#continuation }),
       now: this.#now,
     };
     const first = evaluate(input);

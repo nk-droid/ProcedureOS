@@ -1,6 +1,9 @@
 import {
   AuditPayloadRegistry,
+  CommandRegistry,
+  CursorCodec,
   Database,
+  KernelAuditReader,
   KernelAuditWriter,
   SystemClock,
   UlidGenerator,
@@ -108,9 +111,16 @@ async function main(): Promise<void> {
     registers: [metrics],
   });
 
+  // No module command is composed yet (the api serves NO_ROUTES): the sealed, empty registry is
+  // what continuations are checked against until the command bus lands.
+  const commands = new CommandRegistry().seal();
   const authorization = composeAuthorization({
     db,
     clock,
+    continuations: {
+      audit: new KernelAuditReader({ cursors: new CursorCodec(config.CURSOR_HMAC_KEYS, clock) }),
+      commands,
+    },
     onDecision: authzTelemetry(metrics),
     onCapabilities: capabilitiesTelemetry(metrics),
   });

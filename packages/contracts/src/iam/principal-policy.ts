@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { CorrelationId, PrefixedId } from '../ids.js';
 import type { PermissionKey } from './permissions.js';
 
 /**
@@ -128,3 +129,18 @@ export const CONTINUATIONS: readonly Continuation[] = Object.freeze([
   { permission: 'change.dispose', command: 'applyChangeDisposition' },
   { permission: 'procedure.publish', command: 'materializePublishedVersion' },
 ]);
+
+/**
+ * The user decision a `SYSTEM_JOB` continues (S03-DR-044, design §5.3). The job runner sets it from
+ * the job it runs, never from a client. `authorize` finds the originating command's audit event
+ * through the audit reader and allows the job only when that command was a user's authorized
+ * decision on the entry's permission, at most 24 h ago.
+ */
+export type ContinuationRef = {
+  /** The {@link Continuation} the job carries out, by its `command`. */
+  readonly command: string;
+  /** The originating command's `COMMAND` audit event. */
+  readonly auditEventId: PrefixedId<'aud'>;
+  /** The originating command's correlation, by which the audit reader finds the event. */
+  readonly correlationId: CorrelationId;
+};

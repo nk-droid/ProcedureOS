@@ -1,4 +1,4 @@
-import type { AppPrincipalReason } from './iam/principal-policy.js';
+import type { AppPrincipalReason, ContinuationRef } from './iam/principal-policy.js';
 import type { CorrelationId, TenantId } from './ids.js';
 import type { Instant } from './time.js';
 
@@ -56,6 +56,8 @@ export type TrustedContext = {
   readonly tokens: { readonly user: boolean; readonly app: boolean };
   readonly correlationId: CorrelationId;
   readonly causationId?: string;
+  /** `SYSTEM_JOB` only: the authorized user command the job continues (S03-DR-044). */
+  readonly continuationOf?: ContinuationRef;
   /** Presentation only. */
   readonly locale: string;
   /** IANA zone; presentation only. */

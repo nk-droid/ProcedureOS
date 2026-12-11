@@ -1,11 +1,15 @@
-import { PRINCIPAL_POLICY } from '@procedureos/contracts';
+import { CONTINUATIONS, PRINCIPAL_POLICY } from '@procedureos/contracts';
 import type {
   AtlassianOperationClass,
+  AuditEventView,
   AuthzReason,
+  ContinuationRef,
+  Instant,
   PermissionKey,
   Principal,
   PrincipalPolicyRule,
   PrincipalType,
+  TenantId,
 } from '@procedureos/contracts';
 
 /**
@@ -53,18 +57,117 @@ export function permissionRule(
     : PRINCIPAL_POLICY[operationClass][principalType];
 }
 
+/** How long after the user's decision a job may still continue it (S03-DR-044). */
+export const CONTINUATION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/** The fields of the originating command's audit event the continuation check reads. */
+export type ContinuationOrigin = Pick<
+  AuditEventView,
+  | 'id'
+  | 'tenantId'
+  | 'kind'
+  | 'result'
+  | 'controlled'
+  | 'principal'
+  | 'evaluatedPrincipal'
+  | 'command'
+  | 'occurredAt'
+>;
+
+/** A job's continuation with what the audit reader found for it (S03 design §5.3). */
+export type ContinuationEvidence = {
+  readonly ref: ContinuationRef;
+  /** The originating command's audit event; `null` when the tenant's audit has none. */
+  readonly origin: ContinuationOrigin | null;
+  /** The permission the originating command declares; `null` when no command has its name. */
+  readonly originPermission: PermissionKey | null;
+};
+
+/** Why a continuation does not authorize a job; each denies with `CONTINUATION_INVALID`. */
+export type ContinuationProblem =
+  /** The job's context names no continuation. */
+  | 'NO_CONTINUATION'
+  /** It names no `CONTINUATIONS` entry. */
+  | 'UNKNOWN_CONTINUATION'
+  /** The job asks for another permission than the entry continues. */
+  | 'PERMISSION_MISMATCH'
+  /** The tenant's audit has no such command event. */
+  | 'ORIGIN_NOT_FOUND'
+  /** The event is not a user's successful, authorized controlled command. */
+  | 'ORIGIN_NOT_AUTHORIZED'
+  /** The originating command declares another permission than the entry continues. */
+  | 'ORIGIN_PERMISSION_MISMATCH'
+  /** The job does not act for the user who decided. */
+  | 'ON_BEHALF_OF_MISMATCH'
+  /** The decision is more than 24 h old. */
+  | 'EXPIRED';
+
+export type ContinuationInput = {
+  readonly tenantId: TenantId;
+  readonly principal: Extract<Principal, { type: 'SYSTEM_JOB' }>;
+  readonly permission: PermissionKey;
+  readonly continuation: ContinuationEvidence | undefined;
+  readonly now: Instant;
+};
+
+export type ContinuationCheck =
+  | { readonly valid: true; readonly onBehalfOfAccountId: string }
+  | { readonly valid: false; readonly problem: ContinuationProblem };
+
+const invalid = (problem: ContinuationProblem): ContinuationCheck => ({ valid: false, problem });
+
+/**
+ * Whether a job continues work a user command already authorized (S03-DR-044, P-15): the
+ * continuation names a `CONTINUATIONS` entry for the permission asked; the originating event is the
+ * same tenant's successful controlled `COMMAND` by a `USER`, with an authorization record, whose
+ * command declares the entry's permission; the job acts for that user; and the event is at most
+ * 24 h old.
+ */
+export function checkContinuation(input: ContinuationInput): ContinuationCheck {
+  const { continuation, principal } = input;
+  if (continuation === undefined) return invalid('NO_CONTINUATION');
+  const entry = CONTINUATIONS.find((c) => c.command === continuation.ref.command);
+  if (entry === undefined) return invalid('UNKNOWN_CONTINUATION');
+  if (entry.permission !== input.permission) return invalid('PERMISSION_MISMATCH');
+  const { origin } = continuation;
+  if (origin?.tenantId !== input.tenantId) return invalid('ORIGIN_NOT_FOUND');
+  if (
+    origin.kind !== 'COMMAND' ||
+    origin.result !== 'SUCCEEDED' ||
+    !origin.controlled ||
+    origin.principal.type !== 'USER' ||
+    origin.evaluatedPrincipal === null
+  ) {
+    return invalid('ORIGIN_NOT_AUTHORIZED');
+  }
+  if (continuation.originPermission !== entry.permission) {
+    return invalid('ORIGIN_PERMISSION_MISMATCH');
+  }
+  if (principal.onBehalfOf !== origin.principal.ref) return invalid('ON_BEHALF_OF_MISMATCH');
+  const age = Date.parse(input.now) - Date.parse(origin.occurredAt);
+  if (!(age <= CONTINUATION_MAX_AGE_MS)) return invalid('EXPIRED');
+  return { valid: true, onBehalfOfAccountId: origin.principal.ref };
+}
+
 export type PrincipalGateInput = {
+  readonly tenantId: TenantId;
   readonly principal: Principal;
   readonly permission: PermissionKey;
   /** The permission is controlled, or the command is (S03-DR-034). */
   readonly controlled: boolean;
+  /** `SYSTEM_JOB` only. */
+  readonly continuation: ContinuationEvidence | undefined;
+  readonly now: Instant;
 };
 
 /** What the principal-type gate decided before any grant is read. */
 export type PrincipalGate =
   | { readonly kind: 'DENY'; readonly reason: AuthzReason }
-  /** Allowed without user grants: an app's registered work. */
-  | { readonly kind: 'ALLOW' }
+  /**
+   * Allowed without user grants: an app's registered work, or a job continuing the decision of
+   * `onBehalfOfAccountId`.
+   */
+  | { readonly kind: 'ALLOW'; readonly onBehalfOfAccountId?: string }
   /** Evaluate the account's grants; an agent also needs `agent.use` (S03-DR-043). */
   | { readonly kind: 'GRANTS'; readonly accountId: string; readonly agentUse: boolean };
 
@@ -96,9 +199,11 @@ export function principalGate(input: PrincipalGateInput): PrincipalGate {
   }
   // The kernel admits an app only to commands registered for its reason (S03-DR-044).
   if (rule === 'AS_APP' && principal.type === 'APP') return { kind: 'ALLOW' };
-  if (rule === 'CONTINUATIONS_ONLY') {
-    // A continuation must reference the user's ALLOW decision; contexts carry none yet.
-    return deny('CONTINUATION_INVALID');
+  if (rule === 'CONTINUATIONS_ONLY' && principal.type === 'SYSTEM_JOB') {
+    const check = checkContinuation({ ...input, principal });
+    return check.valid
+      ? { kind: 'ALLOW', onBehalfOfAccountId: check.onBehalfOfAccountId }
+      : deny('CONTINUATION_INVALID');
   }
   return deny('PRINCIPAL_TYPE_NOT_PERMITTED');
 }

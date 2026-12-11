@@ -861,6 +861,13 @@ export type Continuation = {
 };
 
 // @public
+export type ContinuationRef = {
+    readonly command: string;
+    readonly auditEventId: PrefixedId<'aud'>;
+    readonly correlationId: CorrelationId;
+};
+
+// @public
 export const CONTINUATIONS: readonly Continuation[];
 
 // @public
@@ -4289,6 +4296,7 @@ export type TrustedContext = {
     };
     readonly correlationId: CorrelationId;
     readonly causationId?: string;
+    readonly continuationOf?: ContinuationRef;
     readonly locale: string;
     readonly timezone: string;
     readonly receivedAt: Instant;

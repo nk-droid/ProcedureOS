@@ -22,6 +22,7 @@ import {
   scopeMatches,
 } from './facts.js';
 import { principalGate } from './principal-gate.js';
+import type { ContinuationEvidence } from './principal-gate.js';
 import type { MappingMembership, SodEvaluator, SodOutcome } from './sod.js';
 
 /** The acting account's directory entry (`tenancy.tenant_users`). */
@@ -52,6 +53,8 @@ export type EvaluationInput = {
   readonly resource: ResourceRef;
   readonly facts: AuthzFacts | undefined;
   readonly sod: SodEvaluator;
+  /** `SYSTEM_JOB`: the continuation its context names and what the audit holds for it. */
+  readonly continuation?: ContinuationEvidence;
   readonly now: Instant;
 };
 
@@ -97,6 +100,8 @@ class Evaluator {
   readonly #path: AuthzGrantPathEntry[] = [];
   #sod: readonly SodOutcome[] = [];
   #groupsUsed = false;
+  /** The user a job continues for. */
+  #onBehalfOf: string | undefined;
 
   constructor(input: EvaluationInput) {
     this.#in = input;
@@ -111,9 +116,19 @@ class Evaluator {
     const { principal, permission, controlled, policy, standing, resource } = this.#in;
     if (!isPermissionKey(permission)) return this.#deny('NO_GRANT');
 
-    const gate = principalGate({ principal, permission, controlled });
+    const gate = principalGate({
+      tenantId: this.#in.tenantId,
+      principal,
+      permission,
+      controlled,
+      continuation: this.#in.continuation,
+      now: this.#in.now,
+    });
     if (gate.kind === 'DENY') return this.#deny(gate.reason);
-    if (gate.kind === 'ALLOW') return this.#finish(true, []);
+    if (gate.kind === 'ALLOW') {
+      this.#onBehalfOf = gate.onBehalfOfAccountId;
+      return this.#finish(true, []);
+    }
     const { accountId } = gate;
 
     if (this.#in.tenantStatus !== 'ACTIVE' || policy === null) {
@@ -276,6 +291,7 @@ class Evaluator {
       sod: this.#sod,
       facts: this.#facts,
       ...(this.#groupsUsed && groups !== undefined ? { groupsSyncedAt: groups.syncedAt } : {}),
+      ...(this.#onBehalfOf === undefined ? {} : { onBehalfOfAccountId: this.#onBehalfOf }),
       now,
     });
   }
