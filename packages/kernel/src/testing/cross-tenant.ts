@@ -11,8 +11,11 @@ import type { LoginRole, TestPostgres } from './postgres.js';
 export type CrossTenantTable = {
   /** `table` or `schema.table`; must have a `tenant_id` column. */
   readonly table: string;
-  /** A valid row for the table without `tenant_id`; `n` keeps keys unique. */
-  readonly row: (n: number) => Readonly<Record<string, unknown>>;
+  /**
+   * A valid row for the table without `tenant_id`; `n` keeps keys unique. `tenant` is the row's
+   * tenant, for references to that tenant's parent rows.
+   */
+  readonly row: (n: number, tenant: TenantId) => Readonly<Record<string, unknown>>;
   /** Runtime roles to probe; default `pos_app`. */
   readonly roles?: readonly LoginRole[];
   /** Rows a tenant's rows reference, such as its `public.tenants` row; seeded first, once. */
@@ -109,7 +112,7 @@ export async function checkCrossTenantIsolation(
   };
   const rowFor = (tenant: TenantId) => {
     rowNumber += 1;
-    return insertable({ ...spec.row(rowNumber), tenant_id: tenant });
+    return insertable({ ...spec.row(rowNumber, tenant), tenant_id: tenant });
   };
   const insertSql = (r: ReturnType<typeof rowFor>) =>
     `INSERT INTO ${table} (${r.columns}) VALUES (${r.placeholders})`;
