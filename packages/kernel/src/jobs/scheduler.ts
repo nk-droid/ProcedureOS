@@ -140,6 +140,11 @@ export class KernelJobScheduler implements JobScheduler {
     this.#ids = options.ids;
   }
 
+  /** The tasks this scheduler accepts jobs for. */
+  get tasks(): TaskRegistry {
+    return this.#tasks;
+  }
+
   /**
    * Validates `spec` against its task without the database: a handler context calls it when the
    * handler schedules, so a bad spec fails the handler instead of the commit. Throws

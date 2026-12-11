@@ -66,6 +66,33 @@ export type {
   SubscriptionOrdering,
   SubscriptionSpec,
 } from './outbox/subscriptions.js';
+export {
+  DEFAULT_PUBLISHER_BATCH_SIZE,
+  DEFAULT_PUBLISHER_ERROR_RETRY_MS,
+  DEFAULT_PUBLISHER_POLL_MS,
+  FANOUT_BACKOFF,
+  MAX_FANOUT_ATTEMPTS,
+  MAX_LISTEN_RETRY_MS,
+  MAX_PUBLISHER_BATCH_SIZE,
+  OUTBOX_CHANNEL,
+  OutboxPublisher,
+  PUBLISHER_HEARTBEAT_MAX_AGE_MS,
+  PUBLISHER_JOB_KEY,
+  listenRetryDelayMs,
+} from './outbox/publisher.js';
+export type {
+  FanoutFailure,
+  FanoutOutcome,
+  OutboxDeadLetterItem,
+  OutboxDeadLetterSink,
+  OutboxPublisherHooks,
+  OutboxPublisherOptions,
+  OutboxPublisherState,
+  PublishedBatch,
+  PublishedEvent,
+  PublisherBatchFailure,
+  PublisherListenerEvent,
+} from './outbox/publisher.js';
 export { PERMANENT_ERROR_CODE, PermanentError } from './errors/permanent-error.js';
 export {
   DEFAULT_JOB_BACKOFF,
