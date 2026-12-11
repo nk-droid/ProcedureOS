@@ -1,0 +1,7 @@
+/**
+ * @procedureos/kernel/migrate — migration runner for the `migrate` role (S02-DR-058) and the
+ * test database kit. Not for module code.
+ */
+export * from './runner.js';
+export { MigrationFileError, checksumOf, readMigrations } from './files.js';
+export type { MigrationFile } from './files.js';

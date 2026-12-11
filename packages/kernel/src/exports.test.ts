@@ -16,10 +16,10 @@ describe('kernel public surface', () => {
     >();
   });
 
-  it('publishes only the root and testing entry points', () => {
+  it('publishes only the root, testing and migrate entry points', () => {
     const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
       exports: Record<string, unknown>;
     };
-    expect(Object.keys(pkg.exports)).toEqual(['.', './testing']);
+    expect(Object.keys(pkg.exports)).toEqual(['.', './testing', './migrate']);
   });
 });
