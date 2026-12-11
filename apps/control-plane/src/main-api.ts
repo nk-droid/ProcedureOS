@@ -11,7 +11,12 @@ import {
 } from '@procedureos/kernel';
 import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
 import { composeAtlassianTokens } from './composition/atlassian.js';
-import { authzTelemetry, capabilitiesTelemetry, composeAuthorization } from './composition/iam.js';
+import {
+  authzTelemetry,
+  capabilitiesTelemetry,
+  checkRegistrationConformance,
+  composeAuthorization,
+} from './composition/iam.js';
 import { CompositionError, NO_FLAGS_YET } from './composition/ports.js';
 import { composeQueries } from './composition/queries.js';
 import { composeTenantResolver, tenancyTelemetry } from './composition/tenancy.js';
@@ -28,6 +33,19 @@ import { accountPseudonymizer, createLogger } from './kernel/logging.js';
 
 /** Exit code for a composition the deployment must not run (EX_CONFIG, as for bad config). */
 const EX_CONFIG = 78;
+
+/** Runs one composition step; a {@link CompositionError} exits the process with EX_CONFIG. */
+function composedOrExit<T>(step: () => T): T {
+  try {
+    return step();
+  } catch (error) {
+    if (error instanceof CompositionError) {
+      process.stderr.write(`pos api: ${error.message}\n`);
+      process.exit(EX_CONFIG);
+    }
+    throw error;
+  }
+}
 
 /** `api` role entry point (D-21: one image, api + worker roles; S02 design §4.7, §8.4). */
 async function main(): Promise<void> {
@@ -49,9 +67,8 @@ async function main(): Promise<void> {
     },
   });
 
-  let tenants;
-  try {
-    tenants = composeTenantResolver({
+  const tenants = composedOrExit(() =>
+    composeTenantResolver({
       db,
       clock,
       posEnv: config.POS_ENV,
@@ -59,14 +76,8 @@ async function main(): Promise<void> {
       environment: config.environment,
       dataRegion: config.POS_DATA_REGION,
       onResolverEvent: tenancy.onResolverEvent,
-    });
-  } catch (error) {
-    if (error instanceof CompositionError) {
-      process.stderr.write(`pos api: ${error.message}\n`);
-      process.exit(EX_CONFIG);
-    }
-    throw error;
-  }
+    }),
+  );
   const jwks = new JwksCache({
     url: new URL(config.FORGE_JWKS_URL),
     clock,
@@ -111,8 +122,8 @@ async function main(): Promise<void> {
     registers: [metrics],
   });
 
-  // No module command is composed yet (the api serves NO_ROUTES): the sealed, empty registry is
-  // what continuations are checked against until the command bus lands.
+  // No module command is composed yet (the api serves NO_ROUTES): continuations and the
+  // registration conformance check read this sealed, empty registry until the command bus lands.
   const commands = new CommandRegistry().seal();
   const authorization = composeAuthorization({
     db,
@@ -149,6 +160,10 @@ async function main(): Promise<void> {
     },
     onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
   });
+  // S03-DR-051: refuse to start while any registration breaks the principal policy.
+  composedOrExit(() => {
+    checkRegistrationConformance({ commands, queries: queries.registry });
+  });
 
   // Forwarded Atlassian tokens reach the gateway only through this scope (S15 design §5.4).
   const atlassianTokens = composeAtlassianTokens({ clock, read: claimGatewayTokenReader() });
@@ -160,7 +175,7 @@ async function main(): Promise<void> {
     fitVerifier,
     contextBuilder,
     commands: atlassianTokens.scoped(NO_ROUTES),
-    queries: atlassianTokens.scoped(queries),
+    queries: atlassianTokens.scoped(queries.dispatcher),
     pseudonymize: accountPseudonymizer(config.TELEMETRY_PSEUDONYM_SALT),
     lag,
     logger,

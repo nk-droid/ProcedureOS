@@ -174,36 +174,47 @@ export type PrincipalGate =
 const deny = (reason: AuthzReason): PrincipalGate => ({ kind: 'DENY', reason });
 
 /**
+ * The rules under which the gate lets each principal type through to its grants or continuation.
+ * Rules that need an Atlassian call's context (app-context grants, metadata limits, drafts) are
+ * the gateway's to apply; a domain permission under one is denied.
+ */
+const ADMITTING_RULES: Readonly<Record<PrincipalType, readonly PrincipalPolicyRule[]>> =
+  Object.freeze({
+    USER: ['IF_AUTHORIZED', 'AS_USER'],
+    AGENT_ON_BEHALF_OF_USER: ['IF_AUTHORIZED', 'AS_USER'],
+    APP: ['AS_APP'],
+    SYSTEM_JOB: ['CONTINUATIONS_ONLY'],
+  });
+
+/** Whether a principal type can ever pass the gate under a rule. */
+export function ruleAdmits(principalType: PrincipalType, rule: PrincipalPolicyRule): boolean {
+  return ADMITTING_RULES[principalType].includes(rule);
+}
+
+/**
  * Step 1 of the evaluation (S03 design §5.3; S03-DR-043/044), driven by `PRINCIPAL_POLICY`:
  * controlled work is the `CONTROLLED_COMMAND` row, so agents and apps are denied it and jobs may
- * only continue it. Rules that need an Atlassian call's context (grants, metadata limits, drafts)
- * are the gateway's to apply and deny here.
+ * only continue it.
  */
 export function principalGate(input: PrincipalGateInput): PrincipalGate {
   const { principal, permission, controlled } = input;
-  const rule = permissionRule(principal.type, permission, controlled);
-  if (rule === 'DENIED') {
+  if (!ruleAdmits(principal.type, permissionRule(principal.type, permission, controlled))) {
     return deny(
       principal.type === 'AGENT_ON_BEHALF_OF_USER' && controlled
         ? 'AGENT_CONTROLLED_ACTION'
         : 'PRINCIPAL_TYPE_NOT_PERMITTED',
     );
   }
-  if (rule === 'IF_AUTHORIZED' || rule === 'AS_USER') {
-    if (principal.type === 'USER') {
-      return { kind: 'GRANTS', accountId: principal.accountId, agentUse: false };
-    }
-    if (principal.type === 'AGENT_ON_BEHALF_OF_USER') {
-      return { kind: 'GRANTS', accountId: principal.accountId, agentUse: true };
-    }
+  if (principal.type === 'USER') {
+    return { kind: 'GRANTS', accountId: principal.accountId, agentUse: false };
+  }
+  if (principal.type === 'AGENT_ON_BEHALF_OF_USER') {
+    return { kind: 'GRANTS', accountId: principal.accountId, agentUse: true };
   }
   // The kernel admits an app only to commands registered for its reason (S03-DR-044).
-  if (rule === 'AS_APP' && principal.type === 'APP') return { kind: 'ALLOW' };
-  if (rule === 'CONTINUATIONS_ONLY' && principal.type === 'SYSTEM_JOB') {
-    const check = checkContinuation({ ...input, principal });
-    return check.valid
-      ? { kind: 'ALLOW', onBehalfOfAccountId: check.onBehalfOfAccountId }
-      : deny('CONTINUATION_INVALID');
-  }
-  return deny('PRINCIPAL_TYPE_NOT_PERMITTED');
+  if (principal.type === 'APP') return { kind: 'ALLOW' };
+  const check = checkContinuation({ ...input, principal });
+  return check.valid
+    ? { kind: 'ALLOW', onBehalfOfAccountId: check.onBehalfOfAccountId }
+    : deny('CONTINUATION_INVALID');
 }

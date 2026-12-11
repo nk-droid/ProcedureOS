@@ -66,7 +66,7 @@ const QUERIES = composeQueries({
   clock: fixedClock,
   onInvariant: (invariant) => invariants.push(invariant),
   onIdentityFieldsIgnored: (fields) => ignoredFields.push(...fields),
-});
+}).dispatcher;
 
 /** Answers after `delayMs` unless the deadline aborts first. */
 const slowQueries: RouteDispatcher = {

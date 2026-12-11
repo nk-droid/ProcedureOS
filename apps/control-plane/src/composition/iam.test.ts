@@ -1,7 +1,17 @@
+import { CommandRegistry, QueryRegistry, defineCommand, defineQuery } from '@procedureos/kernel';
 import { FixedClock, trustedContext } from '@procedureos/kernel/testing';
 import { Registry } from 'prom-client';
 import { describe, expect, it } from 'vitest';
-import { authzTelemetry, capabilitiesTelemetry, composeAuthorization } from './iam.js';
+import { z } from 'zod';
+import { getSystemStatusQuery } from '../kernel/queries/get-system-status.js';
+import { getMyCapabilitiesQuery } from '../modules/iam/index.js';
+import {
+  authzTelemetry,
+  capabilitiesTelemetry,
+  checkRegistrationConformance,
+  composeAuthorization,
+} from './iam.js';
+import { CompositionError } from './ports.js';
 
 const linesOf = async (metrics: Registry, prefix: string) =>
   (await metrics.metrics()).split('\n').filter((line) => line.startsWith(prefix));
@@ -100,5 +110,66 @@ describe('composeAuthorization', () => {
       capabilities.getMyCapabilities(trustedContext(), [{ kind: 'APPROVAL', id: 'apr_1' }]),
     ).rejects.toThrow('no database in this test');
     expect(counts).toEqual([1]);
+  });
+});
+
+describe('checkRegistrationConformance (S03-DR-051, S03-AC-029)', () => {
+  const capabilities = {
+    getMyCapabilities: () => Promise.reject(new Error('no capabilities in this test')),
+  };
+  const apiQueries = () =>
+    new QueryRegistry()
+      .registerKernel(
+        getSystemStatusQuery({ version: '0', buildSha: 'sha', environment: 'development' }),
+      )
+      .registerKernel(getMyCapabilitiesQuery(capabilities));
+  const handler = () => Promise.reject(new Error('not run'));
+
+  it('passes the registrations the api serves today', () => {
+    expect(() => {
+      checkRegistrationConformance({
+        commands: new CommandRegistry().seal(),
+        queries: apiQueries().seal(),
+      });
+    }).not.toThrow();
+  });
+
+  it('refuses to start with every violation listed', () => {
+    const publish = defineCommand({
+      name: 'publishVersion',
+      payload: z.object({}).strict(),
+      result: z.object({}),
+      permission: 'procedure.publish',
+      resource: () => Promise.resolve(null),
+      handler,
+    });
+    // `defineCommand` refuses this itself; a definition frozen by hand reaches the registry.
+    const forged = Object.freeze({ ...publish, allowedPrincipals: ['USER', 'APP'] as const });
+    const preview = defineQuery({
+      name: 'previewApproval',
+      params: z.object({}).strict(),
+      kind: 'GET',
+      result: z.object({}),
+      permission: 'approval.decide',
+      handler,
+    });
+    const error: unknown = (() => {
+      try {
+        checkRegistrationConformance({
+          commands: new CommandRegistry().register(forged).seal(),
+          queries: apiQueries().register(preview).seal(),
+        });
+        return undefined;
+      } catch (thrown) {
+        return thrown;
+      }
+    })();
+    expect(error).toBeInstanceOf(CompositionError);
+    expect((error as Error).message).toBe(
+      '3 registration(s) break the principal policy (S03-DR-051): ' +
+        'command publishVersion allows APP, which CONTROLLED_COMMAND makes DENIED; ' +
+        'query previewApproval allows AGENT_ON_BEHALF_OF_USER, which CONTROLLED_COMMAND makes DENIED; ' +
+        'query previewApproval needs a resource resolver: approval.decide never applies to the tenant',
+    );
   });
 });

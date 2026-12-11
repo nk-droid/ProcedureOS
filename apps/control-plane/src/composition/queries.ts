@@ -24,13 +24,20 @@ export type QueryCompositionDeps = {
   readonly onIdentityFieldsIgnored?: (fields: readonly string[]) => void;
 };
 
+export type ComposedQueries = {
+  /** Routes `POST /v1/query/{name}` to the query bus. */
+  readonly dispatcher: RouteDispatcher;
+  /** The sealed registry, for the startup conformance check (S03-DR-051). */
+  readonly registry: QueryRegistry;
+};
+
 /**
  * The queries the `api` role serves (S02-DR-034): kernel diagnostics, `getMyCapabilities`, and
  * module queries as their slices land. The registry is sealed before the server starts.
  * `getMyCapabilities` answers any authenticated principal about itself, so it registers as a
  * kernel query: module queries must name a permission.
  */
-export function composeQueries(deps: QueryCompositionDeps): RouteDispatcher {
+export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
   const registry = new QueryRegistry()
     .registerKernel(getSystemStatusQuery(deps.info))
     .registerKernel(getMyCapabilitiesQuery(deps.capabilities))
@@ -45,7 +52,7 @@ export function composeQueries(deps: QueryCompositionDeps): RouteDispatcher {
     clock: deps.clock,
     onInvariant: deps.onInvariant,
   });
-  return queryDispatcher({
+  const dispatcher = queryDispatcher({
     registry,
     bus,
     maxBodyBytes: new Map([['getSystemStatus', GET_SYSTEM_STATUS_MAX_BODY_BYTES]]),
@@ -53,4 +60,5 @@ export function composeQueries(deps: QueryCompositionDeps): RouteDispatcher {
       ? {}
       : { onIdentityFieldsIgnored: deps.onIdentityFieldsIgnored }),
   });
+  return { dispatcher, registry };
 }

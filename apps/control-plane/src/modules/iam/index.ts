@@ -13,6 +13,14 @@ export { IamAuthorizationService } from './app/authorization-service.js';
 export type { AuthzDecisionEvent, IamAuthorizationOptions } from './app/authorization-service.js';
 export { ContinuationSource } from './app/continuations.js';
 export type { ContinuationSourceOptions } from './app/continuations.js';
+export { conformanceViolations, registrationsOf } from './app/registration-conformance.js';
+export type { OperationRegistries } from './app/registration-conformance.js';
+export { describeViolation, registrationViolations } from './domain/registration-conformance.js';
+export type {
+  Registration,
+  RegistrationKind,
+  RegistrationViolation,
+} from './domain/registration-conformance.js';
 export { ACTIONS_BY_RESOURCE_KIND, CapabilitiesService } from './app/capabilities.js';
 export type {
   CapabilitiesEvent,

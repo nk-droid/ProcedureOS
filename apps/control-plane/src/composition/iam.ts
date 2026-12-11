@@ -9,6 +9,8 @@ import {
   IamAuthorizationService,
   IdentityDirectory,
   PolicyStore,
+  conformanceViolations,
+  describeViolation,
   sodEngine,
 } from '../modules/iam/index.js';
 import type {
@@ -17,7 +19,9 @@ import type {
   CapabilitiesEvent,
   ContinuationSourceOptions,
   FactsLoaderReport,
+  OperationRegistries,
 } from '../modules/iam/index.js';
+import { CompositionError } from './ports.js';
 
 /** S03 authorization metrics (S03 design §8); permission keys and codes only. */
 export function authzTelemetry(metrics: Registry): (event: AuthzDecisionEvent) => void {
@@ -131,4 +135,18 @@ export function composeAuthorization(deps: AuthorizationDeps): ComposedAuthoriza
     }),
     factsLoaders: registry.report(),
   };
+}
+
+/**
+ * The startup conformance check (S03-DR-051, S03-AC-029) over the sealed registries: a process
+ * whose registrations break the principal policy must not start. Throws {@link CompositionError}
+ * listing every violation.
+ */
+export function checkRegistrationConformance(registries: OperationRegistries): void {
+  const violations = conformanceViolations(registries);
+  if (violations.length === 0) return;
+  throw new CompositionError(
+    `${String(violations.length)} registration(s) break the principal policy (S03-DR-051): ` +
+      violations.map(describeViolation).join('; '),
+  );
 }
