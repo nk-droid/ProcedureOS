@@ -15,6 +15,8 @@ export type ShellBoot = {
   /** Forge context locale and timezone [VERIFY: SPK-01 Q01]; inputs to §5.7.5 resolution. */
   readonly forgeLocale?: string;
   readonly forgeTimezone?: string;
+  /** Local harness outside Forge: fixture context and transport (development builds only). */
+  readonly harness: boolean;
 };
 
 type BootState =
@@ -47,6 +49,11 @@ export function toBootState(entry: Entry, context: unknown): BootState {
   if (!resolved.ok) return { kind: 'unsupported' };
   const forgeLocale = stringField(context, 'locale');
   const forgeTimezone = stringField(context, 'timezone');
+  const harness =
+    import.meta.env.DEV &&
+    typeof context === 'object' &&
+    context !== null &&
+    (context as Record<string, unknown>)['__posHarness'] === true;
   return {
     kind: 'ready',
     boot: {
@@ -55,6 +62,7 @@ export function toBootState(entry: Entry, context: unknown): BootState {
       ...(resolved.projectKey === undefined ? {} : { projectKey: resolved.projectKey }),
       ...(forgeLocale === undefined ? {} : { forgeLocale }),
       ...(forgeTimezone === undefined ? {} : { forgeTimezone }),
+      harness,
     },
   };
 }

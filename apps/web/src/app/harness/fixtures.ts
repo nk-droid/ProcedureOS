@@ -1,5 +1,8 @@
 import type { Entry } from '../surface.js';
 
+/** Marks a fixture context, so the shell uses the harness transport (development builds only). */
+export const HARNESS_MARKER = '__posHarness';
+
 /**
  * Local harness (`pnpm --filter @procedureos/web dev`, outside a Forge iframe): a fixture view
  * context per entry (T17-001 edge case). Loaded only in development builds.
@@ -18,5 +21,6 @@ export function harnessContext(entry: Entry): unknown {
     timezone: 'UTC',
     environmentType: 'DEVELOPMENT',
     moduleKey: `harness-${entry}`,
+    [HARNESS_MARKER]: true,
   };
 }

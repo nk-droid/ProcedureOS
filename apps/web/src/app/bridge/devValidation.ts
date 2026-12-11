@@ -1,0 +1,24 @@
+import {
+  GetMyCapabilitiesResult,
+  PreviewRoleMappingResult,
+  SystemStatus,
+} from '@procedureos/contracts';
+import type { QueryName } from './operations.js';
+
+/**
+ * Owner result schemas, checked in development and test builds only (design §4.2): a contract
+ * drift fails loudly while developing instead of rendering wrong data. Loaded lazily, so Zod and
+ * the schemas stay out of production bundles.
+ */
+const RESULT_SCHEMAS: Readonly<Record<QueryName, { parse(value: unknown): unknown }>> = {
+  getSystemStatus: SystemStatus,
+  getMyCapabilities: GetMyCapabilitiesResult,
+  previewRoleMapping: PreviewRoleMappingResult,
+};
+
+export function validateKnownResult(name: string, result: unknown): void {
+  const schema = (RESULT_SCHEMAS as Readonly<Record<string, { parse(value: unknown): unknown }>>)[
+    name
+  ];
+  schema?.parse(result);
+}

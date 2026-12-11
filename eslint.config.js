@@ -235,6 +235,25 @@ export default tseslint.config(
     plugins: { '@atlaskit/design-system': designSystem },
     rules: { '@atlaskit/design-system/ensure-design-token-usage': 'error' },
   },
+  // web: the bridge client is the only gateway to the control plane (S17-DR-003)
+  {
+    files: ['apps/web/**/*.{ts,tsx}'],
+    ignores: ['apps/web/src/app/bridge/**', ...TESTS],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@forge/bridge',
+              message:
+                'Only apps/web/src/app/bridge/ may use @forge/bridge (S17-DR-003); call the control plane through posClient.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   // forge
   {
     files: ['apps/forge/**/*.ts'],

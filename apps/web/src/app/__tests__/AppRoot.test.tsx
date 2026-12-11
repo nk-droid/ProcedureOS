@@ -67,6 +67,7 @@ describe('AppRoot', () => {
         surface: 'UI_GLOBAL_PAGE',
         forgeLocale: 'en-US',
         forgeTimezone: 'UTC',
+        harness: false,
       },
     });
   });
