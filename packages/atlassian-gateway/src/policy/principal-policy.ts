@@ -153,6 +153,8 @@ export const POLICY_DENY_REASONS = [
   'RULE',
   'OPT_IN',
   'NO_USER_TOKEN',
+  /** The request reads content the class and mode may not read, e.g. an app page body. */
+  'FIELD_RESTRICTION',
 ] as const;
 export type PolicyDenyReason = (typeof POLICY_DENY_REASONS)[number];
 

@@ -7,6 +7,8 @@ import type { UpstreamFailure } from '../errors/map-upstream.js';
 import type { RequestKind, UpstreamOutcome } from '../errors/upstream-outcome.js';
 import { REQUEST_EVENT, emit } from '../hooks.js';
 import type { GatewayHooks } from '../hooks.js';
+import { enforceContentAccess } from '../policy/content-access.js';
+import type { ContentAccess } from '../policy/content-access.js';
 import { authorizeCall } from '../policy/enforce.js';
 import type { PolicyFactsProvider } from '../policy/enforce.js';
 import type { PolicyAllow } from '../policy/principal-policy.js';
@@ -49,6 +51,8 @@ export type UpstreamRequest<T> = TransportRequest & {
   /** Default 2 MiB; `SIZE_CAPS.CONFLUENCE_PAGE_BODY` for page bodies; never above 5 MiB. */
   readonly sizeCapBytes?: number;
   readonly schema: ResponseSchema<T>;
+  /** Default `METADATA`. `BODY` is checked against the content policy before any I/O. */
+  readonly access?: ContentAccess;
 };
 
 export type GatewayResult<T> = { readonly value: T; readonly meta: GatewayMeta };
@@ -381,6 +385,7 @@ export function createGatewayCore(options: GatewayCoreOptions): GatewayCore {
   ): Promise<GatewayResult<T>> {
     const started = nowMs(clock);
     const decision = await authorizeCall(call, options.policyFacts, hooks);
+    enforceContentAccess(call, decision, request.access ?? 'METADATA', hooks);
     if (!isSafeRelativePath(request.path)) throw new GatewayError('INTERNAL_ERROR');
 
     const profile = callProfile(call.ctx);
