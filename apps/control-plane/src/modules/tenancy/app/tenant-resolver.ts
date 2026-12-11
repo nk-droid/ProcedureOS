@@ -28,7 +28,7 @@ export type ResolutionEvent = {
 };
 
 export type TenancyTenantResolverOptions = {
-  readonly db: Database;
+  readonly db: Pick<Database, 'withProvisioningTx'>;
   readonly ids: IdGenerator;
   readonly outbox: OutboxWriter;
   readonly clock: Clock;

@@ -7,13 +7,9 @@ import {
   loadConfigOrExit,
 } from '@procedureos/kernel';
 import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
-import {
-  CompositionError,
-  NO_AUTHORIZATION_YET,
-  NO_FLAGS_YET,
-  interimTenantResolver,
-} from './composition/ports.js';
+import { CompositionError, NO_AUTHORIZATION_YET, NO_FLAGS_YET } from './composition/ports.js';
 import { composeQueries } from './composition/queries.js';
+import { composeTenantResolver, tenancyTelemetry } from './composition/tenancy.js';
 import { ContextBuilder } from './kernel/fit/context-builder.js';
 import { JwksCache } from './kernel/fit/jwks-cache.js';
 import { S01_SURFACES, SurfaceRegistry } from './kernel/fit/surface-registry.js';
@@ -37,9 +33,27 @@ async function main(): Promise<void> {
     },
   });
 
+  const metrics = new Registry();
+  collectDefaultMetrics({ register: metrics });
+  const tenancy = tenancyTelemetry(metrics, logger, config.environment);
+
+  const db = new Database(config, {
+    onPoolError: (pool, error) => {
+      logger.error({ pool, errorName: error.name }, 'db.pool_error');
+    },
+  });
+
   let tenants;
   try {
-    tenants = interimTenantResolver(config.POS_ENV);
+    tenants = composeTenantResolver({
+      db,
+      clock,
+      posEnv: config.POS_ENV,
+      appId: config.FORGE_APP_ID,
+      environment: config.environment,
+      dataRegion: config.POS_DATA_REGION,
+      onResolverEvent: tenancy.onResolverEvent,
+    });
   } catch (error) {
     if (error instanceof CompositionError) {
       process.stderr.write(`pos api: ${error.message}\n`);
@@ -47,12 +61,6 @@ async function main(): Promise<void> {
     }
     throw error;
   }
-
-  const db = new Database(config, {
-    onPoolError: (pool, error) => {
-      logger.error({ pool, errorName: error.name }, 'db.pool_error');
-    },
-  });
   const jwks = new JwksCache({
     url: new URL(config.FORGE_JWKS_URL),
     clock,
@@ -87,10 +95,9 @@ async function main(): Promise<void> {
     surfaces: new SurfaceRegistry(S01_SURFACES),
     tenants,
     clock,
+    onResolved: tenancy.onResolution,
   });
 
-  const metrics = new Registry();
-  collectDefaultMetrics({ register: metrics });
   const invariantViolations = new Counter({
     name: 'pos_kernel_invariant_violations_total',
     help: 'Kernel invariant violations (code defects), by invariant.',
@@ -116,6 +123,7 @@ async function main(): Promise<void> {
       invariantViolations.inc({ invariant });
       if (security) logger.warn({ invariant }, 'security.invariant_violation');
     },
+    onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
   });
 
   const lag = new EventLoopMonitor();
