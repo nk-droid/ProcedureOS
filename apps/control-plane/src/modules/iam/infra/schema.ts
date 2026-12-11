@@ -71,6 +71,12 @@ export type RoleMembersTable = {
   status: Generated<'ACTIVE' | 'REVOKED'>;
   granted_by: string;
   granted_at: Timestamp;
+  revoked_by: ColumnType<string | null, string | null | undefined, string>;
+  revoked_at: ColumnType<Date | null, Date | string | null | undefined, Date | string>;
+  revocation_reason: ColumnType<string | null, string | null | undefined, string>;
+  created_at: CreatedAt;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  revision: ColumnType<string, number | string | undefined, number | string>;
 };
 
 export type SodPoliciesTable = {
@@ -124,6 +130,8 @@ export type TenantUsersTable = {
   display_name_cache: ColumnType<string | null, string | null | undefined, string | null>;
   group_memberships: ColumnType<unknown, string | null | undefined, string | null>;
   status_checked_at: ColumnType<Date | null, Date | string | null | undefined, Date | string>;
+  first_seen_at: ColumnType<Date, never, never>;
+  last_seen_at: ColumnType<Date | null, never, Date | string>;
   updated_at: ColumnType<Date, never, Date | string>;
 };
 
