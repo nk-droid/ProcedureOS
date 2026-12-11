@@ -57,7 +57,7 @@ function context(line: Line | undefined): Line {
   return Object.fromEntries(Object.entries(line ?? {}).filter(([field]) => !BASE.has(field)));
 }
 
-describe('the logger', () => {
+describe('the logger (S02-DR-120)', () => {
   it('writes the base fields, the level label and the literal message', () => {
     const { logger, lines, dropped } = capture();
     logger.info({ correlationId: 'c-1', durationMs: 12 }, 'command.succeeded');
@@ -77,14 +77,14 @@ describe('the logger', () => {
     expect(dropped()).toBe(0);
   });
 
-  it('drops and counts unknown fields', () => {
+  it('drops and counts unknown fields (S02-AC-039)', () => {
     const { logger, lines, dropped } = capture();
     logger.info({ tenantId: 't-1', note: CANARY, userEmail: CANARY, extra: 1 }, 'command.rejected');
     expect(context(lines()[0])).toEqual({ tenantId: 't-1' });
     expect(dropped()).toBe(3);
   });
 
-  it('never writes an accountId, only its principalHash', () => {
+  it('never writes an accountId, only its principalHash (S02-AC-039)', () => {
     const { logger, raw, lines, dropped } = capture();
     logger.info(
       {
@@ -268,7 +268,7 @@ describe('the logger', () => {
   });
 });
 
-describe('the err serializer', () => {
+describe('the err serializer (S02-DR-120)', () => {
   function databaseError(): Error {
     return Object.assign(new Error(`duplicate key value (title)=(${CANARY})`), {
       name: 'DatabaseError',
