@@ -34,3 +34,41 @@ export * from './confluence/types.js';
 export * from './confluence/client.js';
 // Jira client and JQL builder (T15-009).
 export * from './jql/builder.js';
+export { createJiraClient } from './jira/client.js';
+export type { JiraClient } from './jira/client.js';
+export { JIRA_METHOD_CLASSES } from './jira/operation.js';
+export type { JiraClientDeps, JiraMethod } from './jira/operation.js';
+export {
+  JIRA_MAX_SELECTED_FIELDS,
+  JIRA_STANDARD_FIELDS,
+  JIRA_SUMMARY_FIELDS,
+} from './jira/fields.js';
+export type {
+  JiraCustomFieldId,
+  JiraIssue,
+  JiraNamedRef,
+  JiraSelectableField,
+  JiraStandardField,
+  JiraStandardFieldValues,
+  JiraUserRef,
+} from './jira/fields.js';
+export type { JiraIssueRef } from './jira/issues.js';
+export {
+  JIRA_SEARCH_CAP,
+  JIRA_SEARCH_PAGE_SIZE,
+  JIRA_VISIBLE_ISSUE_IDS_MAX,
+} from './jira/search.js';
+export type { JiraSearchQuery } from './jira/search.js';
+export { JIRA_PROJECT_PERMISSIONS, jiraPageCoverage } from './jira/types.js';
+export type {
+  JiraAccountType,
+  JiraFieldDef,
+  JiraGroup,
+  JiraIssueSummary,
+  JiraIssueType,
+  JiraPage,
+  JiraProject,
+  JiraProjectPermission,
+  JiraStatusCategory,
+  JiraUser,
+} from './jira/types.js';

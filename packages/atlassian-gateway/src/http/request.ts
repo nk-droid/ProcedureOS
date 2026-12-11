@@ -1,6 +1,6 @@
 import type { Clock, TenantId } from '@procedureos/contracts';
 import { callProfile } from '../call.js';
-import type { GatewayCall, GatewayMeta } from '../call.js';
+import type { GatewayCall, GatewayMeta, GatewayTransportKind } from '../call.js';
 import { GatewayError } from '../errors/gateway-error.js';
 import { mapUpstream, upstreamError } from '../errors/map-upstream.js';
 import type { UpstreamFailure } from '../errors/map-upstream.js';
@@ -114,6 +114,8 @@ export type GatewayCore = {
   readonly limiter: TokenBucketLimiter;
   readonly breaker: CircuitBreaker;
   readonly concurrency: ConcurrencyLimiter;
+  /** For results a client builds without a body, e.g. a 404 read as "absent". */
+  readonly transportKind: GatewayTransportKind;
 };
 
 /** Upstream support ID header (Jira/Confluence). [VERIFY: SPK-03] */
@@ -444,5 +446,5 @@ export function createGatewayCore(options: GatewayCoreOptions): GatewayCore {
     }
   }
 
-  return { execute, limiter, breaker, concurrency };
+  return { execute, limiter, breaker, concurrency, transportKind: transport.kind };
 }
