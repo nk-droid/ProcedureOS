@@ -21,7 +21,8 @@ import { KernelInvariantError } from '../errors/invariant.js';
  *
  * A runner whose every session is gone but whose process lives (a network partition) looks dead
  * too; its jobs then run twice, which idempotent handlers tolerate (S02-DR-093). A host that dies
- * without closing its connections keeps its sessions until the server's TCP keepalive drops them.
+ * without closing its connections keeps its sessions until the server's TCP keepalive drops them,
+ * which delays recovery past 2 minutes unless keepalives are shorter [VERIFY: SPK-04].
  */
 
 /** Locks younger than this are never released (S02-DR-093). */

@@ -46,7 +46,10 @@ export type CronSpec = {
   readonly task: string;
   /** The task payload of every tick; validated against the task's schema. Default `{}`. */
   readonly payload?: unknown;
-  /** Ticks missed while no worker ran are added at start if this recent; default 0 (skipped). */
+  /**
+   * Ticks missed while no worker ran are added at start if this recent; default 0 (skipped).
+   * Graphile's backfill is not exercised yet [VERIFY: SPK-04].
+   */
   readonly backfillPeriodMs?: number;
 };
 

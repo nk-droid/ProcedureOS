@@ -4078,6 +4078,14 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
+  - id: vf_31cca93958a7
+    spec: S02
+    file: apps/control-plane/src/main-worker.ts
+    section: code
+    text: "[VERIFY: SPK-04]"
+    spikes:
+      - SPK-04
+    status: OPEN
   - id: vf_dd49d057cd5e
     spec: S02
     file: apps/control-plane/src/modules/iam/infra/gateway-directory.ts
@@ -4789,6 +4797,22 @@ entries:
     text: "[VERIFY: SPK-01 Q04]"
     spikes:
       - SPK-01
+    status: OPEN
+  - id: vf_8b4267081623
+    spec: S02
+    file: packages/kernel/src/jobs/cron.ts
+    section: code
+    text: "[VERIFY: SPK-04]"
+    spikes:
+      - SPK-04
+    status: OPEN
+  - id: vf_1a372eed51ee
+    spec: S02
+    file: packages/kernel/src/jobs/sweeper.ts
+    section: code
+    text: "[VERIFY: SPK-04]"
+    spikes:
+      - SPK-04
     status: OPEN
   - id: vf_cf7b852146b8
     spec: S02
