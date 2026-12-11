@@ -72,6 +72,7 @@ describe('workspace routing (S17-DR-013, S17-DR-017)', () => {
     expect(requests.map((request) => request.path).sort()).toEqual([
       '/v1/query/getMyCapabilities',
       '/v1/query/getSystemStatus',
+      '/v1/query/getTenantSettings',
     ]);
     expect(document.activeElement).toBe(document.body);
     expect(announcer(container)?.textContent).toBe('');
