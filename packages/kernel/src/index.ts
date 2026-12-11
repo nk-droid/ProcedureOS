@@ -75,6 +75,32 @@ export type {
 } from './pipeline/define-command.js';
 export { CommandRegistry } from './pipeline/registry.js';
 export type { AnyCommandDefinition, CommandDescriptor } from './pipeline/registry.js';
+export { CURSOR_TTL_SECONDS, CursorCodec, CursorError } from './query/cursor.js';
+export type { CursorBinding, CursorKey, CursorProblem, CursorValue } from './query/cursor.js';
+export {
+  QUERY_KINDS,
+  QueryDefinitionError,
+  SORT_DIRECTIONS,
+  TENANT_BINDINGS,
+  defineQuery,
+} from './query/define-query.js';
+export type {
+  ListPage,
+  QueryContext,
+  QueryDefinition,
+  QueryKind,
+  QueryOutput,
+  QuerySort,
+  QuerySpec,
+  SortDirection,
+  TenantBinding,
+} from './query/define-query.js';
+export { keysetSql } from './query/keyset.js';
+export type { KeysetSql } from './query/keyset.js';
+export { QueryBus } from './query/query-bus.js';
+export type { QueryBusOptions, QueryRequest } from './query/query-bus.js';
+export { QueryRegistry } from './query/registry.js';
+export type { AnyQueryDefinition } from './query/registry.js';
 export type { HandlerContext, HandlerResult } from './pipeline/handler-context.js';
 export { EMPTY_FLAG_SNAPSHOT, FLAG_KEY_PATTERN } from './flags/snapshot.js';
 export type { FlagReader, FlagSnapshot } from './flags/snapshot.js';
