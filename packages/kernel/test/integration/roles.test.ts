@@ -30,6 +30,7 @@ describe('bootstrap-roles.sql', () => {
       { rolname: 'pos_migrator', rolcanlogin: true },
       { rolname: 'pos_qa_readonly', rolcanlogin: true },
       { rolname: 'pos_retention', rolcanlogin: false },
+      { rolname: 'pos_tenant_resolver', rolcanlogin: false },
     ]);
   });
 

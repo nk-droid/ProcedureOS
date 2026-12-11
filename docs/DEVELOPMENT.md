@@ -90,16 +90,17 @@ Then change the ports in `.env.local` to match: `DATABASE_URL_APP`, `DATABASE_UR
 
 The roles come from `apps/control-plane/db/bootstrap-roles.sql` (owned by S02). The script is idempotent and never sets passwords. In the local stack it runs as a PostgreSQL init script (only when the `pgdata` volume is empty) and again on every `pnpm dev:reset`; `tools/dev/compose/20-local-passwords.sql` then sets the local passwords.
 
-| Role               | Login | Purpose                                                                                                   |
-| ------------------ | ----- | --------------------------------------------------------------------------------------------------------- |
-| `pos_migrator`     | Yes   | Runs migrations; the only role with `CREATE` on schema `public` (locally also `ALL` on the database)      |
-| `pos_app`          | Yes   | Application role for the control plane                                                                    |
-| `pos_kernel`       | Yes   | Kernel role; member of `pos_retention`                                                                    |
-| `pos_analytics_ro` | Yes   | Read-only analytics access                                                                                |
-| `pos_retention`    | No    | R1: purge of `SYNTHETIC` demo namespaces only, reached with `SET ROLE` from `pos_kernel` (T02-061, IF-57) |
-| `pos_qa_readonly`  | Yes   | Test verification on dev and staging only; never granted in production                                    |
+| Role                  | Login | Purpose                                                                                                                                       |
+| --------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pos_migrator`        | Yes   | Runs migrations; the only role with `CREATE` on schema `public` (locally also `ALL` on the database)                                          |
+| `pos_app`             | Yes   | Application role for the control plane                                                                                                        |
+| `pos_kernel`          | Yes   | Kernel role; member of `pos_retention`                                                                                                        |
+| `pos_analytics_ro`    | Yes   | Read-only analytics access                                                                                                                    |
+| `pos_retention`       | No    | R1: purge of `SYNTHETIC` demo namespaces only, reached with `SET ROLE` from `pos_kernel` (T02-061, IF-57)                                     |
+| `pos_tenant_resolver` | No    | Owns the `tenancy` resolver functions that `pos_app` calls before a tenant is bound; reads and inserts tenant identity columns only (T03-004) |
+| `pos_qa_readonly`     | Yes   | Test verification on dev and staging only; never granted in production                                                                        |
 
-Every role is `NOBYPASSRLS`, and every login role has `search_path = public, kernel`. `CREATE` on schema `public` is revoked from `PUBLIC`. `pos_migrator` may `SET ROLE pos_kernel` (without inheriting its privileges) so that kernel-owned schemas such as `graphile_worker` get the right owner. Table grants come from the migrations. The superuser is `postgres` (local password in `docker-compose.yml`).
+Every role is `NOBYPASSRLS`, and every login role has `search_path = public, kernel`. `CREATE` on schema `public` is revoked from `PUBLIC`. `pos_migrator` may `SET ROLE pos_kernel` (without inheriting its privileges) so that kernel-owned schemas such as `graphile_worker` get the right owner, and `SET ROLE pos_tenant_resolver` so that migration 0006 creates the resolver functions under that owner. Table grants come from the migrations. The superuser is `postgres` (local password in `docker-compose.yml`).
 
 ## Migrations
 

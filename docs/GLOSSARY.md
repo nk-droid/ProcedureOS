@@ -509,7 +509,7 @@ To add or change a term, open a pull request that edits this file; `pnpm glossar
 
 ### DB role
 
-- **Definition:** One of the PostgreSQL roles that separate duties: `pos_migrator` (DDL only), `pos_app` (request and job transactions), `pos_kernel` (cross-tenant kernel work), `pos_analytics_ro`, `pos_retention` (guarded purge) and `pos_qa_readonly` (dev and staging tests). No application role has BYPASSRLS.
+- **Definition:** One of the PostgreSQL roles that separate duties: `pos_migrator` (DDL only), `pos_app` (request and job transactions), `pos_kernel` (cross-tenant kernel work), `pos_analytics_ro`, `pos_retention` (guarded purge), `pos_tenant_resolver` (tenant resolution before a tenant is bound) and `pos_qa_readonly` (dev and staging tests). No application role has BYPASSRLS.
 - **Canonical identifier:** `pos_app` / `pos_kernel` / `pos_retention`
 - **Owner:** S02
 - **SRS:** §11.2

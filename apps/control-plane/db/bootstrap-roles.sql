@@ -25,6 +25,10 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pos_qa_readonly') THEN
     CREATE ROLE pos_qa_readonly LOGIN NOBYPASSRLS;
   END IF;
+  -- Owns the SECURITY DEFINER tenant resolution and provisioning functions (S03-DR-011).
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pos_tenant_resolver') THEN
+    CREATE ROLE pos_tenant_resolver NOLOGIN NOBYPASSRLS;
+  END IF;
 END
 $$;
 
@@ -48,6 +52,8 @@ GRANT pos_retention TO pos_kernel;
 -- via SET ROLE (SPK-04 Q04, PRG-DEC-01). No inheritance: the migrator does not gain pos_kernel's
 -- row access to kernel tables.
 GRANT pos_kernel TO pos_migrator WITH INHERIT FALSE, SET TRUE;
+-- Migrations create the resolver functions as their owner via SET ROLE (S03 T03-004).
+GRANT pos_tenant_resolver TO pos_migrator WITH INHERIT FALSE, SET TRUE;
 
 ALTER ROLE pos_migrator SET search_path = public, kernel;
 ALTER ROLE pos_app SET search_path = public, kernel;
