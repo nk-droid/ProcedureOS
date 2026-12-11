@@ -56,7 +56,9 @@ const LINE_BREAKING = /[\p{Cc}\p{Zl}\p{Zp}]/gu;
  * text over 200 characters is `VALIDATION_FAILED`.
  */
 export function normalizeCqlFreeText(value: string): string {
-  const text = value.replace(LONE_SURROGATE, '\uFFFD').replace(LINE_BREAKING, ' ').trim();
+  const input: unknown = value;
+  if (typeof input !== 'string') throw invalid();
+  const text = input.replace(LONE_SURROGATE, '\uFFFD').replace(LINE_BREAKING, ' ').trim();
   const chars = Array.from(text).length;
   if (chars === 0 || chars > CQL_FREE_TEXT_MAX_CHARS) throw invalid();
   return text;
@@ -64,11 +66,15 @@ export function normalizeCqlFreeText(value: string): string {
 
 const condition = (text: string): CqlCondition => Object.freeze({ [CONDITION]: text });
 
-function listOf(values: string | readonly string[], valid: (value: unknown) => boolean): string[] {
-  const list = typeof values === 'string' ? [values] : [...values];
-  if (list.length === 0 || list.length > CQL_MAX_LIST_VALUES || !list.every(valid)) {
-    throw invalid();
-  }
+function listOf(
+  values: string | readonly string[],
+  valid: (value: unknown) => value is string,
+): string[] {
+  const input: unknown = values;
+  if (typeof input !== 'string' && !Array.isArray(input)) throw invalid();
+  const list: unknown[] = typeof input === 'string' ? [input] : [...(input as unknown[])];
+  if (list.length === 0 || list.length > CQL_MAX_LIST_VALUES) throw invalid();
+  if (!list.every(valid)) throw invalid();
   return list;
 }
 

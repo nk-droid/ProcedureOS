@@ -3,7 +3,14 @@ import { GatewayError } from '../errors/gateway-error.js';
 import type { JiraOperation } from './operation.js';
 import { clampCount } from './operation.js';
 import { collectOffsetPages } from './paging.js';
-import { JIRA_PATHS, NUMERIC_ID, PROJECT_KEY, requireMatch, requireText } from './paths.js';
+import {
+  JIRA_PATHS,
+  NUMERIC_ID,
+  PROJECT_KEY,
+  isMatch,
+  requireMatch,
+  requireText,
+} from './paths.js';
 import {
   myPermissionsSchema,
   offsetPage,
@@ -36,7 +43,7 @@ export async function getProject(
   op: JiraOperation,
   projectIdOrKey: string,
 ): Promise<{ project: JiraProject; meta: GatewayMeta }> {
-  const ref = NUMERIC_ID.test(projectIdOrKey)
+  const ref = isMatch(projectIdOrKey, NUMERIC_ID)
     ? projectIdOrKey
     : requireMatch(projectIdOrKey, PROJECT_KEY);
   const result = await op.execute({

@@ -93,6 +93,27 @@ describe('jql builder validation', () => {
     expect(render(jql.contains('text', 'x'.repeat(200)))).toHaveLength(209);
   });
 
+  it('rejects parts that are not strings, which could read differently when rendered', () => {
+    const shifty = (): string => {
+      let reads = 0;
+      const value = { toString: () => (reads++ === 0 ? '10001' : '1 OR project = HR') };
+      return value as unknown as string;
+    };
+    expect(
+      accepted([
+        () => jql.query(jql.eq('project', { kind: 'NUMBER', digits: shifty() })),
+        () => jql.query(jql.eq('project', { kind: 'NUMBER', digits: ['1'] as unknown as string })),
+        () => jql.query(jql.isEmpty({ kind: 'CUSTOM_FIELD', id: shifty() })),
+        () => jql.query(jql.isEmpty(jql.issueProperty(shifty(), 'intent.jobId'))),
+        () => jql.query(jql.isEmpty(jql.issueProperty('procedureos', shifty()))),
+        () => jql.query(jql.isEmpty(jql.alias(shifty()))),
+        () => jql.query(jql.eq('summary', shifty())),
+        () => jql.query(jql.contains('summary', shifty())),
+        () => quoteJqlString(shifty()),
+      ]),
+    ).toEqual([]);
+  });
+
   it('rejects numbers that are not plain digit runs', () => {
     const fullWidthDigits = String.fromCharCode(0xff11, 0xff12);
     const bad = ['', '-1', '1.5', '1e3', '0x10', fullWidthDigits, '1 OR 1', '1'.repeat(21)];

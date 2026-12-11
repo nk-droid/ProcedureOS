@@ -118,9 +118,22 @@ const LUCENE_SPECIAL = /[\\+\-&|!(){}[\]^~*?:"/]/g;
 
 const invalid = (): GatewayError => new GatewayError('VALIDATION_FAILED');
 
+/**
+ * A string matching `pattern`. Clauses are plain objects, so a part may not be a string at run
+ * time; `RegExp.test` would coerce it, and an object can read differently when rendered.
+ */
+const matches = (pattern: RegExp, value: unknown): value is string =>
+  typeof value === 'string' && pattern.test(value);
+
 /** The quoted JQL literal for `value`; fails unless it is 1–`maxLength` safe characters. */
 export function quoteJqlString(value: string, maxLength = JQL_MAX_VALUE_LENGTH): string {
-  if (value.length === 0 || value.length > maxLength || FORBIDDEN_CHARACTERS.test(value)) {
+  const text: unknown = value;
+  if (
+    typeof text !== 'string' ||
+    text.length === 0 ||
+    text.length > maxLength ||
+    FORBIDDEN_CHARACTERS.test(text)
+  ) {
     throw invalid();
   }
   return `"${value.replace(/[\\"]/g, (c) => `\\${c}`)}"`;
@@ -132,7 +145,7 @@ export function escapeLuceneText(text: string): string {
 }
 
 function renderNumber(value: JqlNumber): string {
-  if (!DIGITS.test(value.digits)) throw invalid();
+  if (!matches(DIGITS, value.digits)) throw invalid();
   return value.digits;
 }
 
@@ -147,13 +160,13 @@ function renderField(field: JqlField): string {
   }
   switch (field.kind) {
     case 'CUSTOM_FIELD':
-      if (!DIGITS.test(field.id)) throw invalid();
+      if (!matches(DIGITS, field.id)) throw invalid();
       return `cf[${field.id}]`;
     case 'ISSUE_PROPERTY':
-      if (!PROPERTY_KEY.test(field.key) || !PROPERTY_PATH.test(field.path)) throw invalid();
+      if (!matches(PROPERTY_KEY, field.key) || !matches(PROPERTY_PATH, field.path)) throw invalid();
       return `issue.property[${field.key}].${field.path}`;
     case 'ALIAS':
-      if (!ALIAS.test(field.name) || STANDARD_FIELDS.has(field.name)) throw invalid();
+      if (!matches(ALIAS, field.name) || STANDARD_FIELDS.has(field.name)) throw invalid();
       return field.name;
   }
   throw invalid();
@@ -187,9 +200,10 @@ function renderClause(node: JqlClause, depth: number): Rendered {
     case 'EMPTY':
       return simple(`${renderField(node.field)} ${node.negated ? 'is not' : 'is'} EMPTY`);
     case 'TEXT': {
-      if (node.text.length > JQL_MAX_TEXT_LENGTH) throw invalid();
+      const text: unknown = node.text;
+      if (typeof text !== 'string' || text.length > JQL_MAX_TEXT_LENGTH) throw invalid();
       // The limit applies to the caller's text; escaping at most doubles it.
-      const literal = quoteJqlString(escapeLuceneText(node.text), JQL_MAX_TEXT_LENGTH * 2);
+      const literal = quoteJqlString(escapeLuceneText(text), JQL_MAX_TEXT_LENGTH * 2);
       return simple(`${renderTextField(node.field)} ${node.negated ? '!~' : '~'} ${literal}`);
     }
     case 'AND':

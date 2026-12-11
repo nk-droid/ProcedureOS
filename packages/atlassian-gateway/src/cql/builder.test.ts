@@ -102,6 +102,18 @@ describe('cql conditions: validation (S15-DR-019, S15-DR-020)', () => {
     expect(codeOf(() => cql.space(keys.slice(1)))).toBe('NO_ERROR');
   });
 
+  it('refuses inputs that are not strings or lists with VALIDATION_FAILED', () => {
+    for (const value of [42, null, undefined, {}, { length: 1, 0: 'QS' }]) {
+      const odd = value as unknown as string;
+      expect(
+        [cql.space, cql.id, cql.ancestor, cql.text, cql.siteSearch].map((make) =>
+          codeOf(() => make(odd)),
+        ),
+      ).toEqual([INVALID, INVALID, INVALID, INVALID, INVALID]);
+      expect(codeOf(() => normalizeCqlFreeText(odd))).toBe(INVALID);
+    }
+  });
+
   it('limits free text to 200 characters, counted as code points', () => {
     expect(codeOf(() => cql.text('a'.repeat(200)))).toBe('NO_ERROR');
     expect(codeOf(() => cql.text('😀'.repeat(200)))).toBe('NO_ERROR');

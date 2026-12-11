@@ -57,11 +57,17 @@ export const ACCOUNT_ID = /^[A-Za-z0-9][A-Za-z0-9:_-]{0,127}$/;
 /** Stable group IDs (S03-DR-024), usually UUIDs. [VERIFY: SPK-03 Q07] */
 export const GROUP_ID = /^[A-Za-z0-9][A-Za-z0-9:_-]{0,127}$/;
 
+/**
+ * Whether `value` is a string matching `pattern`. `RegExp.test` would coerce anything else to a
+ * string, and an object can read differently when checked and when used.
+ */
+export function isMatch(value: unknown, pattern: RegExp): value is string {
+  return typeof value === 'string' && pattern.test(value);
+}
+
 /** `value` if it is a string matching `pattern`; otherwise `VALIDATION_FAILED` before any I/O. */
 export function requireMatch(value: unknown, pattern: RegExp): string {
-  if (typeof value !== 'string' || !pattern.test(value)) {
-    throw new GatewayError('VALIDATION_FAILED');
-  }
+  if (!isMatch(value, pattern)) throw new GatewayError('VALIDATION_FAILED');
   return value;
 }
 

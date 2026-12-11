@@ -67,6 +67,17 @@ describe('getProject', () => {
     ]);
     expect(transport.calls).toHaveLength(1);
   });
+
+  it('refuses a reference that is not a string, even one that reads as an ID', async () => {
+    const { client, failure, transport } = jiraSetup(respond(404));
+    let reads = 0;
+    const shifty = { toString: () => (reads++ === 0 ? '10001' : '../admin') };
+    for (const ref of [10001, ['10001'], Object('10001'), shifty]) {
+      const error = await failure(client(viewer).getProject(ref as string));
+      expect(failed(error)).toEqual({ code: 'VALIDATION_FAILED', detail: {} });
+    }
+    expect(transport.calls).toEqual([]);
+  });
 });
 
 describe('listProjects', () => {
