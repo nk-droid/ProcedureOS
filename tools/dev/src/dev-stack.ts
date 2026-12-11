@@ -1,4 +1,6 @@
-import { isMain } from './lib/fs.js';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { isMain, repoRoot } from './lib/fs.js';
 import { run } from './lib/proc.js';
 
 /**
@@ -28,8 +30,41 @@ export function resetAllowed(env: Record<string, string | undefined>): {
   return { ok: true };
 }
 
+/**
+ * Role bootstrap for a recreated database, in order. Read from the working tree and piped to psql,
+ * not read from the container's `/docker-entrypoint-initdb.d` mounts: a single-file bind mount
+ * keeps the inode it started with, so after git rewrites a file the container sees the old one.
+ */
+const BOOTSTRAP_SQL = [
+  'apps/control-plane/db/bootstrap-roles.sql',
+  'tools/dev/compose/20-local-passwords.sql',
+] as const;
+
 function compose(args: string[]): boolean {
   return run('docker', ['compose', ...args], { inherit: true }).ok;
+}
+
+/** Runs one SQL file from the working tree against the `procedureos` database. */
+function psqlFile(file: string): boolean {
+  return run(
+    'docker',
+    [
+      'compose',
+      'exec',
+      '-T',
+      'postgres',
+      'psql',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-U',
+      'postgres',
+      '-d',
+      'procedureos',
+      '-f',
+      '-',
+    ],
+    { inherit: true, input: readFileSync(join(repoRoot, file), 'utf8') },
+  ).ok;
 }
 
 function psql(sql: string): boolean {
@@ -81,19 +116,7 @@ function main(cmd: string | undefined): number {
       const ok =
         psql('DROP DATABASE IF EXISTS procedureos WITH (FORCE)') &&
         psql('CREATE DATABASE procedureos') &&
-        run(
-          'docker',
-          [
-            'compose',
-            'exec',
-            '-T',
-            'postgres',
-            'sh',
-            '-c',
-            'psql -v ON_ERROR_STOP=1 -U postgres -d procedureos -f /docker-entrypoint-initdb.d/10-bootstrap-roles.sql && psql -v ON_ERROR_STOP=1 -U postgres -d procedureos -f /docker-entrypoint-initdb.d/20-local-passwords.sql',
-          ],
-          { inherit: true },
-        ).ok;
+        BOOTSTRAP_SQL.every((file) => psqlFile(file));
       if (!ok) return 1;
       // Migrations (S02 runner, IF-04) and demo seed (S19, IF-44) are wired here when they land.
       console.log('dev:reset: database recreated; MIGRATIONS_PENDING_IF04 SEED_PENDING_IF44');
