@@ -64,6 +64,22 @@ describe('mapError (S02 design §4.5)', () => {
     expect(JSON.stringify(outage.response.body)).not.toContain('AUTHZ_TIMEOUT');
   });
 
+  it('logs a handler defect and contention, but not a refusal, as unexpected', () => {
+    const defect = mapError(new StageRejection('S12', 'INTERNAL_ERROR', { reason: 'X' }), CID);
+    expect(defect.unexpected).toBe(true);
+    expect(defect.response.status).toBe(500);
+    const contention = mapError(
+      new StageRejection('S14', 'DEPENDENCY_UNAVAILABLE', {
+        messageKey: 'pos.error.contention',
+        reason: 'CONTENTION',
+      }),
+      CID,
+    );
+    expect(contention.unexpected).toBe(true);
+    expect(contention.response.headers).toEqual({ 'retry-after': '5' });
+    expect(mapError(new StageRejection('S12', 'PRECONDITION_FAILED'), CID).unexpected).toBe(false);
+  });
+
   it('answers a concealed S9 denial exactly like a missing resource at S8 (S02-AC-010)', () => {
     const missing = mapError(
       new StageRejection('S8', 'NOT_FOUND', { reason: 'RESOURCE_NOT_FOUND' }),

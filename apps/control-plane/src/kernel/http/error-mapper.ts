@@ -95,10 +95,11 @@ export function mapError(error: unknown, correlationId: string): MappedError {
       : { unexpected: false, response: errorResponse('UNAUTHENTICATED', correlationId) };
   }
   if (error instanceof StageRejection) {
-    // S9 fails closed on an authorization outage; clients back off like any other outage.
+    // S9 fails closed on an authorization outage; clients back off like any other outage. A
+    // handler defect or contention the command bus could not retry away is logged as well.
     const outage = error.code === 'DEPENDENCY_UNAVAILABLE';
     return {
-      unexpected: outage,
+      unexpected: outage || error.code === 'INTERNAL_ERROR',
       response: errorResponse(error.code, correlationId, {
         messageKey: error.messageKey,
         fieldErrors: error.fieldErrors,
