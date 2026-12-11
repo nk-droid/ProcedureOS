@@ -67,7 +67,7 @@ adds "Rovo/MCP FIT claims" (T16-001) under Q02.
 | Q03 | Can product and lifecycle events be routed directly to remote endpoints, or must a function relay them? | Manifest probe | OPEN | — | S02 event ingress; S15 |
 | Q04 | FIT format: `alg`, `kid`, issuer, audience, expiry/TTL, `jti`, claim paths for installation, app, environment (id/type), cloudId/site, principal accountId, module key, license | Decode real tokens (redacted in this report) | PARTIAL | [q00](evidence/SPK-01/20261210-q00-live-round-trip.json) | S02-DR-001 to S02-DR-007; D-14 |
 | Q05 | JWKS URL, key rotation cadence and cache headers | Fetch the JWKS and headers over 24 h | PARTIAL | [q00](evidence/SPK-01/20261210-q00-live-round-trip.json) | S02 JWKS cache policy |
-| Q06 | User/system token forwarding to the remote: headers, TTL, scopes, availability per invocation type | Enable token forwarding on the probe remote | OPEN | — | D-10 transport (b); ADR-008 |
+| Q06 | User/system token forwarding to the remote: headers, TTL, scopes, availability per invocation type | Enable token forwarding on the probe remote | PARTIAL | [q06](evidence/SPK-01/20261211-q06-token-forwarding-headers.json) | D-10 transport (b); ADR-008 |
 | Q07 | Jira and Confluence installed on the same site: installation IDs, cloudId equality, lifecycle events per product | Install in both products | OPEN | — | D-14; ADR-010 |
 | Q08 | Current Forge runtime identifier and Node version; Custom UI CSP constraints (inline styles, workers, wasm) and bundle limits | Documentation + probe | PARTIAL | [q00](evidence/SPK-01/20261210-q00-live-round-trip.json) | D-16 (CodeMirror, elkjs worker); S17 |
 | Q09 | Remote invocation timeout and request/response size limits; HTTP status propagation to the UI | Probe with delays and payload sizes | OPEN | — | S02 size limits; S01 OQ-08, OQ-09 |
@@ -135,8 +135,13 @@ body })` from `@forge/bridge` 7.5.0; the call names no remote. It works only whe
 
 ### Q06 — User/system token forwarding
 
-- **Observation:** Not yet observed.
-- **Evidence:** —
+- **Observation:** From `jira:globalPage` Custom UI, with `appSystemToken` and `appUserToken`
+  enabled on the endpoint, every remote call carries `x-forge-oauth-system` and
+  `x-forge-oauth-user` beside the FIT in `authorization`; with only `appSystemToken` enabled the user
+  header is absent. The forwarded user token served a Jira call as the user (the SPK-03 Q07 admin
+  check). Token TTL and format, and forwarding for functions, triggers, scheduled triggers and other
+  modules, are still unobserved.
+- **Evidence:** [q06](evidence/SPK-01/20261211-q06-token-forwarding-headers.json)
 - **Consequence:** Decides whether D-10 transport (b) exists for each invocation type (ADR-008) and
   answers S15 Q-1 (system token for scheduled triggers). Absent: S15 uses the Forge-function
   dispatch fallback (risk R-15-01).

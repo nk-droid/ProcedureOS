@@ -1,0 +1,43 @@
+{
+  "spike": "SPK-01",
+  "label": "LIVE",
+  "environment": {
+    "site": "Forge CLI demo site (`forge site provision`), standing in for DEV-1; URL withheld",
+    "forgeEnvironment": "development",
+    "appVersion": "major version 5, deployed 2026-12-11T20:07:19Z and upgraded on the site",
+    "forgeCli": "16.1.0",
+    "module": "jira:globalPage (Custom UI), calling the remote through invokeRemote from @forge/bridge 7.5.0",
+    "controlPlane": "local `tsx watch` process, source at commit 2f53a73, behind an ngrok HTTPS tunnel (host withheld)",
+    "capture": "Request header names read from the ngrok inspector; header values were not read or stored"
+  },
+  "observations": [
+    {
+      "q": "Q06",
+      "question": "User/system token forwarding to the remote: headers, TTL, scopes, availability per invocation type",
+      "outcome": "PARTIAL",
+      "observed": {
+        "manifest": "modules.endpoint[].auth.appSystemToken.enabled: true and auth.appUserToken.enabled: true on the endpoint the global page resolves to",
+        "headerNames": {
+          "systemToken": "x-forge-oauth-system",
+          "userToken": "x-forge-oauth-user",
+          "invocationToken": "authorization (the FIT, as in the q00 run)"
+        },
+        "byDeployment": [
+          {
+            "version": "major version 4 (appSystemToken only)",
+            "requestsUtc": "2026-12-11T16:22:53Z to 2026-12-11T20:02:11Z, 21 requests",
+            "headersPresent": ["authorization", "x-forge-oauth-system"]
+          },
+          {
+            "version": "major version 5 (appSystemToken and appUserToken)",
+            "requestsUtc": "2026-12-11T20:08:49Z to 2026-12-11T20:11:34Z, 14 requests",
+            "headersPresent": ["authorization", "x-forge-oauth-system", "x-forge-oauth-user"]
+          }
+        ],
+        "userTokenUse": "claimTenantAdministration at 2026-12-11T20:09:12Z returned 200; its site admin check calls Jira as the user with the forwarded user token (see SPK-03 q07 evidence of the same date)",
+        "scopes": "read:jira-user and read:jira-work were in the deployed manifest; the user token's own scope list was not inspected",
+        "notObserved": "token TTL and format; forwarding for Forge functions, triggers, scheduled triggers and lifecycle events; any module other than jira:globalPage"
+      }
+    }
+  ]
+}
