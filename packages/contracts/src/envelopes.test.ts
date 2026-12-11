@@ -166,6 +166,21 @@ describe('response envelopes', () => {
     expect(issues(Err, { ...err, error: { ...err.error, ...patch } })[0]?.path).toBe(path);
   });
 
+  it.each(['tenant.admin', 'finance-approvers', 'APPROVER'])(
+    'accepts remediation role key %s',
+    (roleKey) => {
+      const remediation = { ...err.error.remediation, roleKey };
+      expect(issues(Err, { ...err, error: { ...err.error, remediation } })).toEqual([]);
+    },
+  );
+
+  it.each(['Approver', 'NOT_A_TEMPLATE', ''])('rejects remediation role key %j', (roleKey) => {
+    const remediation = { ...err.error.remediation, roleKey };
+    expect(issues(Err, { ...err, error: { ...err.error, remediation } })[0]?.path).toBe(
+      'error.remediation.roleKey',
+    );
+  });
+
   it('accepts the empty path for errors about the whole body', () => {
     const fieldErrors = [
       { path: '', code: 'PAYLOAD_TOO_LARGE', message: 'The request is too large.' },

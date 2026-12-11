@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ERROR_CODES, MAX_FIELD_ERRORS, REMEDIATION_KINDS, isFieldErrorCode } from './errors.js';
 import type { ErrorCode, FieldErrorCode } from './errors.js';
+import { ROLE_TEMPLATE_KEYS } from './iam/permissions.js';
 import { CORRELATION_ID_PATTERN, ULID_PATTERN } from './ids.js';
 import { zAnyId, zKey } from './validation/index.js';
 
@@ -107,7 +108,8 @@ export const Remediation = z.strictObject({
     .string()
     .max(128)
     .regex(/^pos\./),
-  roleKey: zKey.optional(),
+  /** Whom to contact: a role-mapping or permission key, or a role template key (S03-DR-050). */
+  roleKey: z.union([zKey, z.enum(ROLE_TEMPLATE_KEYS)]).optional(),
   deepLink: z.string().max(2048).optional(),
 });
 export type Remediation = z.infer<typeof Remediation>;
