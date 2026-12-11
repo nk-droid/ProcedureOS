@@ -198,6 +198,21 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
     }),
   },
   {
+    // Insert-only (class I): the update probes are refused by grants and the trigger.
+    table: 'public.authorization_policy_versions',
+    parents: tenantRow,
+    row: (n) => ({
+      id: ids.next('apv'),
+      version_no: n,
+      content_hash: `sha256:${'0'.repeat(64)}`,
+      content: JSON.stringify({ schemaVersion: '1' }),
+      cause: 'ROLE_CHANGED',
+      caused_by_command: 'assignRole',
+      correlation_id: ids.next('cor'),
+      created_by: 'user:557058:admin',
+    }),
+  },
+  {
     table: 'public.kernel_test_rls_ref',
     row: (n) => ({ id: `ref_${String(n)}`, label: `row ${String(n)}` }),
     roles: ['pos_app', 'pos_analytics_ro'],
