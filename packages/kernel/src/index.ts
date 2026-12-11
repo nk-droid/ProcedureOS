@@ -48,6 +48,69 @@ export { KernelAuditReader, MAX_AUDIT_FILTER_VALUES } from './audit/reader.js';
 export type { AuditReaderOptions } from './audit/reader.js';
 export { KernelOutboxWriter } from './outbox/writer.js';
 export type { OutboxWriterOptions } from './outbox/writer.js';
+export { PERMANENT_ERROR_CODE, PermanentError } from './errors/permanent-error.js';
+export {
+  DEFAULT_JOB_BACKOFF,
+  MAX_BACKOFF_CAP_MS,
+  MIN_RETRY_DELAY_MS,
+  backoffCeilingMs,
+  retryDelayMs,
+} from './jobs/backoff.js';
+export type { RandomSource } from './jobs/backoff.js';
+export {
+  DEFAULT_MAX_ATTEMPTS,
+  DEFAULT_TASK_TIMEOUT_MS,
+  JOB_KEY_PATTERN,
+  JOB_PAYLOAD_MAX_BYTES,
+  MAX_JOB_ATTEMPTS,
+  MAX_JOB_PRIORITY,
+  MAX_TASK_TIMEOUT_MS,
+  MIN_JOB_PRIORITY,
+  MIN_TASK_TIMEOUT_MS,
+  QUEUE_NAME_PATTERN,
+  TASK_KEY_PATTERN,
+  TASK_SCOPES,
+  TaskDefinitionError,
+  TaskRegistry,
+  defineTask,
+} from './jobs/define-task.js';
+export type {
+  AnyTaskDefinition,
+  DeadLetterItem,
+  JobContext,
+  JobContextFor,
+  JobErrorClass,
+  JobTxOptions,
+  PlatformJobContext,
+  TaskDefinition,
+  TaskScope,
+  TaskSpec,
+  TenantJobContext,
+} from './jobs/define-task.js';
+export { JOB_KEY_MODES, KernelJobScheduler, PHYSICAL_MAX_ATTEMPTS } from './jobs/scheduler.js';
+export type { JobOrigin, JobSchedulerOptions, PreparedJob } from './jobs/scheduler.js';
+export {
+  JobHandoffError,
+  TaskTimeoutError,
+  WorkerShutdownError,
+  errorFingerprint,
+} from './jobs/task-wrapper.js';
+export type {
+  DeadLetterSink,
+  JobAttempt,
+  JobAttemptOutcome,
+  JobAttemptResult,
+  JobHooks,
+  TaskWrapperDeps,
+} from './jobs/task-wrapper.js';
+export {
+  DEFAULT_POLL_INTERVAL_MS,
+  DEFAULT_QUEUE_GC_INTERVAL_MS,
+  DEFAULT_SHUTDOWN_ABORT_TIMEOUT_MS,
+  DEFAULT_WORKER_CONCURRENCY,
+  JobRunner,
+} from './jobs/runner.js';
+export type { JobRunnerOptions, JobRunnerState } from './jobs/runner.js';
 export { CLIENT_IDENTITY_FIELDS, stripClientIdentityFields } from './pipeline/identity-fields.js';
 export type {
   ClientIdentityField,

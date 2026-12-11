@@ -117,6 +117,25 @@ export function readCaCert(config: PoolsConfig): string | undefined {
     : readFileSync(config.DB_CA_CERT_PATH, 'utf8');
 }
 
+/**
+ * A separate `pos_kernel` pool with the kernel pool's settings, for the Graphile Worker runner
+ * (owner of `graphile_worker`, PRG-DEC-01). Its `application_name` (`pos-worker-<instance>`) is how
+ * the crash-recovery sweeper recognizes live workers (S02-DR-093).
+ */
+export function createKernelPool(
+  config: PoolsConfig,
+  max: number,
+  onError: (error: Error) => void,
+): pg.Pool {
+  const pool = new pg.Pool({ ...poolOptions('kernel', config, readCaCert(config)), max });
+  // Idle and checked-out clients both report connection loss; neither may crash the process.
+  pool.on('error', onError);
+  pool.on('connect', (client) => {
+    client.on('error', onError);
+  });
+  return pool;
+}
+
 export function createPools(
   config: PoolsConfig,
   onError: PoolErrorHandler,

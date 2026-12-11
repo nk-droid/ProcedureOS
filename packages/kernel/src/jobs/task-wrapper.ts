@@ -1,0 +1,419 @@
+import { createHash } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
+import { formatInstant, isErrorCode } from '@procedureos/contracts';
+import type {
+  Clock,
+  CorrelationId,
+  Environment,
+  ErrorCode,
+  Instant,
+  TenantId,
+  TrustedContext,
+  Tx,
+} from '@procedureos/contracts';
+import type { JobHelpers, Task } from 'graphile-worker';
+import type { KernelAuditWriter } from '../audit/writer.js';
+import { mapPgError } from '../db/pg-errors.js';
+import { untilAborted, withKernelTx } from '../db/tx.js';
+import type { Database } from '../db/tx.js';
+import { KernelInvariantError } from '../errors/invariant.js';
+import { KernelError } from '../errors/kernel-error.js';
+import { PermanentError } from '../errors/permanent-error.js';
+import { backoffProblem, retryDelayMs } from './backoff.js';
+import type { RandomSource } from './backoff.js';
+import type {
+  AnyTaskDefinition,
+  DeadLetterItem,
+  JobErrorClass,
+  PlatformJobContext,
+  TenantJobContext,
+} from './define-task.js';
+import { parseJobEnvelope } from './scheduler.js';
+import type { JobMeta, KernelJobScheduler } from './scheduler.js';
+
+/**
+ * The task wrapper (S02 design §5.9; S02-DR-087, S02-DR-088). Every attempt of a registered task
+ * runs through it: it validates the payload, builds the job context from `__pos`, enforces the
+ * timeout through an `AbortSignal`, and turns a failure into a new physical job for the next
+ * logical attempt (`<baseKey>#a<n+1>`, full-jitter backoff) or a dead-letter hand-off. Graphile
+ * sees an error only when that hand-off itself fails, or on shutdown: its physical retry then runs
+ * the same logical attempt again.
+ */
+
+/** Where dead-lettered jobs go; T02-035 stores them as `dead_letter_items` (S02-DR-094). */
+export interface DeadLetterSink {
+  /**
+   * Records `item` in `tx`: a transaction bound to the item's tenant, or a kernel transaction for
+   * platform items. Throwing fails the hand-off, so Graphile retries the job physically.
+   */
+  deadLetter(tx: Tx, item: DeadLetterItem): Promise<void>;
+}
+
+export type JobAttemptOutcome =
+  'SUCCEEDED' | 'RETRY_SCHEDULED' | 'DEAD_LETTERED' | 'PHYSICAL_RETRY';
+
+/** One attempt as it starts; the allow-listed log fields of S02 design §8.1. */
+export type JobAttempt = {
+  readonly task: string;
+  /** Graphile's job ID. */
+  readonly jobId: string;
+  /** The logical job's key. */
+  readonly jobKey: string;
+  readonly queue: string | null;
+  readonly tenantId: TenantId | null;
+  readonly correlationId: CorrelationId;
+  readonly attempt: number;
+  readonly maxAttempts: number;
+  /** From the job's `run_at` to the start of the attempt. */
+  readonly pickupDelayMs: number;
+};
+
+export type JobAttemptResult = JobAttempt & {
+  readonly outcome: JobAttemptOutcome;
+  readonly durationMs: number;
+  readonly errorClass?: JobErrorClass;
+  /** As on the dead-letter item: a catalog code, `TASK_TIMEOUT`, `PERMANENT:<CODE>`. */
+  readonly errorCode?: string;
+  /** `RETRY_SCHEDULED`: the delay before the next logical attempt. */
+  readonly retryDelayMs?: number;
+};
+
+/** Per-attempt telemetry (S02 design §8): logs and metrics are the composition's choice. */
+export type JobHooks = {
+  readonly onAttemptStarted?: (attempt: JobAttempt) => void;
+  readonly onAttemptFinished?: (result: JobAttemptResult) => void;
+  /** A stored job the wrapper cannot run (no kernel envelope, wrong scope): a code defect. */
+  readonly onInvariant?: (invariant: string) => void;
+};
+
+export type TaskWrapperDeps = {
+  readonly db: Database;
+  readonly scheduler: KernelJobScheduler;
+  readonly audit: KernelAuditWriter;
+  readonly deadLetters: DeadLetterSink;
+  readonly clock: Clock;
+  /** The worker's bound environment type, for job contexts. */
+  readonly environment: Environment;
+  readonly hooks?: JobHooks;
+  /** Jitter source; `Math.random` by default. */
+  readonly random?: RandomSource;
+};
+
+/** The task timeout fired (S02-DR-088); a transient failure. */
+export class TaskTimeoutError extends Error {
+  readonly timeoutMs: number;
+
+  constructor(task: string, timeoutMs: number) {
+    super(`${task} attempt exceeded ${String(timeoutMs)} ms`);
+    this.name = 'TaskTimeoutError';
+    this.timeoutMs = timeoutMs;
+  }
+}
+
+/** The worker is shutting down; Graphile retries the physical job later. */
+export class WorkerShutdownError extends Error {
+  constructor() {
+    super('job aborted by worker shutdown');
+    this.name = 'WorkerShutdownError';
+  }
+}
+
+/** Scheduling the retry or recording the dead letter failed; Graphile retries the physical job. */
+export class JobHandoffError extends Error {
+  constructor(kind: 'retry' | 'dead-letter', options: { cause: unknown }) {
+    super(`job ${kind} hand-off failed`, options);
+    this.name = 'JobHandoffError';
+  }
+}
+
+/** The attempt is over; a late call from a handler that ignored its signal is refused. */
+class AttemptFinishedError extends Error {
+  constructor() {
+    super('job attempt already finished');
+    this.name = 'AttemptFinishedError';
+  }
+}
+
+type Classified = {
+  readonly errorClass: JobErrorClass;
+  readonly errorCode: string;
+  /** For the `SYSTEM` audit row, which takes catalog codes only. */
+  readonly auditCode: ErrorCode;
+};
+
+/** The Graphile task for `definition`. */
+export function wrapTask(definition: AnyTaskDefinition, deps: TaskWrapperDeps): Task {
+  return (payload, helpers) => runAttempt(definition, deps, payload, helpers);
+}
+
+async function runAttempt(
+  definition: AnyTaskDefinition,
+  deps: TaskWrapperDeps,
+  payload: unknown,
+  helpers: JobHelpers,
+): Promise<void> {
+  const envelope = parseJobEnvelope(payload);
+  if (envelope === null) {
+    throw defect(deps, 'jobs.invalid_envelope', `${definition.key} job has no kernel envelope`);
+  }
+  const meta = envelope.__pos;
+  const tenantId = meta.tenantId as TenantId | null;
+  if ((definition.scope === 'TENANT') !== (tenantId !== null)) {
+    throw defect(
+      deps,
+      'jobs.scope_mismatch',
+      `${definition.key} job tenant does not fit its scope`,
+    );
+  }
+
+  const now = deps.clock.now();
+  const started = performance.now();
+  const attempt: JobAttempt = {
+    task: definition.key,
+    jobId: helpers.job.id,
+    jobKey: meta.baseKey,
+    queue: meta.queue,
+    tenantId,
+    correlationId: meta.correlationId as CorrelationId,
+    attempt: meta.attempt,
+    maxAttempts: meta.maxAttempts,
+    pickupDelayMs: Math.max(0, Date.parse(now) - new Date(helpers.job.run_at).getTime()),
+  };
+  safely(() => deps.hooks?.onAttemptStarted?.(attempt));
+  const finish = (result: Omit<JobAttemptResult, keyof JobAttempt | 'durationMs'>) => {
+    const durationMs = Math.round(performance.now() - started);
+    safely(() => deps.hooks?.onAttemptFinished?.({ ...attempt, durationMs, ...result }));
+  };
+
+  const failure = await runHandler(definition, deps, meta, envelope.data, now, helpers);
+  if (failure === undefined) {
+    finish({ outcome: 'SUCCEEDED' });
+    return;
+  }
+  if (failure instanceof WorkerShutdownError) {
+    finish({ outcome: 'PHYSICAL_RETRY', errorClass: 'CRASH', errorCode: 'WORKER_SHUTDOWN' });
+    throw failure;
+  }
+
+  const classified = classify(failure);
+  const dead = classified.errorClass === 'PERMANENT' || meta.attempt >= meta.maxAttempts;
+  const failedAt = deps.clock.now();
+  try {
+    if (dead) {
+      await deadLetter(definition, deps, meta, envelope.data, failure, classified, failedAt);
+      finish({ outcome: 'DEAD_LETTERED', ...errorFields(classified) });
+    } else {
+      const delayMs = await retry(definition, deps, meta, envelope.data, failedAt);
+      finish({ outcome: 'RETRY_SCHEDULED', ...errorFields(classified), retryDelayMs: delayMs });
+    }
+  } catch (cause) {
+    finish({ outcome: 'PHYSICAL_RETRY', ...errorFields(classified) });
+    throw new JobHandoffError(dead ? 'dead-letter' : 'retry', { cause });
+  }
+}
+
+/** Runs the handler under the attempt's signal; resolves with the failure, if any. */
+async function runHandler(
+  definition: AnyTaskDefinition,
+  deps: TaskWrapperDeps,
+  meta: JobMeta,
+  data: unknown,
+  now: Instant,
+  helpers: JobHelpers,
+): Promise<unknown> {
+  const controller = new AbortController();
+  const onShutdown = () => {
+    controller.abort(new WorkerShutdownError());
+  };
+  if (helpers.abortSignal.aborted) onShutdown();
+  else helpers.abortSignal.addEventListener('abort', onShutdown, { once: true });
+  const timer = setTimeout(() => {
+    controller.abort(new TaskTimeoutError(definition.key, meta.timeoutMs));
+  }, meta.timeoutMs);
+  try {
+    const parsed = definition.payload.safeParse(data);
+    if (!parsed.success) {
+      throw new PermanentError('VALIDATION_FAILED', `${definition.key} payload does not match`);
+    }
+    const ctx = jobContext(definition, deps, meta, now, controller.signal);
+    await untilAborted(definition.handler(ctx, parsed.data), controller.signal);
+    return undefined;
+  } catch (error) {
+    return error;
+  } finally {
+    clearTimeout(timer);
+    helpers.abortSignal.removeEventListener('abort', onShutdown);
+    controller.abort(new AttemptFinishedError());
+  }
+}
+
+function jobContext(
+  definition: AnyTaskDefinition,
+  deps: TaskWrapperDeps,
+  meta: JobMeta,
+  now: Instant,
+  signal: AbortSignal,
+): TenantJobContext | PlatformJobContext {
+  const base: PlatformJobContext = {
+    task: definition.key,
+    jobKey: meta.baseKey,
+    attempt: meta.attempt,
+    maxAttempts: meta.maxAttempts,
+    correlationId: meta.correlationId as CorrelationId,
+    causationId: meta.causationId,
+    now,
+    signal,
+  };
+  if (meta.tenantId === null) return base;
+  const trusted = jobTrustedContext(meta, deps.environment, now);
+  return {
+    ...base,
+    tenantId: trusted.tenantId,
+    trusted,
+    withTenantTx: (fn, opts = {}) => deps.db.withTenantTx(trusted, { ...opts, signal }, fn),
+  };
+}
+
+/** `SYSTEM_JOB` on `WORKER` for the job's tenant; the principal is the logical job's key. */
+function jobTrustedContext(meta: JobMeta, environment: Environment, now: Instant): TrustedContext {
+  return {
+    tenantId: meta.tenantId as TenantId,
+    // Empty when the job was scheduled outside a request (a kernel transaction).
+    installationId: meta.installationId ?? '',
+    cloudId: meta.cloudId ?? '',
+    environment,
+    principal: { type: 'SYSTEM_JOB', jobKey: meta.baseKey },
+    surface: 'WORKER',
+    tokens: { user: false, app: false },
+    correlationId: meta.correlationId as CorrelationId,
+    ...(meta.causationId === null ? {} : { causationId: meta.causationId }),
+    locale: 'en',
+    timezone: 'UTC',
+    receivedAt: now,
+  };
+}
+
+/** The job's own transaction: its tenant's, or a kernel transaction for platform jobs. */
+function inJobTx<T>(deps: TaskWrapperDeps, meta: JobMeta, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  if (meta.tenantId === null) return withKernelTx(deps.db, fn);
+  return deps.db.withTenantTx(jobTrustedContext(meta, deps.environment, deps.clock.now()), {}, fn);
+}
+
+async function retry(
+  definition: AnyTaskDefinition,
+  deps: TaskWrapperDeps,
+  meta: JobMeta,
+  data: unknown,
+  failedAt: Instant,
+): Promise<number> {
+  const backoff = backoffProblem(meta.backoff) === null ? meta.backoff : definition.backoff;
+  const delayMs = retryDelayMs(meta.attempt, backoff, deps.random);
+  const next: JobMeta = {
+    ...meta,
+    attempt: meta.attempt + 1,
+    firstFailedAt: meta.firstFailedAt ?? failedAt,
+  };
+  const runAt = formatInstant(new Date(Date.parse(failedAt) + delayMs));
+  await inJobTx(deps, meta, (tx) =>
+    deps.scheduler.reschedule(tx, { task: definition.key, data, meta: next, runAt }),
+  );
+  return delayMs;
+}
+
+async function deadLetter(
+  definition: AnyTaskDefinition,
+  deps: TaskWrapperDeps,
+  meta: JobMeta,
+  data: unknown,
+  failure: unknown,
+  classified: Classified,
+  failedAt: Instant,
+): Promise<void> {
+  const tenantId = meta.tenantId as TenantId | null;
+  const correlationId = meta.correlationId as CorrelationId;
+  const item: DeadLetterItem = {
+    sourceKind: 'JOB',
+    task: definition.key,
+    tenantId,
+    jobKey: meta.baseKey,
+    payload: data,
+    attempts: meta.attempt,
+    firstFailedAt: (meta.firstFailedAt as Instant | undefined) ?? failedAt,
+    lastFailedAt: failedAt,
+    lastErrorCode: classified.errorCode,
+    lastErrorClass: classified.errorClass,
+    errorFingerprint: errorFingerprint(failure, classified.errorCode),
+    correlationId,
+    causationId: meta.causationId,
+  };
+  await inJobTx(deps, meta, async (tx) => {
+    await deps.deadLetters.deadLetter(tx, item);
+    // Platform items have no tenant: the writer reports them instead of writing a row.
+    await deps.audit.appendSystem(tx, {
+      action: 'kernel.job.deadLettered',
+      result: 'ERROR',
+      errorCode: classified.auditCode,
+      jobKey: meta.baseKey,
+      correlationId,
+      ...(meta.causationId === null ? {} : { causationId: meta.causationId }),
+    });
+    await definition.onDeadLetter?.(tx, item);
+  });
+}
+
+function classify(error: unknown): Classified {
+  if (error instanceof TaskTimeoutError) {
+    return { errorClass: 'TIMEOUT', errorCode: 'TASK_TIMEOUT', auditCode: 'INTERNAL_ERROR' };
+  }
+  if (error instanceof PermanentError) {
+    return {
+      errorClass: 'PERMANENT',
+      errorCode: `PERMANENT:${error.code}`,
+      auditCode: isErrorCode(error.code) ? error.code : 'INTERNAL_ERROR',
+    };
+  }
+  // A violated invariant (e.g. a row missing under RLS) does not heal on retry (S02-AC-022).
+  if (error instanceof KernelInvariantError) {
+    return { errorClass: 'PERMANENT', errorCode: 'INTERNAL_ERROR', auditCode: 'INTERNAL_ERROR' };
+  }
+  if (error instanceof KernelError) {
+    return {
+      errorClass: error.retryable ? 'TRANSIENT' : 'PERMANENT',
+      errorCode: error.code,
+      auditCode: error.code,
+    };
+  }
+  const { code } = mapPgError(error);
+  return { errorClass: 'TRANSIENT', errorCode: code, auditCode: code };
+}
+
+function errorFields(classified: Classified) {
+  return { errorClass: classified.errorClass, errorCode: classified.errorCode };
+}
+
+/** `sha256:` of the error's name, code and top stack frame (S02 design §3.5); no message. */
+export function errorFingerprint(error: unknown, code: string): string {
+  const name = error instanceof Error ? error.name : typeof error;
+  const stack = error instanceof Error ? (error.stack ?? '') : '';
+  const frame =
+    stack
+      .split('\n')
+      .map((line) => line.trim())
+      .find((line) => line.startsWith('at ')) ?? '';
+  const digest = createHash('sha256').update(`${name}\n${code}\n${frame}`).digest('hex');
+  return `sha256:${digest}`;
+}
+
+function defect(deps: TaskWrapperDeps, invariant: string, message: string): KernelInvariantError {
+  safely(() => deps.hooks?.onInvariant?.(invariant));
+  return new KernelInvariantError(invariant, message);
+}
+
+/** Telemetry must never fail a job. */
+function safely(fn: () => void): void {
+  try {
+    fn();
+  } catch {
+    // Ignored: hooks only observe.
+  }
+}
