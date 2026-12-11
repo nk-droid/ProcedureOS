@@ -10,6 +10,7 @@
     "lint": "eslint --max-warnings 0 .",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:live": "vitest run --config vitest.live.config.ts",
     "start:api": "node dist/main-api.js",
     "start:worker": "node dist/main-worker.js",
     "start:migrate": "node dist/migrate.js",
