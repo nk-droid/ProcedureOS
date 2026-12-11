@@ -14,18 +14,29 @@ import {
 import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
 import { NO_DEAD_LETTERS_YET, jobTelemetry } from './composition/jobs.js';
 import {
+  SHUTDOWN_MARGIN_MS,
+  meteredJobHooks,
+  meteredOutboxHooks,
+  processShutdown,
+  shutdownReadinessCheck,
+  workerShutdownTelemetry,
+  stopAll,
+  usageMeter,
+} from './composition/lifecycle.js';
+import {
   OUTBOX_ROW_DEAD_LETTERS,
   outboxTelemetry,
   publisherHeartbeatGauge,
 } from './composition/outbox.js';
 import { buildAdminServer, workerReadinessChecks } from './kernel/http/admin-server.js';
 import { createLogger } from './kernel/logging.js';
+import { composeMaintenance, maintenanceTelemetry } from './kernel/tasks/maintenance.js';
 
 /**
  * `worker` role entry point (D-21; S02-DR-081, S02-DR-091). Runs the Graphile Worker runner over the
- * task registry and the outbox publisher over the subscription registry; no module registers a task
- * or subscribes yet. The crash-recovery sweeper and cron (T02-036, T02-037) and the dead-letter
- * store (T02-035) join here.
+ * task registry with the cron items (the kernel's maintenance, including the crash-recovery
+ * sweeper; S02-DR-090, S02-DR-093) and the outbox publisher over the subscription registry; no
+ * module registers a task, cron or subscription yet. The dead-letter store (T02-035) joins here.
  */
 async function main(): Promise<void> {
   const config = loadConfigOrExit('worker', process.env);
@@ -52,13 +63,18 @@ async function main(): Promise<void> {
     },
   });
 
-  // Module tasks and consumers register here before the registries are sealed; the scheduler,
-  // runner and publisher share them.
-  const tasks = new TaskRegistry().seal();
+  // Module tasks, crons and consumers register here before the registries are sealed; the
+  // scheduler, runner and publisher share them.
+  const maintenance = maintenanceTelemetry(metrics, logger);
+  const tasks = new TaskRegistry();
+  const crons = composeMaintenance({ tasks, db, clock, hooks: maintenance.maintenance });
+  tasks.seal();
+  crons.seal();
   const subscriptions = new SubscriptionRegistry().seal();
   const onInvariant = (invariant: string) => {
     invariantViolations.inc({ invariant });
   };
+  const usage = usageMeter(clock, logger);
   const telemetry = jobTelemetry(metrics, logger, onInvariant);
   const scheduler = new KernelJobScheduler({ tasks, ids });
   const audit = new KernelAuditWriter({
@@ -77,9 +93,12 @@ async function main(): Promise<void> {
     deadLetters: NO_DEAD_LETTERS_YET,
     clock,
     environment: config.environment,
-    hooks: telemetry,
+    hooks: meteredJobHooks(telemetry, usage),
     pools: config,
     tasks,
+    crons,
+    ids,
+    cronHooks: maintenance.cron,
     concurrency: config.WORKER_CONCURRENCY,
     shutdownAbortTimeoutMs: config.WORKER_SHUTDOWN_GRACE_MS,
     onRunnerLog: telemetry.onRunnerLog,
@@ -97,47 +116,49 @@ async function main(): Promise<void> {
     clock,
     batchSize: config.PUBLISHER_BATCH_SIZE,
     pollIntervalMs: config.PUBLISHER_POLL_MS,
-    hooks: outboxTelemetry(metrics, logger, onInvariant),
+    hooks: meteredOutboxHooks(outboxTelemetry(metrics, logger, onInvariant), usage),
   });
   publisherHeartbeatGauge(metrics, publisher);
 
-  const admin = buildAdminServer({
-    checks: workerReadinessChecks({
-      db,
-      runner,
-      publisher,
-      expectedMigrationHead: config.POS_EXPECTED_MIGRATION_HEAD,
-    }),
-    metrics,
-    logger,
+  // S02-DR-092: readiness fails at once; the runner stops fetching and gives running jobs the
+  // grace before aborting them (they are released for a retry) while the publisher finishes its
+  // batch; then the pools close. A second signal exits 1 and the sweeper recovers what was held.
+  // The deadline must stay below the hosting's stop timeout [VERIFY: SPK-04].
+  const shutdown = processShutdown({
+    steps: [
+      { name: 'jobs', run: () => stopAll([() => runner.stop(), () => publisher.stop()]) },
+      {
+        name: 'usage',
+        run: () => {
+          usage.stop();
+          return Promise.resolve();
+        },
+      },
+      { name: 'admin', run: () => admin.close() },
+      { name: 'database', run: () => db.end() },
+    ],
+    deadlineMs: config.WORKER_SHUTDOWN_GRACE_MS + SHUTDOWN_MARGIN_MS,
+    onEvent: workerShutdownTelemetry(logger),
   });
 
-  let shuttingDown = false;
-  const shutdown = (signal: string): void => {
-    if (shuttingDown) process.exit(1);
-    shuttingDown = true;
-    logger.info({ signal }, 'worker.shutdown');
-    // The publisher finishes its batch before the runner stops (S02-DR-092).
-    publisher
-      .stop()
-      .then(() => runner.stop())
-      .then(() => admin.close())
-      .then(() => db.end())
-      .then(
-        () => process.exit(0),
-        () => process.exit(1),
-      );
-  };
-  process.on('SIGTERM', () => {
-    shutdown('SIGTERM');
-  });
-  process.on('SIGINT', () => {
-    shutdown('SIGINT');
+  const admin = buildAdminServer({
+    checks: [
+      ...workerReadinessChecks({
+        db,
+        runner,
+        publisher,
+        expectedMigrationHead: config.POS_EXPECTED_MIGRATION_HEAD,
+      }),
+      shutdownReadinessCheck(shutdown),
+    ],
+    metrics,
+    logger,
   });
 
   await admin.listen({ host: '0.0.0.0', port: config.POS_ADMIN_PORT });
   await runner.start();
   await publisher.start();
+  usage.start();
   logger.info(
     {
       env: config.POS_ENV,
