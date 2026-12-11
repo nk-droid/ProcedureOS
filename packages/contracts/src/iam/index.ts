@@ -1,0 +1,10 @@
+/**
+ * IAM contracts (IF-09; semantics owned by S03): permission catalog, role templates, resources,
+ * separation-of-duties vocabulary and principal policy. Also importable as
+ * `@procedureos/contracts/iam`.
+ */
+export * from './permissions.js';
+export * from './templates.js';
+export * from './resource.js';
+export * from './sod.js';
+export * from './principal-policy.js';

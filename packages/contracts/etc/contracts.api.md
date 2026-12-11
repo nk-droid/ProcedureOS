@@ -431,6 +431,9 @@ export function commandRejectedAggregate(tenantId: TenantId, target?: {
 export type CommandRejectionStage = (typeof COMMAND_REJECTION_STAGES)[number];
 
 // @public
+export const CONTROLLED_PERMISSIONS: readonly PermissionKey[];
+
+// @public
 export const ControlledActionKind: z.ZodEnum<{
     STEP_COMPLETION: "STEP_COMPLETION";
     APPROVAL_DECISION: "APPROVAL_DECISION";
@@ -505,6 +508,9 @@ export type DecisionRoute = z.infer<typeof DecisionRoute>;
 // @public (undocumented)
 export const DEFAULT_PAGE_LIMIT = 50;
 
+// @public
+export const DEFAULT_ROLE_TEMPLATES: Readonly<Record<RoleTemplateKey, readonly PermissionGrant[]>>;
+
 // @public (undocumented)
 export function defineEvent<T extends string, D extends z.ZodType>(def: {
     type: T;
@@ -513,6 +519,9 @@ export function defineEvent<T extends string, D extends z.ZodType>(def: {
     data: D;
     maxBytes?: number;
 }): EventDefinition<T, D>;
+
+// @public
+export const DELEGABLE_PERMISSIONS: readonly PermissionKey[];
 
 // @public
 export const DeviationClassification: z.ZodEnum<{
@@ -1286,6 +1295,12 @@ export const GetSystemStatusRequest: z.ZodObject<{
 export type GetSystemStatusRequest = z.infer<typeof GetSystemStatusRequest>;
 
 // @public
+export const GRANT_CONSTRAINTS: readonly ["ANY", "OWNED", "PARTICIPATING", "ASSIGNED", "SELF"];
+
+// @public (undocumented)
+export type GrantConstraint = (typeof GRANT_CONSTRAINTS)[number];
+
+// @public
 export const GroundingClass: z.ZodEnum<{
     EXPLICIT_SOURCE: "EXPLICIT_SOURCE";
     INFERRED_INTERPRETATION: "INFERRED_INTERPRETATION";
@@ -1421,6 +1436,9 @@ export const ISO_DURATION_PATTERN: RegExp;
 export type IsoDuration = string & {
     readonly __brand: 'IsoDuration';
 };
+
+// @public (undocumented)
+export function isPermissionKey(value: string): value is PermissionKey;
 
 // @public
 export const JoinPolicy: z.ZodEnum<{
@@ -1671,6 +1689,596 @@ export type ParseResult<T, R extends string = string> = {
 // @public (undocumented)
 export function parseSha256(value: string): ParseResult<Sha256, 'MALFORMED'>;
 
+// @public (undocumented)
+export const PERMISSION_CATALOG: readonly [{
+    readonly key: "tenant.admin";
+    readonly meaning: "Administer the tenant; implies the five administrative-area permissions";
+    readonly resourceKinds: readonly ["TENANT"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly ORG_ADMIN: "ANY";
+    };
+}, {
+    readonly key: "tenant.settings.manage";
+    readonly meaning: "Edit tenant settings, calendar and environment overrides";
+    readonly resourceKinds: readonly ["TENANT"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly ORG_ADMIN: "ANY";
+    };
+}, {
+    readonly key: "roles.manage";
+    readonly meaning: "Manage roles, assignments, role mappings, SoD configuration and delegations";
+    readonly resourceKinds: readonly ["TENANT", "ROLE", "ROLE_MAPPING", "DELEGATION"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly ["ADMIN_SELF_GRANT_CONTROLLED"];
+    readonly controlled: false;
+    readonly templates: {
+        readonly ORG_ADMIN: "ANY";
+    };
+}, {
+    readonly key: "integrations.manage";
+    readonly meaning: "Manage connections, adapter configuration, health and dead-letter retries";
+    readonly resourceKinds: readonly ["TENANT", "INTEGRATION"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly ORG_ADMIN: "ANY";
+        readonly INTEGRATION_ADMIN: "ANY";
+    };
+}, {
+    readonly key: "retention.manage";
+    readonly meaning: "Manage retention policies and purge runs";
+    readonly resourceKinds: readonly ["TENANT"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly ORG_ADMIN: "ANY";
+    };
+}, {
+    readonly key: "demo.manage";
+    readonly meaning: "Enable demo data, allow namespaces, seed and reset";
+    readonly resourceKinds: readonly ["TENANT"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly ORG_ADMIN: "ANY";
+    };
+}, {
+    readonly key: "procedure.read";
+    readonly meaning: "View the procedure library, versions and published content";
+    readonly resourceKinds: readonly ["PROCEDURE", "PROCEDURE_VERSION", "PROCEDURE_DRAFT"];
+    readonly constraints: readonly ["ANY", "OWNED"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: Readonly<Record<"ORG_ADMIN" | "INTEGRATION_ADMIN" | "PROCEDURE_OWNER" | "PROCEDURE_AUTHOR" | "PROCEDURE_REVIEWER" | "PUBLISHER_CONTROL_OWNER" | "OPERATIONS_MANAGER" | "PARTICIPANT" | "APPROVER" | "AUDITOR" | "PROCESS_ANALYST", "ANY">>;
+}, {
+    readonly key: "procedure.create";
+    readonly meaning: "Create a procedure shell";
+    readonly resourceKinds: readonly ["TENANT"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCEDURE_OWNER: "ANY";
+        readonly PROCEDURE_AUTHOR: "ANY";
+    };
+}, {
+    readonly key: "procedure.author";
+    readonly meaning: "Edit, compile, validate and save drafts";
+    readonly resourceKinds: readonly ["PROCEDURE", "PROCEDURE_DRAFT"];
+    readonly constraints: readonly ["ANY", "OWNED"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCEDURE_OWNER: "OWNED";
+        readonly PROCEDURE_AUTHOR: "ANY";
+    };
+}, {
+    readonly key: "procedure.review";
+    readonly meaning: "Record a review outcome on a submitted version";
+    readonly resourceKinds: readonly ["PROCEDURE_VERSION"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly ["AUTHOR_SELF_PUBLISH"];
+    readonly controlled: true;
+    readonly templates: {
+        readonly PROCEDURE_REVIEWER: "ANY";
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+    };
+}, {
+    readonly key: "procedure.publish";
+    readonly meaning: "Publish an approved version";
+    readonly resourceKinds: readonly ["PROCEDURE_VERSION"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly ["AUTHOR_SELF_PUBLISH"];
+    readonly controlled: true;
+    readonly templates: {
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+    };
+}, {
+    readonly key: "procedure.own";
+    readonly meaning: "Submit for review, suspend, retire and classify drift for owned procedures";
+    readonly resourceKinds: readonly ["PROCEDURE", "PROCEDURE_VERSION"];
+    readonly constraints: readonly ["OWNED", "ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCEDURE_OWNER: "OWNED";
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+    };
+}, {
+    readonly key: "source.import";
+    readonly meaning: "Import Confluence source content";
+    readonly resourceKinds: readonly ["TENANT", "SOURCE"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCEDURE_OWNER: "ANY";
+        readonly PROCEDURE_AUTHOR: "ANY";
+    };
+}, {
+    readonly key: "source.refresh";
+    readonly meaning: "Refresh a source or check it for drift";
+    readonly resourceKinds: readonly ["SOURCE"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCEDURE_OWNER: "ANY";
+        readonly PROCEDURE_AUTHOR: "ANY";
+        readonly INTEGRATION_ADMIN: "ANY";
+    };
+}, {
+    readonly key: "source.clause.review";
+    readonly meaning: "Record coverage-ledger decisions";
+    readonly resourceKinds: readonly ["SOURCE", "PROCEDURE_DRAFT"];
+    readonly constraints: readonly ["ANY", "OWNED"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCEDURE_OWNER: "ANY";
+        readonly PROCEDURE_AUTHOR: "ANY";
+    };
+}, {
+    readonly key: "test.run";
+    readonly meaning: "Run sandbox tests";
+    readonly resourceKinds: readonly ["PROCEDURE_DRAFT", "PROCEDURE_VERSION"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCEDURE_OWNER: "ANY";
+        readonly PROCEDURE_AUTHOR: "ANY";
+        readonly PROCEDURE_REVIEWER: "ANY";
+    };
+}, {
+    readonly key: "sandbox.compare";
+    readonly meaning: "Run a counterfactual comparison";
+    readonly resourceKinds: readonly ["PROCEDURE_VERSION"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCEDURE_OWNER: "ANY";
+        readonly PROCEDURE_AUTHOR: "ANY";
+        readonly PROCEDURE_REVIEWER: "ANY";
+        readonly PROCESS_ANALYST: "ANY";
+    };
+}, {
+    readonly key: "decision.replay";
+    readonly meaning: "Replay historical decisions (never current authorization)";
+    readonly resourceKinds: readonly ["EXECUTION"];
+    readonly constraints: readonly ["ANY", "OWNED", "PARTICIPATING"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCEDURE_OWNER: "OWNED";
+        readonly PROCEDURE_REVIEWER: "ANY";
+        readonly AUDITOR: "ANY";
+        readonly PROCESS_ANALYST: "ANY";
+    };
+}, {
+    readonly key: "execution.start";
+    readonly meaning: "Start a version-pinned execution";
+    readonly resourceKinds: readonly ["PROCEDURE_VERSION"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCEDURE_OWNER: "ANY";
+        readonly OPERATIONS_MANAGER: "ANY";
+        readonly PARTICIPANT: "ANY";
+    };
+}, {
+    readonly key: "execution.read";
+    readonly meaning: "View executions, steps, approvals and evidence metadata";
+    readonly resourceKinds: readonly ["EXECUTION", "STEP", "APPROVAL", "EVIDENCE", "DEVIATION", "WAIVER"];
+    readonly constraints: readonly ["ANY", "OWNED", "PARTICIPATING"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCEDURE_OWNER: "OWNED";
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+        readonly OPERATIONS_MANAGER: "ANY";
+        readonly PARTICIPANT: "PARTICIPATING";
+        readonly APPROVER: "PARTICIPATING";
+        readonly AUDITOR: "ANY";
+        readonly PROCESS_ANALYST: "ANY";
+    };
+}, {
+    readonly key: "execution.manage";
+    readonly meaning: "Assign, reassign, pause, resume and cancel executions";
+    readonly resourceKinds: readonly ["EXECUTION", "STEP"];
+    readonly constraints: readonly ["ANY", "OWNED"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly OPERATIONS_MANAGER: "ANY";
+        readonly PROCEDURE_OWNER: "OWNED";
+    };
+}, {
+    readonly key: "execution.terminate";
+    readonly meaning: "Terminate an execution";
+    readonly resourceKinds: readonly ["EXECUTION"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: true;
+    readonly templates: {
+        readonly OPERATIONS_MANAGER: "ANY";
+    };
+}, {
+    readonly key: "approval.decide";
+    readonly meaning: "Decide an approval node";
+    readonly resourceKinds: readonly ["APPROVAL"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly ["REQUESTER_SELF_APPROVAL", "PERFORMER_SOLE_APPROVER", "GROUP_PROXY_WITHOUT_GRANT", "DISTINCT_APPROVERS"];
+    readonly controlled: true;
+    readonly templates: {
+        readonly APPROVER: "ANY";
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+    };
+}, {
+    readonly key: "evidence.submit";
+    readonly meaning: "Submit evidence or step input";
+    readonly resourceKinds: readonly ["STEP", "EVIDENCE"];
+    readonly constraints: readonly ["ASSIGNED", "PARTICIPATING", "ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PARTICIPANT: "ASSIGNED";
+        readonly APPROVER: "ASSIGNED";
+        readonly OPERATIONS_MANAGER: "ANY";
+    };
+}, {
+    readonly key: "evidence.assess";
+    readonly meaning: "Record an evidence assessment";
+    readonly resourceKinds: readonly ["EVIDENCE"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly ["PERFORMER_SOLE_APPROVER"];
+    readonly controlled: true;
+    readonly templates: {
+        readonly APPROVER: "ANY";
+    };
+}, {
+    readonly key: "evidence.replace";
+    readonly meaning: "Supersede evidence before acceptance";
+    readonly resourceKinds: readonly ["EVIDENCE"];
+    readonly constraints: readonly ["SELF", "ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PARTICIPANT: "SELF";
+        readonly OPERATIONS_MANAGER: "ANY";
+    };
+}, {
+    readonly key: "evidence.delete";
+    readonly meaning: "Withdraw unassessed evidence (history retained)";
+    readonly resourceKinds: readonly ["EVIDENCE"];
+    readonly constraints: readonly ["SELF", "ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PARTICIPANT: "SELF";
+        readonly OPERATIONS_MANAGER: "ANY";
+    };
+}, {
+    readonly key: "deviation.raise";
+    readonly meaning: "Raise a deviation";
+    readonly resourceKinds: readonly ["EXECUTION", "STEP"];
+    readonly constraints: readonly ["PARTICIPATING", "ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PARTICIPANT: "PARTICIPATING";
+        readonly APPROVER: "PARTICIPATING";
+        readonly OPERATIONS_MANAGER: "ANY";
+        readonly PROCEDURE_OWNER: "ANY";
+    };
+}, {
+    readonly key: "deviation.classify";
+    readonly meaning: "Classify a deviation";
+    readonly resourceKinds: readonly ["DEVIATION"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: true;
+    readonly templates: {
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+        readonly OPERATIONS_MANAGER: "ANY";
+    };
+}, {
+    readonly key: "waiver.request";
+    readonly meaning: "Request a waiver";
+    readonly resourceKinds: readonly ["DEVIATION"];
+    readonly constraints: readonly ["PARTICIPATING", "ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PARTICIPANT: "PARTICIPATING";
+        readonly OPERATIONS_MANAGER: "ANY";
+    };
+}, {
+    readonly key: "waiver.decide";
+    readonly meaning: "Approve or reject a waiver";
+    readonly resourceKinds: readonly ["WAIVER"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly ["WAIVER_SELF_DECISION", "REQUESTER_SELF_APPROVAL"];
+    readonly controlled: true;
+    readonly templates: {
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+    };
+}, {
+    readonly key: "qualification.read";
+    readonly meaning: "View qualification scopes, records, dispositions and restrictions";
+    readonly resourceKinds: readonly ["QUALIFICATION_SCOPE", "QUALIFICATION_RECORD"];
+    readonly constraints: readonly ["ANY", "PARTICIPATING"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCEDURE_OWNER: "ANY";
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+        readonly OPERATIONS_MANAGER: "ANY";
+        readonly PARTICIPANT: "PARTICIPATING";
+        readonly APPROVER: "PARTICIPATING";
+        readonly AUDITOR: "ANY";
+        readonly PROCESS_ANALYST: "ANY";
+    };
+}, {
+    readonly key: "qualification.decide";
+    readonly meaning: "Record a scoped qualification decision";
+    readonly resourceKinds: readonly ["QUALIFICATION_RECORD", "EXECUTION"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly ["REQUESTER_SELF_APPROVAL", "PERFORMER_SOLE_APPROVER", "GROUP_PROXY_WITHOUT_GRANT"];
+    readonly controlled: true;
+    readonly templates: {
+        readonly APPROVER: "ANY";
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+    };
+}, {
+    readonly key: "qualification.apply";
+    readonly meaning: "Apply a recorded decision to the external authority";
+    readonly resourceKinds: readonly ["QUALIFICATION_RECORD"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: true;
+    readonly templates: {
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+    };
+}, {
+    readonly key: "qualification.reconcile";
+    readonly meaning: "Trigger or record reconciliation of an application";
+    readonly resourceKinds: readonly ["QUALIFICATION_RECORD"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly INTEGRATION_ADMIN: "ANY";
+        readonly OPERATIONS_MANAGER: "ANY";
+    };
+}, {
+    readonly key: "scope.resolve.override";
+    readonly meaning: "Resolve an ambiguous scope identity";
+    readonly resourceKinds: readonly ["QUALIFICATION_SCOPE"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly ["REQUESTER_SELF_APPROVAL"];
+    readonly controlled: true;
+    readonly templates: {
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+    };
+}, {
+    readonly key: "change.classify";
+    readonly meaning: "Classify a source change (materiality, effectivity)";
+    readonly resourceKinds: readonly ["CHANGE_REVIEW"];
+    readonly constraints: readonly ["ANY", "OWNED"];
+    readonly sodRules: readonly [];
+    readonly controlled: true;
+    readonly templates: {
+        readonly PROCEDURE_OWNER: "OWNED";
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+    };
+}, {
+    readonly key: "change.assess";
+    readonly meaning: "Compute or record change impact";
+    readonly resourceKinds: readonly ["CHANGE_REVIEW", "CHANGE_IMPACT"];
+    readonly constraints: readonly ["ANY", "OWNED"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCEDURE_OWNER: "OWNED";
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+    };
+}, {
+    readonly key: "change.dispose";
+    readonly meaning: "Record a change disposition";
+    readonly resourceKinds: readonly ["CHANGE_IMPACT"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly ["CHANGE_DISPOSITION_SELF_REVIEW"];
+    readonly controlled: true;
+    readonly templates: {
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+    };
+}, {
+    readonly key: "hold.place";
+    readonly meaning: "Place an operational hold";
+    readonly resourceKinds: readonly ["HOLD", "EXECUTION", "QUALIFICATION_RECORD"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: true;
+    readonly templates: {
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+        readonly OPERATIONS_MANAGER: "ANY";
+    };
+}, {
+    readonly key: "hold.release";
+    readonly meaning: "Release a hold through a permitted path";
+    readonly resourceKinds: readonly ["HOLD"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: true;
+    readonly templates: {
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+    };
+}, {
+    readonly key: "migration.plan";
+    readonly meaning: "Create a migration plan";
+    readonly resourceKinds: readonly ["EXECUTION"];
+    readonly constraints: readonly ["ANY", "OWNED"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCEDURE_OWNER: "OWNED";
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+    };
+}, {
+    readonly key: "migration.approve";
+    readonly meaning: "Approve a migration plan";
+    readonly resourceKinds: readonly ["MIGRATION_PLAN"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly ["MIGRATION_SELF_APPROVAL"];
+    readonly controlled: true;
+    readonly templates: {
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+    };
+}, {
+    readonly key: "audit.read";
+    readonly meaning: "View audit timelines and history (records re-checked per viewer)";
+    readonly resourceKinds: readonly ["TENANT", "EXECUTION", "PROCEDURE"];
+    readonly constraints: readonly ["ANY", "OWNED"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly AUDITOR: "ANY";
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+        readonly PROCEDURE_OWNER: "OWNED";
+    };
+}, {
+    readonly key: "dossier.export";
+    readonly meaning: "Export a dossier (records re-checked per viewer)";
+    readonly resourceKinds: readonly ["EXECUTION", "QUALIFICATION_RECORD"];
+    readonly constraints: readonly ["ANY", "OWNED"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly AUDITOR: "ANY";
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+        readonly OPERATIONS_MANAGER: "ANY";
+    };
+}, {
+    readonly key: "analytics.read";
+    readonly meaning: "View analytics";
+    readonly resourceKinds: readonly ["TENANT", "PROCEDURE", "ANALYTICS"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCEDURE_OWNER: "ANY";
+        readonly OPERATIONS_MANAGER: "ANY";
+        readonly AUDITOR: "ANY";
+        readonly PROCESS_ANALYST: "ANY";
+    };
+}, {
+    readonly key: "analytics.propose";
+    readonly meaning: "Create an improvement proposal (never publishes)";
+    readonly resourceKinds: readonly ["PROCEDURE"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCESS_ANALYST: "ANY";
+    };
+}, {
+    readonly key: "validation.manage";
+    readonly meaning: "Manage validation sessions and authoring-measure exports";
+    readonly resourceKinds: readonly ["TENANT"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCESS_ANALYST: "ANY";
+    };
+}, {
+    readonly key: "claims.publish";
+    readonly meaning: "Publish a claim publicly";
+    readonly resourceKinds: readonly ["CLAIM"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCESS_ANALYST: "ANY";
+    };
+}, {
+    readonly key: "agent.use";
+    readonly meaning: "Use ProcedureOS tools through Rovo or MCP (tool permissions still apply)";
+    readonly resourceKinds: readonly ["TENANT"];
+    readonly constraints: readonly ["ANY"];
+    readonly sodRules: readonly [];
+    readonly controlled: false;
+    readonly templates: {
+        readonly PROCEDURE_OWNER: "ANY";
+        readonly PROCEDURE_AUTHOR: "ANY";
+        readonly PROCEDURE_REVIEWER: "ANY";
+        readonly PUBLISHER_CONTROL_OWNER: "ANY";
+        readonly OPERATIONS_MANAGER: "ANY";
+        readonly PARTICIPANT: "ANY";
+        readonly APPROVER: "ANY";
+        readonly AUDITOR: "ANY";
+        readonly PROCESS_ANALYST: "ANY";
+    };
+}];
+
+// @public (undocumented)
+export const PERMISSION_KEYS: readonly PermissionKey[];
+
+// @public (undocumented)
+export type PermissionGrant = {
+    readonly key: PermissionKey;
+    readonly constraint: GrantConstraint;
+};
+
+// @public (undocumented)
+export type PermissionKey = (typeof PERMISSION_CATALOG)[number]['key'];
+
+// @public (undocumented)
+export type PermissionMeta = {
+    readonly key: string;
+    readonly meaning: string;
+    readonly resourceKinds: readonly ResourceKind[];
+    readonly constraints: readonly GrantConstraint[];
+    readonly sodRules: readonly SodRuleKey[];
+    readonly controlled: boolean;
+    readonly templates: Readonly<Partial<Record<RoleTemplateKey, GrantConstraint>>>;
+};
+
+// @public (undocumented)
+export function permissionMeta(key: PermissionKey): PermissionMeta;
+
 // @public
 export type PrefixedId<P extends IdPrefix> = `${P}_${string}`;
 
@@ -1790,6 +2398,9 @@ export const QueryMethod: z.ZodEnum<{
 // @public (undocumented)
 export type QueryMethod = z.infer<typeof QueryMethod>;
 
+// @public
+export const READ_PERMISSION_BY_RESOURCE_KIND: Readonly<Record<ResourceKind, PermissionKey | null>>;
+
 // @public (undocumented)
 export const Remediation: z.ZodObject<{
     kind: z.ZodEnum<{
@@ -1812,8 +2423,58 @@ export const REMEDIATION_KINDS: readonly ["ACTION", "CONTACT_ROLE", "REFRESH", "
 // @public (undocumented)
 export type RemediationKind = (typeof REMEDIATION_KINDS)[number];
 
+// @public
+export const RESOURCE_KINDS: readonly ["TENANT", "PROCEDURE", "PROCEDURE_DRAFT", "PROCEDURE_VERSION", "SOURCE", "EXECUTION", "STEP", "APPROVAL", "EVIDENCE", "DEVIATION", "WAIVER", "QUALIFICATION_SCOPE", "QUALIFICATION_RECORD", "CHANGE_REVIEW", "CHANGE_IMPACT", "HOLD", "MIGRATION_PLAN", "DOSSIER", "ANALYTICS", "CLAIM", "INTEGRATION", "ROLE", "ROLE_MAPPING", "DELEGATION", "AGENT_DRAFT"];
+
+// @public (undocumented)
+export type ResourceKind = (typeof RESOURCE_KINDS)[number];
+
+// @public
+export const ResourceRef: z.ZodObject<{
+    kind: z.ZodEnum<{
+        HOLD: "HOLD";
+        TENANT: "TENANT";
+        PROCEDURE: "PROCEDURE";
+        PROCEDURE_DRAFT: "PROCEDURE_DRAFT";
+        PROCEDURE_VERSION: "PROCEDURE_VERSION";
+        SOURCE: "SOURCE";
+        EXECUTION: "EXECUTION";
+        STEP: "STEP";
+        APPROVAL: "APPROVAL";
+        EVIDENCE: "EVIDENCE";
+        DEVIATION: "DEVIATION";
+        WAIVER: "WAIVER";
+        QUALIFICATION_SCOPE: "QUALIFICATION_SCOPE";
+        QUALIFICATION_RECORD: "QUALIFICATION_RECORD";
+        CHANGE_REVIEW: "CHANGE_REVIEW";
+        CHANGE_IMPACT: "CHANGE_IMPACT";
+        MIGRATION_PLAN: "MIGRATION_PLAN";
+        DOSSIER: "DOSSIER";
+        ANALYTICS: "ANALYTICS";
+        CLAIM: "CLAIM";
+        INTEGRATION: "INTEGRATION";
+        ROLE: "ROLE";
+        ROLE_MAPPING: "ROLE_MAPPING";
+        DELEGATION: "DELEGATION";
+        AGENT_DRAFT: "AGENT_DRAFT";
+    }>;
+    id: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ResourceRef = z.infer<typeof ResourceRef>;
+
 // @public (undocumented)
 export type Result<T> = Ok<T> | Err;
+
+// @public
+export const ROLE_TEMPLATE_KEYS: readonly ["ORG_ADMIN", "INTEGRATION_ADMIN", "PROCEDURE_OWNER", "PROCEDURE_AUTHOR", "PROCEDURE_REVIEWER", "PUBLISHER_CONTROL_OWNER", "OPERATIONS_MANAGER", "PARTICIPANT", "APPROVER", "AUDITOR", "PROCESS_ANALYST"];
+
+// @public
+export const ROLE_TEMPLATE_VERSION = 1;
+
+// @public (undocumented)
+export type RoleTemplateKey = (typeof ROLE_TEMPLATE_KEYS)[number];
 
 // @public
 export type Sha256 = `sha256:${string}` & {
@@ -1828,6 +2489,21 @@ export function sha256Canonical(value: unknown): Sha256;
 
 // @public
 export function sha256Of(data: Uint8Array | string): Sha256;
+
+// @public (undocumented)
+export const SOD_MODES: readonly ["ENFORCE", "DISABLED"];
+
+// @public
+export const SOD_RULE_KEYS: readonly ["REQUESTER_SELF_APPROVAL", "PERFORMER_SOLE_APPROVER", "AUTHOR_SELF_PUBLISH", "GROUP_PROXY_WITHOUT_GRANT", "DISTINCT_APPROVERS", "WAIVER_SELF_DECISION", "MIGRATION_SELF_APPROVAL", "CHANGE_DISPOSITION_SELF_REVIEW", "ADMIN_SELF_GRANT_CONTROLLED", "DESTRUCTIVE_ACTION_SELF_CONFIRM"];
+
+// @public (undocumented)
+export type SodMode = (typeof SOD_MODES)[number];
+
+// @public (undocumented)
+export type SodResult = 'PASS' | 'VIOLATION' | 'NOT_APPLICABLE';
+
+// @public (undocumented)
+export type SodRuleKey = (typeof SOD_RULE_KEYS)[number];
 
 // @public (undocumented)
 export const SPEC_ID_PATTERN: RegExp;
@@ -1884,6 +2560,9 @@ export type SystemStatus = {
     };
     serverTime: Instant;
 };
+
+// @public
+export const TENANT_ADMIN_IMPLIES: readonly ["tenant.settings.manage", "roles.manage", "integrations.manage", "retention.manage", "demo.manage"];
 
 // @public (undocumented)
 export type TenantId = PrefixedId<'tnt'>;

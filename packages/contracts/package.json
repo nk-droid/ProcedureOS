@@ -11,6 +11,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./iam": {
+      "@procedureos/source": "./src/iam/index.ts",
+      "types": "./dist/iam/index.d.ts",
+      "import": "./dist/iam/index.js"
+    },
     "./validation": {
       "@procedureos/source": "./src/validation/index.ts",
       "types": "./dist/validation/index.d.ts",
