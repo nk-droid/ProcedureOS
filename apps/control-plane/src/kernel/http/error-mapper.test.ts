@@ -5,6 +5,7 @@ import {
   fieldError,
   validationFailed,
 } from '@procedureos/kernel';
+import { Err } from '@procedureos/contracts';
 import { describe, expect, it } from 'vitest';
 import { FitVerificationError } from '../fit/types.js';
 import { BodyRejection } from './body-guard.js';
@@ -49,6 +50,20 @@ describe('mapError (S02 design §4.5)', () => {
     const forbidden = mapError(new StageRejection('S5', 'FORBIDDEN', { reason: 'X' }), CID);
     expect(forbidden.response.status).toBe(403);
     expect(JSON.stringify(forbidden.response.body)).not.toContain('S5');
+  });
+
+  it('produces bodies that satisfy the contracts Err schema', () => {
+    const errors: unknown[] = [
+      new BodyRejection('PAYLOAD_TOO_LARGE', []),
+      { code: 'FST_ERR_CTP_INVALID_JSON_BODY' },
+      validationFailed('S4', [fieldError(['payload', 'name'], 'REQUIRED')]),
+      new StageRejection('S6', 'PRECONDITION_FAILED', { messageKey: 'pos.error.featureDisabled' }),
+      new KernelError('DEPENDENCY_UNAVAILABLE', 'pool timeout'),
+      new Error('boom'),
+    ];
+    for (const error of errors) {
+      expect(Err.safeParse(mapError(error, CID).response.body).success).toBe(true);
+    }
   });
 
   it('maps FIT failures to 401, and outages to 503 with Retry-After', () => {

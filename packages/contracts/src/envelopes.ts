@@ -87,8 +87,11 @@ export type Page<T> = {
 };
 
 export const FieldError = z.strictObject({
-  /** Dot/bracket path from the envelope root, e.g. `payload.items[2].name`. */
-  path: z.string().min(1).max(512),
+  /**
+   * Dot/bracket path from the envelope root, e.g. `payload.items[2].name`; empty when the error is
+   * about the whole body (too large, not JSON).
+   */
+  path: z.string().max(512),
   code: z.custom<FieldErrorCode>(
     (value) => typeof value === 'string' && isFieldErrorCode(value),
     'Unknown field error code',

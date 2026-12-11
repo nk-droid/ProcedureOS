@@ -166,6 +166,13 @@ describe('response envelopes', () => {
     expect(issues(Err, { ...err, error: { ...err.error, ...patch } })[0]?.path).toBe(path);
   });
 
+  it('accepts the empty path for errors about the whole body', () => {
+    const fieldErrors = [
+      { path: '', code: 'PAYLOAD_TOO_LARGE', message: 'The request is too large.' },
+    ];
+    expect(issues(Err, { ...err, error: { ...err.error, fieldErrors } })).toEqual([]);
+  });
+
   it('caps fieldErrors at 50', () => {
     const fieldErrors = Array.from({ length: 51 }, () => err.error.fieldErrors[0]);
     expect(issues(Err, { ...err, error: { ...err.error, fieldErrors } })[0]).toEqual({

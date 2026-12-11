@@ -17,6 +17,7 @@ export const MESSAGES_EN = {
   'pos.error.staleRevision': 'This item changed since you loaded it. Refresh and try again.',
   'pos.error.idempotencyKeyReused': 'This request was already submitted with different content.',
   'pos.error.preconditionFailed': 'This action is not possible right now.',
+  'pos.error.featureDisabled': 'This feature is turned off for your organization.',
   'pos.error.sodViolation': 'Separation-of-duties rules do not allow you to do this.',
   'pos.error.delegationInvalid':
     'The delegation for this action is expired, revoked or out of scope.',
