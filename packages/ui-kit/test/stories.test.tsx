@@ -9,16 +9,23 @@ import * as CorrelationIdChip from '../src/components/CorrelationIdChip/Correlat
 import * as CoverageBanner from '../src/components/CoverageBanner/CoverageBanner.stories.js';
 import * as DataOriginLabel from '../src/components/DataOriginLabel/DataOriginLabel.stories.js';
 import * as DecisionTrace from '../src/components/DecisionTrace/DecisionTrace.stories.js';
+import * as EmptyState from '../src/components/EmptyState/EmptyState.stories.js';
+import * as ErrorState from '../src/components/ErrorState/ErrorState.stories.js';
 import * as ExecutionVsQualificationPanel from '../src/components/ExecutionVsQualificationPanel/ExecutionVsQualificationPanel.stories.js';
 import * as FindingStateGrid from '../src/components/FindingStateGrid/FindingStateGrid.stories.js';
 import * as FreshnessIndicator from '../src/components/FreshnessIndicator/FreshnessIndicator.stories.js';
 import * as HoldBanner from '../src/components/HoldBanner/HoldBanner.stories.js';
 import * as JiraStatusNote from '../src/components/JiraStatusNote/JiraStatusNote.stories.js';
+import * as LoadingState from '../src/components/LoadingState/LoadingState.stories.js';
 import * as NamespaceBanner from '../src/components/NamespaceBanner/NamespaceBanner.stories.js';
+import * as NotAvailableState from '../src/components/NotAvailableState/NotAvailableState.stories.js';
 import * as ObligationList from '../src/components/ObligationList/ObligationList.stories.js';
+import * as PartialDataBanner from '../src/components/PartialDataBanner/PartialDataBanner.stories.js';
+import * as PermissionDeniedState from '../src/components/PermissionDeniedState/PermissionDeniedState.stories.js';
 import * as QualificationStatusSummary from '../src/components/QualificationStatusSummary/QualificationStatusSummary.stories.js';
 import * as RestrictionList from '../src/components/RestrictionList/RestrictionList.stories.js';
 import * as ScopeHeader from '../src/components/ScopeHeader/ScopeHeader.stories.js';
+import * as StaleState from '../src/components/StaleState/StaleState.stories.js';
 import * as StatusBadge from '../src/components/StatusBadge/StatusBadge.stories.js';
 
 /** Every component's CSF stories, rendered and axe-checked (design §2.4, S17-DR-061). */
@@ -28,16 +35,23 @@ const STORY_MODULES: Readonly<Record<string, Readonly<Record<string, unknown>>>>
   CoverageBanner,
   DataOriginLabel,
   DecisionTrace,
+  EmptyState,
+  ErrorState,
   ExecutionVsQualificationPanel,
   FindingStateGrid,
   FreshnessIndicator,
   HoldBanner,
   JiraStatusNote,
+  LoadingState,
   NamespaceBanner,
+  NotAvailableState,
   ObligationList,
+  PartialDataBanner,
+  PermissionDeniedState,
   QualificationStatusSummary,
   RestrictionList,
   ScopeHeader,
+  StaleState,
   StatusBadge,
 };
 

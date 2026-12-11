@@ -22,6 +22,33 @@ const COMPONENT_MESSAGES_EN = {
 
   'pos.state.technicalDetails': 'Technical details',
 
+  'pos.state.loading': 'Loading…',
+  'pos.state.retry': 'Try again',
+  'pos.state.error.title': 'Something went wrong',
+  'pos.state.notAvailable.title': 'This item is not available',
+  'pos.state.notAvailable.body':
+    'It may not exist, or you may not have access to it. Check the link, or ask the person who shared it.',
+  'pos.state.permissionDenied.title': 'You do not have access to this area',
+  'pos.state.permissionDenied.body':
+    'Your ProcedureOS roles do not include this area. The areas you can use are in the navigation.',
+  'pos.state.permissionDenied.requiredRole':
+    'To use it, ask a ProcedureOS administrator for the {role} role.',
+  'pos.state.stale.title': 'This information changed',
+  'pos.state.stale.recordChanged': 'Someone changed this record after you opened it.',
+  'pos.state.stale.contextStale.title': 'Decision context changed — review again',
+  'pos.state.stale.contextStale':
+    'The information this decision relies on changed. Review it again before you continue.',
+  'pos.state.stale.dataAge.title': 'This information may be out of date',
+  'pos.state.stale.dataAge': 'It has not been refreshed recently.',
+  'pos.state.stale.inputKept':
+    'Your input is kept and was not submitted again. Refresh, review it, then submit when you are ready.',
+  'pos.state.stale.asOf': 'Shown as of {time}.',
+  'pos.state.stale.refresh': 'Refresh',
+  'pos.state.partial.title': 'Some information could not be loaded',
+  'pos.state.partial.missing': 'Not loaded: {sections}.',
+  'pos.state.partial.noInference':
+    'Nothing is shown or assumed for these sections until they load.',
+
   'pos.qualification.scope.heading': 'Scope',
   'pos.qualification.scope.supplier': 'Supplier',
   'pos.qualification.scope.supplierSite': 'Supplier site',
