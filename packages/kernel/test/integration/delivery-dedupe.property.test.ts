@@ -12,8 +12,11 @@ import {
   NOW,
   applyEffect,
   auditWriter,
+  checkProperty,
+  deliverRetrying,
   deliveryHarness,
   effectsOf,
+  inBatches,
   ledgerOf,
   producer,
   started,
@@ -90,7 +93,7 @@ const schedules = fc.integer({ min: 1, max: 4 }).chain((events) => {
 
 describe('re-run deliveries (S02-AC-026)', () => {
   it('apply each event once per consumer and count every other delivery as a duplicate', async () => {
-    await fc.assert(
+    await checkProperty(
       fc.asyncProperty(schedules, async ({ events, order, parallel }) => {
         const tenantId = ids.next('tnt');
         const eventIds = await writeEvents(
@@ -98,15 +101,9 @@ describe('re-run deliveries (S02-AC-026)', () => {
           tenantId,
           Array.from({ length: events }, () => started()),
         );
-        for (let i = 0; i < order.length; i += parallel) {
-          await Promise.all(
-            order
-              .slice(i, i + parallel)
-              .map(({ event, consumer }) =>
-                h.deliver(tenantId, { eventId: eventIds[event]!, consumerKey: consumer }),
-              ),
-          );
-        }
+        await inBatches(order, parallel, ({ event, consumer }) =>
+          deliverRetrying(h, tenantId, { eventId: eventIds[event]!, consumerKey: consumer }),
+        );
 
         const pairs = events * CONSUMERS.length;
         const effects = await effectsOf(tdb, tenantId);
@@ -125,7 +122,7 @@ describe('re-run deliveries (S02-AC-026)', () => {
         // pos_event_duplicates_total grows by one per extra delivery.
         expect(outcomes.filter((o) => o.result === 'DUPLICATE')).toHaveLength(order.length - pairs);
       }),
-      { numRuns: RUNS },
+      RUNS,
     );
   });
 

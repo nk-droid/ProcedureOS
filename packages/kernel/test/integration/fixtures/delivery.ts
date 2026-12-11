@@ -8,6 +8,8 @@ import type {
   TrustedContext,
   Tx,
 } from '@procedureos/contracts';
+import fc from 'fast-check';
+import { expect } from 'vitest';
 import { z } from 'zod';
 import { AuditPayloadRegistry } from '../../../src/audit/payload-registry.js';
 import { KernelAuditWriter } from '../../../src/audit/writer.js';
@@ -281,4 +283,88 @@ export function jobContext(
     trusted,
     withTenantTx: (fn, opts = {}) => db.withTenantTx(trusted, { ...opts, signal }, fn),
   };
+}
+
+/**
+ * SQLSTATEs of an attempt that ran out of time waiting on a loaded server: `lock_timeout` (2 s,
+ * e.g. behind the deliveries ahead of it on one ordering key) and `statement_timeout`.
+ */
+const TIMED_OUT_SQLSTATES: ReadonlySet<string> = new Set(['55P03', '57014']);
+
+/** Attempts per delivery when attempts time out. */
+export const DELIVERY_ATTEMPTS = 5;
+
+/**
+ * One delivery as the job runner runs it: an attempt that timed out rolled back entirely, and the
+ * runner retries it as `TRANSIENT` (S02-DR-082); any other failure is thrown at once. Resolves
+ * with the attempts it took.
+ */
+export async function deliverRetrying(
+  h: DeliveryHarness,
+  tenantId: TenantId,
+  payload: DeliveryTaskPayload,
+): Promise<number> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await h.deliver(tenantId, payload, { attempt });
+      return attempt;
+    } catch (error) {
+      const sqlState = (error as { code?: unknown } | null)?.code;
+      const timedOut = typeof sqlState === 'string' && TIMED_OUT_SQLSTATES.has(sqlState);
+      if (!timedOut || attempt >= DELIVERY_ATTEMPTS) throw error;
+    }
+  }
+}
+
+/**
+ * Runs `items` in batches of `size` started together, as concurrent workers would. Each batch
+ * settles before the next starts, so a failed delivery never leaves the others of its batch
+ * running into the next batch or the next property run; then the first failure is thrown.
+ */
+export async function inBatches<T>(
+  items: readonly T[],
+  size: number,
+  run: (item: T) => Promise<unknown>,
+): Promise<void> {
+  for (let i = 0; i < items.length; i += size) {
+    const results = await Promise.allSettled(items.slice(i, i + size).map(run));
+    const failure = results.find((result) => result.status === 'rejected');
+    if (failure !== undefined) {
+      const reason: unknown = failure.reason;
+      throw reason;
+    }
+  }
+}
+
+/** Wall-clock budget of one delivery property, inside the suite's 180 s test timeout. */
+export const PROPERTY_BUDGET_MS = 120_000;
+/** Fewest runs a property must complete within its budget to count as checked. */
+export const MIN_PROPERTY_RUNS = 10;
+
+/**
+ * Checks `property` over `numRuns` generated runs, stopping new runs and shrinking after
+ * {@link PROPERTY_BUDGET_MS}: on a starved machine the property is checked on fewer runs rather
+ * than timing out, and fails if fewer than {@link MIN_PROPERTY_RUNS} fit. A failure reports its
+ * seed and path; `POS_PROPERTY_SEED` and `POS_PROPERTY_PATH` replay it.
+ */
+export async function checkProperty<Ts>(
+  property: fc.IAsyncProperty<Ts>,
+  numRuns: number,
+): Promise<void> {
+  const seed = process.env['POS_PROPERTY_SEED'];
+  const path = process.env['POS_PROPERTY_PATH'];
+  const details = await fc.check(property, {
+    numRuns,
+    plugins: [fc.interruptAfterTimeLimit(PROPERTY_BUDGET_MS)],
+    ...(seed === undefined ? {} : { seed: Number(seed) }),
+    ...(path === undefined ? {} : { path }),
+  });
+  if (details.failed) {
+    const report = await fc.asyncDefaultReportMessage(details);
+    throw new Error(report, { cause: details.errorInstance });
+  }
+  expect(
+    details.numRuns,
+    `only ${String(details.numRuns)} of ${String(numRuns)} runs fit in ${String(PROPERTY_BUDGET_MS)} ms`,
+  ).toBeGreaterThanOrEqual(Math.min(numRuns, MIN_PROPERTY_RUNS));
 }

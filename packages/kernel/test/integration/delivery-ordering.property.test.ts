@@ -7,7 +7,10 @@ import { createTestDatabase } from '../../src/testing/db.js';
 import type { TestDatabase } from '../../src/testing/db.js';
 import {
   DELIVERY_SQL,
+  checkProperty,
+  deliverRetrying,
   deliveryHarness,
+  inBatches,
   ledgerOf,
   project,
   projectionOf,
@@ -130,8 +133,9 @@ async function writeRuns(runs: number): Promise<Written> {
   return { tenantId, runIds, eventIds };
 }
 
+/** Retried after a lock or statement timeout, as the runner does; see `deliverRetrying`. */
 const deliver = (w: Written, { run, revision }: Arrival, consumerKey = 'run-state') =>
-  h.deliver(w.tenantId, { eventId: w.eventIds[run]![revision - 1]!, consumerKey });
+  deliverRetrying(h, w.tenantId, { eventId: w.eventIds[run]![revision - 1]!, consumerKey });
 
 const ledgerFor = async (w: Written, consumerKey = 'run-state') =>
   new Map(
@@ -151,7 +155,7 @@ async function expectInOrderState(w: Written) {
 
 describe('revisions in any order (S02-AC-027)', () => {
   it('converge to the in-order state and ignore the stale ones', async () => {
-    await fc.assert(
+    await checkProperty(
       fc.asyncProperty(arrivals, async ({ runs, order }) => {
         const w = await writeRuns(runs);
         for (const arrival of order) await deliver(w, arrival);
@@ -190,20 +194,18 @@ describe('revisions in any order (S02-AC-027)', () => {
         }
         expect(regressions).toEqual([]);
       }),
-      { numRuns: RUNS },
+      RUNS,
     );
   });
 
   it('converge when deliveries of one run overlap', async () => {
-    await fc.assert(
+    await checkProperty(
       fc.asyncProperty(
         arrivals,
         fc.integer({ min: 2, max: 4 }),
         async ({ runs, order }, parallel) => {
           const w = await writeRuns(runs);
-          for (let i = 0; i < order.length; i += parallel) {
-            await Promise.all(order.slice(i, i + parallel).map((arrival) => deliver(w, arrival)));
-          }
+          await inBatches(order, parallel, (arrival) => deliver(w, arrival));
 
           await expectInOrderState(w);
           const ledger = await ledgerFor(w);
@@ -223,7 +225,7 @@ describe('revisions in any order (S02-AC-027)', () => {
           expect(regressions).toEqual([]);
         },
       ),
-      { numRuns: Math.max(1, Math.floor(RUNS / 2)) },
+      Math.max(1, Math.floor(RUNS / 2)),
     );
   });
 
