@@ -1,5 +1,10 @@
 /**
- * @procedureos/atlassian-gateway — Jira/Confluence/JSM/Graph clients, principal policy, backoff, error mapping.
- * Owner: S15. Placeholder created by S01 (IF-01); the owner replaces it.
+ * @procedureos/atlassian-gateway — the single policy point for Jira/Confluence/JSM calls (D-10).
+ * Owner: S15 (IF-10). Runtime-agnostic: imports no control-plane code.
  */
-export {};
+export * from './call.js';
+export * from './hooks.js';
+export * from './policy/operation-class.js';
+export * from './policy/principal-policy.js';
+export * from './policy/enforce.js';
+export * from './errors/gateway-error.js';
