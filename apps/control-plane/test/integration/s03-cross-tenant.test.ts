@@ -2136,7 +2136,7 @@ describe('INV-01 S03-AC-004: identity fields in a request body', () => {
       onInvariant: (invariant) => invariants.push(invariant),
       onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
     });
-    // The role-assignment commands as `main-api.ts` registers them (T03-013).
+    // The administration commands as `main-api.ts` registers them (T03-013, T03-008).
     const payloads = new AuditPayloadRegistry();
     const registry = new CommandRegistry();
     const locks = new AggregateLockRegistry();
@@ -2252,6 +2252,33 @@ describe('INV-01 S03-AC-004: identity fields in a request body', () => {
       };
     };
 
+    /** `updateTenantSettings` from a site A user, whose body names tenant B and B's administrator. */
+    const updateSettings = async (accountId: string, expectedOf: Tenant) => {
+      keys += 1;
+      const res = await server.inject({
+        method: 'POST',
+        url: '/v1/cmd/updateTenantSettings',
+        headers: { authorization: `Bearer ${await fitOf(accountId)}` },
+        payload: {
+          command: 'updateTenantSettings',
+          schemaVersion: '1',
+          commandId: ids.next('cor').slice(4),
+          idempotencyKey: `cross-tenant-key-${String(keys)}`,
+          tenantId: b.tenantId,
+          expected: [{ aggregate: 'tenant_settings', id: expectedOf.tenantId, revision: 1 }],
+          payload: { patch: { orgName: 'Renamed' }, accountId: ADMIN },
+        },
+      });
+      return {
+        status: res.statusCode,
+        body: res.json<{
+          ok: boolean;
+          result?: Record<string, unknown>;
+          error?: { code: string };
+        }>(),
+      };
+    };
+
     try {
       await server.ready();
       const before = await rowsOf(b);
@@ -2309,14 +2336,43 @@ describe('INV-01 S03-AC-004: identity fields in a request body', () => {
         ),
       ).toEqual([{ tenant_id: a.tenantId }]);
 
+      // Settings: A's subset for the shared account (which administers B), A's full document
+      // for A's administrator; B's settings can be neither named nor changed from A.
+      expect(await ask(SHARED, 'getTenantSettings', {})).toMatchObject({
+        view: 'PRESENTATION',
+        orgName: 'Site A',
+        administrationClaimable: false,
+      });
+      expect(await ask(ADMIN, 'getTenantSettings', {})).toMatchObject({
+        view: 'FULL',
+        tenantId: a.tenantId,
+        orgName: 'Site A',
+        publicationPolicy: { minIndependentApprovals: 1 },
+      });
+      const ofB = await updateSettings(ADMIN, b);
+      expect([ofB.status, ofB.body.error?.code]).toEqual([404, 'NOT_FOUND']);
+      const ofA = await updateSettings(ADMIN, a);
+      expect(ofA.status).toBe(200);
+      expect(ofA.body.result).toMatchObject({ settings: { tenantId: a.tenantId }, revision: 2 });
+      expect(
+        await sql('SELECT tenant_id, org_name FROM public.tenant_settings WHERE tenant_id = $1', [
+          a.tenantId,
+        ]),
+      ).toEqual([{ tenant_id: a.tenantId, org_name: 'Renamed' }]);
+      expect(
+        await sql(
+          `SELECT tenant_id FROM kernel.outbox_events WHERE event_type = 'TenantSettingsChanged'`,
+        ),
+      ).toEqual([{ tenant_id: a.tenantId }]);
+
       const ignored = metrics.getSingleMetric('pos_security_client_identity_field_ignored_total');
       const counted = ignored === undefined ? [] : (await ignored.get()).values;
       expect(Object.fromEntries(counted.map((v) => [String(v.labels['field']), v.value]))).toEqual({
-        tenantId: 4,
-        accountId: 4,
+        tenantId: 8,
+        accountId: 8,
       });
       expect(logLines.filter((l) => l.includes('"security.client_identity_field"'))).toHaveLength(
-        4,
+        8,
       );
       expect(invariants).toEqual([]);
       expect(await rowsOf(b)).toEqual(before);
