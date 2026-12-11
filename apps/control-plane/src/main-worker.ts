@@ -1,5 +1,6 @@
 import {
   AuditPayloadRegistry,
+  ConsumerRegistry,
   Database,
   JobRunner,
   KernelAuditWriter,
@@ -9,9 +10,12 @@ import {
   SystemClock,
   TaskRegistry,
   UlidGenerator,
+  deliveryTask,
   loadConfigOrExit,
 } from '@procedureos/kernel';
 import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
+import { COMMAND_EVENTS } from './composition/commands.js';
+import { deliveryTelemetry } from './composition/delivery.js';
 import { NO_DEAD_LETTERS_YET, jobTelemetry } from './composition/jobs.js';
 import {
   SHUTDOWN_MARGIN_MS,
@@ -35,8 +39,9 @@ import { composeMaintenance, maintenanceTelemetry } from './kernel/tasks/mainten
 /**
  * `worker` role entry point (D-21; S02-DR-081, S02-DR-091). Runs the Graphile Worker runner over the
  * task registry with the cron items (the kernel's maintenance, including the crash-recovery
- * sweeper; S02-DR-090, S02-DR-093) and the outbox publisher over the subscription registry; no
- * module registers a task, cron or subscription yet. The dead-letter store (T02-035) joins here.
+ * sweeper; S02-DR-090, S02-DR-093) and the outbox publisher over the subscription registry. Event
+ * consumers are delivered by the kernel's `pos.event.deliver` task (S02-DR-083); no module
+ * registers a task, cron or consumer yet. The dead-letter store (T02-035) joins here.
  */
 async function main(): Promise<void> {
   const config = loadConfigOrExit('worker', process.env);
@@ -64,13 +69,16 @@ async function main(): Promise<void> {
   });
 
   // Module tasks, crons and consumers register here before the registries are sealed; the
-  // scheduler, runner and publisher share them.
+  // scheduler, runner and publisher share them. The task registry is sealed once the delivery
+  // task joins it, below.
   const maintenance = maintenanceTelemetry(metrics, logger);
   const tasks = new TaskRegistry();
   const crons = composeMaintenance({ tasks, db, clock, hooks: maintenance.maintenance });
-  tasks.seal();
   crons.seal();
-  const subscriptions = new SubscriptionRegistry().seal();
+  const consumers = new ConsumerRegistry().seal();
+  const subscriptions = new SubscriptionRegistry();
+  for (const subscription of consumers.subscriptions()) subscriptions.register(subscription);
+  subscriptions.seal();
   const onInvariant = (invariant: string) => {
     invariantViolations.inc({ invariant });
   };
@@ -86,6 +94,20 @@ async function main(): Promise<void> {
       logger.info({ reason: action }, 'audit.platform_event');
     },
   });
+  // No command bus yet: a consumer that dispatches fails as a code defect until one is composed.
+  tasks
+    .register(
+      deliveryTask({
+        db,
+        consumers,
+        events: COMMAND_EVENTS,
+        audit,
+        scheduler,
+        ids,
+        hooks: deliveryTelemetry(metrics, logger, onInvariant),
+      }),
+    )
+    .seal();
   const runner = new JobRunner({
     db,
     scheduler,
