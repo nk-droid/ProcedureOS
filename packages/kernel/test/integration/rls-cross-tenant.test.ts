@@ -125,6 +125,19 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
     }),
     roles: ['pos_app'],
   },
+  {
+    // Global rows (tenant_id NULL) are readable by every tenant but none is seeded here; the app
+    // can neither write them nor see other tenants' overrides (T02-021).
+    table: 'kernel.feature_flags',
+    row: (n) => ({
+      id: ids.next('ffl'),
+      key: `pos.harness.flag${String(n)}`,
+      value: JSON.stringify({ type: 'boolean', enabled: true }),
+      reason: 'Seeded by the harness',
+      updated_by: 'user:557058:admin',
+    }),
+    roles: ['pos_app'],
+  },
   // S03 tenancy (T03-004): each references its tenant row. tenants itself is isolated by id and
   // probed in the control plane's tenancy tests.
   {
