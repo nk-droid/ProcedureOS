@@ -1,0 +1,69 @@
+import { KernelError, KernelInvariantError } from '@procedureos/kernel';
+import { describe, expect, it } from 'vitest';
+import { FitVerificationError } from '../fit/types.js';
+import { BodyRejection } from './body-guard.js';
+import { errorResponse, mapError } from './error-mapper.js';
+
+const CID = 'cor_01JF0000000000000000000000';
+
+describe('mapError (S02 design §4.5)', () => {
+  it('maps body rejections to VALIDATION_FAILED with the field code and path', () => {
+    const { response, unexpected } = mapError(
+      new BodyRejection('PROTOTYPE_POLLUTION', ['payload', 'x', 0, '__proto__']),
+      CID,
+    );
+    expect(unexpected).toBe(false);
+    expect(response.status).toBe(400);
+    expect(response.body.error.fieldErrors).toEqual([
+      expect.objectContaining({ path: 'payload.x[0].__proto__', code: 'PROTOTYPE_POLLUTION' }),
+    ]);
+  });
+
+  it('maps FIT failures to 401, and outages to 503 with Retry-After', () => {
+    expect(mapError(new FitVerificationError('FIT_EXPIRED'), CID).response.status).toBe(401);
+    const outage = mapError(new FitVerificationError('FIT_RESOLVER_UNAVAILABLE'), CID).response;
+    expect(outage.status).toBe(503);
+    expect(outage.headers).toEqual({ 'retry-after': '5' });
+    expect(outage.body.error).toMatchObject({
+      code: 'DEPENDENCY_UNAVAILABLE',
+      retryAfterSeconds: 5,
+    });
+  });
+
+  it('maps kernel errors with their retry hint and never leaks the internal message', () => {
+    const limited = mapError(
+      new KernelError('RATE_LIMITED', 'bucket tenant:abc empty', { retryAfterSeconds: 2.2 }),
+      CID,
+    ).response;
+    expect(limited.status).toBe(429);
+    expect(limited.headers).toEqual({ 'retry-after': '3' });
+    expect(JSON.stringify(limited.body)).not.toContain('bucket');
+    const stale = mapError(new KernelError('CONFLICT_STALE_REVISION', 'rev 3 != 4'), CID);
+    expect(stale.unexpected).toBe(false);
+    expect(stale.response.status).toBe(409);
+  });
+
+  it('treats defects and unknown errors as INTERNAL_ERROR without details', () => {
+    const defect = mapError(new KernelInvariantError('x.y', 'SELECT * FROM secret'), CID);
+    expect(defect.unexpected).toBe(true);
+    expect(defect.response.status).toBe(500);
+    expect(JSON.stringify(defect.response.body)).not.toContain('SELECT');
+    expect(mapError('boom', CID).response.body.error.code).toBe('INTERNAL_ERROR');
+  });
+
+  it('maps Fastify body errors to field errors', () => {
+    expect(
+      mapError({ code: 'FST_ERR_CTP_BODY_TOO_LARGE' }, CID).response.body.error.fieldErrors?.[0]
+        ?.code,
+    ).toBe('PAYLOAD_TOO_LARGE');
+    expect(
+      mapError({ code: 'FST_ERR_CTP_INVALID_MEDIA_TYPE' }, CID).response.body.error.fieldErrors?.[0]
+        ?.code,
+    ).toBe('INVALID_FORMAT');
+  });
+
+  it('falls back to the catalog message for unknown message keys', () => {
+    const res = errorResponse('NOT_FOUND', CID, { messageKey: 'pos.no.such.key' });
+    expect(res.body.error.messageKey).toBe('pos.error.notFound');
+  });
+});
