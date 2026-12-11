@@ -61,3 +61,12 @@ export function extractFitClaims(payload: JWTPayload): FitClaims {
     expiresAt: payload.exp,
   };
 }
+
+/**
+ * Headers that carry Atlassian tokens when the remote declares `auth.appSystemToken` /
+ * `auth.appUserToken` [VERIFY: SPK-01 Q06: not yet observed; the manifest requests neither].
+ */
+export const FORGE_TOKEN_HEADERS = {
+  app: 'x-forge-oauth-system',
+  user: 'x-forge-oauth-user',
+} as const;
