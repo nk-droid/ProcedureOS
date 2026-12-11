@@ -41,3 +41,10 @@ export type {
   StripIdentityOptions,
   StripIdentityResult,
 } from './pipeline/identity-fields.js';
+export {
+  DEFAULT_JSON_LIMITS,
+  JSON_LIMIT_CEILINGS,
+  checkJson,
+  jsonLimits,
+} from './limits/json-guard.js';
+export type { JsonLimits, JsonPath, JsonViolation } from './limits/json-guard.js';
