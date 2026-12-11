@@ -4078,6 +4078,14 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
+  - id: vf_a9fd86ce4529
+    spec: S02
+    file: apps/control-plane/src/main-api.ts
+    section: code
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
   - id: vf_31cca93958a7
     spec: S02
     file: apps/control-plane/src/main-worker.ts
@@ -4085,6 +4093,14 @@ entries:
     text: "[VERIFY: SPK-04]"
     spikes:
       - SPK-04
+    status: OPEN
+  - id: vf_ffe530ad2a07
+    spec: S02
+    file: apps/control-plane/src/modules/iam/app/queries/search-principals.ts
+    section: code
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
     status: OPEN
   - id: vf_dd49d057cd5e
     spec: S02
@@ -4094,11 +4110,51 @@ entries:
     spikes:
       - SPK-03
     status: OPEN
+  - id: vf_7248734b32ab
+    spec: S02
+    file: apps/control-plane/src/modules/iam/infra/gateway-directory.ts
+    section: code
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_f448c9a8d2b1
+    spec: S02
+    file: apps/control-plane/src/modules/tenancy/app/commands/claim-tenant-administration.ts
+    section: code
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_d33c9c86037c
+    spec: S02
+    file: apps/control-plane/src/modules/tenancy/app/commands/claim-tenant-administration.ts
+    section: code
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
   - id: vf_619daa1db5ff
     spec: S02
     file: apps/control-plane/src/modules/tenancy/domain/installation.ts
     section: code
     text: "[VERIFY: SPK-01 Q07]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_3ac6de9e5ad4
+    spec: S02
+    file: apps/control-plane/src/modules/tenancy/infra/site-admin-check.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q07]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_dfb99ba29588
+    spec: S02
+    file: apps/control-plane/test/integration/tenancy-bootstrap-admin.test.ts
+    section: code
+    text: "[VERIFY: SPK-01]"
     spikes:
       - SPK-01
     status: OPEN
