@@ -43,7 +43,8 @@ export function factsDescribe(resource: ResourceRef, facts: AuthzFacts): boolean
   return facts.kind === resource.kind;
 }
 
-function executionOf(facts: AuthzFacts): ExecutionFacts | undefined {
+/** The execution a resource belongs to, when its facts carry one. */
+export function executionOf(facts: AuthzFacts): ExecutionFacts | undefined {
   switch (facts.kind) {
     case 'EXECUTION':
     case 'STEP':
