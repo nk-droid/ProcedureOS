@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { UlidGenerator } from '../../src/ids/ulid-generator.js';
 import type { CrossTenantTable } from '../../src/testing/cross-tenant.js';
 import {
   CrossTenantIsolationError,
@@ -19,7 +20,27 @@ const REFERENCE_SQL = readFileSync(
  * One entry per tenant table in the migrated schema. A migration that adds a tenant table fails
  * the coverage test below until the table is listed here.
  */
+const ids = new UlidGenerator();
+
 const TENANT_TABLES: readonly CrossTenantTable[] = [
+  {
+    // Append-only; pos_kernel's kernel_all policy reads every tenant by design, so it is not probed.
+    table: 'kernel.audit_events',
+    row: () => ({
+      id: ids.next('aud'),
+      occurred_at: new Date(),
+      kind: 'SYSTEM',
+      action: 'kernel.test.recorded',
+      result: 'SUCCEEDED',
+      principal_type: 'SYSTEM_JOB',
+      principal_ref: 'SYSTEM_JOB:test',
+      surface: 'WORKER',
+      correlation_id: ids.next('cor'),
+      data_origin: 'LIVE',
+      event_hash: `sha256:${'0'.repeat(64)}`,
+    }),
+    roles: ['pos_app', 'pos_analytics_ro'],
+  },
   {
     table: 'public.kernel_test_rls_ref',
     row: (n) => ({ id: `ref_${String(n)}`, label: `row ${String(n)}` }),

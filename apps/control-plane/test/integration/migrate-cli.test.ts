@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { appendFileSync, cpSync, existsSync, mkdtempSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -86,10 +86,16 @@ describe('migrate bundle', () => {
     expect(second.events).toContain('migrate.up_to_date');
     expect(second.events).not.toContain('migrate.applied');
 
-    const ledger = await db.sql<{ applied_by: string }>(
-      'SELECT applied_by FROM kernel.schema_migrations',
+    const ledger = await db.sql<{ name: string; applied_by: string }>(
+      'SELECT name, applied_by FROM kernel.schema_migrations ORDER BY version',
     );
-    expect(ledger.map((row) => row.applied_by)).toEqual(['vitest']);
+    expect(ledger.map((row) => row.name)).toEqual(
+      readdirSync(MIGRATIONS)
+        .filter((file) => file.endsWith('.sql'))
+        .sort()
+        .map((file) => file.replace(/\.sql$/, '')),
+    );
+    expect(new Set(ledger.map((row) => row.applied_by))).toEqual(new Set(['vitest']));
     const owner = await db.sql<{ owner: string }>(
       "SELECT nspowner::regrole::text AS owner FROM pg_namespace WHERE nspname = 'graphile_worker'",
     );
