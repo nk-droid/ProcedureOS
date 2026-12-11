@@ -5,6 +5,15 @@
 import type { IdPrefix, PrefixedId } from './ids.js';
 import type { Instant } from './time.js';
 
+declare const TxBrand: unique symbol;
+
+/**
+ * An open database transaction (S02-DR-051). Opaque outside `@procedureos/kernel`: module code
+ * receives one from the kernel and passes it back to kernel APIs; it cannot open, commit or query
+ * through it directly.
+ */
+export type Tx = { readonly [TxBrand]: true };
+
 /** Time source (S02-DR-113). An instance never returns an instant earlier than a previous one. */
 export interface Clock {
   now(): Instant;

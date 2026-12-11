@@ -1,9 +1,14 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import type { PrefixedId } from './ids.js';
-import type { Clock, IdGenerator } from './ports.js';
+import type { Clock, IdGenerator, Tx } from './ports.js';
 import type { Instant } from './time.js';
 
 describe('kernel ports', () => {
+  it('keeps transactions opaque', () => {
+    expectTypeOf<{ query: () => void }>().not.toExtend<Tx>();
+    expectTypeOf<keyof Tx>().not.toBeString();
+  });
+
   it('returns branded instants from the clock', () => {
     expectTypeOf<ReturnType<Clock['now']>>().toEqualTypeOf<Instant>();
   });

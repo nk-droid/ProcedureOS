@@ -1840,6 +1840,11 @@ export type TrustedContext = {
 };
 
 // @public
+export type Tx = {
+    readonly [TxBrand]: true;
+};
+
+// @public
 export const ULID_PATTERN: RegExp;
 
 // @public
