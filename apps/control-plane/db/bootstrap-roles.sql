@@ -44,6 +44,10 @@ END
 $$;
 
 GRANT pos_retention TO pos_kernel;
+-- The migration runner installs and upgrades the Graphile Worker schema as its owner pos_kernel
+-- via SET ROLE (SPK-04 Q04, PRG-DEC-01). No inheritance: the migrator does not gain pos_kernel's
+-- row access to kernel tables.
+GRANT pos_kernel TO pos_migrator WITH INHERIT FALSE, SET TRUE;
 
 ALTER ROLE pos_migrator SET search_path = public, kernel;
 ALTER ROLE pos_app SET search_path = public, kernel;

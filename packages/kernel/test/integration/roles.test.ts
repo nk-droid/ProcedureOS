@@ -43,6 +43,23 @@ describe('bootstrap-roles.sql', () => {
     expect(app).toEqual({ idle: '1min', path: 'public, kernel' });
   });
 
+  it('lets the migrator act as pos_kernel without inheriting its privileges', async () => {
+    const [grant] = await db.sql<{ inherit: boolean; set: boolean }>(
+      `SELECT inherit_option AS inherit, set_option AS set FROM pg_auth_members
+        WHERE roleid = 'pos_kernel'::regrole AND member = 'pos_migrator'::regrole`,
+    );
+    expect(grant).toEqual({ inherit: false, set: true });
+    const [who] = await db.sql<{ user: string }>(
+      'SET ROLE pos_kernel; SELECT current_user AS user',
+      [],
+      'pos_migrator',
+    );
+    expect(who).toEqual({ user: 'pos_kernel' });
+    await expect(db.sql('SET ROLE pos_migrator', [], 'pos_kernel')).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+
   it('lets only the migrator create objects', async () => {
     await expect(db.sql('CREATE TABLE public.app_probe (id int)', [], 'pos_app')).rejects.toThrow(
       /permission denied/,
