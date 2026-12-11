@@ -16,6 +16,11 @@
         "SPK04_ADMIN_URL"
       ]
     },
+    "test:process": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": ["DOCKER_HOST", "TESTCONTAINERS_*", "POS_TEST_PG_ADMIN_URL"]
+    },
     "test:live": {
       "dependsOn": ["^build"],
       "cache": false,

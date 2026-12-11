@@ -23,6 +23,7 @@
     "lint:root": "eslint --max-warnings 0 eslint.config.js",
     "test": "turbo run test",
     "test:integration": "turbo run test:integration --concurrency=1",
+    "test:process": "turbo run test:process --concurrency=1",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "deps:check": "depcruise --config .dependency-cruiser.cjs --output-type err-long apps packages tools",
