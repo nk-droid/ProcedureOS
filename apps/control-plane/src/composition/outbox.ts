@@ -1,5 +1,14 @@
-import { MAX_FANOUT_ATTEMPTS, recordPublishedBatch } from '@procedureos/kernel';
-import type { FanoutFailure, OutboxPublisher, OutboxPublisherHooks } from '@procedureos/kernel';
+import {
+  MAX_FANOUT_ATTEMPTS,
+  recordOutboxBacklog,
+  recordPublishedBatch,
+} from '@procedureos/kernel';
+import type {
+  FanoutFailure,
+  OutboxBacklog,
+  OutboxPublisher,
+  OutboxPublisherHooks,
+} from '@procedureos/kernel';
 import type { MetricRecorder } from '../kernel/metrics.js';
 import type { JobLogger } from './jobs.js';
 
@@ -85,4 +94,69 @@ export function publisherHeartbeatGauge(
       gauge.set({}, age === null ? Number.POSITIVE_INFINITY : age / 1000);
     });
   });
+}
+
+/** How often the worker reads the outbox backlog: about one scrape interval. */
+export const OUTBOX_BACKLOG_PROBE_MS = 15_000;
+
+export type OutboxBacklogProbeOptions = {
+  readonly metrics: MetricRecorder;
+  readonly read: () => Promise<OutboxBacklog>;
+  readonly logger: Pick<JobLogger, 'warn'>;
+  readonly intervalMs?: number;
+};
+
+/**
+ * `pos_outbox_pending` and `pos_outbox_oldest_pending_age_seconds` (S02 design §8.2), read on a
+ * timer rather than at scrape, so scrapes never reach the database. Reads never overlap; a failed
+ * read keeps the last values.
+ */
+export class OutboxBacklogProbe {
+  readonly #options: OutboxBacklogProbeOptions;
+  #timer: NodeJS.Timeout | undefined;
+  #reading: Promise<void> | undefined;
+
+  constructor(options: OutboxBacklogProbeOptions) {
+    this.#options = options;
+  }
+
+  /** Reads now, then every interval. Idempotent. */
+  start(): void {
+    if (this.#timer !== undefined) return;
+    this.#timer = setInterval(() => {
+      void this.probe();
+    }, this.#options.intervalMs ?? OUTBOX_BACKLOG_PROBE_MS);
+    // Shutdown calls stop(); the timer alone never keeps the process alive.
+    this.#timer.unref();
+    void this.probe();
+  }
+
+  /** One read; a read in progress is joined, not repeated. Never rejects. */
+  probe(): Promise<void> {
+    this.#reading ??= this.#read().finally(() => {
+      this.#reading = undefined;
+    });
+    return this.#reading;
+  }
+
+  /** Stops the timer and waits for a read in progress, before the pools close. */
+  async stop(): Promise<void> {
+    clearInterval(this.#timer);
+    await this.#reading;
+  }
+
+  async #read(): Promise<void> {
+    const { metrics, read, logger } = this.#options;
+    try {
+      const backlog = await read();
+      metrics.record((m) => {
+        recordOutboxBacklog(m, backlog);
+      });
+    } catch (error) {
+      logger.warn(
+        { reason: error instanceof Error ? error.name : 'unknown' },
+        'outbox.backlog_unavailable',
+      );
+    }
+  }
 }

@@ -24,7 +24,11 @@ import {
   stopAll,
   usageMeter,
 } from './composition/lifecycle.js';
-import { outboxTelemetry, publisherHeartbeatGauge } from './composition/outbox.js';
+import {
+  OutboxBacklogProbe,
+  outboxTelemetry,
+  publisherHeartbeatGauge,
+} from './composition/outbox.js';
 import { CompositionError } from './composition/ports.js';
 import { composeTasks } from './composition/tasks.js';
 import { buildAdminServer, workerReadinessChecks } from './kernel/http/admin-server.js';
@@ -176,6 +180,11 @@ async function main(): Promise<void> {
     hooks: meteredOutboxHooks(outboxTelemetry(late, logger, onInvariant), usage),
   });
   publisherHeartbeatGauge(late, publisher);
+  const backlog = new OutboxBacklogProbe({
+    metrics: late,
+    read: () => publisher.backlog(),
+    logger,
+  });
 
   // S02-DR-092: readiness fails at once; the runner stops fetching and gives running jobs the
   // grace before aborting them (they are released for a retry) while the publisher finishes its
@@ -183,7 +192,10 @@ async function main(): Promise<void> {
   // The deadline must stay below the hosting's stop timeout [VERIFY: SPK-04].
   const shutdown = processShutdown({
     steps: [
-      { name: 'jobs', run: () => stopAll([() => runner.stop(), () => publisher.stop()]) },
+      {
+        name: 'jobs',
+        run: () => stopAll([() => runner.stop(), () => publisher.stop(), () => backlog.stop()]),
+      },
       {
         name: 'usage',
         run: () => {
@@ -222,6 +234,7 @@ async function main(): Promise<void> {
   });
   await runner.start();
   await publisher.start();
+  backlog.start();
   usage.start();
   logger.info(
     {

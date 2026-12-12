@@ -1,8 +1,8 @@
 import type { CorrelationId, PrefixedId, TenantId } from '@procedureos/contracts';
-import type { FanoutFailure, PublishedBatch } from '@procedureos/kernel';
+import type { FanoutFailure, OutboxBacklog, PublishedBatch } from '@procedureos/kernel';
 import { Registry } from 'prom-client';
-import { describe, expect, it } from 'vitest';
-import { outboxTelemetry, publisherHeartbeatGauge } from './outbox.js';
+import { describe, expect, it, vi } from 'vitest';
+import { OutboxBacklogProbe, outboxTelemetry, publisherHeartbeatGauge } from './outbox.js';
 import { registryRecorder } from '../kernel/metrics.js';
 
 const tenantId = 'tnt_01JF0000000000000000000009' as TenantId;
@@ -164,5 +164,72 @@ describe('publisherHeartbeatGauge', () => {
     expect(await linesOf(metrics, 'pos_publisher_heartbeat_age_seconds ')).toEqual([
       'pos_publisher_heartbeat_age_seconds 1.5',
     ]);
+  });
+});
+
+describe('OutboxBacklogProbe', () => {
+  it('sets the backlog gauges, joins an overlapping read and keeps the last values on failure', async () => {
+    const metrics = new Registry();
+    const warnings: { fields: object; event: string }[] = [];
+    const reads: ((backlog: OutboxBacklog) => void)[] = [];
+    let fail = false;
+    const probe = new OutboxBacklogProbe({
+      metrics: registryRecorder(metrics),
+      read: () =>
+        fail
+          ? Promise.reject(new TypeError('connection terminated'))
+          : new Promise<OutboxBacklog>((resolve) => reads.push(resolve)),
+      logger: { warn: (fields, event) => warnings.push({ fields, event }) },
+    });
+    const first = probe.probe();
+    const joined = probe.probe();
+    expect(joined).toBe(first);
+    expect(reads).toHaveLength(1);
+    reads[0]?.({ pending: 12, oldestAgeSeconds: 3.5 });
+    await first;
+    const gauges = async () => [
+      ...(await linesOf(metrics, 'pos_outbox_pending ')),
+      ...(await linesOf(metrics, 'pos_outbox_oldest_pending_age_seconds ')),
+    ];
+    expect(await gauges()).toEqual([
+      'pos_outbox_pending 12',
+      'pos_outbox_oldest_pending_age_seconds 3.5',
+    ]);
+
+    fail = true;
+    await probe.probe();
+    expect(await gauges()).toEqual([
+      'pos_outbox_pending 12',
+      'pos_outbox_oldest_pending_age_seconds 3.5',
+    ]);
+    expect(warnings).toEqual([
+      { fields: { reason: 'TypeError' }, event: 'outbox.backlog_unavailable' },
+    ]);
+  });
+
+  it('reads at start, on its interval, and not after stop', async () => {
+    vi.useFakeTimers();
+    try {
+      let reads = 0;
+      const probe = new OutboxBacklogProbe({
+        metrics: registryRecorder(new Registry()),
+        read: () => {
+          reads += 1;
+          return Promise.resolve({ pending: 0, oldestAgeSeconds: 0 });
+        },
+        logger: { warn: () => undefined },
+        intervalMs: 1_000,
+      });
+      probe.start();
+      probe.start();
+      expect(reads).toBe(1);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(reads).toBe(3);
+      await probe.stop();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(reads).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
