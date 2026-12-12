@@ -15,6 +15,7 @@ import { Registry, collectDefaultMetrics } from 'prom-client';
 import { composeAtlassianTokens, composeJiraClients } from './composition/atlassian.js';
 import { registerProcessCommands } from './composition/command-registry.js';
 import { COMMAND_EVENTS, commandTelemetry, composeCommands } from './composition/commands.js';
+import { composeForgeEvents } from './composition/events.js';
 import {
   checkFlagReferences,
   composeFlags,
@@ -212,6 +213,8 @@ async function main(): Promise<void> {
   // The worker's tasks (composeTasks): jobs scheduled by a command run there, and dead-letter
   // items are replayed here (T02-035).
   const { tasks, crons, subscriptions, scheduler } = composeTasks({ db, clock, ids, audit });
+  // Forge trigger events (T02-038): S15 and S03 register their kinds in composeForgeEvents.
+  const events = composedOrExit(() => composeForgeEvents({ db, scheduler, ids, tasks }));
   // One gateway core for the process. Calls as the user need the invocation's user token, which
   // Forge forwards only when the remote endpoint enables `appUserToken` [VERIFY: SPK-01].
   const jira = composeJiraClients({ clock, tokens: atlassianTokens.provider });
@@ -312,6 +315,7 @@ async function main(): Promise<void> {
           flag: flags.definitions.list().map((flag) => flag.key),
           route: HTTP_ROUTES,
           fit_reason: FIT_FAILURE_REASONS,
+          inbound_kind: events.registry.kinds(),
         },
         { commands: commands.names(), queries: queries.registry.names() },
       ),
@@ -332,6 +336,7 @@ async function main(): Promise<void> {
     contextBuilder,
     commands: atlassianTokens.scoped(commandBus.dispatcher),
     queries: atlassianTokens.scoped(queries.dispatcher),
+    events,
     pseudonymize: telemetryPseudonyms(config.TELEMETRY_PSEUDONYM_SALT),
     lag,
     logger,
