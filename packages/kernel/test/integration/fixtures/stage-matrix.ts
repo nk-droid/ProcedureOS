@@ -111,11 +111,32 @@ export async function seedOverride(
   return id;
 }
 
-/**
- * `setFeatureFlag` as the kernel composes it (IF-05 reference command). Each world holds an
- * override of the layout flag at revision 2; the request switches it, naming that revision.
- */
-export function setFeatureFlagSubject(db: () => TestDatabase): StageMatrixSubject {
+/** The request a world for `setFeatureFlag` is arranged for. */
+export type FlagArrangement = Pick<StageMatrixSubject, 'arrange' | 'expectsRevisions'>;
+
+/** An override of the layout flag at revision 2; the request switches it, naming that revision. */
+const layoutOverride: FlagArrangement = {
+  expectsRevisions: true,
+  async arrange(world) {
+    const compact: FlagValue = { type: 'variant', variant: 'compact' };
+    const id = await seedOverride(world.db, world.tenantId, LAYOUT_FLAG, compact, 2);
+    return {
+      payload: { key: LAYOUT_FLAG, value: { type: 'variant', variant: 'wide' }, reason: REASON },
+      expected: [{ aggregate: 'feature_flag', id, revision: 2 }],
+      variant: {
+        key: LAYOUT_FLAG,
+        value: { type: 'variant', variant: 'two-column' },
+        reason: REASON,
+      },
+    };
+  },
+};
+
+/** `setFeatureFlag` as the kernel composes it (IF-05 reference command). */
+export function setFeatureFlagSubject(
+  db: () => TestDatabase,
+  arrangement: FlagArrangement = layoutOverride,
+): StageMatrixSubject {
   const { payloads, bus } = kernelComposition();
   return {
     definition: setFeatureFlagCommand({ flags: flagRegistry(), payloads }),
@@ -123,21 +144,8 @@ export function setFeatureFlagSubject(db: () => TestDatabase): StageMatrixSubjec
       return db();
     },
     bus,
-    expectsRevisions: true,
     stateTables: ['kernel.feature_flags'],
-    async arrange(world) {
-      const compact: FlagValue = { type: 'variant', variant: 'compact' };
-      const id = await seedOverride(world.db, world.tenantId, LAYOUT_FLAG, compact, 2);
-      return {
-        payload: { key: LAYOUT_FLAG, value: { type: 'variant', variant: 'wide' }, reason: REASON },
-        expected: [{ aggregate: 'feature_flag', id, revision: 2 }],
-        variant: {
-          key: LAYOUT_FLAG,
-          value: { type: 'variant', variant: 'two-column' },
-          reason: REASON,
-        },
-      };
-    },
+    ...arrangement,
   };
 }
 
