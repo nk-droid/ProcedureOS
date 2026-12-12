@@ -356,6 +356,17 @@ body {
   margin: 16px 0 0;
 }
 
+.pos-tag--warning {
+  border-color: var(--ds-border-warning, #e56910);
+  background: var(--ds-background-warning, #fff7d6);
+}
+
+.pos-mapping__members,
+.pos-mapping__preview,
+.pos-mapping__archive {
+  margin: 16px 0 0;
+}
+
 .pos-permissions {
   padding: 0;
   border: 0;

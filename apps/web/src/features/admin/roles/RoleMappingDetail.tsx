@@ -12,14 +12,15 @@ import { PosTime } from '../../../app/ui/PosTime.js';
 import { AddMappingMemberForm } from './AddMappingMemberForm.js';
 import { EditMappingForm } from './EditMappingForm.js';
 import { MappingMembers } from './MappingMembers.js';
+import { MappingPreview } from './MappingPreview.js';
 import type { Notice } from './RoleAssignments.js';
 import { PURPOSE_LABELS } from './roleText.js';
 
 /*
  * One role mapping (S03 `getRoleMapping`, `roles.manage`): its details, editing, members (added
- * and removed here), and archiving (`archiveRoleMapping`, one-way, behind a confirm step). An
- * unknown key, like a refused one, is "not available" (INV-11). An archived mapping is shown as it
- * is and can no longer change or gain members.
+ * and removed here), who it resolves to (`MappingPreview`), and archiving (`archiveRoleMapping`,
+ * one-way, behind a confirm step). An unknown key, like a refused one, is "not available"
+ * (INV-11). An archived mapping is shown as it is and can no longer change or gain members.
  */
 
 const CREATED_MESSAGE: MessageId = 'pos.admin.mappings.details.createdBy';
@@ -161,6 +162,7 @@ function MappingDetailBody({
           <AddMappingMemberForm mapping={mapping} />
         </section>
       ) : null}
+      <MappingPreview mappingKey={mapping.key} />
       {active ? (
         <ArchiveMapping
           mapping={mapping}
