@@ -14,3 +14,5 @@ export * from './authorization.js';
 export * from './stage-matrix.js';
 export * from './data-catalog.js';
 export * from './forge-events.js';
+// Redaction canaries (S02-DR-122): test support kept with the telemetry it probes.
+export * from '../telemetry/canary.js';
