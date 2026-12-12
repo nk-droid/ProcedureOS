@@ -25,9 +25,8 @@ import type { AnyCommandDefinition } from '@procedureos/kernel';
 import { FIT_TEST, FakeFlagReader, FitSigner, FixedClock } from '@procedureos/kernel/testing';
 import type { TestDatabase } from '@procedureos/kernel/testing';
 import { Registry } from 'prom-client';
-import { registerAdministrationCommands } from '../../../src/composition/administration.js';
+import { registerProcessCommands } from '../../../src/composition/command-registry.js';
 import { commandTelemetry, composeCommands } from '../../../src/composition/commands.js';
-import { registerDeadLetterCommands } from '../../../src/composition/dead-letters.js';
 import {
   checkRegistrationConformance,
   composeAuthorization,
@@ -44,11 +43,11 @@ import type { KernelServer } from '../../../src/kernel/http/server.js';
 import { accountPseudonymizer, createLogger } from '../../../src/kernel/logging.js';
 
 /**
- * The role-administration surface as `main-api.ts` composes it (T03-013, T03-016), over a
- * migrated database: real tenant provisioning on first request, the IAM authorization service,
- * the command and query buses behind the HTTP server, and the S15 gateway's Jira client over a
- * scripted transport standing in for each Atlassian site. Every test takes a fresh site, so each
- * gets its own tenant in the one database.
+ * The command surface as `main-api.ts` composes it (T03-013, T03-016), over a migrated database:
+ * every command the process serves (`registerProcessCommands`), real tenant provisioning on first
+ * request, the IAM authorization service, the command and query buses behind the HTTP server, and
+ * the S15 gateway's Jira client over a scripted transport standing in for each Atlassian site.
+ * Every test takes a fresh site, so each gets its own tenant in the one database.
  */
 
 /** One Atlassian site as the scripted transport answers for it. */
@@ -101,6 +100,10 @@ export type AdministrationApi = {
   readonly metrics: Registry;
   readonly authorization: ComposedAuthorization;
   readonly calls: GatewayCallSeen[];
+  /** Sealed: every command the process serves, and the extra commands the test registered. */
+  readonly commands: CommandRegistry;
+  /** The audit writer's payload registry, with every registered command's payload schemas. */
+  readonly payloads: AuditPayloadRegistry;
   /** A site no other test uses: its first request provisions a tenant. */
   site(): ScriptedSite;
   /** The tenant the site's first request provisioned. */
@@ -189,6 +192,8 @@ export async function startAdministrationApi(
     readonly extraCommands?: readonly AnyCommandDefinition[];
     /** Sealed; the tasks dead-letter items are replayed with. Default: none. */
     readonly tasks?: TaskRegistry;
+    /** Sealed; the flags `setFeatureFlag` may override. Default: none, as in production. */
+    readonly flagDefinitions?: FlagRegistry;
   },
 ): Promise<AdministrationApi> {
   const clock = new FixedClock(options.now);
@@ -209,6 +214,7 @@ export async function startAdministrationApi(
   for (const extra of options.extraCommands ?? []) commands.register(extra);
   const locks = new AggregateLockRegistry();
   const tasks = options.tasks ?? new TaskRegistry().seal();
+  const flagDefinitions = options.flagDefinitions ?? new FlagRegistry().seal();
   const authorization = composeAuthorization({
     db: tdb.db,
     clock,
@@ -218,15 +224,14 @@ export async function startAdministrationApi(
       commands,
     },
   });
-  registerDeadLetterCommands(commands, locks, {
+  registerProcessCommands(commands, locks, {
+    flags: flagDefinitions,
     scheduler: new KernelJobScheduler({ tasks, ids }),
-  });
-  registerAdministrationCommands(commands, locks, {
     directory: authorization.directory,
     jira,
     clock,
     payloads,
-  }).seal();
+  });
   const flags = new FakeFlagReader();
   const commandBus = composeCommands({
     registry: commands,
@@ -247,7 +252,7 @@ export async function startAdministrationApi(
     info: { ...build, environment: 'development' },
     db: tdb.db,
     flags,
-    flagDefinitions: new FlagRegistry().seal(),
+    flagDefinitions,
     authz: authorization.authz,
     capabilities: authorization.capabilities,
     roleMappings: authorization.roleMappings,
@@ -329,6 +334,8 @@ export async function startAdministrationApi(
     metrics,
     authorization,
     calls,
+    commands,
+    payloads,
     site() {
       const id = randomUUID();
       const site: ScriptedSite = {

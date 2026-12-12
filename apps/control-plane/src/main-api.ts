@@ -8,15 +8,12 @@ import {
   KernelAuditWriter,
   SystemClock,
   UlidGenerator,
-  featureFlagLock,
   loadConfigOrExit,
-  setFeatureFlagCommand,
 } from '@procedureos/kernel';
 import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
-import { registerAdministrationCommands } from './composition/administration.js';
 import { composeAtlassianTokens, composeJiraClients } from './composition/atlassian.js';
+import { registerProcessCommands } from './composition/command-registry.js';
 import { commandTelemetry, composeCommands } from './composition/commands.js';
-import { registerDeadLetterCommands } from './composition/dead-letters.js';
 import {
   checkFlagReferences,
   composeFlags,
@@ -164,14 +161,11 @@ async function main(): Promise<void> {
     payloads: auditPayloads,
     strictPayloads: config.POS_ENV === 'local' || config.POS_ENV === 'dev',
   });
-  // Module commands register here before the registry is sealed; the command bus, continuations
-  // and the registration conformance check share it. `setFeatureFlag` is the kernel's (T02-021).
-  const commands = new CommandRegistry().register(
-    setFeatureFlagCommand({ flags: flags.definitions, payloads: auditPayloads }),
-  );
+  // Commands register with registerProcessCommands before the registry is sealed; the command
+  // bus, continuations and the registration conformance check share it.
+  const commands = new CommandRegistry();
   // The aggregates registered commands name in `expected` (S11).
   const locks = new AggregateLockRegistry();
-  locks.register(featureFlagLock);
   // The worker's tasks (composeTasks): jobs scheduled by a command run there, and dead-letter
   // items are replayed here (T02-035).
   const { tasks, scheduler } = composeTasks({ db, clock, ids, audit });
@@ -193,17 +187,17 @@ async function main(): Promise<void> {
     onRoleMappingResolution: roleMappingTelemetry(metrics),
     onPolicyListener: policyListenerTelemetry(metrics, logger),
   });
-  // Role assignments (T03-013) and the bootstrap administration claim (T03-016) share the
-  // directory `authorize` reads; tenant settings (T03-008) register with them. Continuations read
-  // the registry only once it is sealed here. Tenant admins replay and discard dead-letter items
-  // with them (T02-035).
-  registerDeadLetterCommands(commands, locks, { scheduler });
-  registerAdministrationCommands(commands, locks, {
+  // `setFeatureFlag` (T02-021), the dead-letter commands (T02-035), and the role-assignment,
+  // bootstrap-claim and tenant-settings commands (T03-008, T03-013, T03-016), which share the
+  // directory `authorize` reads. Continuations read the registry only once it is sealed here.
+  registerProcessCommands(commands, locks, {
+    flags: flags.definitions,
+    scheduler,
     directory: authorization.directory,
     jira,
     clock,
     payloads: auditPayloads,
-  }).seal();
+  });
   // Kinds without a facts loader are omitted from capabilities until their modules register one.
   const { loaded, missing } = authorization.factsLoaders;
   logger.info({ loadedKinds: loaded, missingKinds: missing }, 'iam.facts_loaders.report');
