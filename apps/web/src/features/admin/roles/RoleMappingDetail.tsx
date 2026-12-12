@@ -9,14 +9,17 @@ import { DataBoundary } from '../../../app/state/DataBoundary.js';
 import { CommandFeedback } from '../../../app/state/OutcomeUnknown.js';
 import { useCommand } from '../../../app/state/useCommand.js';
 import { PosTime } from '../../../app/ui/PosTime.js';
+import { AddMappingMemberForm } from './AddMappingMemberForm.js';
 import { EditMappingForm } from './EditMappingForm.js';
+import { MappingMembers } from './MappingMembers.js';
 import type { Notice } from './RoleAssignments.js';
 import { PURPOSE_LABELS } from './roleText.js';
 
 /*
- * One role mapping (S03 `getRoleMapping`, `roles.manage`): its details, editing, and archiving
- * (`archiveRoleMapping`, one-way, behind a confirm step). An unknown key, like a refused one, is
- * "not available" (INV-11). An archived mapping is shown as it is and can no longer change.
+ * One role mapping (S03 `getRoleMapping`, `roles.manage`): its details, editing, members (added
+ * and removed here), and archiving (`archiveRoleMapping`, one-way, behind a confirm step). An
+ * unknown key, like a refused one, is "not available" (INV-11). An archived mapping is shown as it
+ * is and can no longer change or gain members.
  */
 
 const CREATED_MESSAGE: MessageId = 'pos.admin.mappings.details.createdBy';
@@ -30,7 +33,13 @@ export function RoleMappingDetail({
   mappingKey: string;
   onNotice: (notice: Notice) => void;
 }): React.JSX.Element {
-  const detail = usePosQuery('getRoleMapping', { mappingKey });
+  const [showRemoved, setShowRemoved] = useState(false);
+  const detail = usePosQuery(
+    'getRoleMapping',
+    showRemoved ? { mappingKey, includeRemovedMembers: true } : { mappingKey },
+    // Showing removed members keeps the details (and any edit in progress) on screen.
+    { placeholderData: (previous) => previous },
+  );
   const refresh: MappingRefresh = async () => (await detail.refetch()).data?.result;
   return (
     <DataBoundary query={detail} target="resource" headingLevel={4}>
@@ -40,6 +49,8 @@ export function RoleMappingDetail({
           refresh={refresh}
           refreshing={detail.isFetching}
           onNotice={onNotice}
+          showRemoved={showRemoved}
+          onShowRemoved={setShowRemoved}
         />
       )}
     </DataBoundary>
@@ -51,13 +62,18 @@ function MappingDetailBody({
   refresh,
   refreshing,
   onNotice,
+  showRemoved,
+  onShowRemoved,
 }: {
   mapping: GetRoleMappingResult;
   refresh: MappingRefresh;
   refreshing: boolean;
   onNotice: (notice: Notice) => void;
+  showRemoved: boolean;
+  onShowRemoved: (show: boolean) => void;
 }): React.JSX.Element {
   const editId = useId();
+  const addId = useId();
   const [editing, setEditing] = useState(false);
   const active = mapping.status === 'ACTIVE';
   return (
@@ -128,6 +144,23 @@ function MappingDetailBody({
           <Msg id="pos.admin.mappings.archivedNote" />
         </p>
       )}
+      <MappingMembers
+        mapping={mapping}
+        showRemoved={showRemoved}
+        onShowRemoved={onShowRemoved}
+        refresh={() => {
+          void refresh();
+        }}
+        refreshing={refreshing}
+      />
+      {active ? (
+        <section aria-labelledby={addId}>
+          <h4 id={addId} className="pos-section__title">
+            <Msg id="pos.admin.mappings.add.title" />
+          </h4>
+          <AddMappingMemberForm mapping={mapping} />
+        </section>
+      ) : null}
       {active ? (
         <ArchiveMapping
           mapping={mapping}
