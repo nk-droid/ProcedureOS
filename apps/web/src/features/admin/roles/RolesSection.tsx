@@ -13,8 +13,8 @@ import { CONSTRAINT_LABELS, useRoleName } from './roleText.js';
 /*
  * Roles (T17-019, design §5.5): the tenant's roles (S03 `listRoles`, `roles.manage`) with who
  * holds each, assignment and revocation. A caller without `roles.manage` gets `FORBIDDEN` from the
- * server, shown as the denied state. Custom roles are R2; the role-mapping editor is deferred
- * (`RoleMappingsPanel`).
+ * server, shown as the denied state. Custom roles are R2. Role mappings, which procedures bind
+ * approvals and tasks to, follow the roles (`RoleMappingsPanel`).
  */
 
 /** Roles are few (11 templates in R1); one page of the contract maximum holds them all. */

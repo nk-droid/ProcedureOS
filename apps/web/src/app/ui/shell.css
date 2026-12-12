@@ -351,3 +351,30 @@ body {
   display: block;
   padding: 4px 0;
 }
+
+.pos-mappings__create {
+  margin: 16px 0 0;
+}
+
+.pos-permissions {
+  padding: 0;
+  border: 0;
+}
+
+.pos-permissions__chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0 0 4px;
+}
+
+.pos-permissions__picker {
+  margin: 8px 0 0;
+}
+
+.pos-permissions__list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  columns: 2 220px;
+}

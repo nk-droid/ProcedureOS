@@ -59,6 +59,7 @@ const BASE_ROUTES: Routes = {
   getMyCapabilities: ORG_ADMIN_CAPS,
   listRoles: page([APPROVER_ROLE, ORG_ADMIN_ROLE]),
   listRoleAssignments: page([ADA]),
+  listRoleMappings: page([]),
 };
 
 const named = (requests: readonly TransportRequest[], name: string) =>
@@ -97,9 +98,11 @@ describe('Roles section (T17-019)', () => {
     expect(approver.textContent).toContain('Makes controlled decisions');
     expect(approver.textContent).toContain('No active assignments');
     expect(approver.textContent).toContain('Items assigned to them');
-    // The role-mapping editor is deferred and says so.
+    // Role mappings follow the roles.
+    await waitFor(() => {
+      expect(main(container).textContent).toContain('No role mappings yet');
+    });
     expect(main(container).textContent).toContain('Role mappings');
-    expect(main(container).textContent).toContain('Editing them is not available here yet');
   });
 
   it("shows a role's holders when expanded", async () => {
