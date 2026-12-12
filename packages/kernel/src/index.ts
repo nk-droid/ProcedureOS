@@ -128,6 +128,12 @@ export type {
   LifecycleInstallation,
   ParsedForgeEvent,
 } from './inbound/forge-events.js';
+export { ForgeEventIngress } from './inbound/ingress.js';
+export type {
+  ForgeEventIngressOptions,
+  ForgeEventOutcome,
+  ForgeEventReceipt,
+} from './inbound/ingress.js';
 export {
   DEFAULT_PUBLISHER_BATCH_SIZE,
   DEFAULT_PUBLISHER_ERROR_RETRY_MS,

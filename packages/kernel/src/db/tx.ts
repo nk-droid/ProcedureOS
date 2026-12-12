@@ -256,10 +256,12 @@ export class Database {
   }
 
   /**
-   * Lifecycle transaction with no tenant: it sees no tenant rows until `bindTenant`, which the
-   * `installed` handler calls once the tenant ID is known.
+   * Lifecycle transaction with no tenant (PA-S02-05): it sees no tenant rows until `bindTenant`,
+   * which the lifecycle handler calls once it knows the tenant. Before that, `utx.unbound` reaches
+   * the tenancy resolver functions only (`SECURITY DEFINER`), through which S03 finds or creates
+   * the tenant of the event's installation in the same transaction (T02-038).
    */
-  async withUnboundTx<T>(ctx: UnboundContext, fn: (utx: UnboundTx) => Promise<T>): Promise<T> {
+  async withUnboundTx<T>(ctx: UnboundContext, fn: (utx: ProvisioningTx) => Promise<T>): Promise<T> {
     if ((ctx.surface as string) !== 'LIFECYCLE') {
       throw new KernelInvariantError(
         'tx.unbound_surface',
@@ -272,7 +274,7 @@ export class Database {
       { tenantId: undefined, context: ctx },
       beginStatement('READ_COMMITTED', false),
       [...contextSettings('', ctx), ...timeoutSettings(undefined)],
-      (state) => fn({ bindTenant: tenantBinder(state) }),
+      (state) => fn({ unbound: handleFor(state), bindTenant: tenantBinder(state) }),
     );
   }
 

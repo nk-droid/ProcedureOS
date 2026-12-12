@@ -219,6 +219,15 @@ describe('withUnboundTx', () => {
     expect(seen).toEqual(['b1']);
   });
 
+  it('hands the lifecycle handler an unbound handle on the same connection (T02-038)', async () => {
+    const seen = await db.withUnboundTx(lifecycle(), async (utx) => {
+      const before = await notes(utx.unbound);
+      const after = await notes(await utx.bindTenant(tenantA));
+      return { before, after, unboundAfter: await notes(utx.unbound) };
+    });
+    expect(seen).toEqual({ before: [], after: ['a1'], unboundAfter: ['a1'] });
+  });
+
   it('allows bindTenant once, with a tenant ID', async () => {
     await expect(
       db.withUnboundTx(lifecycle(), async (utx) => {
