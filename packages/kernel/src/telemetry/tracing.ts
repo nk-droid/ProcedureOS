@@ -81,8 +81,8 @@ export type KernelSpan = {
   /** Adds allow-listed attributes; other keys are dropped. */
   set(attributes: SpanAttributes): void;
   /**
-   * Marks the span failed. Only the error's class name is recorded (`error.type`): messages may
-   * carry request data.
+   * Marks the span failed. `error.type` records a string as given (an error code) and an error's
+   * class name; never a message, which may carry request data.
    */
   fail(error: unknown): void;
 };
@@ -112,7 +112,9 @@ function kernelSpan(span: Span): KernelSpan {
     },
     fail(error) {
       if (!span.isRecording()) return;
-      span.setAttribute('error.type', errorType(error));
+      span.setAttributes(
+        spanAttributes({ 'error.type': typeof error === 'string' ? error : errorType(error) }),
+      );
       span.setStatus({ code: SpanStatusCode.ERROR });
     },
   };

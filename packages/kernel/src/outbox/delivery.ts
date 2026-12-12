@@ -33,6 +33,8 @@ import type { KernelJobScheduler } from '../jobs/scheduler.js';
 import type { CommandBus, CommandOutcome } from '../pipeline/command-bus.js';
 import { openHandlerContext } from '../pipeline/handler-context.js';
 import type { HandlerEvent } from '../pipeline/handler-context.js';
+import { inSpan } from '../telemetry/tracing.js';
+import type { KernelSpan } from '../telemetry/tracing.js';
 import {
   DeliveryJobPayload,
   SubscriptionDefinitionError,
@@ -343,6 +345,23 @@ class Delivery {
   }
 
   async deliver(ctx: TenantJobContext, payload: DeliveryTaskPayload): Promise<void> {
+    await inSpan(
+      'pos.event.deliver',
+      {
+        attributes: {
+          'pos.consumer': payload.consumerKey,
+          'pos.correlation_id': ctx.correlationId,
+        },
+      },
+      (span) => this.#deliver(ctx, payload, span),
+    );
+  }
+
+  async #deliver(
+    ctx: TenantJobContext,
+    payload: DeliveryTaskPayload,
+    span: KernelSpan,
+  ): Promise<void> {
     const started = performance.now();
     const base = {
       consumerKey: payload.consumerKey,
@@ -353,6 +372,11 @@ class Delivery {
     };
     const report = (outcome: Omit<DeliveryOutcome, keyof typeof base | 'durationMs'>) => {
       const durationMs = Math.round(performance.now() - started);
+      span.set({
+        'pos.result': outcome.result,
+        'pos.duplicate': outcome.result === 'DUPLICATE',
+        ...(outcome.eventType === null ? {} : { 'pos.event_type': outcome.eventType }),
+      });
       this.#hook(() => this.#options.hooks?.onDelivered?.({ ...base, durationMs, ...outcome }));
     };
     let settled: Settled;

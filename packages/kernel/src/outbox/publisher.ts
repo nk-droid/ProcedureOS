@@ -24,6 +24,7 @@ import type { JobErrorClass } from '../jobs/define-task.js';
 import type { JobOrigin, KernelJobScheduler, PreparedJob } from '../jobs/scheduler.js';
 import { errorFingerprint } from '../jobs/task-wrapper.js';
 import type { DeadLetterRecord, ResolvedDeadLetter } from '../jobs/task-wrapper.js';
+import { inSpan } from '../telemetry/tracing.js';
 import { deliveryJob } from './subscriptions.js';
 import type { Subscription, SubscriptionRegistry } from './subscriptions.js';
 
@@ -430,8 +431,23 @@ export class OutboxPublisher {
   }
 
   async #fanOut(tx: Tx, isolate: boolean): Promise<BatchResult> {
+    const { rows } = await txClient(tx).query<PendingRow>(SELECT_DUE, [this.#batchSize]);
+    if (rows.length === 0) return { selected: 0, published: [], failures: [] };
+    // Only a batch with rows is traced: an idle poll leaves no span. The delivery jobs it schedules
+    // carry this span's traceparent (S02 design §8.3).
+    return inSpan(
+      'pos.outbox.publish',
+      { root: true, attributes: { 'pos.batch_size': rows.length } },
+      async (span) => {
+        const result = await this.#fanOutRows(tx, rows, isolate);
+        if (result.failures.length > 0) span.fail('FANOUT_FAILED');
+        return result;
+      },
+    );
+  }
+
+  async #fanOutRows(tx: Tx, rows: readonly PendingRow[], isolate: boolean): Promise<BatchResult> {
     const client = txClient(tx);
-    const { rows } = await client.query<PendingRow>(SELECT_DUE, [this.#batchSize]);
     const published: PublishedEvent[] = [];
     const failures: FanoutFailure[] = [];
     for (const row of rows) {

@@ -22,6 +22,8 @@ import type { Database } from '../db/tx.js';
 import { KernelInvariantError } from '../errors/invariant.js';
 import { KernelError } from '../errors/kernel-error.js';
 import { PermanentError } from '../errors/permanent-error.js';
+import { inSpan } from '../telemetry/tracing.js';
+import type { KernelSpan } from '../telemetry/tracing.js';
 import { backoffProblem, retryDelayMs } from './backoff.js';
 import type { RandomSource } from './backoff.js';
 import type {
@@ -33,7 +35,7 @@ import type {
   TenantJobContext,
 } from './define-task.js';
 import { parseJobEnvelope } from './scheduler.js';
-import type { JobMeta, KernelJobScheduler } from './scheduler.js';
+import type { JobEnvelope, JobMeta, KernelJobScheduler } from './scheduler.js';
 
 /**
  * The task wrapper (S02 design §5.9; S02-DR-087, S02-DR-088). Every attempt of a registered task
@@ -198,6 +200,31 @@ async function runAttempt(
     throw defect(deps, 'jobs.invalid_envelope', `${definition.key} job has no kernel envelope`);
   }
   const meta = envelope.__pos;
+  // Each attempt is a trace of its own, linked to the span that scheduled the job (§8.3).
+  return inSpan(
+    'pos.job',
+    {
+      root: true,
+      linkTo: meta.traceparent,
+      kind: 'consumer',
+      attributes: {
+        'pos.task': definition.key,
+        'pos.attempt': meta.attempt,
+        'pos.correlation_id': meta.correlationId,
+      },
+    },
+    (span) => runTraced(definition, deps, envelope, helpers, span),
+  );
+}
+
+async function runTraced(
+  definition: AnyTaskDefinition,
+  deps: TaskWrapperDeps,
+  envelope: JobEnvelope,
+  helpers: JobHelpers,
+  span: KernelSpan,
+): Promise<void> {
+  const meta = envelope.__pos;
   const tenantId = meta.tenantId as TenantId | null;
   if ((definition.scope === 'TENANT') !== (tenantId !== null)) {
     throw defect(
@@ -223,6 +250,8 @@ async function runAttempt(
   safely(() => deps.hooks?.onAttemptStarted?.(attempt));
   const finish = (result: Omit<JobAttemptResult, keyof JobAttempt | 'durationMs'>) => {
     const durationMs = Math.round(performance.now() - started);
+    span.set({ 'pos.result': result.outcome });
+    if (result.outcome !== 'SUCCEEDED') span.fail(result.errorCode ?? result.outcome);
     safely(() => deps.hooks?.onAttemptFinished?.({ ...attempt, durationMs, ...result }));
   };
 

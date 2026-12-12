@@ -1,5 +1,5 @@
 import { performance } from 'node:perf_hooks';
-import { CommandRejected } from '@procedureos/contracts';
+import { CommandRejected, ERROR_CATALOG } from '@procedureos/contracts';
 import type {
   AuthorizationService,
   Clock,
@@ -26,6 +26,8 @@ import type { FlagReader } from '../flags/snapshot.js';
 import type { StoredResponse } from '../idempotency/store.js';
 import type { KernelJobScheduler } from '../jobs/scheduler.js';
 import type { KernelOutboxWriter } from '../outbox/writer.js';
+import { inSpan } from '../telemetry/tracing.js';
+import type { KernelSpan } from '../telemetry/tracing.js';
 import { admitCommand } from './admission.js';
 import type { AdmissionProgress } from './admission.js';
 import { isAuthenticatedOnly } from './define-command.js';
@@ -41,6 +43,8 @@ import { commandTxOptions } from './stages/s07-transaction.js';
 import { STALE_REVISION_REMEDIATION } from './stages/s11-occ.js';
 import { runHandler } from './stages/s12-handler.js';
 import { persistCommand } from './stages/s13-persist.js';
+import { StageTimer } from './stage-timer.js';
+import type { StageDurations } from './stage-timer.js';
 import { commandTarget } from './target.js';
 
 /** Attempts of a command transaction failing with `40001`/`40P01` (S02-DR-024). */
@@ -60,6 +64,8 @@ export type CommandSummary = {
   /** Rejections only. */
   readonly code?: ErrorCode;
   readonly stage?: PipelineStage;
+  /** Milliseconds per stage the command reached, unrounded. */
+  readonly stages?: StageDurations;
 };
 
 /** Telemetry of the bus; every hook is optional and must not throw. */
@@ -234,13 +240,34 @@ export class CommandBus {
   }
 
   async #run(request: CommandRequest, joined: Tx | undefined): Promise<CommandOutcome> {
-    const started = performance.now();
-    const { ctx, signal } = request;
+    const { ctx } = request;
     const command =
       this.#options.registry.get(request.routeName) === undefined
         ? UNKNOWN_COMMAND
         : request.routeName;
-    const progress: AdmissionProgress = { stage: 'S3', resource: undefined };
+    return inSpan(
+      'pos.command',
+      {
+        attributes: {
+          'pos.command': command,
+          'pos.correlation_id': ctx.correlationId,
+          'pos.surface': ctx.surface,
+          'pos.principal_type': ctx.principal.type,
+        },
+      },
+      (span) => this.#runInSpan(request, joined, command, span),
+    );
+  }
+
+  async #runInSpan(
+    request: CommandRequest,
+    joined: Tx | undefined,
+    command: string,
+    span: KernelSpan,
+  ): Promise<CommandOutcome> {
+    const started = performance.now();
+    const { ctx, signal } = request;
+    const progress = new StageTimer('S3');
     let preflight: Preflight | undefined;
     try {
       preflight = await runPreflight(
@@ -258,7 +285,9 @@ export class CommandBus {
       );
       progress.stage = 'S7';
       const response = await this.#transact(preflight, request, progress, joined);
-      this.#completed(ctx, command, started, response.replayed ? 'REPLAYED' : 'SUCCEEDED');
+      const result = response.replayed ? 'REPLAYED' : 'SUCCEEDED';
+      span.set({ 'pos.result': result });
+      this.#completed(ctx, command, started, progress, result);
       return { ok: true, ...response };
     } catch (error) {
       if (joined !== undefined && (isRetryable(error) || signal?.aborted === true)) throw error;
@@ -269,7 +298,13 @@ export class CommandBus {
         { command, rejection, target },
         joined === undefined ? {} : { tx: joined },
       );
-      this.#completed(ctx, command, started, 'REJECTED', rejection);
+      span.set({
+        'pos.result': 'REJECTED',
+        'pos.code': rejection.code,
+        'pos.stage.failed': rejection.stage,
+      });
+      if (ERROR_CATALOG[rejection.code].httpStatus >= 500) span.fail(rejection.code);
+      this.#completed(ctx, command, started, progress, 'REJECTED', rejection);
       return { ok: false, rejection };
     }
   }
@@ -447,14 +482,17 @@ export class CommandBus {
     ctx: TrustedContext,
     command: string,
     started: number,
+    progress: StageTimer,
     result: CommandSummary['result'],
     rejection?: StageRejection,
   ): void {
+    const stages = progress.finish();
     this.#hooks.onCompleted?.({
       command,
       result,
       correlationId: ctx.correlationId,
       durationMs: Math.round(performance.now() - started),
+      stages,
       ...(rejection === undefined ? {} : { code: rejection.code, stage: rejection.stage }),
     });
   }

@@ -142,7 +142,7 @@ const LAG_BUCKETS = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60, 300];
 /** `''` when a series has no code or stage (successes). */
 const NONE = '';
 const COMMAND = registryLabel('command', ['unknown']);
-const QUERY = registryLabel('query');
+const QUERY = registryLabel('query', ['unknown']);
 const TASK = registryLabel('task');
 const CONSUMER = registryLabel('consumer');
 const EVENT_TYPE = registryLabel('event_type');

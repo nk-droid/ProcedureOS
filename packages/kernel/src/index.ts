@@ -338,8 +338,13 @@ export type {
 } from './query/define-query.js';
 export { keysetSql } from './query/keyset.js';
 export type { KeysetSql } from './query/keyset.js';
-export { QueryBus } from './query/query-bus.js';
-export type { QueryBusOptions, QueryRequest } from './query/query-bus.js';
+export { QueryBus, UNKNOWN_QUERY } from './query/query-bus.js';
+export type {
+  QueryBusHooks,
+  QueryBusOptions,
+  QueryRequest,
+  QuerySummary,
+} from './query/query-bus.js';
 export { QueryRegistry } from './query/registry.js';
 export type { AnyQueryDefinition } from './query/registry.js';
 export type {
@@ -363,6 +368,7 @@ export type {
   DispatchOptions,
   TxRetryReason,
 } from './pipeline/command-bus.js';
+export type { StageDurations } from './pipeline/stage-timer.js';
 export {
   REJECTION_TX_TIMEOUT_MS,
   RejectionRecorder,

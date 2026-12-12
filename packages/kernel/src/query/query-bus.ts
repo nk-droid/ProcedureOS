@@ -1,9 +1,12 @@
-import { DEFAULT_PAGE_LIMIT, QueryEnvelope } from '@procedureos/contracts';
+import { performance } from 'node:perf_hooks';
+import { DEFAULT_PAGE_LIMIT, ERROR_CATALOG, QueryEnvelope } from '@procedureos/contracts';
 import type {
   AuditEventInput,
   AuditWriter,
   AuthorizationService,
   Clock,
+  CorrelationId,
+  ErrorCode,
   Instant,
   Ok,
   Page,
@@ -26,6 +29,7 @@ import { checkPrincipalPolicy } from '../pipeline/stages/s05-principal.js';
 import { gateFlag } from '../pipeline/stages/s06-flag.js';
 import { resolveResource } from '../pipeline/stages/s08-resource.js';
 import { authorizeCommand } from '../pipeline/stages/s09-authorize.js';
+import { inSpan } from '../telemetry/tracing.js';
 import { CursorError } from './cursor.js';
 import type { CursorBinding, CursorCodec, CursorValue } from './cursor.js';
 import type { ListPage, OptionalTenantContext, QueryContext } from './define-query.js';
@@ -42,6 +46,25 @@ export type QueryBusOptions = {
   readonly authorizeTimeoutMs?: number;
   /** Counts `pos_kernel_invariant_violations_total{invariant}`; `security` also logs it. */
   readonly onInvariant?: (invariant: string, security: boolean) => void;
+  readonly hooks?: QueryBusHooks;
+};
+
+/** The `query` of a request naming no registered query. */
+export const UNKNOWN_QUERY = 'unknown';
+
+/** One finished query, for `pos_query_total` and the `query.served` log. */
+export type QuerySummary = {
+  readonly query: string;
+  readonly result: 'SUCCEEDED' | 'REJECTED';
+  readonly correlationId: CorrelationId;
+  readonly durationMs: number;
+  /** Rejections only. */
+  readonly code?: ErrorCode;
+};
+
+/** Telemetry of the bus; hooks are optional and must not throw. */
+export type QueryBusHooks = {
+  readonly onCompleted?: (summary: QuerySummary) => void;
 };
 
 export type QueryRequest = {
@@ -98,11 +121,45 @@ export class QueryBus {
   }
 
   async execute(request: QueryRequest): Promise<Ok<unknown>> {
-    try {
-      return await this.#execute(request);
-    } catch (error) {
-      throw this.#classify(error);
-    }
+    const started = performance.now();
+    const { ctx } = request;
+    const query =
+      this.#options.registry.get(request.routeName) === undefined
+        ? UNKNOWN_QUERY
+        : request.routeName;
+    const outcome = await inSpan(
+      'pos.query',
+      {
+        attributes: {
+          'pos.query': query,
+          'pos.correlation_id': ctx.correlationId,
+          'pos.surface': ctx.surface,
+          'pos.principal_type': ctx.principal.type,
+        },
+      },
+      async (span) => {
+        try {
+          const ok = await this.#execute(request);
+          span.set({ 'pos.result': 'SUCCEEDED' });
+          return { ok };
+        } catch (error) {
+          const failure = this.#classify(error);
+          const code = failure instanceof KernelError ? failure.code : 'INTERNAL_ERROR';
+          span.set({ 'pos.result': 'REJECTED', 'pos.code': code });
+          if (ERROR_CATALOG[code].httpStatus >= 500) span.fail(code);
+          return { failure, code };
+        }
+      },
+    );
+    this.#options.hooks?.onCompleted?.({
+      query,
+      result: 'ok' in outcome ? 'SUCCEEDED' : 'REJECTED',
+      correlationId: ctx.correlationId,
+      durationMs: Math.round(performance.now() - started),
+      ...('ok' in outcome ? {} : { code: outcome.code }),
+    });
+    if ('ok' in outcome) return outcome.ok;
+    throw outcome.failure;
   }
 
   async #execute(request: QueryRequest): Promise<Ok<unknown>> {
