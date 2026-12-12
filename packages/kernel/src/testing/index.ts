@@ -13,3 +13,4 @@ export * from './flags.js';
 export * from './authorization.js';
 export * from './stage-matrix.js';
 export * from './data-catalog.js';
+export * from './forge-events.js';

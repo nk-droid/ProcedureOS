@@ -98,6 +98,7 @@ export {
 } from './inbound/ledger.js';
 export type {
   InboundClaim,
+  InboundEvent,
   InboundLedgerOptions,
   InboundOrdering,
   InboundReceipt,
@@ -105,6 +106,28 @@ export type {
   InboundStatus,
   SettledInboundStatus,
 } from './inbound/ledger.js';
+export {
+  DEFAULT_FORGE_EVENT_SURFACES,
+  FORGE_EVENT_KIND_PATTERN,
+  ForgeEventDefinitionError,
+  ForgeEventExtractorError,
+  ForgeEventJob,
+  ForgeEventRegistry,
+  LIFECYCLE_EVENT_KIND_PREFIX,
+  PLATFORM_DEDUPE_KEY_PATTERN,
+  forgeConsumerKey,
+  inboundDeadLetterItem,
+  parseForgeEvent,
+} from './inbound/forge-events.js';
+export type {
+  ForgeEventKind,
+  ForgeEventKindSpec,
+  ForgeEventParse,
+  ForgeLifecycleKindSpec,
+  LifecycleEvent,
+  LifecycleInstallation,
+  ParsedForgeEvent,
+} from './inbound/forge-events.js';
 export {
   DEFAULT_PUBLISHER_BATCH_SIZE,
   DEFAULT_PUBLISHER_ERROR_RETRY_MS,

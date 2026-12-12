@@ -84,6 +84,25 @@ export type InboundClaim =
       readonly deliveryCount: number;
     };
 
+/** A ledger row as a processor reads it ({@link InboundLedger.read}). */
+export type InboundEvent = {
+  readonly id: PrefixedId<'ibe'>;
+  readonly source: InboundSource;
+  readonly consumerKey: string;
+  readonly dedupeKey: string;
+  readonly eventKind: string;
+  readonly status: InboundStatus;
+  readonly deliveryCount: number;
+  readonly ordering?: InboundOrdering;
+  readonly sourceOccurredAt?: Instant;
+  /** Forge events only. */
+  readonly payload?: Readonly<Record<string, unknown>>;
+  readonly payloadHash: Sha256;
+  readonly correlationId: CorrelationId;
+  readonly dataOrigin: DataOrigin;
+  readonly receivedAt: Instant;
+};
+
 export type InboundLedgerOptions = {
   readonly ids: IdGenerator;
 };
@@ -110,6 +129,16 @@ const LAST_PROCESSED = `
    WHERE tenant_id = $1 AND consumer_key = $2 AND ordering_key = $3 AND status = 'PROCESSED'
    ORDER BY ordering_revision DESC
    LIMIT 1`;
+
+const READ = `
+  SELECT id, source, consumer_key, dedupe_key, event_kind, status, delivery_count, ordering_key,
+         ordering_revision::text AS ordering_revision,
+         to_char(source_occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+           AS source_occurred_at,
+         payload, payload_hash, correlation_id, data_origin,
+         to_char(received_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS received_at
+    FROM kernel.inbound_events
+   WHERE id = $1 AND tenant_id = $2`;
 
 const SETTLE = `
   UPDATE kernel.inbound_events
@@ -191,6 +220,50 @@ export class InboundLedger {
     ]);
     const found = rows[0];
     return found === undefined ? null : Number(found.revision);
+  }
+
+  /**
+   * The row `id` of the transaction's tenant, as a processor task reads the event it was handed
+   * (Forge ingress, T02-038); `null` when the tenant has no such row (purged, or another tenant's).
+   */
+  async read(tx: Tx, id: PrefixedId<'ibe'>): Promise<InboundEvent | null> {
+    const { rows } = await txClient(tx).query<{
+      id: PrefixedId<'ibe'>;
+      source: InboundSource;
+      consumer_key: string;
+      dedupe_key: string;
+      event_kind: string;
+      status: InboundStatus;
+      delivery_count: number;
+      ordering_key: string | null;
+      ordering_revision: string | null;
+      source_occurred_at: Instant | null;
+      payload: Record<string, unknown> | null;
+      payload_hash: Sha256;
+      correlation_id: CorrelationId;
+      data_origin: DataOrigin;
+      received_at: Instant;
+    }>(READ, [id, txTenant(tx)]);
+    const row = rows[0];
+    if (row === undefined) return null;
+    return {
+      id: row.id,
+      source: row.source,
+      consumerKey: row.consumer_key,
+      dedupeKey: row.dedupe_key,
+      eventKind: row.event_kind,
+      status: row.status,
+      deliveryCount: row.delivery_count,
+      ...(row.ordering_key === null || row.ordering_revision === null
+        ? {}
+        : { ordering: { key: row.ordering_key, revision: Number(row.ordering_revision) } }),
+      ...(row.source_occurred_at === null ? {} : { sourceOccurredAt: row.source_occurred_at }),
+      ...(row.payload === null ? {} : { payload: row.payload }),
+      payloadHash: row.payload_hash,
+      correlationId: row.correlation_id,
+      dataOrigin: row.data_origin,
+      receivedAt: row.received_at,
+    };
   }
 
   /** Settles a row: `PROCESSED` or `IGNORED_*`, dated now for retention (S02-DR-098). */
