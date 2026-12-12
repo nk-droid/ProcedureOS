@@ -104,6 +104,8 @@ export type AdministrationApi = {
   readonly commands: CommandRegistry;
   /** The audit writer's payload registry, with every registered command's payload schemas. */
   readonly payloads: AuditPayloadRegistry;
+  /** The S6 flag snapshots of both buses: every flag off unless a test sets it. */
+  readonly flags: FakeFlagReader;
   /** A site no other test uses: its first request provisions a tenant. */
   site(): ScriptedSite;
   /** The tenant the site's first request provisioned. */
@@ -336,6 +338,7 @@ export async function startAdministrationApi(
     calls,
     commands,
     payloads,
+    flags,
     site() {
       const id = randomUUID();
       const site: ScriptedSite = {
