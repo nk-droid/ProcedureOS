@@ -11,3 +11,4 @@ export * from './tenant-resolver.js';
 export * from './context.js';
 export * from './flags.js';
 export * from './authorization.js';
+export * from './stage-matrix.js';
