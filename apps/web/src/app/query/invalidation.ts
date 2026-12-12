@@ -96,6 +96,9 @@ export const COMMAND_INVALIDATIONS: Readonly<
   archiveRoleMapping: ROLE_MAPPING_STATE,
   addRoleMappingMember: ROLE_MAPPING_STATE,
   removeRoleMappingMember: ROLE_MAPPING_STATE,
+  // The item's status and the open and replaying counts change.
+  replayDeadLetterItem: ['listDeadLetterItems', 'getBackgroundJobHealth'],
+  discardDeadLetterItem: ['listDeadLetterItems', 'getBackgroundJobHealth'],
   updateUserPreferences: ['getUiBootstrap'],
   createSavedView: ['listSavedViews'],
   updateSavedView: ['listSavedViews'],

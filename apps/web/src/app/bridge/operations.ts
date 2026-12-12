@@ -4,12 +4,18 @@ import type {
   ArchiveRoleMappingPayload,
   AssignRolePayload,
   AssignRoleResult,
+  BackgroundJobHealth,
   ClaimTenantAdministrationResult,
   CreateRoleMappingPayload,
+  DeadLetterItemChange,
+  DeadLetterItemView,
+  DiscardDeadLetterItemPayload,
+  GetBackgroundJobHealthParams,
   GetMyCapabilitiesParams,
   GetMyCapabilitiesResult,
   GetRoleMappingParams,
   GetRoleMappingResult,
+  ListDeadLetterItemsParams,
   ListRoleAssignmentsParams,
   ListRoleMappingsParams,
   ListRolesParams,
@@ -18,6 +24,7 @@ import type {
   PreviewRoleMappingResult,
   RemoveRoleMappingMemberPayload,
   RemoveRoleMappingMemberResult,
+  ReplayDeadLetterItemPayload,
   RevokeRoleAssignmentPayload,
   RevokeRoleAssignmentResult,
   RoleAssignmentView,
@@ -47,6 +54,8 @@ export type QueryCatalog = {
   searchPrincipals: { params: SearchPrincipalsParams; result: SearchPrincipalsResult };
   listRoleMappings: { params: ListRoleMappingsParams; result: Page<RoleMappingView> };
   getRoleMapping: { params: GetRoleMappingParams; result: GetRoleMappingResult };
+  getBackgroundJobHealth: { params: GetBackgroundJobHealthParams; result: BackgroundJobHealth };
+  listDeadLetterItems: { params: ListDeadLetterItemsParams; result: Page<DeadLetterItemView> };
 };
 export type QueryName = keyof QueryCatalog;
 export type QueryParams<Q extends QueryName> = QueryCatalog[Q]['params'];
@@ -77,6 +86,8 @@ export type CommandCatalog = {
     payload: RemoveRoleMappingMemberPayload;
     result: RemoveRoleMappingMemberResult;
   };
+  replayDeadLetterItem: { payload: ReplayDeadLetterItemPayload; result: DeadLetterItemChange };
+  discardDeadLetterItem: { payload: DiscardDeadLetterItemPayload; result: DeadLetterItemChange };
 };
 export type CommandName = keyof CommandCatalog;
 export type CommandPayload<C extends CommandName> = CommandCatalog[C]['payload'];

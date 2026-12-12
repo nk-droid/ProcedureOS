@@ -20,6 +20,8 @@ const KEYS = {
   mappings: ['listRoleMappings', {}, { limit: 50 }],
   mapping: ['getRoleMapping', { mappingKey: 'finance-approvers' }],
   preview: ['previewRoleMapping', { mappingKey: 'finance-approvers', expandGroups: true }],
+  deadLetters: ['listDeadLetterItems', { status: 'OPEN' }, { limit: 50 }],
+  jobHealth: ['getBackgroundJobHealth', {}],
 } as const;
 
 function seeded(): QueryClient {
@@ -66,6 +68,16 @@ describe('command invalidation (S17-DR-010)', () => {
     expect(invalidated(client, KEYS.mappings)).toBe(true);
     expect(invalidated(client, KEYS.mapping)).toBe(false);
     expect(invalidated(client, KEYS.caps)).toBe(false);
+  });
+
+  it('a replay or discard invalidates the dead-letter list and the job health counts', async () => {
+    for (const command of ['replayDeadLetterItem', 'discardDeadLetterItem'] as const) {
+      const client = seeded();
+      await invalidateAfterCommand(client, command);
+      expect(invalidated(client, KEYS.deadLetters)).toBe(true);
+      expect(invalidated(client, KEYS.jobHealth)).toBe(true);
+      expect(invalidated(client, KEYS.caps)).toBe(false);
+    }
   });
 
   it('declares only read-model names, never itself or another command', () => {
