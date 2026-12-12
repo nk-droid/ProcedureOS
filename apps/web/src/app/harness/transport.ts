@@ -63,6 +63,43 @@ const RESULTS: Readonly<Record<string, unknown>> = {
     uninstallGraceDays: 30,
     revision: 1,
   },
+  getInstallationDetails: {
+    tenantId: 'tnt_01JHARNESS0000000000000000',
+    environment: 'development',
+    cloudId: 'harness-cloud',
+    installations: [
+      {
+        installationId: 'ins_01JHARNESS0000000000000000',
+        product: 'JIRA',
+        status: 'ACTIVE',
+        lastSeenAt: NOW,
+      },
+    ],
+    dataRegion: 'aws:us-west-2',
+    policyVersionNo: 2,
+  },
+  getAdminHealthOverview: {
+    asOf: NOW,
+    installation: {
+      status: 'OK',
+      asOf: NOW,
+      environment: 'development',
+      products: [{ product: 'JIRA', status: 'ACTIVE' }],
+      policyVersionNo: 2,
+    },
+    scopes: { status: 'UNAVAILABLE', messageKey: 'pos.admin.providerUnavailable' },
+    integrations: { status: 'UNAVAILABLE', messageKey: 'pos.admin.providerUnavailable' },
+    failedIntegrationJobs: { status: 'UNAVAILABLE', messageKey: 'pos.admin.providerUnavailable' },
+    eventProcessingFailures: { status: 'OK', asOf: NOW, last24hCount: 0, latest: [] },
+    backgroundJobs: {
+      status: 'OK',
+      asOf: NOW,
+      jobs: { pending: 0, running: 0, failedLast24h: 0, oldestPendingAgeSeconds: null },
+      outbox: { pending: 0, oldestPendingAgeSeconds: null },
+      deadLetters: { open: 0, replaying: 0 },
+    },
+    permissionGaps: { status: 'UNAVAILABLE', messageKey: 'pos.admin.providerUnavailable' },
+  },
 };
 
 export function harnessTransport(request: TransportRequest): Promise<TransportResponse> {

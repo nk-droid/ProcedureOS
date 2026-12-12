@@ -1,8 +1,10 @@
 import {
+  AdminHealthOverview,
   BackgroundJobHealth,
   DeadLetterItemView,
   GetMyCapabilitiesResult,
   GetRoleMappingResult,
+  InstallationDetails,
   PreviewRoleMappingResult,
   RoleAssignmentView,
   RoleMappingView,
@@ -45,6 +47,8 @@ const RESULT_SCHEMAS: Readonly<Record<QueryName, Schema>> = {
   getRoleMapping: GetRoleMappingResult,
   getBackgroundJobHealth: BackgroundJobHealth,
   listDeadLetterItems: pageOf(DeadLetterItemView),
+  getInstallationDetails: InstallationDetails,
+  getAdminHealthOverview: AdminHealthOverview,
 };
 
 export function validateKnownResult(name: string, result: unknown): void {

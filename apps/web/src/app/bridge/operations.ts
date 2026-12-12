@@ -1,6 +1,7 @@
 import type {
   AddRoleMappingMemberPayload,
   AddRoleMappingMemberResult,
+  AdminHealthOverview,
   ArchiveRoleMappingPayload,
   AssignRolePayload,
   AssignRoleResult,
@@ -15,6 +16,7 @@ import type {
   GetMyCapabilitiesResult,
   GetRoleMappingParams,
   GetRoleMappingResult,
+  InstallationDetails,
   ListDeadLetterItemsParams,
   ListRoleAssignmentsParams,
   ListRoleMappingsParams,
@@ -56,6 +58,8 @@ export type QueryCatalog = {
   getRoleMapping: { params: GetRoleMappingParams; result: GetRoleMappingResult };
   getBackgroundJobHealth: { params: GetBackgroundJobHealthParams; result: BackgroundJobHealth };
   listDeadLetterItems: { params: ListDeadLetterItemsParams; result: Page<DeadLetterItemView> };
+  getInstallationDetails: { params: Record<string, never>; result: InstallationDetails };
+  getAdminHealthOverview: { params: Record<string, never>; result: AdminHealthOverview };
 };
 export type QueryName = keyof QueryCatalog;
 export type QueryParams<Q extends QueryName> = QueryCatalog[Q]['params'];

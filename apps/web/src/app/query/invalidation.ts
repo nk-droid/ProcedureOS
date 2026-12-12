@@ -69,6 +69,13 @@ const RUN_STATE: readonly InvalidatableQuery[] = [
   'getOverviewDashboard',
 ];
 
+/** Who administers the tenant, and the policy version the installation views report. */
+const ADMINISTRATION_STATE: readonly InvalidatableQuery[] = [
+  'getMyCapabilities',
+  'getInstallationDetails',
+  'getAdminHealthOverview',
+];
+
 const ROLE_MAPPING_STATE: readonly InvalidatableQuery[] = [
   'listRoleMappings',
   'getRoleMapping',
@@ -85,10 +92,10 @@ export const COMMAND_INVALIDATIONS: Readonly<
 > = {
   updateTenantSettings: ['getTenantSettings', 'getUiBootstrap'],
   // The claimant becomes an administrator: navigation and the settings view change with it.
-  claimTenantAdministration: ['getTenantSettings', 'getMyCapabilities', 'getUiBootstrap'],
+  claimTenantAdministration: ['getTenantSettings', 'getUiBootstrap', ...ADMINISTRATION_STATE],
   // Holders and counts change; so may the caller's own capabilities.
-  assignRole: ['listRoles', 'listRoleAssignments', 'getMyCapabilities'],
-  revokeRoleAssignment: ['listRoles', 'listRoleAssignments', 'getMyCapabilities'],
+  assignRole: ['listRoles', 'listRoleAssignments', ...ADMINISTRATION_STATE],
+  revokeRoleAssignment: ['listRoles', 'listRoleAssignments', ...ADMINISTRATION_STATE],
   // A mapping's details, member counts and resolution change; so may who can act on the items
   // bound to it, the caller included.
   createRoleMapping: ['listRoleMappings'],
@@ -96,9 +103,13 @@ export const COMMAND_INVALIDATIONS: Readonly<
   archiveRoleMapping: ROLE_MAPPING_STATE,
   addRoleMappingMember: ROLE_MAPPING_STATE,
   removeRoleMappingMember: ROLE_MAPPING_STATE,
-  // The item's status and the open and replaying counts change.
-  replayDeadLetterItem: ['listDeadLetterItems', 'getBackgroundJobHealth'],
-  discardDeadLetterItem: ['listDeadLetterItems', 'getBackgroundJobHealth'],
+  // The item's status and the open and replaying counts change, in the overview too.
+  replayDeadLetterItem: ['listDeadLetterItems', 'getBackgroundJobHealth', 'getAdminHealthOverview'],
+  discardDeadLetterItem: [
+    'listDeadLetterItems',
+    'getBackgroundJobHealth',
+    'getAdminHealthOverview',
+  ],
   updateUserPreferences: ['getUiBootstrap'],
   createSavedView: ['listSavedViews'],
   updateSavedView: ['listSavedViews'],

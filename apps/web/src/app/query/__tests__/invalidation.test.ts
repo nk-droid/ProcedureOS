@@ -22,6 +22,8 @@ const KEYS = {
   preview: ['previewRoleMapping', { mappingKey: 'finance-approvers', expandGroups: true }],
   deadLetters: ['listDeadLetterItems', { status: 'OPEN' }, { limit: 50 }],
   jobHealth: ['getBackgroundJobHealth', {}],
+  installation: ['getInstallationDetails', {}],
+  overview: ['getAdminHealthOverview', {}],
 } as const;
 
 function seeded(): QueryClient {
@@ -50,6 +52,9 @@ describe('command invalidation (S17-DR-010)', () => {
     await invalidateAfterCommand(client, 'claimTenantAdministration');
     expect(invalidated(client, KEYS.settings)).toBe(true);
     expect(invalidated(client, KEYS.caps)).toBe(true);
+    // The claim bumps the policy version both installation views report.
+    expect(invalidated(client, KEYS.installation)).toBe(true);
+    expect(invalidated(client, KEYS.overview)).toBe(true);
     expect(invalidated(client, KEYS.summary)).toBe(false);
   });
 
@@ -76,7 +81,9 @@ describe('command invalidation (S17-DR-010)', () => {
       await invalidateAfterCommand(client, command);
       expect(invalidated(client, KEYS.deadLetters)).toBe(true);
       expect(invalidated(client, KEYS.jobHealth)).toBe(true);
+      expect(invalidated(client, KEYS.overview)).toBe(true);
       expect(invalidated(client, KEYS.caps)).toBe(false);
+      expect(invalidated(client, KEYS.installation)).toBe(false);
     }
   });
 

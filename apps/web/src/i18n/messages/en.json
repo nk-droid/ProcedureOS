@@ -198,6 +198,7 @@
   "pos.admin.on": "On",
   "pos.admin.products.unavailable": "ProcedureOS cannot show which Atlassian products are installed and linked yet: the integration service that reports them is not connected. Nothing on this page means Jira, Confluence or Jira Service Management is or is not installed.",
   "pos.admin.products.unavailable.title": "Connected products are not available yet",
+  "pos.admin.providerUnavailable": "The service that reports this is not connected in this release. Nothing here means it is healthy or failing.",
   "pos.admin.roles.assign.already": "{name} already holds the {role} role.",
   "pos.admin.roles.assign.assigning": "Assigning…",
   "pos.admin.roles.assign.atlassianUnavailable": "Atlassian could not be searched, so only people who have already used ProcedureOS are listed and groups are missing. Try again later to find others.",
