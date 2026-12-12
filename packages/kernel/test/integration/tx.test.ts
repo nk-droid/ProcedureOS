@@ -209,6 +209,18 @@ describe('withReadTx', () => {
       ),
     ).rejects.toMatchObject({ code: '25006' });
   });
+
+  it('ends when its signal aborts, giving the connection back while the callback still waits', async () => {
+    const controller = new AbortController();
+    const stuck = db.withReadTx(ctx(tenantA), () => new Promise<never>(() => undefined), {
+      signal: controller.signal,
+    });
+    controller.abort(new Error('the caller stopped waiting'));
+    await expect(stuck).rejects.toThrow('the caller stopped waiting');
+    // Every connection of the pool (DB_POOL_APP_MAX: 4) serves again.
+    const reads = await Promise.all([1, 2, 3, 4].map(() => db.withReadTx(ctx(tenantA), notes)));
+    expect(reads).toEqual([['a1'], ['a1'], ['a1'], ['a1']]);
+  });
 });
 
 describe('withUnboundTx', () => {

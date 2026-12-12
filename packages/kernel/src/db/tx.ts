@@ -39,7 +39,11 @@ export type TxOptions = {
   readonly signal?: AbortSignal;
 };
 
-export type ReadTxOptions = { readonly timeoutMs?: number };
+export type ReadTxOptions = {
+  readonly timeoutMs?: number;
+  /** As {@link TxOptions.signal}: a caller that stops waiting gets the connection back at once. */
+  readonly signal?: AbortSignal;
+};
 
 export type KernelTxOptions = {
   readonly isolation?: Isolation;
@@ -252,6 +256,7 @@ export class Database {
       beginStatement('READ_COMMITTED', true),
       [...contextSettings(ctx.tenantId, ctx), ...timeoutSettings(opts.timeoutMs)],
       (state) => fn(handleFor(state)),
+      opts.signal,
     );
   }
 
