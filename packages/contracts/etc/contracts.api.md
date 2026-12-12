@@ -2505,6 +2505,15 @@ export type FlagValue = z.output<typeof FlagValue>;
 export const FORBIDDEN_EVENT_FIELD_NAMES: readonly ["body", "content", "html", "email", "displayName", "token", "summary"];
 
 // @public
+export const ForgeEventAccepted: z.ZodObject<{
+    accepted: z.ZodLiteral<true>;
+    duplicate: z.ZodBoolean;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ForgeEventAccepted = z.output<typeof ForgeEventAccepted>;
+
+// @public
 export function formatInstant(date: Date): Instant;
 
 // @public
