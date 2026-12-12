@@ -449,6 +449,8 @@ export {
   AUTHZ_CALL_RESULTS,
   COMMAND_RESULTS,
   DENIED_METRIC_LABELS,
+  FIT_RESULTS,
+  JWKS_REFRESH_RESULTS,
   KERNEL_METRICS,
   LABEL_REGISTRIES,
   MAX_LABEL_VALUES,
@@ -494,6 +496,14 @@ export type {
   RecordedSeries,
   RegisteredOperations,
 } from './telemetry/metrics.js';
+export {
+  recordCommand,
+  recordDelivery,
+  recordJobFinished,
+  recordJobStarted,
+  recordPublishedBatch,
+  recordQuery,
+} from './telemetry/metric-hooks.js';
 export {
   KERNEL_SPANS,
   SHUTDOWN_TIMEOUT_MS as TRACING_SHUTDOWN_TIMEOUT_MS,

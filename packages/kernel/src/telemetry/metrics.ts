@@ -153,13 +153,19 @@ const INVARIANT = cappedLabel(/^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+){1,3}$/, 200);
 
 export const COMMAND_RESULTS = ['SUCCEEDED', 'REPLAYED', 'REJECTED'] as const;
 export const QUERY_RESULTS = ['SUCCEEDED', 'REJECTED'] as const;
-export const AUTHZ_CALL_RESULTS = ['ALLOW', 'DENY', 'ERROR'] as const;
+/** `timeout`: no answer within the S9 budget (S02 design §7, `result="timeout"`). */
+export const AUTHZ_CALL_RESULTS = ['allow', 'deny', 'error', 'timeout'] as const;
+/** The `security.*` log events, upper-cased as S02-DR-008 names `CLIENT_IDENTITY_FIELD`. */
 export const SECURITY_SIGNALS = [
-  'client_identity_field',
-  'invariant_violation',
-  'invalid_event_payload',
-  'tenancy_installation_not_accepted',
+  'CLIENT_IDENTITY_FIELD',
+  'INVARIANT_VIOLATION',
+  'INVALID_EVENT_PAYLOAD',
+  'TENANCY_INSTALLATION_NOT_ACCEPTED',
 ] as const;
+/** S02-DR-001 counts `result="rejected"`. */
+export const FIT_RESULTS = ['verified', 'rejected'] as const;
+/** S02 E-01 counts `result="error"`. */
+export const JWKS_REFRESH_RESULTS = ['ok', 'error'] as const;
 
 /**
  * The S02 metrics catalog (design §8.2), keyed by series name. Hand-off to S22 for IF-47: the
@@ -187,14 +193,14 @@ export const KERNEL_METRICS = {
   pos_fit_verifications_total: counterMetric({
     help: 'Forge invocation token verifications, by result and rejection reason.',
     labels: {
-      result: enumLabel('VERIFIED', 'REJECTED'),
+      result: enumLabel(...FIT_RESULTS),
       reason: registryLabel('fit_reason', [NONE]),
     },
     source: 'control plane: S1 authentication',
   }),
   pos_jwks_refresh_total: counterMetric({
     help: 'JWKS refreshes, by result.',
-    labels: { result: enumLabel('REFRESHED', 'FAILED') },
+    labels: { result: enumLabel(...JWKS_REFRESH_RESULTS) },
     source: 'control plane: JWKS cache',
   }),
   pos_jwks_keys: gaugeMetric({
