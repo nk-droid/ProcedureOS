@@ -2,7 +2,11 @@ import type { CorrelationId, TenantId } from '@procedureos/contracts';
 import { FIT_TEST, FakeTenantResolver, FixedClock } from '@procedureos/kernel/testing';
 import { describe, expect, it } from 'vitest';
 import { ContextBuilder, asLifecycleContext } from './context-builder.js';
-import type { ContextBuilderOptions, TenantResolutionTiming } from './context-builder.js';
+import type {
+  ContextBuilderOptions,
+  TenantBindingMode,
+  TenantResolutionTiming,
+} from './context-builder.js';
 import { S01_SURFACES, SurfaceRegistry } from './surface-registry.js';
 import { TokenVault } from './token-vault.js';
 import { FitVerificationError } from './types.js';
@@ -63,7 +67,7 @@ async function reasonOf(promise: Promise<unknown>): Promise<string> {
   throw new Error('expected a failure');
 }
 
-const input = (f: FitDerivedContext, tenantBinding: 'REQUIRED' | 'OPTIONAL' = 'REQUIRED') => ({
+const input = (f: FitDerivedContext, tenantBinding: TenantBindingMode = 'REQUIRED') => ({
   fit: f,
   correlationId: CORRELATION,
   tokens: TokenVault.empty(),
@@ -147,6 +151,20 @@ describe('ContextBuilder (S02 design §5.2, context-builder)', () => {
     const page = await builder.build(input(fit(), 'OPTIONAL'));
     expect(page.bound).toBe(false);
     expect(() => asLifecycleContext(page.context)).toThrow('outside lifecycle');
+  });
+
+  it('leaves lifecycle ingress unresolved, bound or not, and never provisions (T02-038)', async () => {
+    const { builder, tenants } = setup();
+    const lifecycleFit = fit({ moduleKey: 'pos-lifecycle', principal: { kind: 'APP' } });
+    // A bound installation stays unbound; a failing resolver is never asked.
+    const known = await builder.build(input(lifecycleFit, 'NONE'));
+    tenants.fail();
+    const unasked = await builder.build(input(lifecycleFit, 'NONE'));
+    for (const built of [known, unasked]) {
+      expect(built.bound).toBe(false);
+      expect(built.context).not.toHaveProperty('tenantId');
+      expect(asLifecycleContext(built.context).surface).toBe('LIFECYCLE');
+    }
   });
 
   it('fails closed when the resolver throws or exceeds its deadline (E-25)', async () => {

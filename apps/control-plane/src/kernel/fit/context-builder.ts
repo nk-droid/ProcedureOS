@@ -29,10 +29,15 @@ export type BuildContextInput = {
   readonly tokens: TokenVault;
   /**
    * `REQUIRED`: an unbound installation is refused (401 `FIT_INSTALLATION_UNKNOWN`). `OPTIONAL`:
-   * lifecycle ingress and kernel diagnostics only; the caller gets an unbound context.
+   * kernel diagnostics only; the caller gets an unbound context. `NONE`: lifecycle ingress only;
+   * the installation is not resolved (so not lazily provisioned either) and the caller gets an
+   * unbound context: the lifecycle handler finds or creates the tenant itself (T02-038).
    */
-  readonly tenantBinding: 'REQUIRED' | 'OPTIONAL';
+  readonly tenantBinding: TenantBindingMode;
 };
+
+/** How a route binds its request to a tenant (see {@link BuildContextInput.tenantBinding}). */
+export type TenantBindingMode = 'REQUIRED' | 'OPTIONAL' | 'NONE';
 
 export type ContextBuilderOptions = {
   surfaces: SurfaceRegistry;
@@ -142,6 +147,7 @@ export class ContextBuilder {
       receivedAt: this.#clock.now(),
     };
 
+    if (input.tenantBinding === 'NONE') return { bound: false, context, tokens };
     const tenantId = await this.#resolve(
       {
         cloudId: fit.cloudId,
