@@ -64,6 +64,20 @@ export const LABEL_REGISTRIES = [
 ] as const;
 export type LabelRegistry = (typeof LABEL_REGISTRIES)[number];
 
+/** What supplies each registry's values at startup, for the generated catalog doc (IF-47). */
+export const LABEL_REGISTRY_SOURCES: Readonly<Record<LabelRegistry, string>> = Object.freeze({
+  command: 'Names in the sealed command registry',
+  query: 'Names in the sealed query registry',
+  task: 'Keys in the sealed task registry',
+  consumer: 'Consumer keys in the sealed subscription registry',
+  event_type: 'Event types the registered commands may emit',
+  cron: 'Keys of the registered cron tasks',
+  flag: 'Keys in the feature flag catalog',
+  route: 'Public route patterns, plus `unmatched`',
+  fit_reason: 'FIT verification failure reasons',
+  inbound_kind: 'Inbound event kinds (Forge event ingress, a later S02 task)',
+});
+
 /** Where a label's values come from; each is finite. */
 export type LabelBound =
   | { readonly kind: 'enum'; readonly values: readonly string[] }
