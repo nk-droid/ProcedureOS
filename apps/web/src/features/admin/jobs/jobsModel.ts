@@ -40,15 +40,20 @@ export const DEFAULT_FILTERS: ListDeadLetterItemsParams = { status: 'OPEN' };
 const TASK_KEY = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/;
 export const TASK_KEY_MAX_LENGTH = 128;
 
-/** The filters to send with a typed task; empty task text clears the task filter. */
-export function withTask(
+export type FilterChange = {
+  readonly [K in keyof ListDeadLetterItemsParams]?: ListDeadLetterItemsParams[K] | undefined;
+};
+
+/** The filters with `change` applied: `undefined` or an empty task clears that filter. */
+export function withFilters(
   filters: ListDeadLetterItemsParams,
-  taskText: string,
+  change: FilterChange,
 ): ListDeadLetterItemsParams {
-  const task = taskText.trim();
+  const next = { ...filters, ...change };
+  const task = next.task?.trim() ?? '';
   return {
-    ...(filters.status === undefined ? {} : { status: filters.status }),
-    ...(filters.sourceKind === undefined ? {} : { sourceKind: filters.sourceKind }),
+    ...(next.status === undefined ? {} : { status: next.status }),
+    ...(next.sourceKind === undefined ? {} : { sourceKind: next.sourceKind }),
     ...(task === '' ? {} : { task }),
   };
 }

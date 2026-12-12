@@ -4,7 +4,7 @@ import {
   ageText,
   discardReasonError,
   taskFilterError,
-  withTask,
+  withFilters,
 } from './jobsModel.js';
 
 describe('jobs model (T17-032)', () => {
@@ -12,13 +12,19 @@ describe('jobs model (T17-032)', () => {
     expect(DEFAULT_FILTERS).toStrictEqual({ status: 'OPEN' });
   });
 
-  it('sets or clears the task filter and keeps the others', () => {
-    expect(withTask({ status: 'OPEN' }, ' integration.dispatch ')).toStrictEqual({
+  it('sets or clears one filter and keeps the others', () => {
+    expect(withFilters({ status: 'OPEN' }, { task: ' integration.dispatch ' })).toStrictEqual({
       status: 'OPEN',
       task: 'integration.dispatch',
     });
-    expect(withTask({ sourceKind: 'JOB', task: 'integration.dispatch' }, '  ')).toStrictEqual({
-      sourceKind: 'JOB',
+    expect(
+      withFilters({ sourceKind: 'JOB', task: 'integration.dispatch' }, { task: '  ' }),
+    ).toStrictEqual({ sourceKind: 'JOB' });
+    expect(withFilters({ status: 'OPEN', sourceKind: 'JOB' }, { status: undefined })).toStrictEqual(
+      { sourceKind: 'JOB' },
+    );
+    expect(withFilters({}, { sourceKind: 'INBOUND_EVENT' })).toStrictEqual({
+      sourceKind: 'INBOUND_EVENT',
     });
   });
 

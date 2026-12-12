@@ -367,6 +367,18 @@ body {
   margin: 16px 0 0;
 }
 
+.pos-jobs__dead-letters,
+.pos-jobs__actions {
+  margin: 16px 0 0;
+}
+
+.pos-jobs__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  align-items: flex-end;
+}
+
 .pos-permissions {
   padding: 0;
   border: 0;
