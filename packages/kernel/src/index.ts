@@ -488,3 +488,21 @@ export type {
   RecordedSeries,
   RegisteredOperations,
 } from './telemetry/metrics.js';
+export {
+  KERNEL_SPANS,
+  SHUTDOWN_TIMEOUT_MS as TRACING_SHUTDOWN_TIMEOUT_MS,
+  SPAN_ATTRIBUTE_NAMES,
+  UNTRACED_PATHS,
+  currentTraceparent,
+  inSpan,
+  startTracing,
+} from './telemetry/tracing.js';
+export type {
+  KernelSpan,
+  KernelSpanName,
+  KernelSpanOptions,
+  SpanAttributeName,
+  SpanAttributes,
+  Tracing,
+  TracingOptions,
+} from './telemetry/tracing.js';

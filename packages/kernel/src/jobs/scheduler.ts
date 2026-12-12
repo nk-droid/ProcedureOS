@@ -23,6 +23,7 @@ import type {
 import { z } from 'zod';
 import { txBoundTenant, txClient, txContext, txPool } from '../db/tx.js';
 import { KernelInvariantError } from '../errors/invariant.js';
+import { TRACEPARENT_PATTERN, currentTraceparent } from '../telemetry/tracing.js';
 import { backoffProblem } from './backoff.js';
 import {
   JOB_KEY_PATTERN,
@@ -86,6 +87,12 @@ const JobMetaSchema = z.looseObject({
   firstFailedAt: z.string().max(40).optional(),
   /** A replay of this dead-letter item: its outcome resolves or reopens the item (§5.10). */
   dlqId: z.string().regex(DLQ_ID).optional(),
+  /**
+   * The W3C `traceparent` of the sampled span that scheduled the job (S02 design §8.3): every
+   * attempt's `pos.job` span links to it. Absent when tracing is off or the span was not sampled;
+   * a malformed value is dropped rather than failing the job.
+   */
+  traceparent: z.string().regex(TRACEPARENT_PATTERN).optional().catch(undefined),
 });
 
 export type JobMeta = z.output<typeof JobMetaSchema>;
@@ -302,6 +309,7 @@ export class KernelJobScheduler implements JobScheduler {
       origin === undefined ? (context?.causationId ?? null) : (origin.causationId ?? null);
     // A bare ULID: no ID prefix is registered for job chains.
     const chainId = this.#ids.next('cor').slice('cor_'.length);
+    const traceparent = currentTraceparent();
     const meta: JobMeta = {
       v: 1,
       tenantId: job.tenantId,
@@ -321,6 +329,7 @@ export class KernelJobScheduler implements JobScheduler {
       ...(onBehalfOf === undefined ? {} : { onBehalfOf }),
       ...(job.continuationOf === undefined ? {} : { continuationOf: job.continuationOf }),
       ...(job.replayOf === undefined ? {} : { dlqId: job.replayOf }),
+      ...(traceparent === undefined ? {} : { traceparent }),
     };
     await insert(tx, {
       task: job.definition.key,

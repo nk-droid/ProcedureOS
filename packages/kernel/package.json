@@ -33,6 +33,14 @@
     "test:process": "vitest run --config vitest.process.config.ts"
   },
   "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/exporter-trace-otlp-http": "0.302.0",
+    "@opentelemetry/instrumentation-http": "0.302.0",
+    "@opentelemetry/instrumentation-pg": "0.79.1",
+    "@opentelemetry/instrumentation-undici": "0.36.1",
+    "@opentelemetry/resources": "3.1.2",
+    "@opentelemetry/sdk-node": "0.302.0",
+    "@opentelemetry/sdk-trace": "3.1.2",
     "@procedureos/contracts": "workspace:*",
     "graphile-worker": "0.18.1",
     "jose": "6.3.1",
