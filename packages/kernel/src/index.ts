@@ -236,7 +236,8 @@ export {
   resolvedByJob,
   resolvedByOperator,
 } from './jobs/dead-letter.js';
-export { backgroundJobHealth } from './jobs/health.js';
+export { backgroundJobHealth, eventProcessingFailures } from './jobs/health.js';
+export type { EventProcessingFailure, EventProcessingFailures } from './jobs/health.js';
 export {
   PLATFORM_DEAD_LETTER_LIST_MAX,
   PlatformDeadLetters,

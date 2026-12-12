@@ -1,5 +1,12 @@
-import { formatInstant } from '@procedureos/contracts';
-import type { BackgroundJobHealth, Instant, Tx } from '@procedureos/contracts';
+import { EVENT_FAILURE_KINDS, formatInstant } from '@procedureos/contracts';
+import type {
+  BackgroundJobHealth,
+  DeadLetterStatus,
+  EventFailureKind,
+  Instant,
+  PrefixedId,
+  Tx,
+} from '@procedureos/contracts';
 import { txClient, txTenant } from '../db/tx.js';
 
 /**
@@ -62,5 +69,75 @@ export async function backgroundJobHealth(tx: Tx, now: Instant): Promise<Backgro
     },
     deadLetters: { open: Number(item?.open ?? 0), replaying: Number(item?.replaying ?? 0) },
     measuredAt: now,
+  };
+}
+
+/** One event whose processing failed for good: its dead-letter item, IDs and codes only. */
+export type EventProcessingFailure = {
+  readonly deadLetterId: PrefixedId<'dlq'>;
+  readonly kind: EventFailureKind;
+  /** The outbox event (`obx_`) of a delivery or fan-out, or the inbound event (`ibe_`). */
+  readonly eventId: PrefixedId<'obx'> | PrefixedId<'ibe'>;
+  readonly task: string;
+  readonly consumerKey?: string;
+  readonly code: string;
+  readonly status: DeadLetterStatus;
+  readonly at: Instant;
+};
+
+export type EventProcessingFailures = {
+  /** Items whose latest failure is at most 24 hours before `now`, whatever their status now. */
+  readonly last24hCount: number;
+  /** The newest of them by their latest failure. */
+  readonly latest: readonly EventProcessingFailure[];
+};
+
+/** The window count is taken before `LIMIT`, so it covers every matching item. */
+const EVENT_FAILURES = `
+  SELECT id, source_kind, coalesce(outbox_event_id, inbound_event_id) AS event_id, task,
+         consumer_key, last_error_code, status, last_failed_at, count(*) OVER ()::text AS total
+    FROM kernel.dead_letter_items
+   WHERE tenant_id = $1 AND source_kind = ANY($2::text[]) AND last_failed_at >= $3::timestamptz
+   ORDER BY last_failed_at DESC, id DESC
+   LIMIT $4`;
+
+/**
+ * The transaction tenant's event-processing failures in the 24 hours before `now` (ADM-007): the
+ * dead-letter items of event deliveries, outbox fan-outs and inbound events, under RLS, the newest
+ * `limit` (at least 1) of them listed. Payloads never leave the table.
+ */
+export async function eventProcessingFailures(
+  tx: Tx,
+  now: Instant,
+  limit: number,
+): Promise<EventProcessingFailures> {
+  const { rows } = await txClient(tx).query<{
+    id: PrefixedId<'dlq'>;
+    source_kind: EventFailureKind;
+    event_id: PrefixedId<'obx'> | PrefixedId<'ibe'>;
+    task: string;
+    consumer_key: string | null;
+    last_error_code: string;
+    status: DeadLetterStatus;
+    last_failed_at: Date;
+    total: string;
+  }>(EVENT_FAILURES, [
+    txTenant(tx),
+    [...EVENT_FAILURE_KINDS],
+    formatInstant(new Date(Date.parse(now) - DAY_MS)),
+    Math.max(1, limit),
+  ]);
+  return {
+    last24hCount: Number(rows[0]?.total ?? 0),
+    latest: rows.map((row) => ({
+      deadLetterId: row.id,
+      kind: row.source_kind,
+      eventId: row.event_id,
+      task: row.task,
+      ...(row.consumer_key === null ? {} : { consumerKey: row.consumer_key }),
+      code: row.last_error_code,
+      status: row.status,
+      at: formatInstant(row.last_failed_at),
+    })),
   };
 }
