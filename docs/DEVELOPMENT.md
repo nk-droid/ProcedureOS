@@ -218,6 +218,27 @@ await crossTenantHarness(tdb.postgres, {
 
 `packages/kernel/test/integration/rls-cross-tenant.test.ts` lists every tenant table in the migrated schema and fails when a migration adds one without a harness entry, so a new tenant table also needs a line there. Tables whose `tenant_id` may be null (platform rows, such as dead letters and feature flags) are not covered yet; the harness gains that mode when those tables arrive.
 
+### Command conformance and audit proofs
+
+The same kit proves a command against the pipeline (T02-023, T02-028). Describe the command once as a `StageMatrixSubject`: the definition as your module composes it, a `TestDatabase` with your tables, the bus parts (`audit` writer whose payload registry holds your audit payloads, `events` with `CommandRejected` and your events, `locks` for every aggregate you name in `expected`), the `stateTables` it writes, and `arrange(world)`, which seeds what one successful request needs in a fresh tenant and returns its `payload` and `expected` (and a `variant` payload if the command has one).
+
+- `stageMatrix(subject)` returns one case per scenario: validation, principal policy, flag gate, deny, concealment, replay, key reuse, stale revision, handler error, contention and success. Each checks the outcome, the single audit row, events, jobs, the idempotency record and that a refusal changed nothing in `stateTables`. A case that cannot apply carries `notApplicable` with the reason: register it as skipped with that reason in its title. Commands without `expected` skip the stale case (set `expectsRevisions: true` if requests name aggregates although the command does not require them), and `AUTHENTICATED_ONLY` commands skip the deny case.
+- `auditCoverage(subject)` checks that a success writes exactly one `COMMAND` row and that each refusal it can provoke for any command (S3–S6, S9–S12, S14) writes exactly one `REJECTION` row. S7, S8 and S13 failures depend on the command, so its own tests cover them. `uncoveredCommands(registry, names)` lists registered commands that have no subject. A registry-wide suite asserts that it is empty, so a command registered later fails the suite until someone adds its subject.
+- `concurrentDuplicates(subject, { count: 20 })` sends the same request concurrently and returns how many times the handler ran (S02-AC-013).
+- `restrictedAuditPayloadFields(payloads, loadDataCatalog())` lists fields of the registered audit payload schemas whose names match a column that `docs/security/data-catalog.yaml` classifies `RESTRICTED` (S02-DR-077). It must return an empty list.
+
+```ts
+const subject: StageMatrixSubject = { definition, db: tdb, bus, stateTables, arrange };
+describe('myCommand', () => {
+  for (const c of stageMatrix(subject)) {
+    const marker = c.notApplicable === undefined ? '' : ` [not applicable: ${c.notApplicable}]`;
+    it.skipIf(c.notApplicable !== undefined)(`${c.title}${marker}`, () => c.run());
+  }
+});
+```
+
+Examples: `packages/kernel/test/integration/pipeline-stage-matrix.test.ts` (`setFeatureFlag`, a flag-gated command and an `AUTHENTICATED_ONLY` command). Over HTTP, `apps/control-plane/test/integration/audit-coverage.test.ts` runs the audit coverage and catalog checks against every command that `registerProcessCommands` (`src/composition/command-registry.ts`) registers for `main-api.ts`. When a module adds a command there, add a fixture for it in that file.
+
 ## Custom UI build (web → Forge)
 
 - `pnpm --filter @procedureos/web build` builds the Vite entry `workspace` (or `POS_WEB_ENTRY`) into `apps/forge/static/workspace/`, with relative asset URLs, source maps and no inline scripts. That folder is build output and is gitignored.
