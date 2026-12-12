@@ -8,3 +8,4 @@ export * from './settings.js';
 export * from './lifecycle.js';
 export * from './events.js';
 export * from './commands.js';
+export * from './admin-overview.js';

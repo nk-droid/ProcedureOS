@@ -23,6 +23,12 @@ export const ACCOUNT_TYPES: readonly ["atlassian", "customer", "app", "unknown"]
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
 
 // @public
+export const ADAPTER_HEALTH_STATUSES: readonly ["HEALTHY", "DEGRADED", "FAILING", "UNKNOWN", "NOT_APPLICABLE"];
+
+// @public (undocumented)
+export type AdapterHealthStatus = (typeof ADAPTER_HEALTH_STATUSES)[number];
+
+// @public
 export const AddAppContextGrantPayload: z.ZodObject<{
     operationClass: z.ZodEnum<{
         CONTEXT_REFRESH_BACKGROUND: "CONTEXT_REFRESH_BACKGROUND";
@@ -72,6 +78,344 @@ export type AddRoleMappingMemberResult = z.output<typeof AddRoleMappingMemberRes
 
 // @public (undocumented)
 export const ADMIN_SECTIONS: readonly ["installation", "scopes", "products", "graph", "agents", "sources", "jobs", "health", "retention", "audit", "settings", "roles", "sample-data", "validation"];
+
+// @public
+export const AdminHealthOverview: z.ZodObject<{
+    asOf: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    installation: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        status: z.ZodLiteral<"OK">;
+        asOf: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        environment: z.ZodEnum<{
+            development: "development";
+            staging: "staging";
+            production: "production";
+        }>;
+        products: z.ZodArray<z.ZodObject<{
+            product: z.ZodEnum<{
+                JIRA: "JIRA";
+                CONFLUENCE: "CONFLUENCE";
+                JSM: "JSM";
+                OTHER: "OTHER";
+            }>;
+            appVersion: z.ZodOptional<z.ZodString>;
+            status: z.ZodEnum<{
+                ACTIVE: "ACTIVE";
+                UNINSTALLED: "UNINSTALLED";
+            }>;
+        }, z.core.$strict>>;
+        policyVersionNo: z.ZodNumber;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"DEGRADED">;
+        asOf: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        messageKey: z.ZodLiteral<"pos.admin.providerStale">;
+        environment: z.ZodEnum<{
+            development: "development";
+            staging: "staging";
+            production: "production";
+        }>;
+        products: z.ZodArray<z.ZodObject<{
+            product: z.ZodEnum<{
+                JIRA: "JIRA";
+                CONFLUENCE: "CONFLUENCE";
+                JSM: "JSM";
+                OTHER: "OTHER";
+            }>;
+            appVersion: z.ZodOptional<z.ZodString>;
+            status: z.ZodEnum<{
+                ACTIVE: "ACTIVE";
+                UNINSTALLED: "UNINSTALLED";
+            }>;
+        }, z.core.$strict>>;
+        policyVersionNo: z.ZodNumber;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"UNAVAILABLE">;
+        messageKey: z.ZodEnum<{
+            "pos.admin.providerUnavailable": "pos.admin.providerUnavailable";
+            "pos.admin.providerFailed": "pos.admin.providerFailed";
+        }>;
+    }, z.core.$strict>], "status">;
+    scopes: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        status: z.ZodLiteral<"OK">;
+        asOf: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        required: z.ZodArray<z.ZodObject<{
+            scope: z.ZodString;
+            granted: z.ZodUnion<readonly [z.ZodBoolean, z.ZodLiteral<"UNKNOWN">]>;
+            explanationKey: z.ZodString;
+        }, z.core.$strict>>;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"DEGRADED">;
+        asOf: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        messageKey: z.ZodLiteral<"pos.admin.providerStale">;
+        required: z.ZodArray<z.ZodObject<{
+            scope: z.ZodString;
+            granted: z.ZodUnion<readonly [z.ZodBoolean, z.ZodLiteral<"UNKNOWN">]>;
+            explanationKey: z.ZodString;
+        }, z.core.$strict>>;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"UNAVAILABLE">;
+        messageKey: z.ZodEnum<{
+            "pos.admin.providerUnavailable": "pos.admin.providerUnavailable";
+            "pos.admin.providerFailed": "pos.admin.providerFailed";
+        }>;
+    }, z.core.$strict>], "status">;
+    integrations: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        status: z.ZodLiteral<"OK">;
+        asOf: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        adapters: z.ZodArray<z.ZodObject<{
+            key: z.ZodString;
+            health: z.ZodEnum<{
+                NOT_APPLICABLE: "NOT_APPLICABLE";
+                UNKNOWN: "UNKNOWN";
+                DEGRADED: "DEGRADED";
+                HEALTHY: "HEALTHY";
+                FAILING: "FAILING";
+            }>;
+            lastCheckedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+            dataOrigin: z.ZodEnum<{
+                LIVE: "LIVE";
+                SYNTHETIC: "SYNTHETIC";
+                SANDBOX: "SANDBOX";
+                RETROSPECTIVE: "RETROSPECTIVE";
+            }>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"DEGRADED">;
+        asOf: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        messageKey: z.ZodLiteral<"pos.admin.providerStale">;
+        adapters: z.ZodArray<z.ZodObject<{
+            key: z.ZodString;
+            health: z.ZodEnum<{
+                NOT_APPLICABLE: "NOT_APPLICABLE";
+                UNKNOWN: "UNKNOWN";
+                DEGRADED: "DEGRADED";
+                HEALTHY: "HEALTHY";
+                FAILING: "FAILING";
+            }>;
+            lastCheckedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+            dataOrigin: z.ZodEnum<{
+                LIVE: "LIVE";
+                SYNTHETIC: "SYNTHETIC";
+                SANDBOX: "SANDBOX";
+                RETROSPECTIVE: "RETROSPECTIVE";
+            }>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"UNAVAILABLE">;
+        messageKey: z.ZodEnum<{
+            "pos.admin.providerUnavailable": "pos.admin.providerUnavailable";
+            "pos.admin.providerFailed": "pos.admin.providerFailed";
+        }>;
+    }, z.core.$strict>], "status">;
+    failedIntegrationJobs: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        status: z.ZodLiteral<"OK">;
+        asOf: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        last7dCount: z.ZodNumber;
+        latest: z.ZodArray<z.ZodObject<{
+            jobId: z.ZodType<`ijb_${string}`, string, z.core.$ZodTypeInternals<`ijb_${string}`, string>>;
+            adapter: z.ZodString;
+            code: z.ZodString;
+            status: z.ZodEnum<{
+                UNKNOWN: "UNKNOWN";
+                INTENT_RECORDED: "INTENT_RECORDED";
+                DISPATCHED: "DISPATCHED";
+                SUCCEEDED: "SUCCEEDED";
+                FAILED_RETRYABLE: "FAILED_RETRYABLE";
+                FAILED_PERMANENT: "FAILED_PERMANENT";
+                RECONCILED: "RECONCILED";
+                DEAD_LETTERED: "DEAD_LETTERED";
+            }>;
+            at: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"DEGRADED">;
+        asOf: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        messageKey: z.ZodLiteral<"pos.admin.providerStale">;
+        last7dCount: z.ZodNumber;
+        latest: z.ZodArray<z.ZodObject<{
+            jobId: z.ZodType<`ijb_${string}`, string, z.core.$ZodTypeInternals<`ijb_${string}`, string>>;
+            adapter: z.ZodString;
+            code: z.ZodString;
+            status: z.ZodEnum<{
+                UNKNOWN: "UNKNOWN";
+                INTENT_RECORDED: "INTENT_RECORDED";
+                DISPATCHED: "DISPATCHED";
+                SUCCEEDED: "SUCCEEDED";
+                FAILED_RETRYABLE: "FAILED_RETRYABLE";
+                FAILED_PERMANENT: "FAILED_PERMANENT";
+                RECONCILED: "RECONCILED";
+                DEAD_LETTERED: "DEAD_LETTERED";
+            }>;
+            at: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"UNAVAILABLE">;
+        messageKey: z.ZodEnum<{
+            "pos.admin.providerUnavailable": "pos.admin.providerUnavailable";
+            "pos.admin.providerFailed": "pos.admin.providerFailed";
+        }>;
+    }, z.core.$strict>], "status">;
+    eventProcessingFailures: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        status: z.ZodLiteral<"OK">;
+        asOf: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        last24hCount: z.ZodNumber;
+        latest: z.ZodArray<z.ZodObject<{
+            deadLetterId: z.ZodType<`dlq_${string}`, string, z.core.$ZodTypeInternals<`dlq_${string}`, string>>;
+            kind: z.ZodEnum<{
+                EVENT_DELIVERY: "EVENT_DELIVERY";
+                OUTBOX_FANOUT: "OUTBOX_FANOUT";
+                INBOUND_EVENT: "INBOUND_EVENT";
+            }>;
+            eventId: z.ZodUnion<readonly [z.ZodType<`obx_${string}`, string, z.core.$ZodTypeInternals<`obx_${string}`, string>>, z.ZodType<`ibe_${string}`, string, z.core.$ZodTypeInternals<`ibe_${string}`, string>>]>;
+            task: z.ZodString;
+            consumerKey: z.ZodOptional<z.ZodString>;
+            code: z.ZodString;
+            status: z.ZodEnum<{
+                OPEN: "OPEN";
+                RESOLVED: "RESOLVED";
+                REPLAYING: "REPLAYING";
+                DISCARDED: "DISCARDED";
+            }>;
+            at: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"DEGRADED">;
+        asOf: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        messageKey: z.ZodLiteral<"pos.admin.providerStale">;
+        last24hCount: z.ZodNumber;
+        latest: z.ZodArray<z.ZodObject<{
+            deadLetterId: z.ZodType<`dlq_${string}`, string, z.core.$ZodTypeInternals<`dlq_${string}`, string>>;
+            kind: z.ZodEnum<{
+                EVENT_DELIVERY: "EVENT_DELIVERY";
+                OUTBOX_FANOUT: "OUTBOX_FANOUT";
+                INBOUND_EVENT: "INBOUND_EVENT";
+            }>;
+            eventId: z.ZodUnion<readonly [z.ZodType<`obx_${string}`, string, z.core.$ZodTypeInternals<`obx_${string}`, string>>, z.ZodType<`ibe_${string}`, string, z.core.$ZodTypeInternals<`ibe_${string}`, string>>]>;
+            task: z.ZodString;
+            consumerKey: z.ZodOptional<z.ZodString>;
+            code: z.ZodString;
+            status: z.ZodEnum<{
+                OPEN: "OPEN";
+                RESOLVED: "RESOLVED";
+                REPLAYING: "REPLAYING";
+                DISCARDED: "DISCARDED";
+            }>;
+            at: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"UNAVAILABLE">;
+        messageKey: z.ZodEnum<{
+            "pos.admin.providerUnavailable": "pos.admin.providerUnavailable";
+            "pos.admin.providerFailed": "pos.admin.providerFailed";
+        }>;
+    }, z.core.$strict>], "status">;
+    backgroundJobs: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        status: z.ZodLiteral<"OK">;
+        asOf: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        jobs: z.ZodObject<{
+            pending: z.ZodNumber;
+            running: z.ZodNumber;
+            failedLast24h: z.ZodNumber;
+            oldestPendingAgeSeconds: z.ZodNullable<z.ZodNumber>;
+        }, z.core.$strict>;
+        outbox: z.ZodObject<{
+            pending: z.ZodNumber;
+            oldestPendingAgeSeconds: z.ZodNullable<z.ZodNumber>;
+        }, z.core.$strict>;
+        deadLetters: z.ZodObject<{
+            open: z.ZodNumber;
+            replaying: z.ZodNumber;
+        }, z.core.$strict>;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"DEGRADED">;
+        asOf: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        messageKey: z.ZodLiteral<"pos.admin.providerStale">;
+        jobs: z.ZodObject<{
+            pending: z.ZodNumber;
+            running: z.ZodNumber;
+            failedLast24h: z.ZodNumber;
+            oldestPendingAgeSeconds: z.ZodNullable<z.ZodNumber>;
+        }, z.core.$strict>;
+        outbox: z.ZodObject<{
+            pending: z.ZodNumber;
+            oldestPendingAgeSeconds: z.ZodNullable<z.ZodNumber>;
+        }, z.core.$strict>;
+        deadLetters: z.ZodObject<{
+            open: z.ZodNumber;
+            replaying: z.ZodNumber;
+        }, z.core.$strict>;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"UNAVAILABLE">;
+        messageKey: z.ZodEnum<{
+            "pos.admin.providerUnavailable": "pos.admin.providerUnavailable";
+            "pos.admin.providerFailed": "pos.admin.providerFailed";
+        }>;
+    }, z.core.$strict>], "status">;
+    permissionGaps: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        status: z.ZodLiteral<"OK">;
+        asOf: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        gaps: z.ZodArray<z.ZodObject<{
+            kind: z.ZodEnum<{
+                MAPPING_UNMAPPED: "MAPPING_UNMAPPED";
+                MAPPING_EMPTY: "MAPPING_EMPTY";
+                MAPPING_MEMBERS_LACK_PERMISSION: "MAPPING_MEMBERS_LACK_PERMISSION";
+                INACTIVE_PRINCIPAL_HOLDS_ROLE: "INACTIVE_PRINCIPAL_HOLDS_ROLE";
+                GROUP_UNRESOLVABLE: "GROUP_UNRESOLVABLE";
+                GROUP_TRUNCATED: "GROUP_TRUNCATED";
+                CONTROLLED_PERMISSION_WITHOUT_HOLDER: "CONTROLLED_PERMISSION_WITHOUT_HOLDER";
+                AUTOMATION_WITHOUT_APP_GRANT: "AUTOMATION_WITHOUT_APP_GRANT";
+                SCOPE_NOT_GRANTED: "SCOPE_NOT_GRANTED";
+                SELF_GRANTED_CONTROLLED_ROLE: "SELF_GRANTED_CONTROLLED_ROLE";
+                SOD_LEAVES_NO_ELIGIBLE_APPROVER: "SOD_LEAVES_NO_ELIGIBLE_APPROVER";
+                UPGRADE_PENDING_CONSENT: "UPGRADE_PENDING_CONSENT";
+            }>;
+            subjectRef: z.ZodString;
+            severity: z.ZodEnum<{
+                HIGH: "HIGH";
+                MEDIUM: "MEDIUM";
+                LOW: "LOW";
+            }>;
+            messageKey: z.ZodString;
+            remediationKey: z.ZodString;
+        }, z.core.$strict>>;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"DEGRADED">;
+        asOf: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        messageKey: z.ZodLiteral<"pos.admin.providerStale">;
+        gaps: z.ZodArray<z.ZodObject<{
+            kind: z.ZodEnum<{
+                MAPPING_UNMAPPED: "MAPPING_UNMAPPED";
+                MAPPING_EMPTY: "MAPPING_EMPTY";
+                MAPPING_MEMBERS_LACK_PERMISSION: "MAPPING_MEMBERS_LACK_PERMISSION";
+                INACTIVE_PRINCIPAL_HOLDS_ROLE: "INACTIVE_PRINCIPAL_HOLDS_ROLE";
+                GROUP_UNRESOLVABLE: "GROUP_UNRESOLVABLE";
+                GROUP_TRUNCATED: "GROUP_TRUNCATED";
+                CONTROLLED_PERMISSION_WITHOUT_HOLDER: "CONTROLLED_PERMISSION_WITHOUT_HOLDER";
+                AUTOMATION_WITHOUT_APP_GRANT: "AUTOMATION_WITHOUT_APP_GRANT";
+                SCOPE_NOT_GRANTED: "SCOPE_NOT_GRANTED";
+                SELF_GRANTED_CONTROLLED_ROLE: "SELF_GRANTED_CONTROLLED_ROLE";
+                SOD_LEAVES_NO_ELIGIBLE_APPROVER: "SOD_LEAVES_NO_ELIGIBLE_APPROVER";
+                UPGRADE_PENDING_CONSENT: "UPGRADE_PENDING_CONSENT";
+            }>;
+            subjectRef: z.ZodString;
+            severity: z.ZodEnum<{
+                HIGH: "HIGH";
+                MEDIUM: "MEDIUM";
+                LOW: "LOW";
+            }>;
+            messageKey: z.ZodString;
+            remediationKey: z.ZodString;
+        }, z.core.$strict>>;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"UNAVAILABLE">;
+        messageKey: z.ZodEnum<{
+            "pos.admin.providerUnavailable": "pos.admin.providerUnavailable";
+            "pos.admin.providerFailed": "pos.admin.providerFailed";
+        }>;
+    }, z.core.$strict>], "status">;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type AdminHealthOverview = z.output<typeof AdminHealthOverview>;
 
 // @public
 export const ADMINISTRATION_CLAIM_VERIFICATIONS: readonly ["SITE_OR_PRODUCT_ADMIN"];
@@ -641,6 +985,24 @@ export const BackgroundJobHealth: z.ZodObject<{
 
 // @public (undocumented)
 export type BackgroundJobHealth = z.output<typeof BackgroundJobHealth>;
+
+// @public
+export const BackgroundJobsOverview: {
+    jobs: z.ZodObject<{
+        pending: z.ZodNumber;
+        running: z.ZodNumber;
+        failedLast24h: z.ZodNumber;
+        oldestPendingAgeSeconds: z.ZodNullable<z.ZodNumber>;
+    }, z.core.$strict>;
+    outbox: z.ZodObject<{
+        pending: z.ZodNumber;
+        oldestPendingAgeSeconds: z.ZodNullable<z.ZodNumber>;
+    }, z.core.$strict>;
+    deadLetters: z.ZodObject<{
+        open: z.ZodNumber;
+        replaying: z.ZodNumber;
+    }, z.core.$strict>;
+};
 
 // @public
 export const BlockReasonCode: z.ZodEnum<{
@@ -1445,7 +1807,7 @@ export const DEEP_LINK_ROUTES: {
     readonly adminSection: {
         readonly path: string;
         readonly params: {
-            readonly section: DeepLinkEnumSpec<"validation" | "settings" | "jobs" | "installation" | "scopes" | "products" | "graph" | "agents" | "sources" | "health" | "retention" | "audit" | "roles" | "sample-data">;
+            readonly section: DeepLinkEnumSpec<"validation" | "settings" | "jobs" | "installation" | "scopes" | "health" | "products" | "graph" | "agents" | "sources" | "retention" | "audit" | "roles" | "sample-data">;
         };
         readonly query: Readonly<Record<string, never>>;
     };
@@ -2162,6 +2524,9 @@ export const EVENT_CATALOG: {
 export const EVENT_DEFAULT_MAX_BYTES: number;
 
 // @public
+export const EVENT_FAILURE_KINDS: readonly ["EVENT_DELIVERY", "OUTBOX_FANOUT", "INBOUND_EVENT"];
+
+// @public
 export const EVENT_MAX_BYTES_LIMIT: number;
 
 // @public (undocumented)
@@ -2193,6 +2558,33 @@ export type EventDefinition<T extends string = string, D extends z.ZodType = z.Z
 export class EventDefinitionError extends Error {
     constructor(eventKey: string, problems: readonly string[]);
 }
+
+// @public (undocumented)
+export type EventFailureKind = (typeof EVENT_FAILURE_KINDS)[number];
+
+// @public
+export const EventProcessingFailuresOverview: {
+    last24hCount: z.ZodNumber;
+    latest: z.ZodArray<z.ZodObject<{
+        deadLetterId: z.ZodType<`dlq_${string}`, string, z.core.$ZodTypeInternals<`dlq_${string}`, string>>;
+        kind: z.ZodEnum<{
+            EVENT_DELIVERY: "EVENT_DELIVERY";
+            OUTBOX_FANOUT: "OUTBOX_FANOUT";
+            INBOUND_EVENT: "INBOUND_EVENT";
+        }>;
+        eventId: z.ZodUnion<readonly [z.ZodType<`obx_${string}`, string, z.core.$ZodTypeInternals<`obx_${string}`, string>>, z.ZodType<`ibe_${string}`, string, z.core.$ZodTypeInternals<`ibe_${string}`, string>>]>;
+        task: z.ZodString;
+        consumerKey: z.ZodOptional<z.ZodString>;
+        code: z.ZodString;
+        status: z.ZodEnum<{
+            OPEN: "OPEN";
+            RESOLVED: "RESOLVED";
+            REPLAYING: "REPLAYING";
+            DISCARDED: "DISCARDED";
+        }>;
+        at: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    }, z.core.$strict>>;
+};
 
 // @public
 export type EventRegistry = ReadonlyMap<string, EventDefinition>;
@@ -2340,6 +2732,27 @@ export const FactState: z.ZodEnum<{
 
 // @public (undocumented)
 export type FactState = z.infer<typeof FactState>;
+
+// @public
+export const FailedIntegrationJobsOverview: {
+    last7dCount: z.ZodNumber;
+    latest: z.ZodArray<z.ZodObject<{
+        jobId: z.ZodType<`ijb_${string}`, string, z.core.$ZodTypeInternals<`ijb_${string}`, string>>;
+        adapter: z.ZodString;
+        code: z.ZodString;
+        status: z.ZodEnum<{
+            UNKNOWN: "UNKNOWN";
+            INTENT_RECORDED: "INTENT_RECORDED";
+            DISPATCHED: "DISPATCHED";
+            SUCCEEDED: "SUCCEEDED";
+            FAILED_RETRYABLE: "FAILED_RETRYABLE";
+            FAILED_PERMANENT: "FAILED_PERMANENT";
+            RECONCILED: "RECONCILED";
+            DEAD_LETTERED: "DEAD_LETTERED";
+        }>;
+        at: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    }, z.core.$strict>>;
+};
 
 // @public
 export const FEATURE_FLAG_AGGREGATE = "feature_flag";
@@ -3022,6 +3435,29 @@ export type InstallationDetails = z.output<typeof InstallationDetails>;
 // @public
 export type InstallationId = PrefixedId<'ins'>;
 
+// @public
+export const InstallationOverview: {
+    environment: z.ZodEnum<{
+        development: "development";
+        staging: "staging";
+        production: "production";
+    }>;
+    products: z.ZodArray<z.ZodObject<{
+        product: z.ZodEnum<{
+            JIRA: "JIRA";
+            CONFLUENCE: "CONFLUENCE";
+            JSM: "JSM";
+            OTHER: "OTHER";
+        }>;
+        appVersion: z.ZodOptional<z.ZodString>;
+        status: z.ZodEnum<{
+            ACTIVE: "ACTIVE";
+            UNINSTALLED: "UNINSTALLED";
+        }>;
+    }, z.core.$strict>>;
+    policyVersionNo: z.ZodNumber;
+};
+
 // @public (undocumented)
 export type InstallationStatus = (typeof INSTALLATION_STATUSES)[number];
 
@@ -3060,6 +3496,27 @@ export const IntegrationJobStatus: z.ZodEnum<{
 
 // @public (undocumented)
 export type IntegrationJobStatus = z.infer<typeof IntegrationJobStatus>;
+
+// @public
+export const IntegrationsOverview: {
+    adapters: z.ZodArray<z.ZodObject<{
+        key: z.ZodString;
+        health: z.ZodEnum<{
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            UNKNOWN: "UNKNOWN";
+            DEGRADED: "DEGRADED";
+            HEALTHY: "HEALTHY";
+            FAILING: "FAILING";
+        }>;
+        lastCheckedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+        dataOrigin: z.ZodEnum<{
+            LIVE: "LIVE";
+            SYNTHETIC: "SYNTHETIC";
+            SANDBOX: "SANDBOX";
+            RETROSPECTIVE: "RETROSPECTIVE";
+        }>;
+    }, z.core.$strict>>;
+};
 
 // @public (undocumented)
 export function isCatalogedEventType(type: string): type is CatalogedEventType;
@@ -3563,6 +4020,33 @@ export interface OutboxWriter {
     // (undocumented)
     enqueue(tx: Tx, event: OutboxEventInput): Promise<PrefixedId<'obx'>>;
 }
+
+// @public
+export const OVERVIEW_LATEST_LIMIT = 20;
+
+// @public
+export const OVERVIEW_MESSAGE_KEYS: {
+    readonly providerUnavailable: "pos.admin.providerUnavailable";
+    readonly providerFailed: "pos.admin.providerFailed";
+    readonly providerStale: "pos.admin.providerStale";
+};
+
+// @public (undocumented)
+export const OVERVIEW_SECTION_STATUSES: readonly ["OK", "DEGRADED", "UNAVAILABLE"];
+
+// @public
+export const OVERVIEW_SECTIONS: readonly ["installation", "scopes", "integrations", "failedIntegrationJobs", "eventProcessingFailures", "backgroundJobs", "permissionGaps"];
+
+// @public (undocumented)
+export type OverviewSection = (typeof OVERVIEW_SECTIONS)[number];
+
+// @public
+export type OverviewSectionData<K extends OverviewSection> = Omit<Exclude<AdminHealthOverview[K], {
+    status: 'UNAVAILABLE';
+}>, 'status' | 'asOf' | 'messageKey'>;
+
+// @public (undocumented)
+export type OverviewSectionStatus = (typeof OVERVIEW_SECTION_STATUSES)[number];
 
 // @public
 export type Page<T> = {
@@ -4172,8 +4656,77 @@ export const PERMISSION_CATALOG: readonly [{
     };
 }];
 
+// @public
+export const PERMISSION_GAP_KINDS: readonly ["MAPPING_UNMAPPED", "MAPPING_EMPTY", "MAPPING_MEMBERS_LACK_PERMISSION", "INACTIVE_PRINCIPAL_HOLDS_ROLE", "GROUP_UNRESOLVABLE", "GROUP_TRUNCATED", "CONTROLLED_PERMISSION_WITHOUT_HOLDER", "AUTOMATION_WITHOUT_APP_GRANT", "SCOPE_NOT_GRANTED", "SELF_GRANTED_CONTROLLED_ROLE", "SOD_LEAVES_NO_ELIGIBLE_APPROVER", "UPGRADE_PENDING_CONSENT"];
+
+// @public (undocumented)
+export const PERMISSION_GAP_SEVERITIES: readonly ["HIGH", "MEDIUM", "LOW"];
+
 // @public (undocumented)
 export const PERMISSION_KEYS: readonly PermissionKey[];
+
+// @public
+export const PermissionGap: z.ZodObject<{
+    kind: z.ZodEnum<{
+        MAPPING_UNMAPPED: "MAPPING_UNMAPPED";
+        MAPPING_EMPTY: "MAPPING_EMPTY";
+        MAPPING_MEMBERS_LACK_PERMISSION: "MAPPING_MEMBERS_LACK_PERMISSION";
+        INACTIVE_PRINCIPAL_HOLDS_ROLE: "INACTIVE_PRINCIPAL_HOLDS_ROLE";
+        GROUP_UNRESOLVABLE: "GROUP_UNRESOLVABLE";
+        GROUP_TRUNCATED: "GROUP_TRUNCATED";
+        CONTROLLED_PERMISSION_WITHOUT_HOLDER: "CONTROLLED_PERMISSION_WITHOUT_HOLDER";
+        AUTOMATION_WITHOUT_APP_GRANT: "AUTOMATION_WITHOUT_APP_GRANT";
+        SCOPE_NOT_GRANTED: "SCOPE_NOT_GRANTED";
+        SELF_GRANTED_CONTROLLED_ROLE: "SELF_GRANTED_CONTROLLED_ROLE";
+        SOD_LEAVES_NO_ELIGIBLE_APPROVER: "SOD_LEAVES_NO_ELIGIBLE_APPROVER";
+        UPGRADE_PENDING_CONSENT: "UPGRADE_PENDING_CONSENT";
+    }>;
+    subjectRef: z.ZodString;
+    severity: z.ZodEnum<{
+        HIGH: "HIGH";
+        MEDIUM: "MEDIUM";
+        LOW: "LOW";
+    }>;
+    messageKey: z.ZodString;
+    remediationKey: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type PermissionGap = z.output<typeof PermissionGap>;
+
+// @public (undocumented)
+export type PermissionGapKind = (typeof PERMISSION_GAP_KINDS)[number];
+
+// @public (undocumented)
+export type PermissionGapSeverity = (typeof PERMISSION_GAP_SEVERITIES)[number];
+
+// @public
+export const PermissionGapsOverview: {
+    gaps: z.ZodArray<z.ZodObject<{
+        kind: z.ZodEnum<{
+            MAPPING_UNMAPPED: "MAPPING_UNMAPPED";
+            MAPPING_EMPTY: "MAPPING_EMPTY";
+            MAPPING_MEMBERS_LACK_PERMISSION: "MAPPING_MEMBERS_LACK_PERMISSION";
+            INACTIVE_PRINCIPAL_HOLDS_ROLE: "INACTIVE_PRINCIPAL_HOLDS_ROLE";
+            GROUP_UNRESOLVABLE: "GROUP_UNRESOLVABLE";
+            GROUP_TRUNCATED: "GROUP_TRUNCATED";
+            CONTROLLED_PERMISSION_WITHOUT_HOLDER: "CONTROLLED_PERMISSION_WITHOUT_HOLDER";
+            AUTOMATION_WITHOUT_APP_GRANT: "AUTOMATION_WITHOUT_APP_GRANT";
+            SCOPE_NOT_GRANTED: "SCOPE_NOT_GRANTED";
+            SELF_GRANTED_CONTROLLED_ROLE: "SELF_GRANTED_CONTROLLED_ROLE";
+            SOD_LEAVES_NO_ELIGIBLE_APPROVER: "SOD_LEAVES_NO_ELIGIBLE_APPROVER";
+            UPGRADE_PENDING_CONSENT: "UPGRADE_PENDING_CONSENT";
+        }>;
+        subjectRef: z.ZodString;
+        severity: z.ZodEnum<{
+            HIGH: "HIGH";
+            MEDIUM: "MEDIUM";
+            LOW: "LOW";
+        }>;
+        messageKey: z.ZodString;
+        remediationKey: z.ZodString;
+    }, z.core.$strict>>;
+};
 
 // @public (undocumented)
 export type PermissionGrant = {
@@ -5366,6 +5919,15 @@ export const RoleView: z.ZodObject<{
 
 // @public (undocumented)
 export type RoleView = z.output<typeof RoleView>;
+
+// @public
+export const ScopesOverview: {
+    required: z.ZodArray<z.ZodObject<{
+        scope: z.ZodString;
+        granted: z.ZodUnion<readonly [z.ZodBoolean, z.ZodLiteral<"UNKNOWN">]>;
+        explanationKey: z.ZodString;
+    }, z.core.$strict>>;
+};
 
 // @public
 export const SearchPrincipalsParams: z.ZodObject<{

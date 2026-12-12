@@ -131,7 +131,7 @@ export type SetTenantStatusPayload = z.output<typeof SetTenantStatusPayload>;
 export const SetTenantStatusResult = z.strictObject({ status: z.enum(['SUSPENDED', 'ACTIVE']) });
 export type SetTenantStatusResult = z.output<typeof SetTenantStatusResult>;
 
-/** `getTenantSettings` and `getInstallationDetails` take no params. */
+/** `getTenantSettings`, `getInstallationDetails` and `getAdminHealthOverview` take no params. */
 export const NoTenancyParams = z.strictObject({});
 
 /** `getInstallationDetails` — `tenant.admin` or `integrations.manage` (S03 design §4.6). */
