@@ -80,8 +80,13 @@ export interface DeadLetterSink {
   ): Promise<ResolvedDeadLetter | null>;
 }
 
-export type JobAttemptOutcome =
-  'SUCCEEDED' | 'RETRY_SCHEDULED' | 'DEAD_LETTERED' | 'PHYSICAL_RETRY';
+export const JOB_ATTEMPT_OUTCOMES = [
+  'SUCCEEDED',
+  'RETRY_SCHEDULED',
+  'DEAD_LETTERED',
+  'PHYSICAL_RETRY',
+] as const;
+export type JobAttemptOutcome = (typeof JOB_ATTEMPT_OUTCOMES)[number];
 
 /** One attempt as it starts; the allow-listed log fields of S02 design §8.1. */
 export type JobAttempt = {
