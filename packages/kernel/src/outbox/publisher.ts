@@ -146,6 +146,13 @@ export type PublishedBatch = {
   readonly durationMs: number;
 };
 
+/** The PENDING rows, retries in backoff included (S02 design §8.2). */
+export type OutboxBacklog = {
+  readonly pending: number;
+  /** Seconds since the oldest PENDING row was written; 0 with none. */
+  readonly oldestAgeSeconds: number;
+};
+
 /** A batch rolled back as a whole: every row is as it was. The loop retries after a pause. */
 export type PublisherBatchFailure = {
   readonly errorName: string;
@@ -229,6 +236,13 @@ const SELECT_DUE = `
    ORDER BY seq
    LIMIT $1
      FOR UPDATE SKIP LOCKED`;
+
+/** Both read `outbox_pending_idx`; the age comes from the lowest `seq`, never a scan. */
+const SELECT_BACKLOG = `
+  SELECT (SELECT count(*) FROM kernel.outbox_events WHERE status = 'PENDING')::integer AS pending,
+         coalesce((SELECT extract(epoch FROM clock_timestamp() - created_at)
+                     FROM kernel.outbox_events WHERE status = 'PENDING'
+                    ORDER BY seq LIMIT 1), 0)::float8 AS oldest_age_seconds`;
 
 const MARK_PUBLISHED = `
   UPDATE kernel.outbox_events SET status = 'PUBLISHED', published_at = now()
@@ -319,6 +333,18 @@ export class OutboxPublisher {
   /** Milliseconds since the last committed batch; `null` before the first (S02-DR-125). */
   heartbeatAgeMs(): number | null {
     return this.#heartbeat === undefined ? null : performance.now() - this.#heartbeat;
+  }
+
+  /** Reads the backlog of every tenant, for the gauges; independent of the loop's state. */
+  async backlog(): Promise<OutboxBacklog> {
+    const [row] = await withKernelTx(this.#options.db, async (tx) => {
+      const { rows } = await txClient(tx).query<{
+        readonly pending: number;
+        readonly oldest_age_seconds: number;
+      }>(SELECT_BACKLOG);
+      return rows;
+    });
+    return { pending: row?.pending ?? 0, oldestAgeSeconds: row?.oldest_age_seconds ?? 0 };
   }
 
   /**

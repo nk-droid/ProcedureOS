@@ -822,6 +822,31 @@ describe('the publishing loop', () => {
     }
   });
 
+  it('reads the pending backlog, retries in backoff included, for the gauges (S02 design §8.2)', async () => {
+    const { publisher } = publisherFor('backlog');
+    // Other tests leave rows pending (backed off, or held at their last attempt): compare deltas.
+    const before = await publisher.backlog();
+    const tenantId = ids.next('tnt');
+    const eventIds = await write(tenantId, [started(), assigned(), created()]);
+    const after = await publisher.backlog();
+    expect(after.pending - before.pending).toBe(eventIds.length);
+    expect(after.oldestAgeSeconds).toBeGreaterThanOrEqual(0);
+    expect(after.oldestAgeSeconds).toBeGreaterThanOrEqual(before.oldestAgeSeconds);
+
+    // A published row leaves the backlog; nothing here runs the loop.
+    for (let round = 0; round < 10; round += 1) {
+      const statusById = await statuses(eventIds);
+      if (eventIds.every((id) => statusById[id] === 'PUBLISHED')) break;
+      await publisher.publishOnce();
+    }
+    expect(Object.values(await statuses(eventIds))).toEqual([
+      'PUBLISHED',
+      'PUBLISHED',
+      'PUBLISHED',
+    ]);
+    expect((await publisher.backlog()).pending).toBeLessThanOrEqual(before.pending);
+  });
+
   it('refuses an open subscription registry and a delivery task the scheduler lacks', () => {
     const db = new Database(poolsConfig(tdb.postgres, { POS_INSTANCE_ID: 'refuse' }));
     databases.push(db);

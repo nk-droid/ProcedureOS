@@ -1,6 +1,6 @@
 import type { JobAttempt, JobAttemptResult } from '../jobs/task-wrapper.js';
 import type { DeliveryOutcome } from '../outbox/delivery.js';
-import type { PublishedBatch } from '../outbox/publisher.js';
+import type { OutboxBacklog, PublishedBatch } from '../outbox/publisher.js';
 import type { CommandSummary } from '../pipeline/command-bus.js';
 import type { QuerySummary } from '../query/query-bus.js';
 import type { KernelMetrics } from './metrics.js';
@@ -75,4 +75,10 @@ export function recordPublishedBatch(metrics: KernelMetrics, batch: PublishedBat
   for (const failure of batch.failures) {
     metrics.pos_outbox_fanout_failures_total.inc({ event_type: failure.eventType });
   }
+}
+
+/** `pos_outbox_pending` and `pos_outbox_oldest_pending_age_seconds` from one backlog read. */
+export function recordOutboxBacklog(metrics: KernelMetrics, backlog: OutboxBacklog): void {
+  metrics.pos_outbox_pending.set({}, backlog.pending);
+  metrics.pos_outbox_oldest_pending_age_seconds.set({}, backlog.oldestAgeSeconds);
 }

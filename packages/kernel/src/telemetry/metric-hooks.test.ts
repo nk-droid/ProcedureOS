@@ -6,6 +6,7 @@ import {
   recordDelivery,
   recordJobFinished,
   recordJobStarted,
+  recordOutboxBacklog,
   recordPublishedBatch,
   recordQuery,
 } from './metric-hooks.js';
@@ -196,5 +197,16 @@ describe('deliveries and publish batches', () => {
     });
     expect(series('pos_outbox_publish_lag_seconds')[0]).toMatchObject({ value: 1.5, count: 1 });
     expect(series('pos_outbox_fanout_failures_total')[0]?.value).toBe(1);
+  });
+
+  it('sets the backlog gauges from the latest read', () => {
+    const { metrics, series } = harness();
+    recordOutboxBacklog(metrics, { pending: 7, oldestAgeSeconds: 42.5 });
+    recordOutboxBacklog(metrics, { pending: 0, oldestAgeSeconds: 0 });
+    expect(series('pos_outbox_pending')).toMatchObject([{ labels: {}, value: 0 }]);
+    expect(series('pos_outbox_oldest_pending_age_seconds')).toMatchObject([{ value: 0 }]);
+    recordOutboxBacklog(metrics, { pending: 3, oldestAgeSeconds: 1.25 });
+    expect(series('pos_outbox_pending')[0]?.value).toBe(3);
+    expect(series('pos_outbox_oldest_pending_age_seconds')[0]?.value).toBe(1.25);
   });
 });

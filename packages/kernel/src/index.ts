@@ -122,6 +122,7 @@ export {
 export type {
   FanoutFailure,
   FanoutOutcome,
+  OutboxBacklog,
   OutboxDeadLetterItem,
   OutboxDeadLetterSink,
   OutboxPublisherHooks,
@@ -501,6 +502,7 @@ export {
   recordDelivery,
   recordJobFinished,
   recordJobStarted,
+  recordOutboxBacklog,
   recordPublishedBatch,
   recordQuery,
 } from './telemetry/metric-hooks.js';
