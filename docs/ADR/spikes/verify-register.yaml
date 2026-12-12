@@ -4078,6 +4078,15 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
+  - id: vf_de376e8f5e57
+    spec: S02
+    file: apps/control-plane/src/kernel/http/routes/events-forge.ts
+    section: code
+    text: "[VERIFY: SPK-01, SPK-03]"
+    spikes:
+      - SPK-01
+      - SPK-03
+    status: OPEN
   - id: vf_a9fd86ce4529
     spec: S02
     file: apps/control-plane/src/main-api.ts
@@ -4877,6 +4886,31 @@ entries:
     text: "[VERIFY: SPK-01 Q04]"
     spikes:
       - SPK-01
+    status: OPEN
+  - id: vf_359871ea5c07
+    spec: S02
+    file: packages/kernel/src/inbound/forge-events.ts
+    section: code
+    text: "[VERIFY: SPK-01, SPK-03]"
+    spikes:
+      - SPK-01
+      - SPK-03
+    status: OPEN
+  - id: vf_c3374af32f8a
+    spec: S02
+    file: packages/kernel/src/inbound/forge-events.ts
+    section: code
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_4f742148b94e
+    spec: S02
+    file: packages/kernel/src/inbound/forge-events.ts
+    section: code
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
     status: OPEN
   - id: vf_8b4267081623
     spec: S02
