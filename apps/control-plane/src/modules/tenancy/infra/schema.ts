@@ -1,7 +1,9 @@
 import type { ColumnType } from 'kysely';
 import type {
   AppContextGrant,
+  AtlassianProduct,
   DateFormat,
+  Environment,
   EnvironmentOverrides,
   InstallationStatus,
   PublicationPolicy,
@@ -10,10 +12,19 @@ import type {
   TimeFormat,
 } from '@procedureos/contracts';
 
-/** Kysely types for the tenancy tables the module writes as `pos_app` (migration 0005). */
+/**
+ * Kysely types for the tenancy tables the module reads and writes as `pos_app` (migration 0005);
+ * columns it only reads are `never` on insert and update.
+ */
 export type TenantsTable = {
   id: ColumnType<string, never, never>;
+  cloud_id: ColumnType<string, never, never>;
+  environment: ColumnType<Environment, never, never>;
   status: ColumnType<TenantStatus, never, TenantStatus>;
+  site_url: ColumnType<string | null, never, never>;
+  data_region: ColumnType<string, never, never>;
+  /** `bigint`, read as text. */
+  current_policy_version_no: ColumnType<string, never, never>;
   revision: ColumnType<string, never, number | string>;
   updated_at: ColumnType<Date, never, Date | string>;
 };
@@ -21,8 +32,12 @@ export type TenantsTable = {
 export type TenantInstallationsTable = {
   id: ColumnType<string, never, never>;
   tenant_id: ColumnType<string, never, never>;
+  product: ColumnType<AtlassianProduct, never, never>;
+  app_version: ColumnType<string | null, never, never>;
   status: ColumnType<InstallationStatus, never, InstallationStatus>;
+  installed_at: ColumnType<Date | null, never, never>;
   last_seen_at: ColumnType<Date | null, never, Date | string>;
+  created_at: ColumnType<Date, never, never>;
 };
 
 /** Values as the CHECK constraints admit them; JSON columns are written by validated commands. */

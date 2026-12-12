@@ -25,6 +25,7 @@ import type { AnyCommandDefinition } from '@procedureos/kernel';
 import { FIT_TEST, FakeFlagReader, FitSigner, FixedClock } from '@procedureos/kernel/testing';
 import type { TestDatabase } from '@procedureos/kernel/testing';
 import { Registry } from 'prom-client';
+import type { AdminOverviewDeps } from '../../../src/composition/admin-overview.js';
 import { registerProcessCommands } from '../../../src/composition/command-registry.js';
 import { commandTelemetry, composeCommands } from '../../../src/composition/commands.js';
 import {
@@ -197,6 +198,8 @@ export async function startAdministrationApi(
     readonly tasks?: TaskRegistry;
     /** Sealed; the flags `setFeatureFlag` may override. Default: none, as in production. */
     readonly flagDefinitions?: FlagRegistry;
+    /** The ADM-007 overview's extra providers and hooks. Default: as `main-api.ts` has them. */
+    readonly adminOverview?: Omit<AdminOverviewDeps, 'db'>;
   },
 ): Promise<AdministrationApi> {
   const clock = new FixedClock(options.now);
@@ -267,6 +270,7 @@ export async function startAdministrationApi(
     clock,
     onInvariant: () => undefined,
     onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
+    ...(options.adminOverview === undefined ? {} : { adminOverview: options.adminOverview }),
   });
   checkRegistrationConformance({ commands, queries: queries.registry });
 

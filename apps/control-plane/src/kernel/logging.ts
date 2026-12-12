@@ -44,6 +44,9 @@ export const CONTROL_PLANE_LOG_FIELDS: LogFieldSpecs = Object.freeze({
   via: 'string',
   reconnected: 'boolean',
   retryInMs: 'number',
+  // ADM-007 overview providers
+  section: 'string',
+  stale: 'boolean',
 });
 
 export const CONTROL_PLANE_SERVICE = 'procedureos-control-plane';

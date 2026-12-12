@@ -2,6 +2,7 @@ import {
   INSTALLATION_STATUSES,
   TENANT_STATUSES,
   defaultDemoDataEnabled,
+  formatInstant,
 } from '@procedureos/contracts';
 import type {
   AtlassianProduct,
@@ -288,6 +289,72 @@ export async function activateTenant(tx: Tx, tenantId: TenantId, now: Instant): 
     .where('id', '=', tenantId)
     .executeTakeFirstOrThrow();
   return true;
+}
+
+/** At most this many installations are read: the active ones first, then the newest. */
+export const MAX_LISTED_INSTALLATIONS = 16;
+
+export type InstallationRecord = {
+  readonly id: PrefixedId<'ins'>;
+  readonly product: AtlassianProduct;
+  readonly appVersion: string | null;
+  readonly status: InstallationStatus;
+  readonly installedAt: Instant | null;
+  readonly lastSeenAt: Instant | null;
+};
+
+/** A tenant's identity, site and policy version with its installations. */
+export type TenantInstallationRecord = {
+  readonly tenantId: TenantId;
+  readonly cloudId: string;
+  readonly environment: Environment;
+  readonly siteUrl: string | null;
+  readonly dataRegion: string;
+  readonly policyVersionNo: number;
+  readonly installations: readonly InstallationRecord[];
+};
+
+const instantOf = (value: Date | null): Instant | null =>
+  value === null ? null : formatInstant(value);
+
+/** The tenant and up to {@link MAX_LISTED_INSTALLATIONS} of its installations; `null`: no tenant. */
+export async function readInstallationDetails(
+  tx: Tx,
+  tenantId: TenantId,
+): Promise<TenantInstallationRecord | null> {
+  const q = db(tx);
+  const tenant = await q
+    .selectFrom('tenants')
+    .select(['cloud_id', 'environment', 'site_url', 'data_region', 'current_policy_version_no'])
+    .where('id', '=', tenantId)
+    .executeTakeFirst();
+  if (tenant === undefined) return null;
+  const rows = await q
+    .selectFrom('tenant_installations')
+    .select(['id', 'product', 'app_version', 'status', 'installed_at', 'last_seen_at'])
+    .where('tenant_id', '=', tenantId)
+    // `ACTIVE` sorts before `UNINSTALLED`.
+    .orderBy('status')
+    .orderBy('created_at', 'desc')
+    .orderBy('id')
+    .limit(MAX_LISTED_INSTALLATIONS)
+    .execute();
+  return {
+    tenantId,
+    cloudId: tenant.cloud_id,
+    environment: tenant.environment,
+    siteUrl: tenant.site_url,
+    dataRegion: tenant.data_region,
+    policyVersionNo: Number(tenant.current_policy_version_no),
+    installations: rows.map((row) => ({
+      id: row.id as PrefixedId<'ins'>,
+      product: row.product,
+      appVersion: row.app_version,
+      status: installationStatus(row.status),
+      installedAt: instantOf(row.installed_at),
+      lastSeenAt: instantOf(row.last_seen_at),
+    })),
+  };
 }
 
 /**

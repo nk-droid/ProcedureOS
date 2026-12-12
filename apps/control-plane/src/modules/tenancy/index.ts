@@ -22,6 +22,22 @@ export {
 } from './app/commands/update-tenant-settings.js';
 export type { UpdateTenantSettingsDeps } from './app/commands/update-tenant-settings.js';
 export { getTenantSettingsQuery } from './app/queries/get-tenant-settings.js';
+export { getInstallationDetailsQuery } from './app/queries/get-installation-details.js';
+export { getAdminHealthOverviewQuery } from './app/queries/get-admin-health-overview.js';
+export {
+  AdminOverviewAggregator,
+  LAST_GOOD_MAX_AGE_MS,
+  PROVIDER_TIMEOUT_MS,
+  S03_OVERVIEW_PROVIDERS,
+} from './app/admin-overview.js';
+export type {
+  AdminOverviewOptions,
+  AdminOverviewProviders,
+  ProviderFailure,
+  ProviderFailureReason,
+  ProviderScope,
+  SectionProvider,
+} from './app/admin-overview.js';
 export { GatewaySiteAdminCheck, SITE_ADMIN_CHECK_BUDGET_MS } from './infra/site-admin-check.js';
 export type {
   GatewaySiteAdminCheckOptions,

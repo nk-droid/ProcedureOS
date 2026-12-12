@@ -126,6 +126,7 @@ import {
   activateTenant,
   ensureTenantSettings,
   provisionInstallation,
+  readInstallationDetails,
   readTenantSettings,
   resolveInstallation,
   touchLastSeen,
@@ -990,6 +991,17 @@ function repositoryCases(): readonly RepositoryCase[] {
             [a.installationRowId],
           ),
         ).toEqual([{ seen: true }]);
+      },
+    },
+    {
+      fn: 'tenancy/infra/tenancy-repository#readInstallationDetails',
+      rls: async ({ b, inA }) => {
+        expect(await inA((tx) => readInstallationDetails(tx, b.tenantId))).toBeNull();
+      },
+      app: async ({ a, inA }) => {
+        const details = await inA((tx) => readInstallationDetails(tx, a.tenantId));
+        expect(details).toMatchObject({ tenantId: a.tenantId, cloudId: a.cloudId });
+        expect(details?.installations.map((i) => i.id)).toEqual([a.installationRowId]);
       },
     },
     {
@@ -2600,6 +2612,16 @@ describe('INV-01 S03-AC-004: identity fields in a request body', () => {
         orgName: 'Site A',
         publicationPolicy: { minIndependentApprovals: 1 },
       });
+      // Installation details and the ADM-007 overview (T03-024): A's installation only.
+      expect(await ask(ADMIN, 'getInstallationDetails', {})).toMatchObject({
+        tenantId: a.tenantId,
+        cloudId: a.cloudId,
+        installations: [{ installationId: a.installationRowId }],
+      });
+      expect(await ask(ADMIN, 'getAdminHealthOverview', {})).toMatchObject({
+        installation: { status: 'OK', products: [{ product: 'JIRA', status: 'ACTIVE' }] },
+        backgroundJobs: { status: 'OK' },
+      });
       const ofB = await updateSettings(ADMIN, b);
       expect([ofB.status, ofB.body.error?.code]).toEqual([404, 'NOT_FOUND']);
       const ofA = await updateSettings(ADMIN, a);
@@ -2676,11 +2698,11 @@ describe('INV-01 S03-AC-004: identity fields in a request body', () => {
       const ignored = metrics.getSingleMetric('pos_security_client_identity_field_ignored_total');
       const counted = ignored === undefined ? [] : (await ignored.get()).values;
       expect(Object.fromEntries(counted.map((v) => [String(v.labels['field']), v.value]))).toEqual({
-        tenantId: 15,
-        accountId: 15,
+        tenantId: 17,
+        accountId: 17,
       });
       expect(logLines.filter((l) => l.includes('"security.client_identity_field"'))).toHaveLength(
-        15,
+        17,
       );
       expect(invariants).toEqual([]);
       expect(await rowsOf(b)).toEqual(before);

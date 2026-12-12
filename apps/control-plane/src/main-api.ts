@@ -12,6 +12,7 @@ import {
   startTracing,
 } from '@procedureos/kernel';
 import { Registry, collectDefaultMetrics } from 'prom-client';
+import { adminOverviewTelemetry } from './composition/admin-overview.js';
 import { composeAtlassianTokens, composeJiraClients } from './composition/atlassian.js';
 import { registerProcessCommands } from './composition/command-registry.js';
 import { COMMAND_EVENTS, commandTelemetry, composeCommands } from './composition/commands.js';
@@ -277,6 +278,7 @@ async function main(): Promise<void> {
     onInvariant,
     onIdentityFieldsIgnored,
     hooks: queryTelemetry(late, logger),
+    adminOverview: { onProviderFailed: adminOverviewTelemetry(logger) },
   });
   const commandBus = composeCommands({
     registry: commands,

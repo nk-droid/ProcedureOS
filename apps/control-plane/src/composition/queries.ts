@@ -40,7 +40,13 @@ import type {
   PrincipalSearchSource,
   RoleMappingResolver,
 } from '../modules/iam/index.js';
-import { getTenantSettingsQuery } from '../modules/tenancy/index.js';
+import {
+  getAdminHealthOverviewQuery,
+  getInstallationDetailsQuery,
+  getTenantSettingsQuery,
+} from '../modules/tenancy/index.js';
+import { composeAdminOverview } from './admin-overview.js';
+import type { AdminOverviewDeps } from './admin-overview.js';
 
 export type QueryCompositionDeps = {
   readonly info: SystemInfo;
@@ -60,6 +66,8 @@ export type QueryCompositionDeps = {
   readonly onIdentityFieldsIgnored?: (fields: readonly string[]) => void;
   /** `pos_query_*` and `query.served` ({@link queryTelemetry}). */
   readonly hooks?: QueryBusHooks;
+  /** The ADM-007 overview's extra providers, budget and failure hook (T03-024). */
+  readonly adminOverview?: Omit<AdminOverviewDeps, 'db'>;
 };
 
 export type ComposedQueries = {
@@ -73,8 +81,9 @@ export type ComposedQueries = {
  * The queries the `api` role serves (S02-DR-034): kernel diagnostics, `getMyCapabilities`,
  * `listFeatureFlags` (T02-021), `listDeadLetterItems` and `getBackgroundJobHealth` (T02-035),
  * and module queries as their slices land (role mappings and `previewRoleMapping`, T03-017;
- * roles, assignments, the directory and principal search, T03-013; tenant settings, T03-008).
- * The registry is sealed before the server starts.
+ * roles, assignments, the directory and principal search, T03-013; tenant settings, T03-008;
+ * installation details and the ADM-007 overview, T03-024). The registry is sealed before the
+ * server starts.
  * `getMyCapabilities` answers any authenticated principal about itself, and `getTenantSettings`
  * any active principal of the tenant (choosing its projection by `tenant.settings.manage`), so
  * both register as kernel queries: module queries must name a permission.
@@ -95,6 +104,10 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
     .register(listRoleAssignmentsQuery())
     .register(listTenantUsersQuery())
     .register(searchPrincipalsQuery(deps.principalSearch))
+    .register(getInstallationDetailsQuery())
+    .register(
+      getAdminHealthOverviewQuery(composeAdminOverview({ ...deps.adminOverview, db: deps.db })),
+    )
     .seal();
   const bus = new QueryBus({
     registry,
