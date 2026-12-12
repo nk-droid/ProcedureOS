@@ -130,6 +130,14 @@ describe('selectNavItems once every key is evaluated tenant-wide (design intent)
         .items.find((item) => item.key === 'admin')
         ?.sub.map((sub) => sub.key),
     ).toEqual(['roles']);
+    // Jobs reads S02 job health and dead letters, which need tenant.admin itself.
+    const integrationsSub = selectNavItems({
+      tenant: { 'roles.manage': 'ALLOWED', 'integrations.manage': 'ALLOWED' },
+    })
+      .items.find((item) => item.key === 'admin')
+      ?.sub.map((sub) => sub.key);
+    expect(integrationsSub).toContain('health');
+    expect(integrationsSub).not.toContain('jobs');
   });
 });
 

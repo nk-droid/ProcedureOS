@@ -20,7 +20,9 @@ export const ADMIN_SECTION_RULES: Readonly<Record<AdminSection, readonly Permiss
   graph: INTEGRATIONS,
   agents: INTEGRATIONS,
   sources: [...INTEGRATIONS, 'source.refresh'],
-  jobs: INTEGRATIONS,
+  // S02 job health and dead-letter items need `tenant.admin` itself: `integrations.manage` alone
+  // would open a section whose every query is refused.
+  jobs: ['tenant.admin'],
   health: INTEGRATIONS,
   retention: ['tenant.admin', 'retention.manage'],
   audit: ['tenant.admin', 'audit.read'],

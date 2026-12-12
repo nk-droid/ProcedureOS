@@ -11,6 +11,7 @@ import { PageHeader } from '../../app/routing/screens.js';
 import type { ScreenProps } from '../../app/routing/screens.js';
 import { AdminLayout, useAdminRoleName } from './AdminLayout.js';
 import { InstallationSection } from './installation/InstallationSection.js';
+import { JobsSection } from './jobs/JobsSection.js';
 import { ProductsSection } from './products/ProductsSection.js';
 import { RolesSection } from './roles/RolesSection.js';
 import { ScopesSection } from './scopes/ScopesSection.js';
@@ -121,10 +122,11 @@ function sectionBody(section: AdminSection): React.JSX.Element {
       return <SettingsSection />;
     case 'roles':
       return <RolesSection />;
+    case 'jobs':
+      return <JobsSection />;
     case 'graph':
     case 'agents':
     case 'sources':
-    case 'jobs':
     case 'health':
     case 'retention':
     case 'audit':
