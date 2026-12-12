@@ -2,8 +2,9 @@ import Fastify, { LogController } from 'fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 import type { CorrelationId } from '@procedureos/contracts';
+import { ForgeEventRegistry, TaskRegistry } from '@procedureos/kernel';
 import type { TelemetryPseudonyms } from '@procedureos/kernel';
-import type { ContextBuilder } from '../fit/context-builder.js';
+import type { ContextBuilder, TenantBindingMode } from '../fit/context-builder.js';
 import { TokenVault, takeForwardedTokens } from '../fit/token-vault.js';
 import type { FitVerifier } from '../fit/types.js';
 import { FitVerificationError } from '../fit/types.js';
@@ -15,6 +16,8 @@ import { DEPENDENCY_RETRY_AFTER_SECONDS, errorResponse, mapError } from './error
 import type { LagProbe } from './event-loop.js';
 import { installResponseHeaders } from './headers.js';
 import { ROUTE_PARAM, registerBusRoute, routeName } from './routes/bus-route.js';
+import { FORGE_EVENTS_ROUTE, registerForgeEventsRoute } from './routes/events-forge.js';
+import type { ForgeEventsDeps } from './routes/events-forge.js';
 import { registerHealthRoute } from './routes/health.js';
 import type { KernelServer } from './types.js';
 
@@ -29,6 +32,9 @@ export type HttpLimits = {
   /** End-to-end deadlines: commands 10 s, queries 8 s. */
   readonly commandDeadlineMs: number;
   readonly queryDeadlineMs: number;
+  /** Forge event body limit (64 KiB, S02-DR-095) and deadline (10 s: lifecycle may provision). */
+  readonly eventBodyBytes: number;
+  readonly eventDeadlineMs: number;
 };
 
 /** Names of the forwarded Atlassian tokens a request carried, for `fit.verified`. */
@@ -39,6 +45,8 @@ export const DEFAULT_HTTP_LIMITS: HttpLimits = Object.freeze({
   queryBodyBytes: 64 * 1024,
   commandDeadlineMs: 10_000,
   queryDeadlineMs: 8_000,
+  eventBodyBytes: 64 * 1024,
+  eventDeadlineMs: 10_000,
 });
 
 export type ServerDeps = {
@@ -47,6 +55,8 @@ export type ServerDeps = {
   readonly contextBuilder: ContextBuilder;
   readonly commands: RouteDispatcher;
   readonly queries: RouteDispatcher;
+  /** Forge event kinds and their ingress (T02-038); without them every kind is `NOT_FOUND`. */
+  readonly events?: ForgeEventsDeps;
   /** Keyed pseudonyms for logs: principals, installations and clouds are never logged raw. */
   readonly pseudonymize: TelemetryPseudonyms;
   readonly lag: LagProbe;
@@ -64,13 +74,24 @@ export const HTTP_ROUTES: readonly string[] = Object.freeze([
   '/v1/health',
   `/v1/query/:${ROUTE_PARAM.query}`,
   `/v1/cmd/:${ROUTE_PARAM.cmd}`,
+  FORGE_EVENTS_ROUTE,
   UNMATCHED_ROUTE,
 ]);
 
 const statusClass = (status: number): string => `${String(Math.trunc(status / 100))}xx`;
 
+/** Every kind unregistered: the events route authenticates, then answers `NOT_FOUND`. */
+const NO_EVENTS: ForgeEventsDeps = {
+  registry: new ForgeEventRegistry().seal(new TaskRegistry().seal()),
+  ingress: {
+    receive: () => Promise.reject(new Error('no Forge event kinds are registered')),
+    receiveLifecycle: () => Promise.reject(new Error('no Forge event kinds are registered')),
+  },
+};
+
 /**
- * The public HTTP surface (S02 design §4.1): commands, queries and health on `POS_PORT`. Route
+ * The public HTTP surface (S02 design §4.1): commands, queries, Forge events and health on
+ * `POS_PORT`. Route
  * registration is allowed only under `kernel/http` (R-DEP-11, S01-DR-021). Any other path or
  * method, `HEAD` included, gets the `NOT_FOUND` envelope.
  */
@@ -106,6 +127,7 @@ export function buildServer(deps: ServerDeps): KernelServer {
         const declared = dispatcher.describe(routeName(request, kind))?.maxBodyBytes;
         return declared ?? (kind === 'cmd' ? limits.commandBodyBytes : limits.queryBodyBytes);
       }
+      if (kind === 'events') return limits.eventBodyBytes;
       return limits.queryBodyBytes;
     },
   });
@@ -159,7 +181,7 @@ export function buildServer(deps: ServerDeps): KernelServer {
 
   /** S1: FIT verification and context derivation, before the body is read (S01-AC-018). */
   const authenticate =
-    (tenantBinding: 'REQUIRED' | 'OPTIONAL') =>
+    (tenantBinding: TenantBindingMode) =>
     async (request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply | undefined> => {
       try {
         const fit = await fitVerifier.verify(request.headers.authorization);
@@ -219,6 +241,15 @@ export function buildServer(deps: ServerDeps): KernelServer {
     dispatcher: deps.commands,
     authenticate,
     deadlineMs: limits.commandDeadlineMs,
+  });
+  registerForgeEventsRoute(app, {
+    events: deps.events ?? NO_EVENTS,
+    authenticate,
+    deadlineMs: limits.eventDeadlineMs,
+    ...(deps.metrics === undefined ? {} : { metrics: deps.metrics }),
+    onLifecycleCommitted: (key) => {
+      contextBuilder.invalidate(key);
+    },
   });
 
   app.setNotFoundHandler(async (request, reply) => {

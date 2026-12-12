@@ -39,7 +39,7 @@ Status `pending` means the series is declared, so dashboards and the label guard
 | `pos_event_delivery_duration_seconds` | histogram | `consumer`: registry [consumer](#registry-consumer)<br>`result`: `PROCESSED`, `DUPLICATE`, `STALE`, `FAILED` | kernel: delivery task (DeliveryHooks.onDelivered) | emitted |
 | `pos_event_duplicates_total` | counter | `consumer`: registry [consumer](#registry-consumer) | kernel: delivery task (DUPLICATE) | emitted |
 | `pos_event_stale_ignored_total` | counter | `consumer`: registry [consumer](#registry-consumer) | kernel: delivery task (STALE) | emitted |
-| `pos_inbound_events_total` | counter | `source`: `FORGE_EVENT`, `INTERNAL_EVENT`, `RECONCILIATION`<br>`event_kind`: registry [inbound_kind](#registry-inbound_kind)<br>`result`: `ACCEPTED`, `DUPLICATE`, `REJECTED` | control plane: Forge event ingress (POST /v1/events/forge, a later S02 task) | pending |
+| `pos_inbound_events_total` | counter | `source`: `FORGE_EVENT`, `INTERNAL_EVENT`, `RECONCILIATION`<br>`event_kind`: registry [inbound_kind](#registry-inbound_kind)<br>`result`: `ACCEPTED`, `DUPLICATE`, `REJECTED` | control plane: Forge event ingress (POST /v1/events/forge/{eventKind}) | emitted |
 | `pos_jobs_total` | counter | `task`: registry [task](#registry-task)<br>`result`: `SUCCEEDED`, `RETRY_SCHEDULED`, `DEAD_LETTERED`, `PHYSICAL_RETRY` | kernel: task wrapper (JobHooks.onAttemptFinished) | emitted |
 | `pos_job_duration_seconds` | histogram | `task`: registry [task](#registry-task) | kernel: task wrapper (JobHooks.onAttemptFinished) | emitted |
 | `pos_job_pickup_delay_seconds` | histogram | `task`: registry [task](#registry-task) | kernel: task wrapper (JobHooks.onAttemptStarted) | emitted |
@@ -156,7 +156,7 @@ FIT verification failure reasons.
 
 ### Registry inbound_kind
 
-Inbound event kinds (Forge event ingress, a later S02 task).
+Kinds in the sealed Forge event registry.
 
 ## Label value sets
 

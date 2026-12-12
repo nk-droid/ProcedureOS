@@ -1,10 +1,11 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { TenantBindingMode } from '../../fit/context-builder.js';
 import type { BusRouteKind, KernelServer } from '../types.js';
 import type { RouteDispatcher } from '../dispatch.js';
 import { errorResponse } from '../error-mapper.js';
 
 export type Authenticate = (
-  tenantBinding: 'REQUIRED' | 'OPTIONAL',
+  tenantBinding: TenantBindingMode,
 ) => (request: FastifyRequest, reply: FastifyReply) => Promise<FastifyReply | undefined>;
 
 export const ROUTE_PARAM: Readonly<Record<BusRouteKind, string>> = {

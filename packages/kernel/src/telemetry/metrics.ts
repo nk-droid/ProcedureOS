@@ -75,7 +75,7 @@ export const LABEL_REGISTRY_SOURCES: Readonly<Record<LabelRegistry, string>> = O
   flag: 'Keys in the feature flag catalog',
   route: 'Public route patterns, plus `unmatched`',
   fit_reason: 'FIT verification failure reasons',
-  inbound_kind: 'Inbound event kinds (Forge event ingress, a later S02 task)',
+  inbound_kind: 'Kinds in the sealed Forge event registry',
 });
 
 /** Where a label's values come from; each is finite. */
@@ -345,8 +345,7 @@ export const KERNEL_METRICS = {
       event_kind: registryLabel('inbound_kind'),
       result: enumLabel('ACCEPTED', 'DUPLICATE', 'REJECTED'),
     },
-    source: 'control plane: Forge event ingress (POST /v1/events/forge, a later S02 task)',
-    status: 'pending',
+    source: 'control plane: Forge event ingress (POST /v1/events/forge/{eventKind})',
   }),
   pos_jobs_total: counterMetric({
     help: 'Job attempts, by task and result.',
