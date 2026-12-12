@@ -17,6 +17,7 @@ import {
   LINE_LEADS,
   OLD_AUDITORS,
   detailOf,
+  mappingView,
   previewOf,
 } from './mappingData.js';
 
@@ -71,7 +72,17 @@ async function openMappings(routes: Routes = {}) {
     if (found === undefined) throw new Error(`No mapping card ${name}`);
     return found;
   };
-  return { ...mounted, region, card };
+  /** Opens a mapping's details and waits for them. */
+  const manage = async (name: string): Promise<HTMLElement> => {
+    await click(buttonNamed(card(name), 'Manage mapping'));
+    await waitFor(() => {
+      expect(
+        card(name).querySelector('[data-pos-region]:not([data-pos-region="LOADING"])'),
+      ).not.toBeNull();
+    });
+    return card(name);
+  };
+  return { ...mounted, region, card, manage };
 }
 
 describe('role mapping fixtures', () => {
@@ -250,5 +261,177 @@ describe('role mappings (T17-019)', () => {
     expect(mappingsRegion(container).textContent).toContain('Organization admin');
     expect(main(container).querySelector('[data-testid="pos-role-mapping"]')).toBeNull();
     expect(buttonNamed(mappingsRegion(container), 'New role mapping')).toBeUndefined();
+  });
+});
+
+describe('role mapping details, editing and archiving (T17-019)', () => {
+  it('shows the details of a mapping when opened', async () => {
+    const { requests, manage } = await openMappings({
+      getRoleMapping: okResponse(detailOf(FINANCE)),
+    });
+    expect(named(requests, 'getRoleMapping')).toHaveLength(0);
+    const finance = await manage('Finance approvers');
+    expect(bodyOf(named(requests, 'getRoleMapping')[0])?.params).toStrictEqual({
+      mappingKey: 'finance-approvers',
+    });
+    const details = find(finance, 'dl').textContent;
+    expect(details).toContain('Approvals');
+    expect(details).toContain('approval.decide');
+    expect(details).toContain('user:557058:ada');
+    expect(buttonNamed(finance, 'Edit mapping')).toBeDefined();
+    expect(buttonNamed(finance, 'Archive mapping')).toBeDefined();
+  });
+
+  it('saves only the changed fields with the revision it showed', async () => {
+    const { requests, manage } = await openMappings({
+      getRoleMapping: okResponse(detailOf(FINANCE)),
+      updateRoleMapping: okResponse(CHANGE_RESULT),
+    });
+    const finance = await manage('Finance approvers');
+    await click(buttonNamed(finance, 'Edit mapping'));
+    const form = find(finance, 'form[aria-label="Edit Finance approvers"]');
+    expect(findField(form, 'input[name="name"]').value).toBe('Finance approvers');
+    await click(buttonNamed(form, 'Save changes'));
+    expect(form.textContent).toContain('Nothing to save: nothing was changed.');
+    expect(named(requests, 'updateRoleMapping')).toHaveLength(0);
+
+    await setFieldValue(findField(form, 'input[name="name"]'), 'Finance sign-off');
+    await click(buttonNamed(form, 'Save changes'));
+    await waitFor(() => {
+      expect(form.textContent).toContain('Changes saved.');
+    });
+    const [sent] = named(requests, 'updateRoleMapping');
+    expect(bodyOf(sent)?.payload).toStrictEqual({
+      key: 'finance-approvers',
+      name: 'Finance sign-off',
+    });
+    expect(bodyOf(sent)?.expected).toStrictEqual([
+      { aggregate: 'role_mapping', id: FINANCE.id, revision: 3 },
+    ]);
+  });
+
+  it('shows that a purpose change resets the required permissions to its defaults', async () => {
+    const { requests, manage } = await openMappings({
+      getRoleMapping: okResponse(detailOf(FINANCE)),
+      updateRoleMapping: okResponse(CHANGE_RESULT),
+    });
+    const finance = await manage('Finance approvers');
+    await click(buttonNamed(finance, 'Edit mapping'));
+    const form = find(finance, 'form[aria-label="Edit Finance approvers"]');
+    expect(form.textContent).toContain('resets these to that use');
+    await setFieldValue(findField(form, 'select[name="purpose"]'), 'TASK');
+    expect(find(form, '[data-testid="pos-mapping-permissions"]').textContent).toBe('None');
+    await click(buttonNamed(form, 'Save changes'));
+    await waitFor(() => {
+      expect(named(requests, 'updateRoleMapping')).toHaveLength(1);
+    });
+    // The server applies the TASK defaults itself (S03-DR-037).
+    expect(bodyOf(named(requests, 'updateRoleMapping')[0])?.payload).toStrictEqual({
+      key: 'finance-approvers',
+      purpose: 'TASK',
+    });
+  });
+
+  it('keeps the edits on a stale revision and saves again only when the user does', async () => {
+    const changed = mappingView({ ...FINANCE, description: 'Changed elsewhere', revision: 4 });
+    const { requests, manage } = await openMappings({
+      getRoleMapping: (call) => okResponse(detailOf(call === 1 ? FINANCE : changed)),
+      updateRoleMapping: (call) =>
+        call === 1
+          ? errResponse('CONFLICT_STALE_REVISION', { messageKey: 'pos.error.conflictStale' })
+          : okResponse(CHANGE_RESULT),
+    });
+    const finance = await manage('Finance approvers');
+    await click(buttonNamed(finance, 'Edit mapping'));
+    const form = find(finance, 'form[aria-label="Edit Finance approvers"]');
+    await setFieldValue(findField(form, 'input[name="name"]'), 'Finance sign-off');
+    await click(buttonNamed(form, 'Save changes'));
+    await waitFor(() => {
+      expect(form.querySelector('[data-testid="pos-stale"]')).not.toBeNull();
+    });
+    await click(buttonNamed(form, 'Refresh'));
+    await waitFor(() => {
+      expect(form.querySelector('[data-testid="pos-stale"]')).toBeNull();
+    });
+    expect(named(requests, 'updateRoleMapping')).toHaveLength(1);
+    expect(findField(form, 'input[name="name"]').value).toBe('Finance sign-off');
+    await click(buttonNamed(form, 'Save changes'));
+    await waitFor(() => {
+      expect(named(requests, 'updateRoleMapping')).toHaveLength(2);
+    });
+    expect(bodyOf(named(requests, 'updateRoleMapping')[1])?.expected).toStrictEqual([
+      { aggregate: 'role_mapping', id: FINANCE.id, revision: 4 },
+    ]);
+  });
+
+  it('archives only after a confirm step that says what archiving does', async () => {
+    const { requests, region, manage } = await openMappings({
+      listRoleMappings: (call) => page(call === 1 ? [FINANCE, LINE_LEADS] : [LINE_LEADS]),
+      getRoleMapping: okResponse(detailOf(FINANCE)),
+      archiveRoleMapping: okResponse(CHANGE_RESULT),
+    });
+    const finance = await manage('Finance approvers');
+    await click(buttonNamed(finance, 'Archive mapping'));
+    const confirm = find(finance, '[role="group"][aria-label="Archive Finance approvers"]');
+    expect(confirm.textContent).toContain(
+      'Procedures that name role-mapping:finance-approvers will be blocked as unmapped.',
+    );
+    expect(named(requests, 'archiveRoleMapping')).toHaveLength(0);
+    await click(buttonNamed(confirm, 'Cancel'));
+    expect(finance.querySelector('[aria-label="Archive Finance approvers"]')).toBeNull();
+    expect(named(requests, 'archiveRoleMapping')).toHaveLength(0);
+
+    await click(buttonNamed(finance, 'Archive mapping'));
+    await click(buttonNamed(finance, 'Archive'));
+    await waitFor(() => {
+      expect(region().textContent).toContain(
+        'Finance approvers is archived. Procedures that name it are now blocked as unmapped.',
+      );
+    });
+    const [sent] = named(requests, 'archiveRoleMapping');
+    expect(bodyOf(sent)?.payload).toStrictEqual({ key: 'finance-approvers' });
+    expect(bodyOf(sent)?.expected).toStrictEqual([
+      { aggregate: 'role_mapping', id: FINANCE.id, revision: 3 },
+    ]);
+    // The list no longer shows it (archived ones are hidden by default).
+    await waitFor(() => {
+      expect(region().querySelectorAll('[data-testid="pos-role-mapping"]')).toHaveLength(1);
+    });
+  });
+
+  it('shows the refusal of a second archive inline', async () => {
+    const { manage } = await openMappings({
+      getRoleMapping: okResponse(detailOf(FINANCE)),
+      archiveRoleMapping: errResponse('PRECONDITION_FAILED', {
+        messageKey: 'pos.error.preconditionFailed',
+      }),
+    });
+    const finance = await manage('Finance approvers');
+    await click(buttonNamed(finance, 'Archive mapping'));
+    await click(buttonNamed(finance, 'Archive'));
+    await waitFor(() => {
+      expect(finance.querySelector('[role="alert"]')?.textContent).toContain(
+        'This action is not possible right now.',
+      );
+    });
+  });
+
+  it('shows an archived mapping as it is, without edit or archive actions', async () => {
+    const { manage } = await openMappings({
+      listRoleMappings: page([OLD_AUDITORS]),
+      getRoleMapping: okResponse(detailOf(OLD_AUDITORS, [])),
+    });
+    const auditors = await manage('Old auditors');
+    expect(find(auditors, '[data-testid="pos-mapping-archived-note"]').textContent).toContain(
+      'can no longer be changed',
+    );
+    expect(buttonNamed(auditors, 'Edit mapping')).toBeUndefined();
+    expect(buttonNamed(auditors, 'Archive mapping')).toBeUndefined();
+  });
+
+  it('shows a mapping the server does not find as not available', async () => {
+    const { manage } = await openMappings({ getRoleMapping: errResponse('NOT_FOUND') });
+    const finance = await manage('Finance approvers');
+    expect(finance.querySelector('[data-pos-region="NOT_AVAILABLE"]')).not.toBeNull();
   });
 });

@@ -8,6 +8,7 @@ import { useAdminRoleName } from '../AdminLayout.js';
 import { CreateMappingForm } from './CreateMappingForm.js';
 import { mappingReference } from './mappingModel.js';
 import type { Notice } from './RoleAssignments.js';
+import { RoleMappingDetail } from './RoleMappingDetail.js';
 import { PURPOSE_LABELS } from './roleText.js';
 
 /*
@@ -72,7 +73,7 @@ export function RoleMappingsPanel(): React.JSX.Element {
             ) : (
               <ul className="pos-roles">
                 {ok.result.items.map((mapping) => (
-                  <MappingCard key={mapping.id} mapping={mapping} />
+                  <MappingCard key={mapping.id} mapping={mapping} onNotice={setNotice} />
                 ))}
               </ul>
             )}
@@ -124,7 +125,15 @@ export function RoleMappingsPanel(): React.JSX.Element {
   );
 }
 
-function MappingCard({ mapping }: { mapping: RoleMappingView }): React.JSX.Element {
+function MappingCard({
+  mapping,
+  onNotice,
+}: {
+  mapping: RoleMappingView;
+  onNotice: (notice: Notice) => void;
+}): React.JSX.Element {
+  const panelId = useId();
+  const [open, setOpen] = useState(false);
   const reference = mappingReference(mapping.key);
   return (
     <li className="pos-role" data-testid="pos-role-mapping">
@@ -155,6 +164,20 @@ function MappingCard({ mapping }: { mapping: RoleMappingView }): React.JSX.Eleme
       {mapping.description === '' ? null : (
         <p className="pos-role__description">{mapping.description}</p>
       )}
+      <button
+        type="button"
+        className="pos-button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => {
+          setOpen((current) => !current);
+        }}
+      >
+        <Msg id={open ? 'pos.admin.mappings.hide' : 'pos.admin.mappings.manage'} />
+      </button>
+      <div id={panelId} hidden={!open}>
+        {open ? <RoleMappingDetail mappingKey={mapping.key} onNotice={onNotice} /> : null}
+      </div>
     </li>
   );
 }
