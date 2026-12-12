@@ -3,7 +3,9 @@ import type { AddressInfo } from 'node:net';
 import { performance } from 'node:perf_hooks';
 import { SpanStatusCode, trace } from '@opentelemetry/api';
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace';
+import type { DestinationStream } from 'pino';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createLogger } from './logger.js';
 import {
   KERNEL_SPANS,
   MAX_SPAN_ATTRIBUTE_LENGTH,
@@ -156,6 +158,42 @@ describe('inSpan', () => {
       'pos.outbox.publish',
       'pos.event.deliver',
     ]);
+  });
+});
+
+describe('log lines', () => {
+  const capture = () => {
+    const raw: string[] = [];
+    const destination: DestinationStream = { write: (chunk: string) => raw.push(chunk) };
+    const logger = createLogger({ level: 'info', service: 'pos-test' }, destination);
+    const lines = () => raw.map((chunk) => JSON.parse(chunk) as Record<string, unknown>);
+    return { logger, lines };
+  };
+
+  it('name the active sampled span', async () => {
+    await traced();
+    const { logger, lines } = capture();
+    let ids: { traceId: string; spanId: string } | undefined;
+    await inSpan('pos.command', {}, () => {
+      const span = trace.getActiveSpan()?.spanContext();
+      ids = { traceId: span?.traceId ?? '', spanId: span?.spanId ?? '' };
+      logger.info('command.succeeded');
+      return Promise.resolve();
+    });
+    logger.info('command.succeeded');
+    const [inside, outside] = lines();
+    expect(inside).toMatchObject(ids ?? {});
+    expect(outside).not.toHaveProperty('traceId');
+    expect(outside).not.toHaveProperty('spanId');
+  });
+
+  it('carry no trace fields without tracing', async () => {
+    const { logger, lines } = capture();
+    await inSpan('pos.command', {}, () => {
+      logger.info('command.succeeded');
+      return Promise.resolve();
+    });
+    expect(lines()[0]).not.toHaveProperty('traceId');
   });
 });
 

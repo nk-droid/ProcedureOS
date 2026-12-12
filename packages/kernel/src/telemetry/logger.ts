@@ -4,6 +4,7 @@ import type { LogLevel, PosEnv, PosRole } from '../config/schema.js';
 import { filterLogFields, logFieldSpecs } from './fields.js';
 import type { LogFieldSpecs } from './fields.js';
 import { INVALID_LOG_MESSAGE, isLogMessage } from './messages.js';
+import { traceLogFields } from './tracing.js';
 
 /**
  * The process logger (S02-DR-120, S02 design §8.1): pino JSON lines of base fields, allow-listed
@@ -77,7 +78,8 @@ export function createLogger(
         level: (label) => ({ level: label }),
         // Only the root's bindings, `base`, go through here: base fields allowed.
         bindings: (bindings) => filter(bindings, true),
-        log: (fields) => filter(fields, false),
+        // A line written inside a sampled span names it, joining logs to the trace (§8.3).
+        log: (fields) => ({ ...filter(fields, false), ...traceLogFields() }),
       },
       hooks: {
         logMethod(this: Logger, args: Parameters<LogFn>, method: LogFn): void {

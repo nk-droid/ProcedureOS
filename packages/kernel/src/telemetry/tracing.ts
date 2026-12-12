@@ -175,6 +175,16 @@ export function currentTraceparent(active: Context = context.active()): string |
   return `00-${spanContext.traceId}-${spanContext.spanId}-01`;
 }
 
+/** The active sampled span's IDs, as the `traceId` and `spanId` log fields; empty otherwise. */
+export function traceLogFields(active: Context = context.active()): {
+  traceId?: string;
+  spanId?: string;
+} {
+  const spanContext = trace.getSpanContext(active);
+  if (spanContext === undefined || !isValid(spanContext) || !isSampled(spanContext)) return {};
+  return { traceId: spanContext.traceId, spanId: spanContext.spanId };
+}
+
 /** A span link to the producer `traceparent` names; `undefined` when it is malformed. */
 export function traceparentLink(traceparent: string): Link | undefined {
   const match = TRACEPARENT_PATTERN.exec(traceparent);
