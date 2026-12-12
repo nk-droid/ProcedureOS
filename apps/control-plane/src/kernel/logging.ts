@@ -7,8 +7,7 @@ import type {
   PosRole,
 } from '@procedureos/kernel';
 import type { DestinationStream, Logger } from 'pino';
-import { Counter } from 'prom-client';
-import type { Registry } from 'prom-client';
+import type { MetricRecorder } from './metrics.js';
 
 export { telemetryPseudonyms } from '@procedureos/kernel';
 export type { TelemetryPseudonyms } from '@procedureos/kernel';
@@ -78,14 +77,9 @@ export type ProcessLogConfig = {
 export function processLogger(
   role: PosRole,
   config: ProcessLogConfig,
-  metrics: Registry,
+  metrics: MetricRecorder,
   destination?: DestinationStream,
 ): Logger {
-  const dropped = new Counter({
-    name: 'pos_log_fields_dropped_total',
-    help: 'Log fields dropped by the allow-list (S02-DR-120).',
-    registers: [metrics],
-  });
   return createLogger(
     {
       level: config.LOG_LEVEL,
@@ -94,7 +88,9 @@ export function processLogger(
       version: config.POS_VERSION,
       instanceId: config.POS_INSTANCE_ID,
       onFieldsDropped: (count) => {
-        dropped.inc(count);
+        metrics.record((m) => {
+          m.pos_log_fields_dropped_total.inc({}, count);
+        });
       },
     },
     destination,

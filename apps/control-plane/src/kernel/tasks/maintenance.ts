@@ -8,9 +8,8 @@ import type {
   TaskRegistry,
 } from '@procedureos/kernel';
 import type { Clock } from '@procedureos/contracts';
-import { Counter, Gauge } from 'prom-client';
-import type { Registry } from 'prom-client';
 import type { JobLogger } from '../../composition/jobs.js';
+import type { MetricRecorder } from '../metrics.js';
 
 /**
  * The worker's kernel cron items and their telemetry (T02-036, T02-037; S02 design §5.12, §8):
@@ -40,33 +39,23 @@ const purgeResult = (result: PurgeResult) => {
  * registry), `pos_audit_default_partition_rows`, and the `worker.recovered_jobs`, `cron.tick` and
  * maintenance logs.
  */
-export function maintenanceTelemetry(metrics: Registry, logger: JobLogger): MaintenanceTelemetry {
-  const recovered = new Counter({
-    name: 'pos_worker_recovered_jobs_total',
-    help: 'Jobs released by the crash-recovery sweeper after their worker died.',
-    registers: [metrics],
-  });
-  const executions = new Counter({
-    name: 'pos_cron_executions_total',
-    help: 'Cron ticks whose job started, by cron key.',
-    labelNames: ['key'],
-    registers: [metrics],
-  });
-  const defaultRows = new Gauge({
-    name: 'pos_audit_default_partition_rows',
-    help: 'Rows in the DEFAULT audit partition (capped at 100,000); any row needs an operator.',
-    registers: [metrics],
-  });
-
+export function maintenanceTelemetry(
+  metrics: MetricRecorder,
+  logger: JobLogger,
+): MaintenanceTelemetry {
   return {
     maintenance: {
       onSweep: (result) => {
         if (result.recoveredJobs === 0 && result.runnerIds.length === 0) return;
-        recovered.inc(result.recoveredJobs);
+        metrics.record((m) => {
+          m.pos_worker_recovered_jobs_total.inc({}, result.recoveredJobs);
+        });
         logger.warn({ count: result.recoveredJobs, result: 'RECOVERED' }, 'worker.recovered_jobs');
       },
       onPartitions: (result) => {
-        defaultRows.set(result.defaultRows);
+        metrics.record((m) => {
+          m.pos_audit_default_partition_rows.set({}, result.defaultRows);
+        });
         if (result.defaultRows > 0) {
           logger.warn(
             { count: result.defaultRows, result: 'DEFAULT_PARTITION_USED' },
@@ -90,7 +79,9 @@ export function maintenanceTelemetry(metrics: Registry, logger: JobLogger): Main
     },
     cron: {
       onTick: (tick) => {
-        executions.inc({ key: tick.key });
+        metrics.record((m) => {
+          m.pos_cron_executions_total.inc({ key: tick.key });
+        });
         logger.info(
           {
             task: tick.task,

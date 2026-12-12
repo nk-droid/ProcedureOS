@@ -16,6 +16,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { checkFlagReferences, composeFlags, flagDefinitions, flagTelemetry } from './flags.js';
 import { CompositionError } from './ports.js';
+import { registryRecorder } from '../kernel/metrics.js';
 
 const linesOf = async (metrics: Registry, prefix: string) =>
   (await metrics.metrics()).split('\n').filter((line) => line.startsWith(prefix));
@@ -108,7 +109,7 @@ describe('flagTelemetry (S02 design §8)', () => {
   it('counts evictions and expired flags, and reports whether the cache hears pos_flags', async () => {
     const metrics = new Registry();
     const { logged, logger } = recordingLogger();
-    const telemetry = flagTelemetry(metrics, logger);
+    const telemetry = flagTelemetry(registryRecorder(metrics, { flag: ['pos.x.enabled'] }), logger);
     const up = () => linesOf(metrics, 'pos_flag_cache_listener_up ');
     expect(await up()).toEqual(['pos_flag_cache_listener_up 0']);
 
@@ -169,7 +170,10 @@ describe('composeFlags', () => {
         },
       },
       clock: new FixedClock('2026-12-11T09:00:00.000Z'),
-      telemetry: flagTelemetry(metrics, recordingLogger().logger),
+      telemetry: flagTelemetry(
+        registryRecorder(metrics, { flag: ['pos.x.enabled'] }),
+        recordingLogger().logger,
+      ),
     });
 
     await expect(flags.reader.snapshot(trustedContext(), ['pos.x.other'])).rejects.toMatchObject({

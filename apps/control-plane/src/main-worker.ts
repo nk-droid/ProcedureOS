@@ -8,8 +8,10 @@ import {
   SystemClock,
   UlidGenerator,
   loadConfigOrExit,
+  startTracing,
 } from '@procedureos/kernel';
-import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
+import { Registry, collectDefaultMetrics } from 'prom-client';
+import { COMMAND_EVENTS } from './composition/commands.js';
 import { deliveryTelemetry } from './composition/delivery.js';
 import { jobTelemetry } from './composition/jobs.js';
 import {
@@ -23,10 +25,21 @@ import {
   usageMeter,
 } from './composition/lifecycle.js';
 import { outboxTelemetry, publisherHeartbeatGauge } from './composition/outbox.js';
+import { CompositionError } from './composition/ports.js';
 import { composeTasks } from './composition/tasks.js';
 import { buildAdminServer, workerReadinessChecks } from './kernel/http/admin-server.js';
-import { processLogger } from './kernel/logging.js';
+import { EventLoopMonitor } from './kernel/http/event-loop.js';
+import { CONTROL_PLANE_SERVICE, processLogger } from './kernel/logging.js';
+import {
+  LateMetrics,
+  checkMetricLabelNames,
+  composeMetrics,
+  emptyLabelValues,
+} from './kernel/metrics.js';
 import { maintenanceTelemetry } from './kernel/tasks/maintenance.js';
+
+/** Exit code for a composition the deployment must not run (EX_CONFIG, as for bad config). */
+const EX_CONFIG = 78;
 
 /**
  * `worker` role entry point (D-21; S02-DR-081, S02-DR-091). Runs the Graphile Worker runner over the
@@ -38,22 +51,29 @@ import { maintenanceTelemetry } from './kernel/tasks/maintenance.js';
  */
 async function main(): Promise<void> {
   const config = loadConfigOrExit('worker', process.env);
+  // Spans export only with OTEL_EXPORTER_OTLP_ENDPOINT set (S02 design §8.3).
+  const tracing = await startTracing({
+    serviceName: CONTROL_PLANE_SERVICE,
+    role: 'worker',
+    version: config.POS_VERSION,
+    environment: config.POS_ENV,
+    endpoint: config.OTEL_EXPORTER_OTLP_ENDPOINT,
+    samplerRatio: config.OTEL_TRACES_SAMPLER_RATIO,
+  });
   const metrics = new Registry();
   collectDefaultMetrics({ register: metrics });
-  const logger = processLogger('worker', config, metrics);
+  // The S02 catalog binds once the task, cron and consumer registries are sealed (below).
+  const late = new LateMetrics();
+  const logger = processLogger('worker', config, late);
   const clock = new SystemClock({
     onRegression: (regressionMs) => {
+      late.record((m) => {
+        m.pos_clock_regressions_total.inc({});
+      });
       logger.warn({ regressionMs }, 'clock.regressed');
     },
   });
   const ids = new UlidGenerator();
-
-  const invariantViolations = new Counter({
-    name: 'pos_kernel_invariant_violations_total',
-    help: 'Kernel invariant violations (code defects), by invariant.',
-    labelNames: ['invariant'],
-    registers: [metrics],
-  });
 
   const db = new Database(config, {
     onPoolError: (pool, error) => {
@@ -61,12 +81,14 @@ async function main(): Promise<void> {
     },
   });
 
-  const maintenance = maintenanceTelemetry(metrics, logger);
+  const maintenance = maintenanceTelemetry(late, logger);
   const onInvariant = (invariant: string) => {
-    invariantViolations.inc({ invariant });
+    late.record((m) => {
+      m.pos_kernel_invariant_violations_total.inc({ invariant });
+    });
   };
   const usage = usageMeter(clock, logger);
-  const telemetry = jobTelemetry(metrics, logger, onInvariant);
+  const telemetry = jobTelemetry(late, logger, onInvariant);
   const deadLetters = new DeadLetterStore({ ids, clock });
   const audit = new KernelAuditWriter({
     clock,
@@ -75,6 +97,11 @@ async function main(): Promise<void> {
     strictPayloads: config.POS_ENV === 'local' || config.POS_ENV === 'dev',
     onPlatformEvent: (action) => {
       logger.info({ reason: action }, 'audit.platform_event');
+    },
+    onPayloadRejected: (action) => {
+      late.record((m) => {
+        m.pos_audit_payload_rejected_total.inc({ action });
+      });
     },
   });
   // The tasks, crons and consumers every role composes; the scheduler, runner and publisher
@@ -85,7 +112,36 @@ async function main(): Promise<void> {
     ids,
     audit,
     maintenance: maintenance.maintenance,
-    delivery: deliveryTelemetry(metrics, logger, onInvariant),
+    delivery: deliveryTelemetry(late, logger, onInvariant),
+  });
+  // The S02 metrics catalog over the sealed registries, with every task and consumer's series
+  // created up front; then the label guard over every metric of the process (S02-AC-040).
+  try {
+    late.bind(
+      composeMetrics(
+        metrics,
+        {
+          ...emptyLabelValues(),
+          task: tasks.keys(),
+          consumer: subscriptions.keys(),
+          event_type: [...new Set([...COMMAND_EVENTS.values()].map((event) => event.type))],
+          cron: crons.keys(),
+        },
+        { tasks: tasks.keys(), consumers: subscriptions.keys() },
+      ),
+    );
+    checkMetricLabelNames(metrics);
+  } catch (error) {
+    if (!(error instanceof CompositionError)) throw error;
+    process.stderr.write(`pos worker: ${error.message}\n`);
+    process.exit(EX_CONFIG);
+  }
+  const lag = new EventLoopMonitor();
+  lag.start();
+  late.record((m) => {
+    m.pos_event_loop_lag_seconds.onCollect(() => {
+      m.pos_event_loop_lag_seconds.set({}, lag.lagMs() / 1000);
+    });
   });
   const runner = new JobRunner({
     db,
@@ -117,9 +173,9 @@ async function main(): Promise<void> {
     clock,
     batchSize: config.PUBLISHER_BATCH_SIZE,
     pollIntervalMs: config.PUBLISHER_POLL_MS,
-    hooks: meteredOutboxHooks(outboxTelemetry(metrics, logger, onInvariant), usage),
+    hooks: meteredOutboxHooks(outboxTelemetry(late, logger, onInvariant), usage),
   });
-  publisherHeartbeatGauge(metrics, publisher);
+  publisherHeartbeatGauge(late, publisher);
 
   // S02-DR-092: readiness fails at once; the runner stops fetching and gives running jobs the
   // grace before aborting them (they are released for a retry) while the publisher finishes its
@@ -132,11 +188,14 @@ async function main(): Promise<void> {
         name: 'usage',
         run: () => {
           usage.stop();
+          lag.stop();
           return Promise.resolve();
         },
       },
       { name: 'admin', run: () => admin.close() },
       { name: 'database', run: () => db.end() },
+      // Pending spans get a bounded flush; an unreachable collector only drops them.
+      { name: 'tracing', run: () => tracing.shutdown() },
     ],
     deadlineMs: config.WORKER_SHUTDOWN_GRACE_MS + SHUTDOWN_MARGIN_MS,
     onEvent: workerShutdownTelemetry(logger),

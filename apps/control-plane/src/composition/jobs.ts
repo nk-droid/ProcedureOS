@@ -1,6 +1,6 @@
+import { recordJobFinished, recordJobStarted } from '@procedureos/kernel';
 import type { JobAttempt, JobAttemptResult, JobHooks } from '@procedureos/kernel';
-import { Counter, Histogram } from 'prom-client';
-import type { Registry } from 'prom-client';
+import type { MetricRecorder } from '../kernel/metrics.js';
 import type { TelemetryLogger } from './tenancy.js';
 
 /** The pino levels the job telemetry writes; messages are literal event names. */
@@ -13,8 +13,6 @@ export type JobTelemetry = JobHooks & {
   /** Graphile Worker's own warnings and errors (connection loss, failed completions). */
   readonly onRunnerLog: (level: 'error' | 'warning', message: string) => void;
 };
-
-const SECONDS_BUCKETS = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60, 300];
 
 /** The allow-listed log fields of an attempt (S02 design §8.1). */
 const attemptFields = (attempt: JobAttempt) => ({
@@ -39,58 +37,26 @@ const resultFields = (result: JobAttemptResult) => ({
 
 /** S02 job metrics and logs (S02 design §8.1, §8.2). */
 export function jobTelemetry(
-  metrics: Registry,
+  metrics: MetricRecorder,
   logger: JobLogger,
   onInvariant: (invariant: string) => void,
 ): JobTelemetry {
-  const jobs = new Counter({
-    name: 'pos_jobs_total',
-    help: 'Job attempts, by task and result.',
-    labelNames: ['task', 'result'],
-    registers: [metrics],
-  });
-  const duration = new Histogram({
-    name: 'pos_job_duration_seconds',
-    help: 'Job attempt duration, by task.',
-    labelNames: ['task'],
-    buckets: SECONDS_BUCKETS,
-    registers: [metrics],
-  });
-  const pickupDelay = new Histogram({
-    name: 'pos_job_pickup_delay_seconds',
-    help: 'Time from a job becoming due to its attempt starting, by task.',
-    labelNames: ['task'],
-    buckets: SECONDS_BUCKETS,
-    registers: [metrics],
-  });
-  const retried = new Counter({
-    name: 'pos_jobs_retried_total',
-    help: 'Job retries scheduled, by task.',
-    labelNames: ['task'],
-    registers: [metrics],
-  });
-  const deadLettered = new Counter({
-    name: 'pos_jobs_dead_lettered_total',
-    help: 'Jobs handed to the dead-letter queue, by task.',
-    labelNames: ['task'],
-    registers: [metrics],
-  });
-
   return {
     onAttemptStarted: (attempt) => {
-      pickupDelay.observe({ task: attempt.task }, attempt.pickupDelayMs / 1000);
+      metrics.record((m) => {
+        recordJobStarted(m, attempt);
+      });
       logger.debug({ ...attemptFields(attempt) }, 'job.started');
     },
     onAttemptFinished: (result) => {
-      const { task } = result;
-      jobs.inc({ task, result: result.outcome });
-      duration.observe({ task }, result.durationMs / 1000);
+      metrics.record((m) => {
+        recordJobFinished(m, result);
+      });
       switch (result.outcome) {
         case 'SUCCEEDED':
           logger.info({ ...resultFields(result) }, 'job.succeeded');
           return;
         case 'RETRY_SCHEDULED':
-          retried.inc({ task });
           logger.info({ ...resultFields(result) }, 'job.retry_scheduled');
           return;
         case 'PHYSICAL_RETRY':
@@ -98,7 +64,6 @@ export function jobTelemetry(
           logger.warn({ ...resultFields(result) }, 'job.retry_scheduled');
           return;
         case 'DEAD_LETTERED':
-          deadLettered.inc({ task });
           logger.warn({ ...resultFields(result) }, 'job.dead_lettered');
       }
     },

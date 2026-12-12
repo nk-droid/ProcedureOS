@@ -21,24 +21,26 @@ export type FitDerivedContext = {
  * are dependency failures (503, E-25); every other reason produces the same 401 body
  * (S02-AC-002) and is only logged.
  */
-export type FitFailureReason =
-  | 'FIT_MISSING'
-  | 'FIT_MALFORMED'
-  | 'FIT_ALG_NOT_ALLOWED'
-  | 'FIT_SIGNATURE_INVALID'
-  | 'FIT_EXPIRED'
-  | 'FIT_NOT_YET_VALID'
-  | 'FIT_ISSUER_MISMATCH'
-  | 'FIT_AUDIENCE_MISMATCH'
-  | 'FIT_ENVIRONMENT_NOT_ALLOWED'
-  | 'FIT_MISSING_CLAIM'
-  | 'FIT_KID_MISSING'
-  | 'FIT_APP_MISMATCH'
-  | 'FIT_LIFETIME_EXCEEDED'
-  | 'FIT_INSTALLATION_UNKNOWN'
-  | 'FIT_MODULE_UNKNOWN'
-  | 'FIT_JWKS_UNAVAILABLE'
-  | 'FIT_RESOLVER_UNAVAILABLE';
+export const FIT_FAILURE_REASONS = [
+  'FIT_MISSING',
+  'FIT_MALFORMED',
+  'FIT_ALG_NOT_ALLOWED',
+  'FIT_SIGNATURE_INVALID',
+  'FIT_EXPIRED',
+  'FIT_NOT_YET_VALID',
+  'FIT_ISSUER_MISMATCH',
+  'FIT_AUDIENCE_MISMATCH',
+  'FIT_ENVIRONMENT_NOT_ALLOWED',
+  'FIT_MISSING_CLAIM',
+  'FIT_KID_MISSING',
+  'FIT_APP_MISMATCH',
+  'FIT_LIFETIME_EXCEEDED',
+  'FIT_INSTALLATION_UNKNOWN',
+  'FIT_MODULE_UNKNOWN',
+  'FIT_JWKS_UNAVAILABLE',
+  'FIT_RESOLVER_UNAVAILABLE',
+] as const;
+export type FitFailureReason = (typeof FIT_FAILURE_REASONS)[number];
 
 /**
  * Claims that may be logged with a rejection. Set only after the signature, issuer, audience and

@@ -9,11 +9,12 @@ import {
   SystemClock,
   UlidGenerator,
   loadConfigOrExit,
+  startTracing,
 } from '@procedureos/kernel';
-import { Counter, Registry, collectDefaultMetrics } from 'prom-client';
+import { Registry, collectDefaultMetrics } from 'prom-client';
 import { composeAtlassianTokens, composeJiraClients } from './composition/atlassian.js';
 import { registerProcessCommands } from './composition/command-registry.js';
-import { commandTelemetry, composeCommands } from './composition/commands.js';
+import { COMMAND_EVENTS, commandTelemetry, composeCommands } from './composition/commands.js';
 import {
   checkFlagReferences,
   composeFlags,
@@ -38,18 +39,26 @@ import {
   shutdownReadinessCheck,
 } from './composition/lifecycle.js';
 import { CompositionError } from './composition/ports.js';
-import { composeQueries } from './composition/queries.js';
+import { composeQueries, queryTelemetry } from './composition/queries.js';
 import { composeTasks } from './composition/tasks.js';
 import { composeTenantResolver, tenancyTelemetry } from './composition/tenancy.js';
 import { ContextBuilder } from './kernel/fit/context-builder.js';
 import { JwksCache } from './kernel/fit/jwks-cache.js';
 import { S01_SURFACES, SurfaceRegistry } from './kernel/fit/surface-registry.js';
 import { claimGatewayTokenReader } from './kernel/fit/token-vault.js';
+import { FIT_FAILURE_REASONS } from './kernel/fit/types.js';
 import { createFitVerifier } from './kernel/fit/verify-fit.js';
 import { apiReadinessChecks, buildAdminServer } from './kernel/http/admin-server.js';
 import { EventLoopMonitor } from './kernel/http/event-loop.js';
-import { DEFAULT_HTTP_LIMITS, buildServer } from './kernel/http/server.js';
-import { processLogger, telemetryPseudonyms } from './kernel/logging.js';
+import { DEFAULT_HTTP_LIMITS, HTTP_ROUTES, buildServer } from './kernel/http/server.js';
+import { CONTROL_PLANE_SERVICE, processLogger, telemetryPseudonyms } from './kernel/logging.js';
+import {
+  LateMetrics,
+  checkMetricLabelNames,
+  composeMetrics,
+  emptyLabelValues,
+  meteredAuthz,
+} from './kernel/metrics.js';
 
 /** Exit code for a composition the deployment must not run (EX_CONFIG, as for bad config). */
 const EX_CONFIG = 78;
@@ -70,16 +79,42 @@ function composedOrExit<T>(step: () => T): T {
 /** `api` role entry point (D-21: one image, api + worker roles; S02 design §4.7, §8.4). */
 async function main(): Promise<void> {
   const config = loadConfigOrExit('api', process.env);
+  // Spans export only with OTEL_EXPORTER_OTLP_ENDPOINT set (S02 design §8.3).
+  const tracing = await startTracing({
+    serviceName: CONTROL_PLANE_SERVICE,
+    role: 'api',
+    version: config.POS_VERSION,
+    environment: config.POS_ENV,
+    endpoint: config.OTEL_EXPORTER_OTLP_ENDPOINT,
+    samplerRatio: config.OTEL_TRACES_SAMPLER_RATIO,
+  });
   const metrics = new Registry();
   collectDefaultMetrics({ register: metrics });
-  const logger = processLogger('api', config, metrics);
+  // The S02 catalog binds once the registries its labels draw from are sealed (below).
+  const late = new LateMetrics();
+  const logger = processLogger('api', config, late);
   const clock = new SystemClock({
     onRegression: (regressionMs) => {
+      late.record((m) => {
+        m.pos_clock_regressions_total.inc({});
+      });
       logger.warn({ regressionMs }, 'clock.regressed');
     },
   });
 
   const tenancy = tenancyTelemetry(metrics, logger, config.environment);
+  const signal = (
+    name: 'CLIENT_IDENTITY_FIELD' | 'INVARIANT_VIOLATION' | 'TENANCY_INSTALLATION_NOT_ACCEPTED',
+    count = 1,
+  ): void => {
+    late.record((m) => {
+      m.pos_security_signals_total.inc({ signal: name }, count);
+    });
+  };
+  const onIdentityFieldsIgnored = (fields: readonly string[]): void => {
+    tenancy.onIdentityFieldsIgnored(fields);
+    signal('CLIENT_IDENTITY_FIELD', fields.length);
+  };
 
   const db = new Database(config, {
     onPoolError: (pool, error) => {
@@ -95,7 +130,10 @@ async function main(): Promise<void> {
       appId: config.FORGE_APP_ID,
       environment: config.environment,
       dataRegion: config.POS_DATA_REGION,
-      onResolverEvent: tenancy.onResolverEvent,
+      onResolverEvent: (event) => {
+        tenancy.onResolverEvent(event);
+        if (event.outcome === 'NOT_ACCEPTED') signal('TENANCY_INSTALLATION_NOT_ACCEPTED');
+      },
     }),
   );
   const jwks = new JwksCache({
@@ -104,9 +142,16 @@ async function main(): Promise<void> {
     onEvent: (event) => {
       switch (event.type) {
         case 'jwks.refreshed':
+          late.record((m) => {
+            m.pos_jwks_refresh_total.inc({ result: 'ok' });
+            m.pos_jwks_keys.set({}, event.keys);
+          });
           logger.info({ trigger: event.trigger, count: event.keys }, 'jwks.refreshed');
           break;
         case 'jwks.refresh_failed':
+          late.record((m) => {
+            m.pos_jwks_refresh_total.inc({ result: 'error' });
+          });
           logger.warn({ trigger: event.trigger, reason: event.reason }, 'jwks.refresh_failed');
           break;
         case 'jwks.expired':
@@ -135,13 +180,6 @@ async function main(): Promise<void> {
     onResolved: tenancy.onResolution,
   });
 
-  const invariantViolations = new Counter({
-    name: 'pos_kernel_invariant_violations_total',
-    help: 'Kernel invariant violations (code defects), by invariant.',
-    labelNames: ['invariant'],
-    registers: [metrics],
-  });
-
   // Forwarded Atlassian tokens reach the gateway only through this scope (S15 design §5.4).
   const atlassianTokens = composeAtlassianTokens({ clock, read: claimGatewayTokenReader() });
 
@@ -150,7 +188,7 @@ async function main(): Promise<void> {
     definitions: flagDefinitions(),
     db,
     clock,
-    telemetry: flagTelemetry(metrics, logger),
+    telemetry: flagTelemetry(late, logger),
   });
   // The audit writer's payload registry; commands that write their own audit rows register here.
   const auditPayloads = new AuditPayloadRegistry();
@@ -160,6 +198,11 @@ async function main(): Promise<void> {
     ids,
     payloads: auditPayloads,
     strictPayloads: config.POS_ENV === 'local' || config.POS_ENV === 'dev',
+    onPayloadRejected: (action) => {
+      late.record((m) => {
+        m.pos_audit_payload_rejected_total.inc({ action });
+      });
+    },
   });
   // Commands register with registerProcessCommands before the registry is sealed; the command
   // bus, continuations and the registration conformance check share it.
@@ -168,7 +211,7 @@ async function main(): Promise<void> {
   const locks = new AggregateLockRegistry();
   // The worker's tasks (composeTasks): jobs scheduled by a command run there, and dead-letter
   // items are replayed here (T02-035).
-  const { tasks, scheduler } = composeTasks({ db, clock, ids, audit });
+  const { tasks, crons, subscriptions, scheduler } = composeTasks({ db, clock, ids, audit });
   // One gateway core for the process. Calls as the user need the invocation's user token, which
   // Forge forwards only when the remote endpoint enables `appUserToken` [VERIFY: SPK-01].
   const jira = composeJiraClients({ clock, tokens: atlassianTokens.provider });
@@ -203,9 +246,15 @@ async function main(): Promise<void> {
   logger.info({ loadedKinds: loaded, missingKinds: missing }, 'iam.facts_loaders.report');
 
   const onInvariant = (invariant: string, security: boolean): void => {
-    invariantViolations.inc({ invariant });
-    if (security) logger.warn({ invariant }, 'security.invariant_violation');
+    late.record((m) => {
+      m.pos_kernel_invariant_violations_total.inc({ invariant });
+    });
+    if (!security) return;
+    signal('INVARIANT_VIOLATION');
+    logger.warn({ invariant }, 'security.invariant_violation');
   };
+  // S9 calls, counted by result (S02 design §8.2); commands and queries share the binding.
+  const authz = meteredAuthz(authorization.authz, late);
 
   const build = { version: config.POS_VERSION, buildSha: config.POS_BUILD_SHA };
   const queries = composeQueries({
@@ -213,7 +262,7 @@ async function main(): Promise<void> {
     db,
     flags: flags.reader,
     flagDefinitions: flags.definitions,
-    authz: authorization.authz,
+    authz,
     capabilities: authorization.capabilities,
     roleMappings: authorization.roleMappings,
     ...(authorization.principalSearch === undefined
@@ -223,7 +272,8 @@ async function main(): Promise<void> {
     cursorKeys: config.CURSOR_HMAC_KEYS,
     clock,
     onInvariant,
-    onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
+    onIdentityFieldsIgnored,
+    hooks: queryTelemetry(late, logger),
   });
   const commandBus = composeCommands({
     registry: commands,
@@ -231,13 +281,13 @@ async function main(): Promise<void> {
     locks,
     db,
     flags: flags.reader,
-    authz: authorization.authz,
+    authz,
     audit,
     clock,
     ids,
     pseudonymSalt: config.TELEMETRY_PSEUDONYM_SALT,
-    hooks: commandTelemetry(metrics, logger, onInvariant),
-    onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
+    hooks: commandTelemetry(late, logger, onInvariant),
+    onIdentityFieldsIgnored,
   });
   // S03-DR-051: refuse to start while any registration breaks the principal policy, and while an
   // operation is gated by a flag S6 cannot evaluate.
@@ -245,9 +295,37 @@ async function main(): Promise<void> {
     checkRegistrationConformance({ commands, queries: queries.registry });
     checkFlagReferences({ definitions: flags.definitions, commands, queries: queries.registry });
   });
+  // The S02 metrics catalog over the sealed registries, with every command and query's series
+  // created up front; then the label guard over every metric of the process (S02-AC-040).
+  composedOrExit(() => {
+    late.bind(
+      composeMetrics(
+        metrics,
+        {
+          ...emptyLabelValues(),
+          command: commands.names(),
+          query: queries.registry.names(),
+          task: tasks.keys(),
+          consumer: subscriptions.keys(),
+          event_type: [...new Set([...COMMAND_EVENTS.values()].map((event) => event.type))],
+          cron: crons.keys(),
+          flag: flags.definitions.list().map((flag) => flag.key),
+          route: HTTP_ROUTES,
+          fit_reason: FIT_FAILURE_REASONS,
+        },
+        { commands: commands.names(), queries: queries.registry.names() },
+      ),
+    );
+    checkMetricLabelNames(metrics);
+  });
 
   const lag = new EventLoopMonitor();
   lag.start();
+  late.record((m) => {
+    m.pos_event_loop_lag_seconds.onCollect(() => {
+      m.pos_event_loop_lag_seconds.set({}, lag.lagMs() / 1000);
+    });
+  });
   const app = buildServer({
     build,
     fitVerifier,
@@ -258,6 +336,7 @@ async function main(): Promise<void> {
     lag,
     logger,
     limits: { ...DEFAULT_HTTP_LIMITS, commandBodyBytes: config.REQUEST_MAX_BODY_BYTES },
+    metrics: late,
   });
 
   // S02-DR-092: readiness fails at once; Fastify stops accepting and drains in-flight requests for
@@ -277,6 +356,8 @@ async function main(): Promise<void> {
       { name: 'policy_listener', run: () => authorization.policyChanges.close() },
       { name: 'flag_listener', run: () => flags.changes.close() },
       { name: 'database', run: () => db.end() },
+      // Pending spans get a bounded flush; an unreachable collector only drops them.
+      { name: 'tracing', run: () => tracing.shutdown() },
     ],
     deadlineMs: API_DRAIN_MS + SHUTDOWN_MARGIN_MS,
     onEvent: apiShutdownTelemetry(logger),

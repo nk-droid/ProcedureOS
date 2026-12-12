@@ -131,6 +131,7 @@ import {
   touchLastSeen,
   writeTenantSettings,
 } from '../../src/modules/tenancy/infra/tenancy-repository.js';
+import { registryRecorder } from '../../src/kernel/metrics.js';
 
 /**
  * T03-029, INV-01: tenant isolation of everything S03 owns (S03-AC-004, S03-AC-005; S03-DR-011,
@@ -2372,7 +2373,9 @@ describe('INV-01 S03-AC-004: identity fields in a request body', () => {
       clock,
       ids,
       pseudonymSalt: new Secret(new Uint8Array(32).fill(7)),
-      hooks: commandTelemetry(metrics, quiet, (invariant) => invariants.push(invariant)),
+      hooks: commandTelemetry(registryRecorder(metrics), quiet, (invariant) =>
+        invariants.push(invariant),
+      ),
       onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
     });
     const server = buildServer({

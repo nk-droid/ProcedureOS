@@ -2,6 +2,7 @@ import type { JobAttempt } from '@procedureos/kernel';
 import { Registry } from 'prom-client';
 import { describe, expect, it } from 'vitest';
 import { jobTelemetry } from './jobs.js';
+import { registryRecorder } from '../kernel/metrics.js';
 
 const attempt: JobAttempt = {
   task: 'runs.timer',
@@ -23,7 +24,11 @@ function setup() {
     lines.push({ level, fields, event });
   };
   const logger = { debug: log('debug'), info: log('info'), warn: log('warn'), error: log('error') };
-  const telemetry = jobTelemetry(metrics, logger, (invariant) => invariants.push(invariant));
+  const telemetry = jobTelemetry(
+    registryRecorder(metrics, { task: ['runs.timer'] }),
+    logger,
+    (invariant) => invariants.push(invariant),
+  );
   return { metrics, lines, invariants, telemetry };
 }
 

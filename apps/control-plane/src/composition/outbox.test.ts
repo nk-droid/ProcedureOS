@@ -3,6 +3,7 @@ import type { FanoutFailure, PublishedBatch } from '@procedureos/kernel';
 import { Registry } from 'prom-client';
 import { describe, expect, it } from 'vitest';
 import { outboxTelemetry, publisherHeartbeatGauge } from './outbox.js';
+import { registryRecorder } from '../kernel/metrics.js';
 
 const tenantId = 'tnt_01JF0000000000000000000009' as TenantId;
 const correlationId = 'cor_01JF0000000000000000000002' as CorrelationId;
@@ -43,7 +44,11 @@ function setup() {
     lines.push({ level, fields, event });
   };
   const logger = { debug: log('debug'), info: log('info'), warn: log('warn'), error: log('error') };
-  const hooks = outboxTelemetry(metrics, logger, (invariant) => invariants.push(invariant));
+  const hooks = outboxTelemetry(
+    registryRecorder(metrics, { event_type: ['ExecutionStarted', 'TaskAssigned'] }),
+    logger,
+    (invariant) => invariants.push(invariant),
+  );
   return { metrics, lines, invariants, hooks };
 }
 
@@ -151,7 +156,7 @@ describe('publisherHeartbeatGauge', () => {
   it('reports the heartbeat age at scrape time, +Inf before the first batch', async () => {
     const metrics = new Registry();
     let age: number | null = null;
-    publisherHeartbeatGauge(metrics, { heartbeatAgeMs: () => age });
+    publisherHeartbeatGauge(registryRecorder(metrics), { heartbeatAgeMs: () => age });
     expect(await linesOf(metrics, 'pos_publisher_heartbeat_age_seconds ')).toEqual([
       'pos_publisher_heartbeat_age_seconds +Inf',
     ]);

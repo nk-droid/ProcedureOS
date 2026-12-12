@@ -6,8 +6,7 @@ import type {
   FlagListenerEvent,
   QueryRegistry,
 } from '@procedureos/kernel';
-import { Counter, Gauge } from 'prom-client';
-import type { Registry } from 'prom-client';
+import type { MetricRecorder } from '../kernel/metrics.js';
 import { CompositionError } from './ports.js';
 import type { TelemetryLogger } from './tenancy.js';
 
@@ -63,51 +62,44 @@ export function composeFlags(deps: FlagCompositionDeps): ComposedFlags {
  * `pos_flag_expired_total{key}` (keys are bounded by the registry), whether the cache hears
  * `pos_flags`, and `flag.changed` for each notification.
  */
-export function flagTelemetry(metrics: Registry, logger: TelemetryLogger): FlagTelemetry {
-  const invalidations = new Counter({
-    name: 'pos_flag_cache_invalidations_total',
-    help: 'Flag cache evictions on NOTIFY pos_flags.',
-    registers: [metrics],
-  });
-  const expired = new Counter({
-    name: 'pos_flag_expired_total',
-    help: 'Flag evaluations that fell back past an expired flag or override, by flag key.',
-    labelNames: ['key'],
-    registers: [metrics],
-  });
-  const up = new Gauge({
-    name: 'pos_flag_cache_listener_up',
-    help: 'Whether the flag cache hears pos_flags (1) or relies on its TTL alone (0).',
-    registers: [metrics],
-  });
-  up.set(0);
+export function flagTelemetry(metrics: MetricRecorder, logger: TelemetryLogger): FlagTelemetry {
+  const up = (value: 0 | 1) => {
+    metrics.record((m) => {
+      m.pos_flag_cache_listener_up.set({}, value);
+    });
+  };
+  up(0);
   return {
     onExpired: (key) => {
-      expired.inc({ key });
+      metrics.record((m) => {
+        m.pos_flag_expired_total.inc({ key });
+      });
     },
     onListenerEvent: (event) => {
       switch (event.type) {
         case 'listening':
-          up.set(1);
+          up(1);
           logger.info({ reconnected: event.reconnected }, 'flags.listener.listening');
           return;
         case 'changed':
-          invalidations.inc();
+          metrics.record((m) => {
+            m.pos_flag_cache_invalidations_total.inc({});
+          });
           logger.info({ flagKey: event.key ?? null }, 'flag.changed');
           return;
         case 'lost':
-          up.set(0);
+          up(0);
           logger.warn({ errorName: event.errorName }, 'flags.listener.lost');
           return;
         case 'connect_failed':
-          up.set(0);
+          up(0);
           logger.warn(
             { attempt: event.attempt, retryInMs: event.retryInMs, errorName: event.errorName },
             'flags.listener.connect_failed',
           );
           return;
         case 'closed':
-          up.set(0);
+          up(0);
       }
     },
   };

@@ -32,6 +32,7 @@ import { NO_ROUTES } from '../../src/kernel/http/dispatch.js';
 import { DEFAULT_HTTP_LIMITS, buildServer } from '../../src/kernel/http/server.js';
 import type { KernelServer } from '../../src/kernel/http/server.js';
 import { createLogger, telemetryPseudonyms } from '../../src/kernel/logging.js';
+import { registryRecorder } from '../../src/kernel/metrics.js';
 
 /**
  * T02-018/019: `POST /v1/cmd/{name}` through the composed command bus on a migrated database:
@@ -76,7 +77,11 @@ beforeAll(async () => {
     clock,
     ids,
     pseudonymSalt: SALT,
-    hooks: commandTelemetry(metrics, createLogger({ level: 'info' }, sink()), () => undefined),
+    hooks: commandTelemetry(
+      registryRecorder(metrics, { command: ['noteProbe'] }),
+      createLogger({ level: 'info' }, sink()),
+      () => undefined,
+    ),
   });
   app = buildServer({
     build: { version: '0.0.0-dev', buildSha: 'abc1234'.padEnd(40, '0') },

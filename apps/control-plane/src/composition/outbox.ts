@@ -1,10 +1,7 @@
-import { MAX_FANOUT_ATTEMPTS } from '@procedureos/kernel';
+import { MAX_FANOUT_ATTEMPTS, recordPublishedBatch } from '@procedureos/kernel';
 import type { FanoutFailure, OutboxPublisher, OutboxPublisherHooks } from '@procedureos/kernel';
-import { Counter, Gauge, Histogram } from 'prom-client';
-import type { Registry } from 'prom-client';
+import type { MetricRecorder } from '../kernel/metrics.js';
 import type { JobLogger } from './jobs.js';
-
-const LAG_BUCKETS = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60, 300];
 
 /** The allow-listed log fields of a failed fan-out (S02 design §8.1). */
 const failureFields = (failure: FanoutFailure) => ({
@@ -21,37 +18,16 @@ const failureFields = (failure: FanoutFailure) => ({
 
 /** S02 outbox metrics and logs (S02 design §8.1, §8.2). */
 export function outboxTelemetry(
-  metrics: Registry,
+  metrics: MetricRecorder,
   logger: JobLogger,
   onInvariant: (invariant: string) => void,
 ): OutboxPublisherHooks {
-  const published = new Counter({
-    name: 'pos_outbox_published_total',
-    help: 'Outbox events published to their subscribers, by event type.',
-    labelNames: ['event_type'],
-    registers: [metrics],
-  });
-  const failures = new Counter({
-    name: 'pos_outbox_fanout_failures_total',
-    help: 'Outbox fan-outs that failed and were retried or dead-lettered, by event type.',
-    labelNames: ['event_type'],
-    registers: [metrics],
-  });
-  const lag = new Histogram({
-    name: 'pos_outbox_publish_lag_seconds',
-    help: 'Time from an outbox insert to its publication.',
-    buckets: LAG_BUCKETS,
-    registers: [metrics],
-  });
-
   return {
     onBatch: (batch) => {
-      for (const event of batch.published) {
-        published.inc({ event_type: event.eventType });
-        lag.observe(event.lagMs / 1000);
-      }
+      metrics.record((m) => {
+        recordPublishedBatch(m, batch);
+      });
       for (const failure of batch.failures) {
-        failures.inc({ event_type: failure.eventType });
         if (failure.invariant !== undefined) onInvariant(failure.invariant);
         switch (failure.outcome) {
           case 'RETRY_SCHEDULED':
@@ -99,16 +75,14 @@ export function outboxTelemetry(
 
 /** `pos_publisher_heartbeat_age_seconds`, read at scrape time; `+Inf` before the first batch. */
 export function publisherHeartbeatGauge(
-  metrics: Registry,
+  metrics: MetricRecorder,
   publisher: Pick<OutboxPublisher, 'heartbeatAgeMs'>,
-): Gauge {
-  return new Gauge({
-    name: 'pos_publisher_heartbeat_age_seconds',
-    help: 'Seconds since the outbox publisher last committed a batch.',
-    registers: [metrics],
-    collect() {
+): void {
+  metrics.record((m) => {
+    const gauge = m.pos_publisher_heartbeat_age_seconds;
+    gauge.onCollect(() => {
       const age = publisher.heartbeatAgeMs();
-      this.set(age === null ? Number.POSITIVE_INFINITY : age / 1000);
-    },
+      gauge.set({}, age === null ? Number.POSITIVE_INFINITY : age / 1000);
+    });
   });
 }

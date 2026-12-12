@@ -10,6 +10,7 @@ import {
   CommandBus,
   KernelJobScheduler,
   KernelOutboxWriter,
+  recordCommand,
 } from '@procedureos/kernel';
 import type {
   CommandBusHooks,
@@ -20,10 +21,9 @@ import type {
   Secret,
   TaskRegistry,
 } from '@procedureos/kernel';
-import { Counter, Histogram } from 'prom-client';
-import type { Registry } from 'prom-client';
 import { commandDispatcher } from '../kernel/http/command-dispatcher.js';
 import type { RouteDispatcher } from '../kernel/http/dispatch.js';
+import type { MetricRecorder } from '../kernel/metrics.js';
 import type { TelemetryLogger } from './tenancy.js';
 
 /** Every event a command handler may emit, plus the kernel's `CommandRejected` (S02-DR-101). */
@@ -92,60 +92,27 @@ export type CommandLogger = TelemetryLogger & {
   error(fields: object, event: string): void;
 };
 
-const SECONDS_BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
-
 /**
  * S02 command metrics and logs (S02 design §8.1, §8.2): outcomes by command, result, code and
- * stage; transaction retries; replays; rejection writes that failed (E-16). Labels are registered
- * names, catalog codes and stages only, never payload values.
+ * stage, time per stage; transaction retries; replays and reused keys; rejection writes that
+ * failed (E-16). Labels are registered names, catalog codes and stages only, never payload values.
  */
 export function commandTelemetry(
-  metrics: Registry,
+  metrics: MetricRecorder,
   logger: CommandLogger,
   onInvariant: (invariant: string, security: boolean) => void,
 ): CommandBusHooks {
-  const commands = new Counter({
-    name: 'pos_command_total',
-    help: 'Commands, by command, result, error code and stage.',
-    labelNames: ['command', 'result', 'code', 'stage'],
-    registers: [metrics],
-  });
-  const duration = new Histogram({
-    name: 'pos_command_duration_seconds',
-    help: 'Command duration, by command and result.',
-    labelNames: ['command', 'result'],
-    buckets: SECONDS_BUCKETS,
-    registers: [metrics],
-  });
-  const replays = new Counter({
-    name: 'pos_idempotency_replays_total',
-    help: 'Stored responses replayed for a repeated idempotency key, by command.',
-    labelNames: ['command'],
-    registers: [metrics],
-  });
-  const retries = new Counter({
-    name: 'pos_tx_retries_total',
-    help: 'Command transactions retried, by reason.',
-    labelNames: ['reason'],
-    registers: [metrics],
-  });
-  const writeFailures = new Counter({
-    name: 'pos_audit_rejection_write_failures_total',
-    help: 'Rejections whose audit row and event could not be written.',
-    registers: [metrics],
-  });
-
   return {
     onCompleted: (summary) => {
       const { command, result, correlationId, durationMs } = summary;
-      commands.inc({ command, result, code: summary.code ?? '', stage: summary.stage ?? '' });
-      duration.observe({ command, result }, durationMs / 1000);
+      metrics.record((m) => {
+        recordCommand(m, summary);
+      });
       switch (result) {
         case 'SUCCEEDED':
           logger.info({ command, correlationId, durationMs }, 'command.succeeded');
           return;
         case 'REPLAYED':
-          replays.inc({ command });
           logger.info({ command, correlationId, durationMs }, 'command.replayed');
           return;
         case 'REJECTED':
@@ -156,11 +123,15 @@ export function commandTelemetry(
       }
     },
     onTxRetry: (reason) => {
-      retries.inc({ reason });
+      metrics.record((m) => {
+        m.pos_tx_retries_total.inc({ reason });
+      });
     },
     onInvariant,
     onRejectionWriteFailed: ({ command, stage, code, correlationId, error }) => {
-      writeFailures.inc();
+      metrics.record((m) => {
+        m.pos_audit_rejection_write_failures_total.inc({});
+      });
       const errorName = error instanceof Error ? error.name : 'unknown';
       logger.error(
         { command, stage, code, correlationId, errorName },

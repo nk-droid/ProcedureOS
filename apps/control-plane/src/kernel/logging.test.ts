@@ -10,6 +10,7 @@ import {
   processLogger,
   telemetryPseudonyms,
 } from './logging.js';
+import { registryRecorder } from './metrics.js';
 
 const ACCOUNT = '5b10ac8d82e05b22cc7d4ef5';
 const SALT = new Secret(new Uint8Array(32).fill(1));
@@ -90,7 +91,7 @@ describe('processLogger', () => {
     const logger = processLogger(
       'worker',
       { LOG_LEVEL: 'info', POS_ENV: 'dev', POS_VERSION: '1.0.0', POS_INSTANCE_ID: 'i-1' },
-      metrics,
+      registryRecorder(metrics),
       sink,
     );
     logger.info({ note: 'x', other: 1, tenantId: 't-1' }, 'test.dropped');

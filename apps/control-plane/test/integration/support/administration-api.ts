@@ -41,6 +41,7 @@ import { createFitVerifier } from '../../../src/kernel/fit/verify-fit.js';
 import { DEFAULT_HTTP_LIMITS, buildServer } from '../../../src/kernel/http/server.js';
 import type { KernelServer } from '../../../src/kernel/http/server.js';
 import { accountPseudonymizer, createLogger } from '../../../src/kernel/logging.js';
+import { registryRecorder } from '../../../src/kernel/metrics.js';
 
 /**
  * The command surface as `main-api.ts` composes it (T03-013, T03-016), over a migrated database:
@@ -246,7 +247,7 @@ export async function startAdministrationApi(
     clock,
     ids,
     pseudonymSalt: new Secret(new Uint8Array(32).fill(7)),
-    hooks: commandTelemetry(metrics, quiet, () => undefined),
+    hooks: commandTelemetry(registryRecorder(metrics), quiet, () => undefined),
     onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
   });
   const build = { version: '0.0.0-test', buildSha: 'abc1234'.padEnd(40, '0') };

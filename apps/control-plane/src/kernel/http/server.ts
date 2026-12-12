@@ -7,13 +7,14 @@ import type { ContextBuilder } from '../fit/context-builder.js';
 import { TokenVault, takeForwardedTokens } from '../fit/token-vault.js';
 import type { FitVerifier } from '../fit/types.js';
 import { FitVerificationError } from '../fit/types.js';
+import type { MetricRecorder } from '../metrics.js';
 import { installBodyGuard } from './body-guard.js';
 import { CORRELATION_HEADER, resolveCorrelationId } from './correlation.js';
 import type { RouteDispatcher } from './dispatch.js';
 import { DEPENDENCY_RETRY_AFTER_SECONDS, errorResponse, mapError } from './error-mapper.js';
 import type { LagProbe } from './event-loop.js';
 import { installResponseHeaders } from './headers.js';
-import { registerBusRoute, routeName } from './routes/bus-route.js';
+import { ROUTE_PARAM, registerBusRoute, routeName } from './routes/bus-route.js';
 import { registerHealthRoute } from './routes/health.js';
 import type { KernelServer } from './types.js';
 
@@ -51,7 +52,22 @@ export type ServerDeps = {
   readonly lag: LagProbe;
   readonly logger: Logger;
   readonly limits?: HttpLimits;
+  /** `pos_http_*` and `pos_fit_verifications_total` (S02 design §8.2). */
+  readonly metrics?: MetricRecorder;
 };
+
+/** A request no route matched, as the `route` label and log field. */
+export const UNMATCHED_ROUTE = 'unmatched';
+
+/** The route patterns of the public port: the `route` label's registry. */
+export const HTTP_ROUTES: readonly string[] = Object.freeze([
+  '/v1/health',
+  `/v1/query/:${ROUTE_PARAM.query}`,
+  `/v1/cmd/:${ROUTE_PARAM.cmd}`,
+  UNMATCHED_ROUTE,
+]);
+
+const statusClass = (status: number): string => `${String(Math.trunc(status / 100))}xx`;
 
 /**
  * The public HTTP surface (S02 design §4.1): commands, queries and health on `POS_PORT`. Route
@@ -123,10 +139,16 @@ export function buildServer(deps: ServerDeps): KernelServer {
   app.addHook('onResponse', (request, reply, done) => {
     clearTimeout(timers.get(request));
     request.forwardedTokens?.clear();
+    const route = request.routeOptions.url ?? UNMATCHED_ROUTE;
+    deps.metrics?.record((m) => {
+      const labels = { route, status_class: statusClass(reply.statusCode) };
+      m.pos_http_requests_total.inc(labels);
+      m.pos_http_request_duration_seconds.observe(labels, reply.elapsedTime / 1000);
+    });
     request.log.info(
       {
         method: request.method,
-        route: request.routeOptions.url ?? 'unmatched',
+        route,
         httpStatus: reply.statusCode,
         durationMs: Math.round(reply.elapsedTime),
       },
@@ -151,6 +173,9 @@ export function buildServer(deps: ServerDeps): KernelServer {
       } catch (error) {
         const reason = error instanceof FitVerificationError ? error.reason : 'FIT_MALFORMED';
         const detail = error instanceof FitVerificationError ? error.detail : {};
+        deps.metrics?.record((m) => {
+          m.pos_fit_verifications_total.inc({ result: 'rejected', reason });
+        });
         request.log.warn({ reason, route: request.routeOptions.url, ...detail }, 'fit.rejected');
         if (reply.sent) return reply;
         const { response } = mapError(
@@ -160,6 +185,9 @@ export function buildServer(deps: ServerDeps): KernelServer {
         return reply.code(response.status).headers(response.headers).send(response.body);
       }
       const { context, bound } = request.built;
+      deps.metrics?.record((m) => {
+        m.pos_fit_verifications_total.inc({ result: 'verified', reason: '' });
+      });
       request.log.info(
         {
           installationHash: deps.pseudonymize.installationHash(context.installationId),

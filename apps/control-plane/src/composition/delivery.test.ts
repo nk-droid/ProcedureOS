@@ -2,6 +2,7 @@ import type { DeliveryOutcome } from '@procedureos/kernel';
 import { Registry } from 'prom-client';
 import { describe, expect, it } from 'vitest';
 import { deliveryTelemetry } from './delivery.js';
+import { registryRecorder } from '../kernel/metrics.js';
 
 const outcome = (overrides: Partial<DeliveryOutcome>): DeliveryOutcome => ({
   consumerKey: 'run-board',
@@ -23,7 +24,11 @@ function setup() {
     lines.push({ level, fields, event });
   };
   const logger = { debug: log('debug'), info: log('info'), warn: log('warn'), error: log('error') };
-  const hooks = deliveryTelemetry(metrics, logger, (invariant) => invariants.push(invariant));
+  const hooks = deliveryTelemetry(
+    registryRecorder(metrics, { consumer: ['run-board', 'run-timeline'] }),
+    logger,
+    (invariant) => invariants.push(invariant),
+  );
   return { metrics, lines, invariants, hooks };
 }
 

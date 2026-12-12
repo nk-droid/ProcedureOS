@@ -4,6 +4,7 @@ import { FixedClock } from '@procedureos/kernel/testing';
 import { Registry } from 'prom-client';
 import { afterAll, describe, expect, it } from 'vitest';
 import { composeMaintenance, maintenanceTelemetry } from './maintenance.js';
+import { registryRecorder } from '../metrics.js';
 
 function setup() {
   const metrics = new Registry();
@@ -12,7 +13,14 @@ function setup() {
     lines.push({ level, fields, event });
   };
   const logger = { debug: log('debug'), info: log('info'), warn: log('warn'), error: log('error') };
-  return { metrics, lines, telemetry: maintenanceTelemetry(metrics, logger) };
+  return {
+    metrics,
+    lines,
+    telemetry: maintenanceTelemetry(
+      registryRecorder(metrics, { cron: Object.values(KERNEL_CRONS) }),
+      logger,
+    ),
+  };
 }
 
 const linesOf = async (metrics: Registry, prefix: string) =>

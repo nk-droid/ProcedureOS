@@ -1,8 +1,22 @@
 import type { AuditWriter, AuthorizationService, Clock } from '@procedureos/contracts';
-import { CursorCodec, QueryBus, QueryRegistry, listFeatureFlagsQuery } from '@procedureos/kernel';
-import type { CursorKey, Database, FlagReader, FlagRegistry, Secret } from '@procedureos/kernel';
+import {
+  CursorCodec,
+  QueryBus,
+  QueryRegistry,
+  listFeatureFlagsQuery,
+  recordQuery,
+} from '@procedureos/kernel';
+import type {
+  CursorKey,
+  Database,
+  FlagReader,
+  FlagRegistry,
+  QueryBusHooks,
+  Secret,
+} from '@procedureos/kernel';
 import { queryDispatcher } from '../kernel/http/query-dispatcher.js';
 import type { RouteDispatcher } from '../kernel/http/dispatch.js';
+import type { MetricRecorder } from '../kernel/metrics.js';
 import { getBackgroundJobHealthQuery } from '../kernel/queries/get-background-job-health.js';
 import {
   GET_SYSTEM_STATUS_MAX_BODY_BYTES,
@@ -44,6 +58,8 @@ export type QueryCompositionDeps = {
   readonly clock: Clock;
   readonly onInvariant: (invariant: string, security: boolean) => void;
   readonly onIdentityFieldsIgnored?: (fields: readonly string[]) => void;
+  /** `pos_query_*` and `query.served` ({@link queryTelemetry}). */
+  readonly hooks?: QueryBusHooks;
 };
 
 export type ComposedQueries = {
@@ -89,6 +105,7 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
     audit: deps.audit,
     clock: deps.clock,
     onInvariant: deps.onInvariant,
+    ...(deps.hooks === undefined ? {} : { hooks: deps.hooks }),
   });
   const dispatcher = queryDispatcher({
     registry,
@@ -99,4 +116,33 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
       : { onIdentityFieldsIgnored: deps.onIdentityFieldsIgnored }),
   });
   return { dispatcher, registry };
+}
+
+/** The pino levels the query telemetry writes; messages are literal event names. */
+export type QueryLogger = {
+  debug(fields: object, event: string): void;
+  info(fields: object, event: string): void;
+};
+
+/**
+ * S02 query metrics and logs (S02 design §8.1, §8.2): outcomes by query, result and code, and
+ * durations; `query.served` at debug when answered, at info when refused.
+ */
+export function queryTelemetry(metrics: MetricRecorder, logger: QueryLogger): QueryBusHooks {
+  return {
+    onCompleted: (summary) => {
+      metrics.record((m) => {
+        recordQuery(m, summary);
+      });
+      const fields = {
+        query: summary.query,
+        correlationId: summary.correlationId,
+        durationMs: summary.durationMs,
+        result: summary.result,
+        ...(summary.code === undefined ? {} : { code: summary.code }),
+      };
+      if (summary.result === 'SUCCEEDED') logger.debug({ ...fields }, 'query.served');
+      else logger.info({ ...fields }, 'query.served');
+    },
+  };
 }

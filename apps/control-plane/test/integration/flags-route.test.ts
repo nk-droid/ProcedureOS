@@ -37,6 +37,7 @@ import { createFitVerifier } from '../../src/kernel/fit/verify-fit.js';
 import { DEFAULT_HTTP_LIMITS, buildServer } from '../../src/kernel/http/server.js';
 import type { KernelServer } from '../../src/kernel/http/server.js';
 import { accountPseudonymizer, createLogger } from '../../src/kernel/logging.js';
+import { registryRecorder } from '../../src/kernel/metrics.js';
 
 /**
  * T02-021: `POST /v1/cmd/setFeatureFlag` and `POST /v1/query/listFeatureFlags` as `main-api.ts`
@@ -97,7 +98,7 @@ beforeAll(async () => {
     definitions,
     db: tdb.db,
     clock,
-    telemetry: flagTelemetry(metrics, logger),
+    telemetry: flagTelemetry(registryRecorder(metrics), logger),
   });
   const payloads = new AuditPayloadRegistry();
   const audit = new KernelAuditWriter({ clock, ids, payloads, strictPayloads: true });
@@ -121,7 +122,7 @@ beforeAll(async () => {
     clock,
     ids,
     pseudonymSalt: SALT,
-    hooks: commandTelemetry(metrics, logger, () => undefined),
+    hooks: commandTelemetry(registryRecorder(metrics), logger, () => undefined),
   });
   const noModule = () => Promise.reject(new Error('not composed in this test'));
   const queries = composeQueries({
