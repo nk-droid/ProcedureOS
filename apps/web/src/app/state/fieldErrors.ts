@@ -33,18 +33,20 @@ export function fieldErrorMessageId(code: string): MessageId {
 
 /**
  * The first error per field under `prefix` (e.g. `payload.patch.`), keyed by the field name that
- * follows it: `payload.patch.orgName` → `orgName`. Errors elsewhere are left to the summary.
+ * follows it: `payload.patch.orgName` → `orgName`. Errors elsewhere are left to the summary. A
+ * screen that knows an owner's `CUSTOM:*` codes passes `messageOf` to name them.
  */
 export function fieldErrorsUnder(
   errors: readonly FieldError[],
   prefix: string,
+  messageOf: (code: string) => MessageId = fieldErrorMessageId,
 ): Readonly<Partial<Record<string, MessageId>>> {
   const byField: Partial<Record<string, MessageId>> = {};
   for (const error of errors) {
     if (!error.path.startsWith(prefix)) continue;
     const field = /^[A-Za-z0-9_]+/.exec(error.path.slice(prefix.length))?.[0];
     if (field === undefined || byField[field] !== undefined) continue;
-    byField[field] = fieldErrorMessageId(error.code);
+    byField[field] = messageOf(error.code);
   }
   return byField;
 }
