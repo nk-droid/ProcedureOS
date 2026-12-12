@@ -1,4 +1,6 @@
 import type { Page, TenantId, TrustedContext } from '@procedureos/contracts';
+import { SpanStatusCode } from '@opentelemetry/api';
+import { InMemorySpanExporter } from '@opentelemetry/sdk-trace';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { AuditPayloadRegistry } from '../../src/audit/payload-registry.js';
@@ -15,7 +17,10 @@ import { defineQuery } from '../../src/query/define-query.js';
 import type { OptionalTenantContext } from '../../src/query/define-query.js';
 import { keysetSql } from '../../src/query/keyset.js';
 import { QueryBus } from '../../src/query/query-bus.js';
+import type { QueryBusHooks, QuerySummary } from '../../src/query/query-bus.js';
 import { QueryRegistry } from '../../src/query/registry.js';
+import { startTracing } from '../../src/telemetry/tracing.js';
+import type { Tracing } from '../../src/telemetry/tracing.js';
 import { FakeAuthorizationService } from '../../src/testing/authorization.js';
 import { FixedClock } from '../../src/testing/clock.js';
 import { trustedContext } from '../../src/testing/context.js';
@@ -126,8 +131,9 @@ const registry = new QueryRegistry()
 
 let authz: FakeAuthorizationService;
 
-function bus(codec: CursorCodec = cursors): QueryBus {
+function bus(codec: CursorCodec = cursors, hooks?: QueryBusHooks): QueryBus {
   return new QueryBus({
+    ...(hooks === undefined ? {} : { hooks }),
     registry,
     db: tdb.db,
     flags: new FakeFlagReader(),
@@ -345,5 +351,72 @@ describe('GET queries', () => {
     );
     expect(error).toMatchObject({ code: 'INTERNAL_ERROR' });
     expect(invariants).toEqual(['query.unbound_context']);
+  });
+});
+
+describe('telemetry (S02 design §8.2, §8.3)', () => {
+  const exporter = new InMemorySpanExporter();
+  let tracing: Tracing;
+
+  beforeAll(async () => {
+    tracing = await startTracing({
+      serviceName: 'pos-query-it',
+      role: 'test',
+      version: '0.0.0',
+      environment: 'local',
+      samplerRatio: 1,
+      exporter,
+      exportDelayMs: 10,
+    });
+  });
+
+  afterAll(async () => {
+    await tracing.shutdown();
+  });
+
+  it('reports each query once, an unregistered one as unknown, its span failing on 5xx only', async () => {
+    const summaries: QuerySummary[] = [];
+    const run = (routeName: string) =>
+      bus(cursors, { onCompleted: (summary) => summaries.push(summary) })
+        .execute({
+          routeName,
+          body: { query: routeName, schemaVersion: '1', params: {} },
+          ctx: ctx(),
+        })
+        .then(
+          () => 'ok',
+          (error: unknown) => (error instanceof KernelError ? error.code : 'unexpected'),
+        );
+    expect(await run('getDiagnostics')).toBe('ok');
+    expect(await run('noSuchQuery')).toBe('NOT_FOUND');
+    expect(await run('sneakyWrite')).toBe('INTERNAL_ERROR');
+
+    expect(summaries.map(({ query, result, code }) => ({ query, result, code }))).toEqual([
+      { query: 'getDiagnostics', result: 'SUCCEEDED', code: undefined },
+      { query: 'unknown', result: 'REJECTED', code: 'NOT_FOUND' },
+      { query: 'sneakyWrite', result: 'REJECTED', code: 'INTERNAL_ERROR' },
+    ]);
+    expect(summaries.every((summary) => summary.durationMs >= 0)).toBe(true);
+
+    await tracing.flush();
+    const spans = exporter.getFinishedSpans().filter((span) => span.name === 'pos.query');
+    expect(
+      spans.map((span) => [
+        span.attributes['pos.query'],
+        span.attributes['pos.result'],
+        span.attributes['pos.code'],
+        span.status.code,
+      ]),
+    ).toEqual([
+      ['getDiagnostics', 'SUCCEEDED', undefined, SpanStatusCode.UNSET],
+      ['unknown', 'REJECTED', 'NOT_FOUND', SpanStatusCode.UNSET],
+      ['sneakyWrite', 'REJECTED', 'INTERNAL_ERROR', SpanStatusCode.ERROR],
+    ]);
+    expect(spans.map((span) => span.attributes['pos.correlation_id'])).toEqual(
+      summaries.map((summary) => summary.correlationId),
+    );
+    expect(
+      JSON.stringify(exporter.getFinishedSpans().map((span) => span.attributes)),
+    ).not.toContain(tenantId);
   });
 });
