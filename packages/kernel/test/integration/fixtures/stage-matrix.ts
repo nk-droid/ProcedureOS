@@ -234,7 +234,9 @@ export function authenticatedOnlySubject(db: () => TestDatabase): StageMatrixSub
 }
 
 /** Registers each case as a test; one that does not apply is skipped with its marker. */
-export function registerCases(cases: readonly StageMatrixCase[]): void {
+export function registerCases(
+  cases: readonly Pick<StageMatrixCase, 'title' | 'notApplicable' | 'run'>[],
+): void {
   for (const c of cases) {
     const marker = c.notApplicable === undefined ? '' : ` [not applicable: ${c.notApplicable}]`;
     it.skipIf(c.notApplicable !== undefined)(`${c.title}${marker}`, () => c.run());

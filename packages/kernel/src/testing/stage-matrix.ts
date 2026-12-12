@@ -1031,8 +1031,8 @@ function success(m: Matrix): StageMatrixCase {
  *
  * ```ts
  * for (const c of stageMatrix(subject)) {
- *   if (c.notApplicable === undefined) it(c.title, () => c.run());
- *   else it.skip(`${c.title} [not applicable: ${c.notApplicable}]`, () => c.run());
+ *   const marker = c.notApplicable === undefined ? '' : ` [not applicable: ${c.notApplicable}]`;
+ *   it.skipIf(c.notApplicable !== undefined)(`${c.title}${marker}`, () => c.run());
  * }
  * ```
  */
@@ -1051,6 +1051,160 @@ export function stageMatrix(subject: StageMatrixSubject): readonly StageMatrixCa
     contention(m),
     success(m),
   ];
+}
+
+/** The outcomes an audit coverage case proves: a success, or a refusal at a stage. */
+export const AUDIT_COVERAGE_OUTCOMES = [
+  'COMMAND',
+  'S3',
+  'S4',
+  'S5',
+  'S6',
+  'S9',
+  'S10',
+  'S11',
+  'S12',
+  'S14',
+] as const;
+export type AuditCoverageOutcome = (typeof AUDIT_COVERAGE_OUTCOMES)[number];
+
+/** One audit coverage check, ready to register as a test. */
+export type AuditCoverageCase = {
+  readonly outcome: AuditCoverageOutcome;
+  readonly title: string;
+  readonly notApplicable: string | undefined;
+  run(): Promise<void>;
+};
+
+/**
+ * Audit coverage of one command (AUD-001, AUD-004; S02-DR-023, S02-DR-026; T02-028): a success
+ * writes exactly one `COMMAND` row, and a refusal at each post-authentication stage the suite can
+ * provoke for any command writes exactly one `REJECTION` row and nothing else. S7, S8 and S13
+ * need command-specific failures (a missing target, a broken writer) and are left to the
+ * command's own tests. Run it for every registered command ({@link uncoveredCommands}).
+ */
+export function auditCoverage(subject: StageMatrixSubject): readonly AuditCoverageCase[] {
+  const m = new Matrix(subject);
+  const { permission, flag } = m.definition;
+  const refusedBy = refusedCaller(m.definition);
+  const check = (
+    outcome: AuditCoverageOutcome,
+    title: string,
+    notApplicable: string | undefined,
+    run: (r: Run) => Promise<void>,
+  ): AuditCoverageCase => ({
+    outcome,
+    title,
+    notApplicable,
+    run: async () => {
+      await run(await m.open());
+    },
+  });
+  const refusal = async (r: Run, stage: PipelineStage, code: StageRejection['code']) => {
+    const before = await m.state(r);
+    const sent = await m.send(r, m.envelope(r.request));
+    await m.refused(r, sent, stage, code);
+    await m.unchanged(r, before);
+  };
+  return [
+    check('COMMAND', 'a success writes exactly one COMMAND row', undefined, async (r) => {
+      await m.succeeded(r, await m.send(r, m.envelope(r.request)));
+    }),
+    check('S3', 'an S3 envelope refusal writes exactly one REJECTION row', undefined, async (r) => {
+      const sent = await m.send(r, m.envelope(r.request, { idempotencyKey: 'short' }));
+      await m.refused(r, sent, 'S3', 'VALIDATION_FAILED');
+    }),
+    check('S4', 'an S4 payload refusal writes exactly one REJECTION row', undefined, async (r) => {
+      const payload = { ...r.request.payload, [PROBE_KEY]: STAGE_MATRIX_CANARY };
+      const sent = await m.send(r, m.envelope({ ...r.request, payload }));
+      await m.refused(r, sent, 'S4', 'VALIDATION_FAILED');
+    }),
+    check(
+      'S5',
+      'an S5 principal refusal writes exactly one REJECTION row',
+      refusedBy === undefined
+        ? 'the command admits every principal type on every surface'
+        : undefined,
+      async (r) => {
+        assert.ok(refusedBy !== undefined);
+        const ctx = { ...r.world.context(), ...refusedBy };
+        await m.refused(r, await m.send(r, m.envelope(r.request), ctx), 'S5', 'FORBIDDEN');
+      },
+    ),
+    check(
+      'S6',
+      'an S6 flag refusal writes exactly one REJECTION row',
+      flag === undefined ? 'the command is not gated by a flag' : undefined,
+      async (r) => {
+        assert.ok(flag !== undefined);
+        r.flags.set(flag, false, r.world.tenantId);
+        await refusal(r, 'S6', 'PRECONDITION_FAILED');
+      },
+    ),
+    check(
+      'S9',
+      'an S9 denial writes exactly one REJECTION row',
+      isAuthenticatedOnly(permission)
+        ? 'AUTHENTICATED_ONLY: the command checks no permission at S9'
+        : undefined,
+      async (r) => {
+        assert.ok(!isAuthenticatedOnly(permission));
+        r.authz.deny(permission);
+        await refusal(r, 'S9', 'FORBIDDEN');
+      },
+    ),
+    check('S10', 'an S10 key reuse writes exactly one REJECTION row', undefined, async (r) => {
+      const envelope = m.envelope(r.request);
+      await m.succeeded(r, await m.send(r, envelope));
+      const reused: CommandEnvelope = {
+        ...envelope,
+        commandId: r.world.ids.next('cor').slice(4),
+        expected: [
+          ...(envelope.expected ?? []),
+          { aggregate: 'stage_matrix_probe', id: r.world.ids.next('prc'), revision: 1 },
+        ],
+      };
+      await m.refused(r, await m.send(r, reused), 'S10', 'IDEMPOTENCY_KEY_REUSED');
+    }),
+    check(
+      'S11',
+      'an S11 stale revision writes exactly one REJECTION row',
+      m.expectsRevisions
+        ? undefined
+        : 'OCC skipped: the command names no expected aggregates (expectsRevisions false)',
+      async (r) => {
+        const [first, ...rest] = r.request.expected ?? [];
+        assert.ok(first !== undefined);
+        const expected = [{ ...first, revision: first.revision + 1 }, ...rest];
+        const sent = await m.send(r, m.envelope({ ...r.request, expected }));
+        await m.refused(r, sent, 'S11', 'CONFLICT_STALE_REVISION');
+      },
+    ),
+    check('S12', 'an S12 handler failure writes exactly one REJECTION row', undefined, (r) => {
+      m.failNextHandlerCalls(() => new InjectedHandlerFailure());
+      return refusal(r, 'S12', 'INTERNAL_ERROR');
+    }),
+    check('S14', 'exhausted S14 retries write exactly one REJECTION row', undefined, (r) => {
+      m.failNextHandlerCalls(
+        () => contentionError('40001'),
+        () => contentionError('40001'),
+        () => contentionError('40001'),
+      );
+      return refusal(r, 'S14', 'DEPENDENCY_UNAVAILABLE');
+    }),
+  ];
+}
+
+/**
+ * Registered commands without a coverage subject: a registry-wide suite fails on any, so a
+ * command a module registers later cannot go unproven (T02-028).
+ */
+export function uncoveredCommands(
+  registry: Pick<CommandRegistry, 'names'>,
+  covered: Iterable<string>,
+): string[] {
+  const known = new Set(covered);
+  return registry.names().filter((name) => !known.has(name));
 }
 
 export type ConcurrentDuplicatesOptions = {
