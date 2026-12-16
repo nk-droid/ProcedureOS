@@ -11,7 +11,7 @@ import { CommandFeedback } from '../../app/state/OutcomeUnknown.js';
 import { useCommand } from '../../app/state/useCommand.js';
 import { Field } from '../../app/ui/Field.js';
 import { CheckResults } from './CheckResults.js';
-import { collectingSteps, structuredFields, submittableTypes } from './evidenceModel.js';
+import { stepsFor, structuredFields, submittableTypes } from './evidenceModel.js';
 import type { FieldRow, SubmittableType } from './evidenceModel.js';
 
 /*
@@ -37,7 +37,7 @@ export function EvidenceSubmitForm({
 }): React.JSX.Element | null {
   const t = useT();
   const types = submittableTypes(item);
-  const steps = collectingSteps(run);
+  const steps = stepsFor(item, run);
   const [type, setType] = useState<SubmittableType>(types[0] ?? 'STRUCTURED_VALUE');
   const [stepId, setStepId] = useState(steps[0]?.stepId ?? '');
   const [rows, setRows] = useState<readonly FieldRow[]>([emptyRow(0)]);

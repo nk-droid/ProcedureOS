@@ -278,10 +278,13 @@ describe('the evidence demo path', () => {
       await api.query(user(SUBMITTER), 'getRequiredEvidence', { runId: view.runId }),
     );
     const [item] = required['required'] as {
+      stepIds?: string[];
       gate: { satisfied: boolean };
       nextAction: { kind: string };
       current: { acceptance: string; method: string; checks: Record<string, string> }[];
     }[];
+    // The obligation names the step that collects its evidence, so the form never guesses one.
+    expect(item?.stepIds).toEqual([stepId]);
     expect(item?.gate.satisfied).toBe(false);
     expect(item?.nextAction.kind).toBe('ASSESS');
     expect(item?.current[0]).toMatchObject({

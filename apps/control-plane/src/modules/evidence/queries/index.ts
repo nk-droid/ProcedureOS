@@ -79,6 +79,7 @@ function requiredItem(
     obligationId: o.obligationId,
     obligationKey: o.obligationKey,
     lifecycle: o.lifecycle,
+    stepIds: [...o.stepIds],
     status: o.status as 'ACTIVE' | 'REQUIRES_REVIEW',
     contract: {
       ref: contractRef,

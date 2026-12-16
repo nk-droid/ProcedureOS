@@ -50,6 +50,8 @@ export const RequiredEvidenceItem = z.strictObject({
   obligationId: zId('obl'),
   obligationKey: z.string().min(1).max(128),
   lifecycle: ObligationLifecycle,
+  /** The steps that collect this obligation's evidence (`submitEvidence` names one of them). */
+  stepIds: z.array(zId('stp')).max(200).optional(),
   status: z.enum(['ACTIVE', 'REQUIRES_REVIEW']),
   contract: z.strictObject({
     ref: zEvidenceContractRef,

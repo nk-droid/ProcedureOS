@@ -88,6 +88,28 @@ describe('Required evidence submission (T12-032, SEQ-08)', () => {
     expect(done.textContent.replaceAll('not verified', '')).not.toMatch(/verified/i);
   });
 
+  it('submits against the step the obligation names, not a guessed one', async () => {
+    const named9 = missing();
+    named9.required[0] = {
+      ...named9.required[0],
+      stepIds: [uid('stp', '01JSTP9')],
+    } as never;
+    const { container, requests } = await mountShell(
+      path,
+      routes(named9, { submitEvidence: okResponse(submissionResult) }),
+    );
+    await loaded(container, '[data-testid="evidence-submit-form"]');
+    await setFieldValue(findField(container, 'input[name="field-key-0"]'), 'lotsContained');
+    await setFieldValue(findField(container, 'input[name="field-value-0"]'), '4');
+    await click(buttonNamed(container, 'Submit evidence'));
+    await waitFor(() => {
+      expect(named(requests, 'submitEvidence')).toHaveLength(1);
+    });
+    expect(bodyOf(named(requests, 'submitEvidence')[0])?.payload).toMatchObject({
+      stepId: uid('stp', '01JSTP9'),
+    });
+  });
+
   it('offers no submit without a value and sends an attestation statement', async () => {
     const attest = missing();
     attest.required[0] = {

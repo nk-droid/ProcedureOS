@@ -7102,6 +7102,7 @@ export const EVIDENCE_QUERIES: {
                     EXECUTION_GATE: "EXECUTION_GATE";
                     QUALIFICATION_CONDITION: "QUALIFICATION_CONDITION";
                 }>;
+                stepIds: z.ZodOptional<z.ZodArray<z.ZodType<`stp_${string}`, string, z.core.$ZodTypeInternals<`stp_${string}`, string>>>>;
                 status: z.ZodEnum<{
                     ACTIVE: "ACTIVE";
                     REQUIRES_REVIEW: "REQUIRES_REVIEW";
@@ -10346,6 +10347,7 @@ export const GetRequiredEvidenceResult: z.ZodObject<{
             EXECUTION_GATE: "EXECUTION_GATE";
             QUALIFICATION_CONDITION: "QUALIFICATION_CONDITION";
         }>;
+        stepIds: z.ZodOptional<z.ZodArray<z.ZodType<`stp_${string}`, string, z.core.$ZodTypeInternals<`stp_${string}`, string>>>>;
         status: z.ZodEnum<{
             ACTIVE: "ACTIVE";
             REQUIRES_REVIEW: "REQUIRES_REVIEW";
@@ -16430,6 +16432,7 @@ export const RequiredEvidenceItem: z.ZodObject<{
         EXECUTION_GATE: "EXECUTION_GATE";
         QUALIFICATION_CONDITION: "QUALIFICATION_CONDITION";
     }>;
+    stepIds: z.ZodOptional<z.ZodArray<z.ZodType<`stp_${string}`, string, z.core.$ZodTypeInternals<`stp_${string}`, string>>>>;
     status: z.ZodEnum<{
         ACTIVE: "ACTIVE";
         REQUIRES_REVIEW: "REQUIRES_REVIEW";

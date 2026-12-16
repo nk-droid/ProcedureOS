@@ -47,6 +47,27 @@ export function collectingSteps(run: ExecutionView): ExecutionView['activeSteps'
     : run.activeSteps.filter((step) => step.nodeType === 'human_task');
 }
 
+export type CollectingStep = {
+  readonly stepId: ExecutionView['activeSteps'][number]['stepId'];
+  readonly nodeId: string;
+};
+
+/**
+ * The steps that collect this obligation's evidence: the ones the server names on the obligation
+ * (`stepIds`), so the form never guesses. An older answer without them falls back to the run's
+ * evidence-collection or human steps.
+ */
+export function stepsFor(
+  item: RequiredEvidenceItem,
+  run: ExecutionView,
+): readonly CollectingStep[] {
+  if (item.stepIds === undefined || item.stepIds.length === 0) return collectingSteps(run);
+  return item.stepIds.map((stepId) => ({
+    stepId,
+    nodeId: run.activeSteps.find((step) => step.stepId === stepId)?.nodeId ?? stepId,
+  }));
+}
+
 export type GateState = 'SATISFIED' | 'EVIDENCE_MISSING' | 'EVIDENCE_NOT_ACCEPTED';
 
 export function gateState(item: RequiredEvidenceItem): GateState {
