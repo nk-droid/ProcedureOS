@@ -36,7 +36,11 @@ const withAction = (action: string) => {
   const transitions = (procedure()['transitions'] as Item[]).map((edge) =>
     edge['id'] === 't01' ? { ...edge, to: 'record' } : edge,
   );
-  return { steps, transitions: [...transitions, { id: 't00', from: 'record', to: 'triage' }] };
+  const exits = [
+    { id: 't00', from: 'record', to: 'triage', on: 'SUCCEEDED' },
+    { id: 't0f', from: 'record', to: 'held', on: 'FAILED' },
+  ];
+  return { steps, transitions: [...transitions, ...exits] };
 };
 
 const env = (overrides: Partial<ResolutionEnvironment>): ResolutionEnvironment => ({

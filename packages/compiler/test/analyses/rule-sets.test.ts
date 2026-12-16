@@ -92,9 +92,13 @@ describe('rule-set analyses (T06-021)', () => {
     const missing = compileDoc(
       procedure({ transitions: edges.filter((edge) => edge['id'] !== 't05') }),
     );
-    expect(missing.diagnostics.map((d) => [d.code, d.params['route']])).toEqual([
-      ['ROUTE_UNHANDLED', 'HOLD'],
-    ]);
+    // "held" also becomes unreachable (structural analysis).
+    expect(missing.diagnostics.map((d) => [d.code, d.params['route'] ?? d.params['node']])).toEqual(
+      [
+        ['ROUTE_UNHANDLED', 'HOLD'],
+        ['NODE_UNREACHABLE', 'held'],
+      ],
+    );
     const extra = compileDoc(
       procedure({
         transitions: [...edges, { id: 't08', from: 'route', to: 'held', on: 'ROUTE:ESCALATE' }],
@@ -114,7 +118,8 @@ describe('rule-set analyses (T06-021)', () => {
       edge['id'] === 't04' ? { ...edge, to: 'limbo' } : edge,
     );
     const output = compileDoc(procedure({ steps, transitions: edges }));
-    expect(output.diagnostics.map((d) => [d.code, d.params['route']])).toEqual([
+    const routes = output.diagnostics.filter((d) => d.stage === 'CONTEXT');
+    expect(routes.map((d) => [d.code, d.params['route']])).toEqual([
       ['UNREACHABLE_UNKNOWN_PATH', 'CONTEXT_REVIEW'],
     ]);
   });

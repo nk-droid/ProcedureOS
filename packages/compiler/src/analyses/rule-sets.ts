@@ -1,5 +1,6 @@
 import type { Diagnostic, IRExpr } from '@procedureos/pdl';
 import { compilerDiagnostic } from '../diagnostics.js';
+import type { RuleGuards } from '../pipeline/expressions.js';
 import type {
   NormalizedDecisionRules,
   NormalizedOutcome,
@@ -10,11 +11,6 @@ import type { AnalysisContext } from './decisions.js';
 import { describeValuation, evaluator, guardSet, valuations, type GuardSet } from './valuations.js';
 
 /** Type-checked rule expressions by rule ID (`null` when they failed to type-check). */
-export type RuleGuards = ReadonlyMap<
-  string,
-  { readonly when: IRExpr | null; readonly appliesTo: IRExpr | null }
->;
-
 type Selected = {
   readonly outcome: NormalizedOutcome;
   readonly pointer: string;

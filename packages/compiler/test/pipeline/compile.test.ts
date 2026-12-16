@@ -23,7 +23,10 @@ describe('compile pipeline (T06-017)', () => {
       'resolve',
       'typecheck',
       'cfg',
+      'structure',
+      'dataflow',
       'decisions',
+      'policy',
     ]);
     expect(output.analysisSummary.decisions).toEqual([
       { nodeId: 'triage', valuations: 4, exhaustive: true, opaque: false },
@@ -65,7 +68,12 @@ describe('compile pipeline (T06-017)', () => {
     );
     const output = compileDoc(procedure({ steps: broken, transitions: cyclic }));
     expect(output.status).toBe('FAILED');
-    expect(codes(output)).toEqual(['INVALID_FIELD_TYPE', 'CYCLE_WITHOUT_LOOP_POLICY']);
+    // The cycle through t06 also leaves "enhanced" unreachable.
+    expect(codes(output)).toEqual([
+      'NODE_UNREACHABLE',
+      'INVALID_FIELD_TYPE',
+      'CYCLE_WITHOUT_LOOP_POLICY',
+    ]);
     const cycle = output.diagnostics.find((d) => d.code === 'CYCLE_WITHOUT_LOOP_POLICY');
     expect(cycle?.location.pointer).toBe('/transitions/1');
     expect(cycle?.location.range).not.toBeNull();

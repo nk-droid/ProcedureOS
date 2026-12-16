@@ -1,26 +1,27 @@
 import { sha256Canonical, type Sha256 } from '@procedureos/contracts';
 import {
   buildTypeScope,
-  compileExpression,
   hasErrors,
   MAX_DIAGNOSTICS,
   parsePdl,
   sortDiagnostics,
-  toDiagnostic,
   validatePdlSchema,
   type Diagnostic,
-  type IRExpr,
   type SourceMap,
   type TypeScope,
 } from '@procedureos/pdl';
+import { analyzeDataflow } from '../analyses/dataflow.js';
 import { analyzeDecisions, type DecisionSummary } from '../analyses/decisions.js';
-import { analyzeRuleSet, type RuleGuards } from '../analyses/rule-sets.js';
+import { analyzeEvidence } from '../analyses/evidence.js';
+import { analyzeRuleSet } from '../analyses/rule-sets.js';
+import { analyzeStructure } from '../analyses/structural.js';
 import { buildCfg, type Cfg } from '../cfg/graph.js';
 import { compilerDiagnostic } from '../diagnostics.js';
 import { normalize, type NormalizedProcedure } from '../normalize/normalize.js';
 import { collectReferences, type ReferenceRequest } from '../resolve/collect-references.js';
 import type { ResolutionEnvironment } from '../resolve/environment.js';
 import { resolveReferences, type Resolution } from '../resolve/resolve.js';
+import { compileExpressions, NO_EXPRESSIONS, type CompiledExpressions } from './expressions.js';
 import { partialDocument, type PartialDocument } from './partial.js';
 
 /** Pipeline orchestration (design §5.1, §5.2; T06-017). */
@@ -33,7 +34,16 @@ export type CompilerOptions = {
 };
 
 export type StageName =
-  'parse' | 'schema' | 'normalize' | 'resolve' | 'typecheck' | 'cfg' | 'decisions';
+  | 'parse'
+  | 'schema'
+  | 'normalize'
+  | 'resolve'
+  | 'typecheck'
+  | 'cfg'
+  | 'structure'
+  | 'dataflow'
+  | 'decisions'
+  | 'policy';
 
 /** Optional observer, e.g. for stage timings; the pure pipeline reads no clock itself. */
 export type CompileHooks = {
@@ -53,9 +63,8 @@ export type CompileState = {
   readonly references?: ReferenceRequest;
   readonly resolution?: Resolution;
   readonly scope?: TypeScope;
-  /** Type-checked transition guards by edge ID; null when the guard has errors. */
-  readonly edgeGuards: ReadonlyMap<string, IRExpr | null>;
-  readonly ruleGuards: RuleGuards;
+  /** Type-checked expressions; null entries have errors. */
+  readonly expressions: CompiledExpressions;
   readonly cfg?: Cfg;
   readonly decisions: readonly DecisionSummary[];
   readonly skipped: readonly string[];
@@ -151,39 +160,38 @@ const typecheckStage: Stage = (state) => {
   const { model, resolution, sourceMap } = state;
   if (model === undefined || resolution === undefined) return { state, diagnostics: [] };
   const scope = buildTypeScope(model.document, resolution.lookups);
-  const diagnostics: Diagnostic[] = [];
-  const check = (src: string, pointer: string, ids: { edgeId?: string; ruleId?: string }) => {
-    const result = compileExpression(src, scope, 'GUARD');
-    for (const d of result.diagnostics) {
-      diagnostics.push(
-        toDiagnostic(d, { pointer, ...(sourceMap === undefined ? {} : { sourceMap }), ...ids }),
-      );
-    }
-    return result.expr ?? null;
-  };
-  const edgeGuards = new Map<string, IRExpr | null>();
-  for (const edge of model.edges) {
-    if (edge.when !== null)
-      edgeGuards.set(edge.id, check(edge.when, `${edge.pointer}/when`, { edgeId: edge.id }));
-  }
-  const ruleGuards = new Map<string, { when: IRExpr | null; appliesTo: IRExpr | null }>();
-  for (const rule of model.decisionRules?.rules ?? []) {
-    const ids = { ruleId: rule.id };
-    ruleGuards.set(rule.id, {
-      when: check(rule.when, `${rule.pointer}/when`, ids),
-      appliesTo:
-        rule.appliesToWhen === null
-          ? null
-          : check(rule.appliesToWhen, `${rule.pointer}/appliesTo/when`, ids),
-    });
-  }
-  return { state: { ...state, scope, edgeGuards, ruleGuards }, diagnostics };
+  const { expressions, diagnostics } = compileExpressions(model, scope, sourceMap);
+  return { state: { ...state, scope, expressions }, diagnostics };
 };
 
 const cfgStage: Stage = (state) => {
   if (state.model === undefined) return { state, diagnostics: [] };
   const { cfg, diagnostics } = buildCfg(state.model, state.sourceMap);
   return { state: { ...state, cfg }, diagnostics };
+};
+
+const structureStage: Stage = (state) => {
+  const { model, cfg } = state;
+  if (model === undefined || cfg === undefined) return { state, diagnostics: [] };
+  return { state, diagnostics: analyzeStructure(model, cfg, state.sourceMap) };
+};
+
+const dataflowStage: Stage = (state) => {
+  const { model, cfg, resolution, sourceMap } = state;
+  if (model === undefined || cfg === undefined || resolution === undefined) {
+    return { state, diagnostics: [] };
+  }
+  const input = { model, cfg, expressions: state.expressions, resolution };
+  return {
+    state,
+    diagnostics: analyzeDataflow(sourceMap === undefined ? input : { ...input, sourceMap }),
+  };
+};
+
+const policyStage: Stage = (state) => {
+  const { model, resolution } = state;
+  if (model === undefined || resolution === undefined) return { state, diagnostics: [] };
+  return { state, diagnostics: analyzeEvidence(model, resolution, state.sourceMap) };
 };
 
 const decisionsStage: Stage = (state) => {
@@ -193,7 +201,7 @@ const decisionsStage: Stage = (state) => {
   }
   const context = {
     cfg,
-    guards: state.edgeGuards,
+    guards: state.expressions.edgeGuards,
     scope,
     seed: state.sourceHash ?? sha256Canonical(state.text),
     ...(state.sourceMap === undefined ? {} : { sourceMap: state.sourceMap }),
@@ -202,7 +210,7 @@ const decisionsStage: Stage = (state) => {
   const schemaClasses = model.decisionRules
     ? resolution.routeClasses(model.decisionRules.outputType)
     : {};
-  const rules = analyzeRuleSet(model, state.ruleGuards, schemaClasses, context);
+  const rules = analyzeRuleSet(model, state.expressions.ruleGuards, schemaClasses, context);
   return {
     state: { ...state, decisions: decisions.summaries },
     diagnostics: [...decisions.diagnostics, ...rules],
@@ -216,7 +224,10 @@ const STAGES: readonly (readonly [StageName, Stage])[] = [
   ['resolve', resolveStage],
   ['typecheck', typecheckStage],
   ['cfg', cfgStage],
+  ['structure', structureStage],
+  ['dataflow', dataflowStage],
   ['decisions', decisionsStage],
+  ['policy', policyStage],
 ];
 
 /** Hash of the options that change semantics (S06-DR-056); the message locale does not. */
@@ -241,8 +252,7 @@ export function compile(
 ): CompileOutput {
   let state: CompileState = {
     text: input.text,
-    edgeGuards: new Map(),
-    ruleGuards: new Map(),
+    expressions: NO_EXPRESSIONS,
     decisions: [],
     skipped: [],
   };

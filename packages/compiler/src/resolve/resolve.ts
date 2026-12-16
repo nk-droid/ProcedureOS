@@ -23,9 +23,20 @@ export type Resolution = {
   /** Route classes declared by a decision output schema. */
   readonly routeClasses: (schemaRef: string) => Readonly<Record<string, RouteClass>>;
   readonly unresolved: ReadonlySet<string>;
+  /** The first origin of a reference (inline, then packages, then registries). */
+  readonly entry: (ref: string) => Origin | undefined;
+  /** Every resolved reference the document uses, sorted by ref (IR `dependencies.refs`). */
+  readonly dependencies: readonly ResolvedDependency[];
 };
 
-type Origin = { readonly origin: string; readonly hash: Sha256; readonly content: unknown };
+export type Origin = { readonly origin: string; readonly hash: Sha256; readonly content: unknown };
+
+export type ResolvedDependency = {
+  readonly ref: string;
+  readonly kind: string;
+  readonly contentHash: Sha256;
+  readonly origin: string;
+};
 
 const UNCHECKED_KINDS = new Set(['procedure', 'template']);
 
@@ -163,7 +174,21 @@ export function resolveReferences(
     }
     return out;
   };
-  return { diagnostics, lookups, routeClasses, unresolved };
+  const entry = (ref: string) => origins.get(ref)?.[0];
+  const dependencies = new Map<string, ResolvedDependency>();
+  for (const use of request.uses) {
+    const found = entry(use.ref);
+    if (found !== undefined && !dependencies.has(use.ref)) {
+      dependencies.set(use.ref, {
+        ref: use.ref,
+        kind: use.kind,
+        contentHash: found.hash,
+        origin: found.origin,
+      });
+    }
+  }
+  const sorted = [...dependencies.values()].sort((a, b) => (a.ref < b.ref ? -1 : 1));
+  return { diagnostics, lookups, routeClasses, unresolved, entry, dependencies: sorted };
 }
 
 function fieldsAsTypes(

@@ -145,7 +145,13 @@ export const ENVIRONMENT: ResolutionEnvironment = {
   factSchemas: {
     'schema:scoped-quality-context@1.0.0': {
       hash: hash('1'),
-      content: { fields: { scopeResolved: { type: 'nullable_boolean' } } },
+      content: {
+        fields: {
+          scopeResolved: { type: 'nullable_boolean' },
+          applicableUnresolvedFinding: { type: 'nullable_boolean' },
+          nonWaivableBlocker: { type: 'nullable_boolean' },
+        },
+      },
     },
     'schema:qualification-route@1.0.0': {
       hash: hash('2'),

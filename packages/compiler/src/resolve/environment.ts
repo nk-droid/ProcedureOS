@@ -18,7 +18,11 @@ export type SchemaContent = {
 };
 
 export type FormContent = { readonly fields: Readonly<Record<string, TypedDecl>> };
-export type ActionContent = { readonly outputs?: Readonly<Record<string, TypedDecl>> };
+export type ActionContent = {
+  /** Parameters; `required` ones need a binding (S06-AC-013). */
+  readonly inputs?: Readonly<Record<string, TypedDecl & { readonly required?: boolean }>>;
+  readonly outputs?: Readonly<Record<string, TypedDecl>>;
+};
 
 export type ResolvedPackage = {
   readonly name: string;
