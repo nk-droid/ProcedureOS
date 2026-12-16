@@ -203,6 +203,24 @@ const runParents = (tenant: TenantId): readonly CrossTenantParent[] => [
   },
 ];
 
+/** S11 work core (0026): a form per tenant for step inputs; assignments and records stand alone. */
+const formIdOf = (tenant: TenantId) => `frm_${tenant.slice(4)}`;
+const formColumns = (id: string, n: number) => ({
+  id,
+  form_key: `ir:pv_01JF0000000000000000000001:node${String(n)}`,
+  form_version: `v${String(n)}`,
+  origin: 'IR_INLINE',
+  procedure_version_id: 'pv_01JF0000000000000000000001',
+  node_id: `node${String(n)}`,
+  definition: JSON.stringify({ schemaVersion: '1', fields: [] }),
+  definition_hash: HASH,
+  data_origin: 'SYNTHETIC',
+});
+const formParents = (tenant: TenantId): readonly CrossTenantParent[] => [
+  ...tenantRow(tenant),
+  { table: 'public.forms', row: { ...formColumns(formIdOf(tenant), 0), tenant_id: tenant } },
+];
+
 /** S06 procedure core (0020/0021): one procedure, draft, version, review per tenant. */
 const procedureIdOf = (tenant: TenantId) => `prc_${tenant.slice(4)}`;
 const draftIdOf = (tenant: TenantId) => `drf_${tenant.slice(4)}`;
@@ -926,6 +944,84 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
         job_key: `rt:tmr:${id}`,
       };
     },
+  },
+  {
+    // Insert-only: the update and delete probes are refused by grants.
+    table: 'public.forms',
+    parents: tenantRow,
+    row: (n) => formColumns(ids.next('frm'), n),
+  },
+  {
+    table: 'public.assignments',
+    parents: tenantRow,
+    row: (n) => ({
+      id: ids.next('asg'),
+      run_id: ids.next('run'),
+      step_id: ids.next('stp'),
+      node_id: `node${String(n)}`,
+      attempt: 1,
+      kind: 'PERFORMER',
+      assignee_kind: 'USER',
+      assignee_account_id: 'account-performer-01',
+      status: 'ASSIGNED',
+      source: 'POLICY',
+      display: JSON.stringify({}),
+      step_revision_seen: 1,
+      decision_revision_at_activation: 1,
+      data_origin: 'SYNTHETIC',
+    }),
+  },
+  {
+    // Insert-only: the update and delete probes are refused by grants.
+    table: 'public.step_inputs',
+    parents: formParents,
+    row: (_n, tenant) => ({
+      id: ids.next('sin'),
+      run_id: ids.next('run'),
+      step_id: ids.next('stp'),
+      node_id: 'inspectBatch',
+      attempt: 1,
+      form_id: formIdOf(tenant),
+      form_definition_hash: HASH,
+      payload: JSON.stringify({ result: 'PASS' }),
+      payload_hash: HASH,
+      outputs: JSON.stringify({}),
+      field_provenance: JSON.stringify({}),
+      submitted_by_account_id: 'account-performer-01',
+      authz_policy_version_id: 'stub-policy-1',
+      decision_revision: 1,
+      obligation_revision: 1,
+      data_origin: 'SYNTHETIC',
+    }),
+  },
+  {
+    // Insert-only: the update and delete probes are refused by grants.
+    table: 'public.approval_records',
+    parents: tenantRow,
+    row: () => ({
+      id: ids.next('apr'),
+      run_id: ids.next('run'),
+      step_id: ids.next('stp'),
+      node_id: 'approveBatch',
+      attempt: 1,
+      outcome: 'APPROVE',
+      actor_account_id: 'account-approver-01',
+      authz: JSON.stringify({}),
+      sod: JSON.stringify({}),
+      approval_policy_hash: HASH,
+      decision_id: ids.next('dec'),
+      decision_revision: 1,
+      obligation_revision: 1,
+      execution_revision: 1,
+      step_revision: 1,
+      checkpoint_id: ids.next('chk'),
+      clearance_id: 'clr-1',
+      holds_checked_at: new Date(),
+      aggregate_after: JSON.stringify({}),
+      decided_at: new Date(),
+      correlation_id: ids.next('cor'),
+      data_origin: 'SYNTHETIC',
+    }),
   },
   {
     table: 'public.context_objects',

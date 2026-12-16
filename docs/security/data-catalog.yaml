@@ -2489,12 +2489,390 @@ tables:
     classification: CONFIDENTIAL
     mutability: I
     tenantScoped: true
+    columns:
+      - {
+          name: id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: tenant_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: form_key,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: form_version,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: origin,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: procedure_version_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: node_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: schema_version,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: definition,
+          classification: CONFIDENTIAL,
+          personalData: false,
+          loggable: false,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: definition_hash,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: created_by,
+          classification: CONFIDENTIAL,
+          personalData: true,
+          loggable: false,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: data_origin,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: namespace,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: created_at,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
   - table: assignments
     schema: public
     owner: S11
     classification: CONFIDENTIAL
     mutability: M
     tenantScoped: true
+    columns:
+      - {
+          name: id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: tenant_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: run_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: step_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: node_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: attempt,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: kind,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: slot_key,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: stage_index,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: assignee_kind,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: assignee_account_id,
+          classification: CONFIDENTIAL,
+          personalData: true,
+          loggable: false,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: pool_role_key,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: pool_mapping_key,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: status,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: claimed_by_account_id,
+          classification: CONFIDENTIAL,
+          personalData: true,
+          loggable: false,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: claimed_at,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: due_at,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: priority,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: source,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: supersedes_assignment_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: reason_code,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: reason_text,
+          classification: CONFIDENTIAL,
+          personalData: true,
+          loggable: false,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: display,
+          classification: CONFIDENTIAL,
+          personalData: false,
+          loggable: false,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: step_revision_seen,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: decision_revision_at_activation,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: closed_at,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: closed_reason,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: data_origin,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: namespace,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: sandbox,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: created_at,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: updated_at,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: revision,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
   # RESTRICTED because restricted_payload holds envelope-encrypted RESTRICTED form fields (S11
   # design §3.3)
   - table: step_inputs
@@ -2528,12 +2906,469 @@ tables:
         loggable: true
         aiAllowed: false
         exportable: true
+      - {
+          name: id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: tenant_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: run_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: step_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: node_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: attempt,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: assignment_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: form_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: form_definition_hash,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: schema_version,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: outputs,
+          classification: CONFIDENTIAL,
+          personalData: false,
+          loggable: false,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: field_provenance,
+          classification: CONFIDENTIAL,
+          personalData: false,
+          loggable: false,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: agent_draft_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: attestations,
+          classification: CONFIDENTIAL,
+          personalData: false,
+          loggable: false,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: principal_type,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: authz_policy_version_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: decision_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: decision_revision,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: obligation_revision,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: data_origin,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: namespace,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: created_at,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
   - table: approval_records
     schema: public
     owner: S11
     classification: CONFIDENTIAL
     mutability: I
     tenantScoped: true
+    columns:
+      - {
+          name: id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: tenant_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: run_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: step_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: node_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: attempt,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: record_kind,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: withdraws_approval_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: decision_seq,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: slot_key,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: stage_index,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: outcome,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: comment,
+          classification: CONFIDENTIAL,
+          personalData: true,
+          loggable: false,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: evidence_refs,
+          classification: CONFIDENTIAL,
+          personalData: false,
+          loggable: false,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: actor_account_id,
+          classification: CONFIDENTIAL,
+          personalData: true,
+          loggable: false,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: principal_type,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: assignment_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: authz,
+          classification: CONFIDENTIAL,
+          personalData: false,
+          loggable: false,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: sod,
+          classification: CONFIDENTIAL,
+          personalData: false,
+          loggable: false,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: approval_policy_hash,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: decision_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: decision_revision,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: obligation_revision,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: execution_revision,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: step_revision,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: checkpoint_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: clearance_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: obligation_keys,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: holds_checked_at,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: aggregate_after,
+          classification: CONFIDENTIAL,
+          personalData: false,
+          loggable: false,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: decided_at,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: correlation_id,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: data_origin,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: namespace,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
+      - {
+          name: created_at,
+          classification: INTERNAL,
+          personalData: false,
+          loggable: true,
+          aiAllowed: false,
+          exportable: true,
+        }
   - table: notifications
     schema: public
     owner: S11
