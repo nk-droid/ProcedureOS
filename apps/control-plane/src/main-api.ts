@@ -351,6 +351,7 @@ async function main(): Promise<void> {
     ...(runtime === null ? {} : { runtime: { state: runtime.repo, reads: runtime.reads } }),
     ...(bound === null ? {} : { evidence: bound.evidence, auditQueries: bound.auditQueries }),
     ...(bound?.context === undefined ? {} : { context: bound.context }),
+    ...(bound?.workQueries === undefined ? {} : { work: bound.workQueries }),
     procedure,
   });
   const commandBus = composeCommands({

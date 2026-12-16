@@ -60,6 +60,8 @@ const UNAVAILABLE_VIEWER: ViewerAccess = {
 export type BoundExecution = {
   /** `decideApproval`'s ports (S11); absent while S10's control service is not composed. */
   readonly work: ComposedWork['commands'];
+  /** The work queries' ports (`getTaskDetail`, `getApprovalHistory`, S11). */
+  readonly workQueries: ComposedWork['queries'];
   /** The evidence commands and queries (S12), over S10's run view and S11's assignees. */
   readonly evidence: EvidenceModuleDeps;
   /** The run audit queries (T12-0xx), over the same run facts. */
@@ -221,6 +223,7 @@ export function composeExecution(deps: ExecutionCompositionDeps): ComposedExecut
             });
       return {
         work: runtime.control === null ? undefined : work.commands,
+        workQueries: work.queries,
         evidence: {
           repo: evidenceRepo,
           runs,

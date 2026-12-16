@@ -18,6 +18,7 @@ import type {
   ApprovalRuntime,
   RoleMappingResolverPort,
   WorkCommandDeps,
+  WorkQueryDeps,
 } from '../modules/work/index.js';
 import { COMMAND_EVENTS } from './commands.js';
 
@@ -42,6 +43,8 @@ export type ComposedWork = {
   readonly gateway: WorkHumanTaskGateway | undefined;
   /** `decideApproval`'s ports; absent until S10's runtime is bound (it fails closed without). */
   readonly commands: WorkCommandDeps | undefined;
+  /** `getTaskDetail`/`getApprovalHistory`'s own ports; absent until S10's runtime is bound. */
+  readonly queries: Pick<WorkQueryDeps, 'runtime' | 'ir' | 'evidence' | 'roles'> | undefined;
   /** Which consumed ports are bound, for the start-up report. */
   readonly ports: { readonly bound: readonly string[]; readonly missing: readonly string[] };
 };
@@ -83,6 +86,10 @@ export function composeWork(deps: WorkCompositionDeps): ComposedWork {
           ir,
           evidence: deps.evidence,
         };
+  const queries =
+    deps.runtime === undefined
+      ? undefined
+      : { runtime: deps.runtime, ir, evidence: deps.evidence, roles };
   const ports = {
     versions: deps.versions !== undefined,
     runtime: deps.runtime !== undefined,
@@ -92,6 +99,7 @@ export function composeWork(deps: WorkCompositionDeps): ComposedWork {
   return {
     gateway,
     commands,
+    queries,
     ports: {
       bound: names.filter((name) => ports[name]),
       missing: names.filter((name) => !ports[name]),

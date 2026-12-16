@@ -415,7 +415,20 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
     expect(audits).toEqual([
       { kind: 'REJECTION', result: 'REJECTED', error_code: 'OBLIGATION_UNSATISFIED' },
     ]);
-    // The refusal leaves the decision step as it was.
+    // The refusal leaves the decision step as it was and stores no scope or record for the run.
     expect((await stepOf(story.runId, 'recordQualificationDecision')).state).toBe(step.state);
+    const status = await api.query(caller(U3), 'getQualificationStatus', { runId: story.runId });
+    expect(errorOf(status)?.code).toBe('NOT_FOUND');
+  });
+
+  it('shows the participant the containment task the route assigned (SEQ-08 entry)', async () => {
+    const step = await stepOf(story.runId, 'collectContainment');
+    const detail = ok(await api.query(caller(U1), 'getTaskDetail', { stepId: step.id }));
+    expect(detail).toMatchObject({
+      stepId: step.id,
+      runId: story.runId,
+      nodeId: 'collectContainment',
+      state: 'ASSIGNED',
+    });
   });
 });

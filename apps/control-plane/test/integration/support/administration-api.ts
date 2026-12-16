@@ -448,6 +448,7 @@ export async function startAdministrationApi(
       ? {}
       : { integration: { ...options.integration, authz: authorization.authz } }),
     ...(auditQueries === undefined ? {} : { auditQueries }),
+    ...(bound?.workQueries === undefined ? {} : { work: bound.workQueries }),
   });
   checkRegistrationConformance({ commands, queries: queries.registry });
 
