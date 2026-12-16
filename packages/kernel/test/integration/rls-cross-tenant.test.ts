@@ -70,6 +70,41 @@ const connectionRow = (tenant: TenantId): CrossTenantParent => ({
   },
 });
 
+/** One source per tenant and one snapshot of it, with IDs derived from the tenant's (S04). */
+const SOURCE_HASH = `sha256:${'a'.repeat(64)}`;
+const sourceIdOf = (tenant: TenantId) => `src_${tenant.slice(4)}`;
+const snapshotIdOf = (tenant: TenantId) => `snp_${tenant.slice(4)}`;
+const sourceRow = (tenant: TenantId): CrossTenantParent => ({
+  table: 'public.sources',
+  row: {
+    id: sourceIdOf(tenant),
+    tenant_id: tenant,
+    source_type: 'CONFLUENCE_PAGE',
+    external_id: '10001',
+    data_origin: 'SYNTHETIC',
+    created_by_account_id: '557058:author',
+  },
+});
+/** A snapshot without blob keys; the harness adds `tenant_id`. */
+const snapshotRow = (tenant: TenantId, n: number, id: string) => ({
+  id,
+  source_id: sourceIdOf(tenant),
+  source_version: n,
+  retrieved_at: new Date(),
+  retrieved_by_account_id: '557058:author',
+  body_format: 'ADF',
+  storage_mode: 'REFERENCE_ONLY',
+  raw_hash: SOURCE_HASH,
+  content_hash: SOURCE_HASH,
+  normalizer_version: 'norm@1.0.0',
+  segmenter_version: 'seg@1.0.0',
+  matcher_version: 'match@1.0.0',
+  size_bytes: 0,
+  block_count: 0,
+  clause_count: 0,
+  data_origin: 'SYNTHETIC',
+});
+
 const TENANT_TABLES: readonly CrossTenantTable[] = [
   {
     // Append-only; pos_kernel's kernel_all policy reads every tenant by design, so it is not probed.
@@ -329,6 +364,61 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
       check_key: `project_access:${String(n)}`,
       adapter_key: 'adapter:jira-work-items',
       checked_by: 'SCHEDULED',
+    }),
+  },
+  {
+    table: 'public.sources',
+    parents: tenantRow,
+    row: (n) => ({
+      id: ids.next('src'),
+      source_type: 'CONFLUENCE_PAGE',
+      external_id: String(20_000 + n),
+      data_origin: 'SYNTHETIC',
+      created_by_account_id: '557058:author',
+    }),
+  },
+  {
+    // Insert-only: the update and delete probes are refused by grants.
+    table: 'public.source_snapshots',
+    parents: (tenant) => [...tenantRow(tenant), sourceRow(tenant)],
+    row: (n, tenant) => snapshotRow(tenant, n + 1, ids.next('snp')),
+  },
+  {
+    table: 'public.source_clauses',
+    parents: (tenant) => [
+      ...tenantRow(tenant),
+      sourceRow(tenant),
+      {
+        table: 'public.source_snapshots',
+        row: { ...snapshotRow(tenant, 1, snapshotIdOf(tenant)), tenant_id: tenant },
+      },
+    ],
+    row: (n, tenant) => ({
+      id: ids.next('cls'),
+      snapshot_id: snapshotIdOf(tenant),
+      source_id: sourceIdOf(tenant),
+      seq: n,
+      anchor: `h:scope/p${String(n)}~0a1b2c3d`,
+      lineage_key: `ln:h:scope/p${String(n)}~0a1b2c3d@v1`,
+      heading_path: ['Scope'],
+      ordinal: 1,
+      structure_kind: 'PARAGRAPH',
+      block_ids: ['b1'],
+      spans: JSON.stringify([{ blockId: 'b1', charStart: 0, charEnd: 1, clauseOffset: 0 }]),
+      text_length: 0,
+      content_hash: SOURCE_HASH,
+      loose_hash: SOURCE_HASH,
+      operative_hint: 'UNKNOWN',
+    }),
+  },
+  {
+    // One row per source: the probes are refused before the primary key matters.
+    table: 'public.source_sync_state',
+    parents: (tenant) => [...tenantRow(tenant), sourceRow(tenant)],
+    row: (_n, tenant) => ({
+      source_id: sourceIdOf(tenant),
+      latest_known_version: 1,
+      next_check_at: new Date(),
     }),
   },
   {
