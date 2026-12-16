@@ -58,6 +58,9 @@ export const ADMIN_KEY = 'admin';
  * (the reviewers, the finance approver and the control owner). The requester gets no APPROVER
  * grant, and separation of duties is still judged per decision (requester self-approval, quality
  * reviewer vs. restricted disposition), so a grant never lets a person approve their own work.
+ * The quality reviewer and the finance approver also get AUDITOR (read-only): an APPROVER reads only runs
+ * they take part in, and a run's participants are its requester and initiator, so without a
+ * tenant-wide read they could not open the run they have to review (`getExecution` is NOT_FOUND).
  */
 const PLATFORM_ROLES: Readonly<Record<string, readonly string[]>> = {
   procedureAuthor: ['PROCEDURE_AUTHOR', 'PROCEDURE_OWNER'],
@@ -65,8 +68,8 @@ const PLATFORM_ROLES: Readonly<Record<string, readonly string[]>> = {
   publisher: ['PUBLISHER_CONTROL_OWNER'],
   controlOwner: ['PUBLISHER_CONTROL_OWNER', 'APPROVER'],
   procurementRequester: ['PARTICIPANT'],
-  supplierQualityReviewer: ['APPROVER'],
-  financeApprover: ['APPROVER'],
+  supplierQualityReviewer: ['APPROVER', 'AUDITOR'],
+  financeApprover: ['APPROVER', 'AUDITOR'],
   complianceReviewer: ['APPROVER'],
 };
 

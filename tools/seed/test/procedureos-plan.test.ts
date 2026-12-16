@@ -87,6 +87,7 @@ describe('ProcedureOS seed plan (T19-029)', () => {
       'APPROVER=acct-admin:{"type":"USER","id":"acct-u3"}',
       'PARTICIPANT=acct-admin:{"type":"USER","id":"acct-u1"}',
       'APPROVER=acct-admin:{"type":"USER","id":"acct-u2"}',
+      'AUDITOR=acct-admin:{"type":"USER","id":"acct-u2"}',
     ]);
     expect(plan.steps.filter((s) => s.guard !== null)).toEqual([]);
     expect(Object.keys(SPEC_ONLY_COMMANDS)).toEqual([]);
