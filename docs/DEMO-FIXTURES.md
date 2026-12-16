@@ -1,6 +1,6 @@
 # Demo fixtures — Northstar (draft)
 
-> **Draft.** This page holds the R1 manual setup for the demo story (PRG-DEC-02). The full guide (S19 design §5.9) is task T19-037.
+This page is the R1 guide for the demo story (PRG-DEC-02, the R1 demo cut). Part A creates the demo data by hand. Part B seeds the ProcedureOS side. Part C is the runbook for the seven story beats. Part D lists the fixture files and how to check them.
 
 All data here is **SYNTHETIC**. Northstar Industrial Systems, Acme Industrial Components, Acma Precision Castings, their sites, parts, lots and records are fictional. Every seeded object carries the suffix "(SYNTHETIC — Northstar demo)" and the label `pos-demo-northstar`. The qualification decision is an internal ProcedureOS record (`INTERNAL_RECORD`); no ERP or purchasing system is changed.
 
@@ -32,7 +32,7 @@ QR-102 requalifies SCOPE-A. The expected applicability of every finding for ever
 - Records: [records/](../fixtures/manufacturing/jira/records/), exported to [nsq-records.csv](../fixtures/manufacturing/jira/import/nsq-records.csv) by `pnpm seed jira-csv`. Links: [links.yaml](../fixtures/manufacturing/jira/links.yaml). Register queries and their expected results: [jql.yaml](../fixtures/manufacturing/jira/jql.yaml).
 - Jira status never feeds a quality fact. CAPA-88 is Done in Jira, but its `POS Effectiveness State` is `PENDING_VERIFICATION`, so the effectiveness stays unverified (SQ-4.6).
 
-## R1 manual setup (draft)
+# Part A. Create the Atlassian data by hand
 
 R1 adds no Jira or Confluence write scopes, so the PM creates the objects by hand. Allow about 45 minutes. You need a Jira and Confluence site (`<your-site>.atlassian.net`), Jira admin and Confluence space admin rights, and an API token for your own account (for step 1 only).
 
@@ -145,8 +145,122 @@ The page then shows the new headings SQ-3.3 and SQ-7.3, and SQ-1.1 reads "suppli
 
 Supplier profile records (SUP-ACME, SUP-ACMA), QR-106 and NCR-228 (issue security, Standard plan), and NCR-301 are `DEFERRED(R2, PRG-DEC-02)`. Automated seeding and reset (T19-027–T19-031) are deferred too.
 
+# Part B. Seed the ProcedureOS side
+
+The ProcedureOS side of the demo is the role mappings that the procedure binds (`role-mapping:<key>`), the subject mappings of the Jira register and, once built, the enabled industry package. Everything else is done live in the demo: the procedure is authored, compiled, reviewed and published in the product, and no run, approval or publication is ever seeded.
+
+## Reference procedure and package
+
+- Procedure v1.0.0: [1.0.0.pdl.yaml](../packages/industry-manufacturing/package/procedures/scoped-supplier-qualification/1.0.0.pdl.yaml), 23 nodes. v1.1.0: [1.1.0.pdl.yaml](../packages/industry-manufacturing/package/procedures/scoped-supplier-qualification/1.1.0.pdl.yaml), 24 nodes. Both are acyclic and sequential (the R1 compiler has no loops or parallel branches). Every routing rule has `onUnknown` → `CONTEXT_REVIEW`.
+- Evidence contracts: [package/evidence/](../packages/industry-manufacturing/package/evidence/). v1.1.0 adds `first-article-inspection@1.1.0` (no form; forms are cut).
+- v1.0.0 compiles with 0 errors; the only diagnostic is the accepted `INFO IMPORT_INTEGRITY_DEFERRED` (integrity is recorded at publication; there is no lockfile in R1). v1.1.0 does the same. Both are covered by tests in `packages/industry-manufacturing/test/package/`.
+- Version 1.1.0 differs from 1.0.0 by clause SQ-3.3 (obligation `firstArticleInspection`, node `inspectFirstArticle` and its evidence contract, all on the ENHANCED route), the `changeResponsePolicy` revision for clause SQ-7.3, and an effectivity of `effectiveFrom: 2026-12-20T00:00:00Z`. Every v1.0.0 node and obligation keeps its ID.
+- The compiler's semantic diff of v1.0.0 → v1.1.0 is material and shows `OBLIGATION_CHANGED`, `EVIDENCE_CHANGED` (`first-article-inspection`), `NODE_ADDED` (`inspectFirstArticle`) and `EFFECTIVITY_CHANGED`.
+
+## Personas and role mappings
+
+[role-profiles.yaml](../fixtures/manufacturing/mappings/role-profiles.yaml) defines the personas, the separation-of-duties pairs and two profiles. Use **COMPACT_3** (three users) for the video; FULL_8 is for the full cast.
+
+| Persona (COMPACT_3)                                             | User | Role mapping                                |
+| --------------------------------------------------------------- | ---- | ------------------------------------------- |
+| Procurement Requester                                           | U1   | `procurement`                               |
+| Procedure Author                                                | U1   | (platform role: author)                     |
+| Supplier Quality Reviewer, Finance Approver, Procedure Reviewer | U2   | `supplier-quality`, `finance-approvers`     |
+| Compliance Reviewer, Qualification Control Owner, Publisher     | U3   | `compliance`, `qualification-control-owner` |
+
+`pnpm seed validate` checks that no separation-of-duties pair shares a user. Two consequences matter on camera: the author (U1) cannot publish (U3 does), and the quality reviewer (U2) cannot approve the restricted disposition (U3 does).
+
+Bind U1–U3 to three real accounts of your demo site (use accounts you control; never commit their IDs). Assign the platform roles for author, reviewer and publisher in the product's administration screen.
+
+## Seed steps
+
+`pnpm seed procedureos-plan` prints the setup commands as JSON. It is a dry run: it calls nothing, and no Atlassian API. Put the Atlassian account IDs of the personas in a local file outside the repository:
+
+```sh
+echo '{"U1": "<account-id-1>", "U2": "<account-id-2>", "U3": "<account-id-3>"}' > ~/northstar-accounts.json
+pnpm seed procedureos-plan --profile COMPACT_3 --accounts ~/northstar-accounts.json
+```
+
+The plan has these steps, in order. The command names are those of the spec; the first two exist on main, the others are guarded until they land:
+
+| Steps | Command                                       | On main?              |
+| ----- | --------------------------------------------- | --------------------- |
+| 5     | `createRoleMapping` (one per mapping)         | yes                   |
+| 5     | `addRoleMappingMember` (per persona account)  | yes                   |
+| 2     | `enableIndustryPackage` (1.0.0, 1.1.0)        | no (T19-010), guarded |
+| 14    | `proposeSubjectMapping` (one per mapping)     | no (T05-009), guarded |
+| 1     | `reviewSubjectMapping` (the reviewed mapping) | no (T05-009), guarded |
+
+Each step has a fixed idempotency key (`seed:northstar:…`), so running a plan twice changes nothing. The plan never publishes, starts a run or approves anything, so after seeding the tenant has no procedure version and no execution. `runPlan` in `tools/seed/src/procedureos/plan.ts` runs a plan through an invoker and reports guarded steps as BLOCKED; in R1 the commands are sent from the product's administration screen or an authenticated client, and the plan is the checklist. Until the guarded commands exist, create the package enablement and the subject mappings from the screens that the product offers, using the plan's payloads as the values.
+
+The reviewed mapping maps the display text "Acme Site A" to SUP-ACME-SITE-01. Its reviewer must not be the proposer (the user who proposed it), so propose it as U1 and review it as U2.
+
+# Part C. Run the demo story
+
+Rehearse on a throwaway copy of the data; the real take needs the page at v1.0 and every run fresh (see "Reset" below).
+
+## Before you start
+
+1. Part A is complete (11 issues, 9 links, JQL checks pass, page at v1.0) and the Forge app is installed on the site.
+2. Part B is done and the three personas can sign in.
+3. `pnpm seed validate` and `pnpm docs:check` pass on the commit you demo from.
+
+## The seven beats
+
+| #   | Beat                                   | Do                                                                                                                                                                                                        | Expected                                                                                                                                                                                                                                                        |
+| --- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Jira QR-101 with the issue panel       | Open the Jira issue that carries the fixture key QR-101.                                                                                                                                                  | The ProcedureOS panel shows the scope chip for SCOPE-A (SUP-ACME-SITE-01, NS-PLANT-01, BRK-17, revision C).                                                                                                                                                     |
+| 2   | Import the SOP; clause beside its rule | As U1 import the Confluence page "SOP-SQ-001 …" in the Sources screen. Open clause SQ-4.5.                                                                                                                | 24 explicit clauses plus the derived ones; the page version is shown. SQ-4.5 sits beside rule `applicableQualityRisk`, obligation `containment` and role `qualityReviewer`. SQ-4.3 opens UNRESOLVED; resolve it as the SQ-4.3.1 reading.                        |
+| 3   | Compile; diagnostic before the fix     | As U1 create the procedure from a draft. First paste the draft of the failing fixture (below) and compile; then paste v1.0.0 and compile again.                                                           | The failing draft shows its ERROR with a suggested fix. v1.0.0 compiles with 0 errors. U2 reviews; U3 publishes v1.0.0 as immutable. U1 (the author) cannot publish.                                                                                            |
+| 4   | Start from QR-101                      | As U1 start a run for the issue QR-101.                                                                                                                                                                   | `applicableQualityRisk` is true because NCR-204 applies; the route is ENHANCED. The decision trace shows freshness (120 s limit) and coverage, label "LIVE · Jira direct". Start another run for QR-105: NCR-226 is unresolved, so the route is CONTEXT_REVIEW. |
+| 5   | Qualify before containment             | Call the controlled recording of the decision before the containment evidence exists. Then set CAPA-88 or NCR-204 to Done in Jira and try again.                                                          | The attempt is rejected with `OBLIGATION_UNSATISFIED` and recorded. Jira Done does not count as evidence.                                                                                                                                                       |
+| 6   | Evidence, approvals, qualification     | U1 submits the containment evidence (sample below). U2 accepts it. U2 approves the quality review, U3 the compliance review and the restricted disposition, U2 the finance approval. Record the decision. | The record is `QUALIFIED_WITH_RESTRICTIONS` (pilot supply only, 7 days, follow-up CAPA-88 with an owner and a due date). It is an internal ProcedureOS record, with no ERP change.                                                                              |
+| 7   | SOP edited; drift; v1.1 published      | Apply the v1.1 body to the page (Part A, step 6). In the Sources screen refresh the page. Draft v1.1.0, compile, review and publish it. Compare.                                                          | The refresh detects drift: SQ-3.3 and SQ-7.3 added, SQ-1.1 editorial. The change is not a requirement until mapped. The semantic diff of v1.1.0 against v1.0.0 is material (see Part B). The v1.0.0 run and record are unchanged.                               |
+
+For beat 7 start a new run for QR-102 (SCOPE-A, requalification): under v1.1.0 it reaches the node `inspectFirstArticle` after containment. A run for QR-104 (SCOPE-B) takes the STANDARD route and has no first-article inspection.
+
+## Diagnostic before the fix (beat 3)
+
+Two compile-failure fixtures are in [compile-failures/](../fixtures/manufacturing/compile-failures/). Each is a one-line edit of v1.0.0 with the expected diagnostics. Print the full draft with `pnpm seed cf-draft <key>` and paste it into the editor.
+
+| Fixture                      | What is wrong                                                         | Diagnostic (ERROR) and suggested fix                                                                                                                       | Fix                                           |
+| ---------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| CF-UNAUTHORIZED-SUCCESS-PATH | A success path skips the independent quality review (clause SQ-5.2).  | `OBLIGATION_UNSATISFIABLE` at `/obligations/independentQuality/node`: make "qualityReview" reachable from every activation point. Also `NODE_UNREACHABLE`. | Restore the transition t18 to qualityReview.  |
+| CF-UNREACHABLE-UNKNOWN       | A review outcome (DEFER) has no transition, so a run could get stuck. | `OUTCOME_UNHANDLED` at `/steps/2`: add a transition from "scopeIdentityReview" with "on: DEFER".                                                           | Add t38 to endScopeUnresolved, or drop DEFER. |
+
+CF-UNAUTHORIZED-SUCCESS-PATH is the better one on camera: a judge sees at a glance that a path would qualify a supplier without the independent review. The test `compile-failures.test.ts` asserts these codes, and that undoing the edit compiles with 0 errors.
+
+## Sample evidence (beat 6)
+
+All values are SYNTHETIC. The contracts require the exact scope, so the scope fields below must equal SCOPE-A. Use the account IDs of your personas where an account is asked for.
+
+| Contract                                                   | Values                                                                                                                                                                                                                                                               |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scoped-containment`                                       | scope SCOPE-A; finding refs NCR-204; containment actions "Sorted and quarantined LOT-2611-047 at the receiving plant."; suspect batches LOT-2611-047; quarantined quantity 480; effective at a time before now; status CONTAINED; a sort inspection report reference |
+| `first-article-inspection` (v1.1.0)                        | scope SCOPE-A; an inspection report reference; drawing number and revision; checklist revision; at least one gauge calibration reference; inspected at a time before now; result CONFORMING                                                                          |
+| `restricted-disposition`                                   | scope SCOPE-A; permitted use PILOT_SUPPLY_ONLY; receiving inspection required; named quality owner U2; validity 7 days; open findings NCR-204; follow-up case CAPA-88 with owner U3 and a due date; breach policy HOLD_AND_REQUALIFY; a rationale                    |
+| `quality-review`, `compliance-review`, `supplier-identity` | See the contract files; the fields are listed with their types and limits.                                                                                                                                                                                           |
+
+The evidence must not be submitted and accepted by the same user, and the reviewer must hold the contract's role mapping.
+
+## Reset between rehearsals
+
+- ProcedureOS: use a fresh demo tenant per take, or a fresh database; there is no reset command in R1 (T19-031 is deferred).
+- Jira: delete the issues with `labels = pos-demo-northstar` and import the CSV again; re-create the 9 links.
+- Confluence: page versions cannot be removed. For the recording, use a new page created from the v1.0 file and apply v1.1 only when beat 7 starts.
+
+## Checks before recording
+
+- Beat 4: QR-101 gives ENHANCED; QR-100 gives STANDARD; QR-103 and QR-104 exclude NCR-204 (`REVISION_MISMATCH`, `SITE_MISMATCH`); QR-105 gives CONTEXT_REVIEW. The per-finding expectations for every scope are in [applicability-matrix.yaml](../fixtures/manufacturing/jira/applicability-matrix.yaml).
+- The context must be fresh when the run starts and again at the decision: refresh it if the first beat was more than two minutes earlier (the 120-second limit is a SYNTHETIC sample value).
+- Beat 7: do not edit the page before the story reaches it.
+
+# Part D. Fixture files and checks
+
 ## Changing the fixtures
 
 1. Edit the YAML under `fixtures/manufacturing/`.
 2. Run `pnpm seed jira-csv` if records changed, then `pnpm seed validate`.
 3. Commit the regenerated CSV with the records.
+
+Commands: `pnpm seed validate` (identifiers, clause maps, Jira records, mappings), `pnpm seed jira-csv`, `pnpm seed cf-draft <key>`, `pnpm seed procedureos-plan`. Run `pnpm turbo run build --filter=@procedureos/industry-manufacturing` once first, because the seed tool reads the built package.
