@@ -2,7 +2,7 @@
 # SYNTHETIC. The draft is reference procedure v1.0.0 with one edit: after containment, the
 # ENHANCED route goes straight to the compliance review and skips the independent quality review.
 # The independentQuality obligation (clause SQ-5.2) can then never be satisfied.
-id: CF-01
+id: CF-UNAUTHORIZED-SUCCESS-PATH
 title: A success path skips the independent quality review
 procedure: packages/industry-manufacturing/package/procedures/scoped-supplier-qualification/1.0.0.pdl.yaml
 edit:

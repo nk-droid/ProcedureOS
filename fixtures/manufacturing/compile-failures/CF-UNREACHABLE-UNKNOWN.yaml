@@ -2,7 +2,7 @@
 # SYNTHETIC. The draft is reference procedure v1.0.0 with one edit: the scope identity review
 # gains a third outcome, DEFER, that no transition handles. A reviewer who picks it would strand
 # the run, so the compiler refuses the draft.
-id: CF-02
+id: CF-UNREACHABLE-UNKNOWN
 title: A review outcome has no transition
 procedure: packages/industry-manufacturing/package/procedures/scoped-supplier-qualification/1.0.0.pdl.yaml
 edit:

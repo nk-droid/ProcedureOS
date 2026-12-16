@@ -34,7 +34,10 @@ const compileText = (text: string) =>
 
 describe('compile-failure fixtures (T19-009)', () => {
   it('has the two demo fixtures', () => {
-    expect(fixtures.map((f) => f.id)).toEqual(['CF-01', 'CF-02']);
+    expect(fixtures.map((f) => f.id)).toEqual([
+      'CF-UNAUTHORIZED-SUCCESS-PATH',
+      'CF-UNREACHABLE-UNKNOWN',
+    ]);
   });
 
   describe.each(fixtures)('$id', (fixture) => {
