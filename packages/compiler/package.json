@@ -4,7 +4,10 @@
   "private": true,
   "description": "Resolution, CFG, analyses, diagnostics, IR, hashing, semantic diff. Owner: S06.",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/zod.ts",
+    "./dist/zod.js"
+  ],
   "exports": {
     ".": {
       "@procedureos/source": "./src/index.ts",
@@ -16,13 +19,18 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -b tsconfig.build.json",
+    "build": "tsc -b tsconfig.build.json && pnpm run build:browser",
+    "build:browser": "esbuild src/index.ts --bundle --format=esm --platform=browser --target=es2022 --conditions=@procedureos/source --minify --legal-comments=none --log-level=warning --outfile=dist/browser/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint --max-warnings 0 .",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "@procedureos/contracts": "workspace:*",
-    "@procedureos/pdl": "workspace:*"
+    "@procedureos/pdl": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

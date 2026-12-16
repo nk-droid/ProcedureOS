@@ -1,5 +1,11 @@
 /**
- * @procedureos/pdl — PDL schema, parsing with positions, AST, expression language.
- * Owner: S06. Placeholder created by S01 (IF-01); the owner replaces it.
+ * @procedureos/pdl — PDL schema, parsing with positions, AST, expression language (S06).
+ * Pure ES2022 ESM for Node 22 and browsers: no Node built-ins, no code evaluation (S06-DR-034,
+ * S06-DR-073).
  */
-export {};
+// Keep first: configures Zod as jitless before any schema here or in a dependency is built.
+import './common/zod.js';
+
+/** PDL `schemaVersion` values this release accepts (S06-DR-006). */
+export const PDL_SCHEMA_VERSIONS = ['1.1'] as const;
+export type PdlSchemaVersion = (typeof PDL_SCHEMA_VERSIONS)[number];
