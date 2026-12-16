@@ -1398,6 +1398,29 @@ export interface AuditWriter {
 }
 
 // @public
+export const AuthorityBindingV1: z.ZodObject<{
+    schema: z.ZodLiteral<"authority-binding@1">;
+    mode: z.ZodEnum<{
+        INTERNAL_RECORD: "INTERNAL_RECORD";
+        EXTERNAL_SYSTEM: "EXTERNAL_SYSTEM";
+    }>;
+    actionRef: z.ZodString;
+    actionHash: z.ZodString;
+    requires: z.ZodArray<z.ZodString>;
+    externalEffectClaim: z.ZodEnum<{
+        NONE: "NONE";
+        CONFIRMED_BY_ADAPTER_READBACK: "CONFIRMED_BY_ADAPTER_READBACK";
+    }>;
+    externalAdapterRef: z.ZodNullable<z.ZodString>;
+    consumingProcess: z.ZodNullable<z.ZodString>;
+    procedureVersionId: z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>;
+    boundaryLabel: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type AuthorityBindingV1 = z.output<typeof AuthorityBindingV1>;
+
+// @public
 export const AuthorizationPolicyChanged: EventDefinition<"AuthorizationPolicyChanged", z.ZodObject<{
 policyVersionId: z.ZodType<`apv_${string}`, string, z.core.$ZodTypeInternals<`apv_${string}`, string>>;
 versionNo: z.ZodNumber;
@@ -1728,6 +1751,12 @@ export const BlockReasonCode: z.ZodEnum<{
 
 // @public (undocumented)
 export type BlockReasonCode = z.infer<typeof BlockReasonCode>;
+
+// @public
+export const BOUNDARY_LABEL_MESSAGE_KEYS: {
+    readonly INTERNAL_RECORD: "pos.qualification.boundary.internalRecord";
+    readonly EXTERNAL_SYSTEM: "pos.qualification.boundary.externalPending";
+};
 
 // @public
 export function buildDeepLink<R extends DeepLinkRouteName>(routeName: R, params: DeepLinkParams<R>, query?: DeepLinkQuery<R>): string;
@@ -2804,6 +2833,61 @@ export type CompleteStepResult = StepTransitionResult;
 
 // @public
 export const COMPONENT_VERSION_PATTERN: RegExp;
+
+// @public
+export const CONDITION_BREACH_POLICIES: readonly ["ON_HOLD", "REQUALIFY", "ON_HOLD_AND_REQUALIFY", "NOTIFY_ONLY"];
+
+// @public (undocumented)
+export const ConditionBreachPolicy: z.ZodEnum<{
+    ON_HOLD: "ON_HOLD";
+    REQUALIFY: "REQUALIFY";
+    ON_HOLD_AND_REQUALIFY: "ON_HOLD_AND_REQUALIFY";
+    NOTIFY_ONLY: "NOTIFY_ONLY";
+}>;
+
+// @public (undocumented)
+export type ConditionBreachPolicy = z.infer<typeof ConditionBreachPolicy>;
+
+// @public
+export const ConditionDeclaration: z.ZodObject<{
+    obligationKey: z.ZodString;
+    lifecycle: z.ZodEnum<{
+        EXECUTION_GATE: "EXECUTION_GATE";
+        QUALIFICATION_CONDITION: "QUALIFICATION_CONDITION";
+    }>;
+    ownerRoleKey: z.ZodNullable<z.ZodString>;
+    dueWithin: z.ZodNullable<z.ZodType<IsoDuration, string, z.core.$ZodTypeInternals<IsoDuration, string>>>;
+    breachPolicy: z.ZodEnum<{
+        ON_HOLD: "ON_HOLD";
+        REQUALIFY: "REQUALIFY";
+        ON_HOLD_AND_REQUALIFY: "ON_HOLD_AND_REQUALIFY";
+        NOTIFY_ONLY: "NOTIFY_ONLY";
+    }>;
+    restrictionKind: z.ZodEnum<{
+        PERMITTED_USE: "PERMITTED_USE";
+        RECEIVING_INSPECTION_REQUIRED: "RECEIVING_INSPECTION_REQUIRED";
+        NAMED_QUALITY_OWNER: "NAMED_QUALITY_OWNER";
+        QUANTITY_LIMIT: "QUANTITY_LIMIT";
+        LOT_LIMIT: "LOT_LIMIT";
+        EFFECTIVENESS_FOLLOW_UP: "EFFECTIVENESS_FOLLOW_UP";
+        CUSTOM_TYPED: "CUSTOM_TYPED";
+    }>;
+    verificationContractRef: z.ZodNullable<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ConditionDeclaration = z.output<typeof ConditionDeclaration>;
+
+// @public
+export const ConditionFollowUpInput: z.ZodObject<{
+    obligationKey: z.ZodString;
+    capaLinkId: z.ZodOptional<z.ZodType<`cap_${string}`, string, z.core.$ZodTypeInternals<`cap_${string}`, string>>>;
+    jiraIssueId: z.ZodOptional<z.ZodString>;
+    dueAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ConditionFollowUpInput = z.output<typeof ConditionFollowUpInput>;
 
 // @public (undocumented)
 export type ConditionHandoff = {
@@ -4368,6 +4452,35 @@ export type CrjId = PrefixedId<'crj'>;
 // @public
 export type CssId = PrefixedId<'css'>;
 
+// @public
+export const CurrentRecordView: z.ZodObject<{
+    recordId: z.ZodType<`qlr_${string}`, string, z.core.$ZodTypeInternals<`qlr_${string}`, string>>;
+    revision: z.ZodInt;
+    runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+    decisionId: z.ZodType<`dec_${string}`, string, z.core.$ZodTypeInternals<`dec_${string}`, string>>;
+    decisionRevision: z.ZodInt;
+    disposition: z.ZodEnum<{
+        SUSPENDED: "SUSPENDED";
+        PENDING: "PENDING";
+        QUALIFIED: "QUALIFIED";
+        QUALIFIED_WITH_RESTRICTIONS: "QUALIFIED_WITH_RESTRICTIONS";
+        ON_HOLD: "ON_HOLD";
+        EXPIRED: "EXPIRED";
+        REVOKED: "REVOKED";
+    }>;
+    authorityMode: z.ZodEnum<{
+        INTERNAL_RECORD: "INTERNAL_RECORD";
+        EXTERNAL_SYSTEM: "EXTERNAL_SYSTEM";
+    }>;
+    effectiveFrom: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    effectiveUntil: z.ZodNullable<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    validUntil: z.ZodNullable<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    sandbox: z.ZodBoolean;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type CurrentRecordView = z.output<typeof CurrentRecordView>;
+
 // @public (undocumented)
 export const CUSTOM_FIELD_ERROR_CODE_PATTERN: RegExp;
 
@@ -4478,6 +4591,18 @@ export type DeadLetterSourceKind = (typeof DEAD_LETTER_SOURCE_KINDS)[number];
 export type DeadLetterStatus = (typeof DEAD_LETTER_STATUSES)[number];
 
 // @public
+export const DECIDABLE_DISPOSITIONS: readonly ["QUALIFIED", "QUALIFIED_WITH_RESTRICTIONS"];
+
+// @public (undocumented)
+export const DecidableDisposition: z.ZodEnum<{
+    QUALIFIED: "QUALIFIED";
+    QUALIFIED_WITH_RESTRICTIONS: "QUALIFIED_WITH_RESTRICTIONS";
+}>;
+
+// @public (undocumented)
+export type DecidableDisposition = z.infer<typeof DecidableDisposition>;
+
+// @public
 export const DecidedClauseReviewStatus: z.ZodEnum<{
     UNRESOLVED: "UNRESOLVED";
     MAPPED_RULE: "MAPPED_RULE";
@@ -4506,6 +4631,91 @@ export const DecisionAuthorityMode: z.ZodEnum<{
 
 // @public (undocumented)
 export type DecisionAuthorityMode = z.infer<typeof DecisionAuthorityMode>;
+
+// @public (undocumented)
+export const DecisionBasisV1: z.ZodObject<{
+    schema: z.ZodLiteral<"qualification-decision-basis@1">;
+    scope: z.ZodObject<{
+        scopeVersionId: z.ZodType<`qsc_${string}`, string, z.core.$ZodTypeInternals<`qsc_${string}`, string>>;
+        scopeHash: z.ZodString;
+        resolution: z.ZodLiteral<"RESOLVED">;
+    }, z.core.$strict>;
+    decision: z.ZodObject<{
+        decisionId: z.ZodType<`dec_${string}`, string, z.core.$ZodTypeInternals<`dec_${string}`, string>>;
+        decisionRevision: z.ZodInt;
+        obligationRevision: z.ZodInt;
+        route: z.ZodString;
+        matchedRuleIds: z.ZodArray<z.ZodString>;
+        contextSnapshotId: z.ZodNullable<z.ZodType<`css_${string}`, string, z.core.$ZodTypeInternals<`css_${string}`, string>>>;
+        evaluationTime: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        checkpoint: z.ZodLiteral<"qualification_decision">;
+        checkpointId: z.ZodType<`chk_${string}`, string, z.core.$ZodTypeInternals<`chk_${string}`, string>>;
+    }, z.core.$strict>;
+    evidence: z.ZodObject<{
+        bundleHash: z.ZodString;
+        assessmentIds: z.ZodArray<z.ZodString>;
+        source: z.ZodEnum<{
+            EVIDENCE_BUNDLE: "EVIDENCE_BUNDLE";
+            RUNTIME_GATES: "RUNTIME_GATES";
+        }>;
+    }, z.core.$strict>;
+    approvals: z.ZodArray<z.ZodObject<{
+        approvalId: z.ZodString;
+        roleKey: z.ZodString;
+        decidedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    }, z.core.$strict>>;
+    findings: z.ZodArray<z.ZodObject<{
+        findingKey: z.ZodString;
+        applicability: z.ZodEnum<{
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            APPLICABLE: "APPLICABLE";
+            UNRESOLVED: "UNRESOLVED";
+        }>;
+    }, z.core.$strict>>;
+    holds: z.ZodObject<{
+        evaluatedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        actionKind: z.ZodLiteral<"QUALIFICATION_DECISION">;
+        activeHoldIds: z.ZodArray<z.ZodString>;
+        result: z.ZodEnum<{
+            BLOCKED: "BLOCKED";
+            CLEAR: "CLEAR";
+        }>;
+    }, z.core.$strict>;
+    authority: z.ZodObject<{
+        mode: z.ZodEnum<{
+            INTERNAL_RECORD: "INTERNAL_RECORD";
+            EXTERNAL_SYSTEM: "EXTERNAL_SYSTEM";
+        }>;
+        actionRef: z.ZodString;
+        externalStatus: z.ZodEnum<{
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAILED: "FAILED";
+            UNKNOWN: "UNKNOWN";
+            PENDING: "PENDING";
+            ACKNOWLEDGED: "ACKNOWLEDGED";
+        }>;
+        boundaryLabel: z.ZodString;
+    }, z.core.$strict>;
+    policy: z.ZodObject<{
+        procedureVersionId: z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>;
+        restrictionPolicyRef: z.ZodNullable<z.ZodString>;
+    }, z.core.$strict>;
+    action: z.ZodObject<{
+        kind: z.ZodLiteral<"DECIDE">;
+        at: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        principal: z.ZodDiscriminatedUnion<[z.ZodObject<{
+            type: z.ZodLiteral<"USER">;
+            accountId: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            type: z.ZodLiteral<"SYSTEM_JOB">;
+            jobKey: z.ZodString;
+            onBehalfOf: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>], "type">;
+    }, z.core.$strict>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DecisionBasisV1 = z.output<typeof DecisionBasisV1>;
 
 // @public (undocumented)
 export const DecisionEvaluationKind: z.ZodEnum<{
@@ -4700,6 +4910,27 @@ export const DecisionRuleResult: z.ZodObject<{
 
 // @public (undocumented)
 export type DecisionRuleResult = z.output<typeof DecisionRuleResult>;
+
+// @public
+export const DecisionScope: z.ZodObject<{
+    scopeVersionId: z.ZodType<`qsc_${string}`, string, z.core.$ZodTypeInternals<`qsc_${string}`, string>>;
+    scopeHash: z.ZodString;
+    identityKey: z.ZodString;
+    status: z.ZodEnum<{
+        UNRESOLVED: "UNRESOLVED";
+        RESOLVED: "RESOLVED";
+        AMBIGUOUS: "AMBIGUOUS";
+    }>;
+    review: z.ZodEnum<{
+        APPROVED: "APPROVED";
+        REJECTED: "REJECTED";
+        PROPOSED: "PROPOSED";
+        AUTO_RESOLVED: "AUTO_RESOLVED";
+    }>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DecisionScope = z.output<typeof DecisionScope>;
 
 // @public
 export const DecisionSuperseded: EventDefinition<"DecisionSuperseded", z.ZodObject<{
@@ -5078,6 +5309,75 @@ export const DemoDataOptions: z.ZodObject<{
 export type DemoDataOptions = z.output<typeof DemoDataOptions>;
 
 // @public
+export const DerivedRestriction: z.ZodObject<{
+    kind: z.ZodEnum<{
+        PERMITTED_USE: "PERMITTED_USE";
+        RECEIVING_INSPECTION_REQUIRED: "RECEIVING_INSPECTION_REQUIRED";
+        NAMED_QUALITY_OWNER: "NAMED_QUALITY_OWNER";
+        QUANTITY_LIMIT: "QUANTITY_LIMIT";
+        LOT_LIMIT: "LOT_LIMIT";
+        EFFECTIVENESS_FOLLOW_UP: "EFFECTIVENESS_FOLLOW_UP";
+        CUSTOM_TYPED: "CUSTOM_TYPED";
+    }>;
+    parameters: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        kind: z.ZodLiteral<"PERMITTED_USE">;
+        use: z.ZodEnum<{
+            PILOT_SUPPLY_ONLY: "PILOT_SUPPLY_ONLY";
+            ENGINEERING_SAMPLES_ONLY: "ENGINEERING_SAMPLES_ONLY";
+            PRODUCTION: "PRODUCTION";
+        }>;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"RECEIVING_INSPECTION_REQUIRED">;
+        inspectionPlanRef: z.ZodOptional<z.ZodString>;
+        samplingLevel: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"NAMED_QUALITY_OWNER">;
+        roleKey: z.ZodString;
+        accountId: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"QUANTITY_LIMIT">;
+        maxUnits: z.ZodString;
+        unit: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"LOT_LIMIT">;
+        maxLots: z.ZodInt;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"EFFECTIVENESS_FOLLOW_UP">;
+        findingKeys: z.ZodArray<z.ZodString>;
+        capaRefs: z.ZodArray<z.ZodString>;
+        verificationContractRef: z.ZodString;
+    }, z.core.$strict>], "kind">;
+    policyRuleRef: z.ZodString;
+    owner: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        type: z.ZodLiteral<"USER">;
+        accountId: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+        type: z.ZodLiteral<"SYSTEM_JOB">;
+        jobKey: z.ZodString;
+        onBehalfOf: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>], "type">;
+    validUntil: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    condition: z.ZodNullable<z.ZodObject<{
+        obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+        obligationKey: z.ZodString;
+        dueAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        breachPolicy: z.ZodEnum<{
+            ON_HOLD: "ON_HOLD";
+            REQUALIFY: "REQUALIFY";
+            ON_HOLD_AND_REQUALIFY: "ON_HOLD_AND_REQUALIFY";
+            NOTIFY_ONLY: "NOTIFY_ONLY";
+        }>;
+        followUp: z.ZodObject<{
+            capaLinkId: z.ZodOptional<z.ZodString>;
+            jiraIssueId: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DerivedRestriction = z.output<typeof DerivedRestriction>;
+
+// @public
 export function detailCheck(code: ContextValidationDetailCode, message: string): {
     error: string;
     params: {
@@ -5256,6 +5556,9 @@ export const DiscoverySummary: z.ZodObject<{
 // @public (undocumented)
 export type DiscoverySummary = z.output<typeof DiscoverySummary>;
 
+// @public
+export const DISPOSITION_CONTEXT_STATES: readonly ["COMPLETE", "INCOMPLETE", "STALE", "CONFLICT"];
+
 // @public (undocumented)
 export type DispositionCheck = {
     readonly allowed: boolean;
@@ -5275,6 +5578,331 @@ export type DispositionCheck = {
     readonly validUntil?: Instant;
     readonly restrictionCount: number;
     readonly conditionHandoffs: readonly ConditionHandoff[];
+};
+
+// @public (undocumented)
+export const DispositionContextState: z.ZodEnum<{
+    STALE: "STALE";
+    CONFLICT: "CONFLICT";
+    INCOMPLETE: "INCOMPLETE";
+    COMPLETE: "COMPLETE";
+}>;
+
+// @public (undocumented)
+export type DispositionContextState = z.infer<typeof DispositionContextState>;
+
+// @public (undocumented)
+export const DispositionDerivation: z.ZodObject<{
+    disposition: z.ZodEnum<{
+        QUALIFIED: "QUALIFIED";
+        QUALIFIED_WITH_RESTRICTIONS: "QUALIFIED_WITH_RESTRICTIONS";
+    }>;
+    effectiveFrom: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    validUntil: z.ZodNullable<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    restrictions: z.ZodArray<z.ZodObject<{
+        kind: z.ZodEnum<{
+            PERMITTED_USE: "PERMITTED_USE";
+            RECEIVING_INSPECTION_REQUIRED: "RECEIVING_INSPECTION_REQUIRED";
+            NAMED_QUALITY_OWNER: "NAMED_QUALITY_OWNER";
+            QUANTITY_LIMIT: "QUANTITY_LIMIT";
+            LOT_LIMIT: "LOT_LIMIT";
+            EFFECTIVENESS_FOLLOW_UP: "EFFECTIVENESS_FOLLOW_UP";
+            CUSTOM_TYPED: "CUSTOM_TYPED";
+        }>;
+        parameters: z.ZodDiscriminatedUnion<[z.ZodObject<{
+            kind: z.ZodLiteral<"PERMITTED_USE">;
+            use: z.ZodEnum<{
+                PILOT_SUPPLY_ONLY: "PILOT_SUPPLY_ONLY";
+                ENGINEERING_SAMPLES_ONLY: "ENGINEERING_SAMPLES_ONLY";
+                PRODUCTION: "PRODUCTION";
+            }>;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"RECEIVING_INSPECTION_REQUIRED">;
+            inspectionPlanRef: z.ZodOptional<z.ZodString>;
+            samplingLevel: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"NAMED_QUALITY_OWNER">;
+            roleKey: z.ZodString;
+            accountId: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"QUANTITY_LIMIT">;
+            maxUnits: z.ZodString;
+            unit: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"LOT_LIMIT">;
+            maxLots: z.ZodInt;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"EFFECTIVENESS_FOLLOW_UP">;
+            findingKeys: z.ZodArray<z.ZodString>;
+            capaRefs: z.ZodArray<z.ZodString>;
+            verificationContractRef: z.ZodString;
+        }, z.core.$strict>], "kind">;
+        policyRuleRef: z.ZodString;
+        owner: z.ZodDiscriminatedUnion<[z.ZodObject<{
+            type: z.ZodLiteral<"USER">;
+            accountId: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            type: z.ZodLiteral<"SYSTEM_JOB">;
+            jobKey: z.ZodString;
+            onBehalfOf: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>], "type">;
+        validUntil: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        condition: z.ZodNullable<z.ZodObject<{
+            obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+            obligationKey: z.ZodString;
+            dueAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+            breachPolicy: z.ZodEnum<{
+                ON_HOLD: "ON_HOLD";
+                REQUALIFY: "REQUALIFY";
+                ON_HOLD_AND_REQUALIFY: "ON_HOLD_AND_REQUALIFY";
+                NOTIFY_ONLY: "NOTIFY_ONLY";
+            }>;
+            followUp: z.ZodObject<{
+                capaLinkId: z.ZodOptional<z.ZodString>;
+                jiraIssueId: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
+    supersede: z.ZodNullable<z.ZodObject<{
+        recordId: z.ZodType<`qlr_${string}`, string, z.core.$ZodTypeInternals<`qlr_${string}`, string>>;
+        expectedRevision: z.ZodInt;
+        effectiveUntil: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DispositionDerivation = z.output<typeof DispositionDerivation>;
+
+// @public (undocumented)
+export const DispositionInput: z.ZodObject<{
+    schema: z.ZodLiteral<"qualification-disposition-input@1">;
+    policy: z.ZodObject<{
+        schema: z.ZodLiteral<"qualification-procedure-policy@1">;
+        procedureVersionId: z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>;
+        restrictionPolicyRef: z.ZodNullable<z.ZodString>;
+        restrictionPolicy: z.ZodNullable<z.ZodObject<{
+            version: z.ZodString;
+            permittedUse: z.ZodString;
+            requireReceivingInspection: z.ZodBoolean;
+            requireNamedQualityOwner: z.ZodBoolean;
+            maximumValidityDays: z.ZodInt;
+            timeBasis: z.ZodLiteral<"authorized_disposition_effective_from">;
+            sampleEffectiveFrom: z.ZodEnum<{
+                trusted_final_decision_time: "trusted_final_decision_time";
+                separately_authorized_effective_time: "separately_authorized_effective_time";
+            }>;
+            renewal: z.ZodLiteral<"explicit_authorized_new_disposition_only">;
+            unresolvedFindingsRemainVisible: z.ZodLiteral<true>;
+            effectivenessFollowUp: z.ZodOptional<z.ZodObject<{
+                lifecycle: z.ZodEnum<{
+                    execution_gate: "execution_gate";
+                    qualification_condition: "qualification_condition";
+                }>;
+                attachedTo: z.ZodLiteral<"current_qualification_and_linked_capa_case">;
+                owner: z.ZodString;
+                linkedCaseRequiredBeforeCompletion: z.ZodBoolean;
+                verificationRequiredForUnrestrictedUpgrade: z.ZodBoolean;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>;
+        authority: z.ZodObject<{
+            schema: z.ZodLiteral<"authority-binding@1">;
+            mode: z.ZodEnum<{
+                INTERNAL_RECORD: "INTERNAL_RECORD";
+                EXTERNAL_SYSTEM: "EXTERNAL_SYSTEM";
+            }>;
+            actionRef: z.ZodString;
+            actionHash: z.ZodString;
+            requires: z.ZodArray<z.ZodString>;
+            externalEffectClaim: z.ZodEnum<{
+                NONE: "NONE";
+                CONFIRMED_BY_ADAPTER_READBACK: "CONFIRMED_BY_ADAPTER_READBACK";
+            }>;
+            externalAdapterRef: z.ZodNullable<z.ZodString>;
+            consumingProcess: z.ZodNullable<z.ZodString>;
+            procedureVersionId: z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>;
+            boundaryLabel: z.ZodString;
+        }, z.core.$strict>;
+        restrictedRoute: z.ZodArray<z.ZodObject<{
+            obligationKey: z.ZodString;
+            role: z.ZodEnum<{
+                CONTAINMENT: "CONTAINMENT";
+                INDEPENDENT_REVIEW: "INDEPENDENT_REVIEW";
+                COMPLIANCE_REVIEW: "COMPLIANCE_REVIEW";
+                RESTRICTED_DISPOSITION_APPROVAL: "RESTRICTED_DISPOSITION_APPROVAL";
+            }>;
+            approvalRoleKey: z.ZodNullable<z.ZodString>;
+        }, z.core.$strict>>;
+        conditions: z.ZodArray<z.ZodObject<{
+            obligationKey: z.ZodString;
+            lifecycle: z.ZodEnum<{
+                EXECUTION_GATE: "EXECUTION_GATE";
+                QUALIFICATION_CONDITION: "QUALIFICATION_CONDITION";
+            }>;
+            ownerRoleKey: z.ZodNullable<z.ZodString>;
+            dueWithin: z.ZodNullable<z.ZodType<IsoDuration, string, z.core.$ZodTypeInternals<IsoDuration, string>>>;
+            breachPolicy: z.ZodEnum<{
+                ON_HOLD: "ON_HOLD";
+                REQUALIFY: "REQUALIFY";
+                ON_HOLD_AND_REQUALIFY: "ON_HOLD_AND_REQUALIFY";
+                NOTIFY_ONLY: "NOTIFY_ONLY";
+            }>;
+            restrictionKind: z.ZodEnum<{
+                PERMITTED_USE: "PERMITTED_USE";
+                RECEIVING_INSPECTION_REQUIRED: "RECEIVING_INSPECTION_REQUIRED";
+                NAMED_QUALITY_OWNER: "NAMED_QUALITY_OWNER";
+                QUANTITY_LIMIT: "QUANTITY_LIMIT";
+                LOT_LIMIT: "LOT_LIMIT";
+                EFFECTIVENESS_FOLLOW_UP: "EFFECTIVENESS_FOLLOW_UP";
+                CUSTOM_TYPED: "CUSTOM_TYPED";
+            }>;
+            verificationContractRef: z.ZodNullable<z.ZodString>;
+        }, z.core.$strict>>;
+        namedQualityOwnerRole: z.ZodNullable<z.ZodObject<{
+            roleKey: z.ZodString;
+            mappingKey: z.ZodString;
+        }, z.core.$strict>>;
+        independentReviewerRoleKeys: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>;
+    requestedDisposition: z.ZodEnum<{
+        SUSPENDED: "SUSPENDED";
+        PENDING: "PENDING";
+        QUALIFIED: "QUALIFIED";
+        QUALIFIED_WITH_RESTRICTIONS: "QUALIFIED_WITH_RESTRICTIONS";
+        ON_HOLD: "ON_HOLD";
+        EXPIRED: "EXPIRED";
+        REVOKED: "REVOKED";
+    }>;
+    requestedValidUntil: z.ZodNullable<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    expectedDecisionRevision: z.ZodInt;
+    expectedObligationRevision: z.ZodInt;
+    expectedScopeVersionId: z.ZodType<`qsc_${string}`, string, z.core.$ZodTypeInternals<`qsc_${string}`, string>>;
+    decision: z.ZodObject<{
+        runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+        decisionId: z.ZodType<`dec_${string}`, string, z.core.$ZodTypeInternals<`dec_${string}`, string>>;
+        decisionRevision: z.ZodInt;
+        obligationRevision: z.ZodInt;
+        route: z.ZodString;
+        permittedDispositions: z.ZodArray<z.ZodEnum<{
+            SUSPENDED: "SUSPENDED";
+            PENDING: "PENDING";
+            QUALIFIED: "QUALIFIED";
+            QUALIFIED_WITH_RESTRICTIONS: "QUALIFIED_WITH_RESTRICTIONS";
+            ON_HOLD: "ON_HOLD";
+            EXPIRED: "EXPIRED";
+            REVOKED: "REVOKED";
+        }>>;
+        matchedRuleIds: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>;
+    contextState: z.ZodEnum<{
+        STALE: "STALE";
+        CONFLICT: "CONFLICT";
+        INCOMPLETE: "INCOMPLETE";
+        COMPLETE: "COMPLETE";
+    }>;
+    scope: z.ZodNullable<z.ZodObject<{
+        scopeVersionId: z.ZodType<`qsc_${string}`, string, z.core.$ZodTypeInternals<`qsc_${string}`, string>>;
+        scopeHash: z.ZodString;
+        identityKey: z.ZodString;
+        status: z.ZodEnum<{
+            UNRESOLVED: "UNRESOLVED";
+            RESOLVED: "RESOLVED";
+            AMBIGUOUS: "AMBIGUOUS";
+        }>;
+        review: z.ZodEnum<{
+            APPROVED: "APPROVED";
+            REJECTED: "REJECTED";
+            PROPOSED: "PROPOSED";
+            AUTO_RESOLVED: "AUTO_RESOLVED";
+        }>;
+    }, z.core.$strict>>;
+    activeHoldIds: z.ZodArray<z.ZodString>;
+    prerequisites: z.ZodObject<{
+        satisfied: z.ZodBoolean;
+        missingObligationKeys: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>;
+    obligations: z.ZodArray<z.ZodObject<{
+        obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+        key: z.ZodString;
+        lifecycle: z.ZodEnum<{
+            EXECUTION_GATE: "EXECUTION_GATE";
+            QUALIFICATION_CONDITION: "QUALIFICATION_CONDITION";
+        }>;
+        status: z.ZodEnum<{
+            RETIRED: "RETIRED";
+            WAIVED: "WAIVED";
+            ACTIVE: "ACTIVE";
+            SATISFIED: "SATISFIED";
+            REQUIRES_REVIEW: "REQUIRES_REVIEW";
+            BREACHED: "BREACHED";
+            TRANSFERRED: "TRANSFERRED";
+        }>;
+    }, z.core.$strict>>;
+    approvals: z.ZodArray<z.ZodObject<{
+        approvalId: z.ZodString;
+        roleKey: z.ZodString;
+        approverAccountId: z.ZodString;
+        decidedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    }, z.core.$strict>>;
+    namedQualityOwner: z.ZodNullable<z.ZodObject<{
+        accountId: z.ZodString;
+        holdsRole: z.ZodBoolean;
+    }, z.core.$strict>>;
+    restrictionInputs: z.ZodObject<{
+        receivingInspectionPlanRef: z.ZodNullable<z.ZodString>;
+    }, z.core.$strict>;
+    conditionFollowUps: z.ZodArray<z.ZodObject<{
+        obligationKey: z.ZodString;
+        capaLinkId: z.ZodNullable<z.ZodString>;
+        jiraIssueId: z.ZodNullable<z.ZodString>;
+        dueAt: z.ZodNullable<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    }, z.core.$strict>>;
+    findingKeys: z.ZodArray<z.ZodString>;
+    evidenceExpiry: z.ZodNullable<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    supersedesRecordId: z.ZodNullable<z.ZodType<`qlr_${string}`, string, z.core.$ZodTypeInternals<`qlr_${string}`, string>>>;
+    current: z.ZodNullable<z.ZodObject<{
+        recordId: z.ZodType<`qlr_${string}`, string, z.core.$ZodTypeInternals<`qlr_${string}`, string>>;
+        revision: z.ZodInt;
+        runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+        decisionId: z.ZodType<`dec_${string}`, string, z.core.$ZodTypeInternals<`dec_${string}`, string>>;
+        decisionRevision: z.ZodInt;
+        disposition: z.ZodEnum<{
+            SUSPENDED: "SUSPENDED";
+            PENDING: "PENDING";
+            QUALIFIED: "QUALIFIED";
+            QUALIFIED_WITH_RESTRICTIONS: "QUALIFIED_WITH_RESTRICTIONS";
+            ON_HOLD: "ON_HOLD";
+            EXPIRED: "EXPIRED";
+            REVOKED: "REVOKED";
+        }>;
+        authorityMode: z.ZodEnum<{
+            INTERNAL_RECORD: "INTERNAL_RECORD";
+            EXTERNAL_SYSTEM: "EXTERNAL_SYSTEM";
+        }>;
+        effectiveFrom: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        effectiveUntil: z.ZodNullable<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+        validUntil: z.ZodNullable<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+        sandbox: z.ZodBoolean;
+    }, z.core.$strict>>;
+    decider: z.ZodObject<{
+        accountId: z.ZodString;
+    }, z.core.$strict>;
+    sandbox: z.ZodBoolean;
+    at: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DispositionInput = z.output<typeof DispositionInput>;
+
+// @public (undocumented)
+export type DispositionOutcome = {
+    readonly permitted: true;
+    readonly reasons: readonly [];
+    readonly derived: DispositionDerivation;
+} | {
+    readonly permitted: false;
+    readonly code: QualificationCheckCode;
+    readonly reasons: readonly QualificationReasonCode[];
+    readonly missingObligationKeys: readonly string[];
 };
 
 // @public (undocumented)
@@ -7770,6 +8398,13 @@ export const ExecutionRevisions: z.ZodObject<{
 export type ExecutionRevisions = z.output<typeof ExecutionRevisions>;
 
 // @public
+export type ExecutionScopeDimension = {
+    readonly dimension: string;
+    readonly canonicalKind: string;
+    readonly canonicalId: string;
+};
+
+// @public
 export const ExecutionStarted: EventDefinition<"ExecutionStarted", z.ZodObject<{
 runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
 procedureId: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
@@ -8450,6 +9085,9 @@ export type ExportedRegistrySnapshot = {
     readonly canonical: string;
     readonly hash: Sha256;
 };
+
+// @public
+export const EXTERNAL_PENDING_BOUNDARY_LABEL = "Decision recorded in ProcedureOS \u2014 external application not yet confirmed";
 
 // @public (undocumented)
 export const EXTERNAL_REF_TYPES: readonly ["JIRA_FIELD_VALUE", "JIRA_ISSUE", "JIRA_COMPONENT", "CONFLUENCE_PAGE", "GRAPH_ARI", "EXTERNAL_ID"];
@@ -10627,6 +11265,9 @@ export const IntegrityStatus: z.ZodEnum<{
 // @public (undocumented)
 export type IntegrityStatus = z.infer<typeof IntegrityStatus>;
 
+// @public
+export const INTERNAL_RECORD_BOUNDARY_LABEL = "Internal ProcedureOS decision record \u2014 no external system was changed";
+
 // @public (undocumented)
 export function isCatalogedEventType(type: string): type is CatalogedEventType;
 
@@ -12626,6 +13267,19 @@ export type PermissionMeta = {
 export function permissionMeta(key: PermissionKey): PermissionMeta;
 
 // @public
+export const PERMITTED_USES: readonly ["PILOT_SUPPLY_ONLY", "ENGINEERING_SAMPLES_ONLY", "PRODUCTION"];
+
+// @public (undocumented)
+export const PermittedUse: z.ZodEnum<{
+    PILOT_SUPPLY_ONLY: "PILOT_SUPPLY_ONLY";
+    ENGINEERING_SAMPLES_ONLY: "ENGINEERING_SAMPLES_ONLY";
+    PRODUCTION: "PRODUCTION";
+}>;
+
+// @public (undocumented)
+export type PermittedUse = z.infer<typeof PermittedUse>;
+
+// @public
 export const POLICY_CHANGE_CAUSES: readonly ["TENANT_PROVISIONED", "ROLE_CHANGED", "MEMBER_CHANGED", "MAPPING_CHANGED", "SOD_CHANGED", "DELEGATION_CHANGED", "APP_CONTEXT_GRANT_CHANGED", "TEMPLATE_UPGRADE", "PUBLICATION_POLICY_CHANGED"];
 
 // @public
@@ -13111,6 +13765,16 @@ export const ProcedurePolicyOverrides: z.ZodObject<{
 
 // @public (undocumented)
 export type ProcedurePolicyOverrides = z.output<typeof ProcedurePolicyOverrides>;
+
+// @public
+export type ProcedurePolicyRead = {
+    readonly ok: true;
+    readonly policy: QualificationProcedurePolicy;
+} | {
+    readonly ok: false;
+    readonly reasons: readonly ('POLICY_MISSING' | 'POLICY_UNSUPPORTED')[];
+    readonly paths: readonly string[];
+};
 
 // @public (undocumented)
 export const ProcedureReviewRecorded: EventDefinition<"ProcedureReviewRecorded", z.ZodObject<{
@@ -13635,6 +14299,173 @@ export const PublishProcedureVersionResult: z.ZodObject<{
 export type PublishProcedureVersionResult = z.output<typeof PublishProcedureVersionResult>;
 
 // @public
+export const QUALIFICATION_CHECK_CODES: readonly ["SOD_VIOLATION", "DISPOSITION_NOT_PERMITTED", "DECISION_SUPERSEDED", "SCOPE_AMBIGUOUS", "CONTEXT_INCOMPLETE", "CONTEXT_STALE", "CONTEXT_CONFLICT", "HOLD_ACTIVE", "OBLIGATION_UNSATISFIED", "CONFLICT_STALE_REVISION", "ADAPTER_CAPABILITY_INSUFFICIENT"];
+
+// @public
+export const QUALIFICATION_COMMANDS: {
+    readonly recordQualificationDecision: {
+        readonly permission: "qualification.decide";
+        readonly payload: z.ZodObject<{
+            runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+            stepId: z.ZodType<`stp_${string}`, string, z.core.$ZodTypeInternals<`stp_${string}`, string>>;
+            scopeVersionId: z.ZodType<`qsc_${string}`, string, z.core.$ZodTypeInternals<`qsc_${string}`, string>>;
+            expectedDecisionRevision: z.ZodInt;
+            expectedObligationRevision: z.ZodInt;
+            requestedDisposition: z.ZodEnum<{
+                SUSPENDED: "SUSPENDED";
+                PENDING: "PENDING";
+                QUALIFIED: "QUALIFIED";
+                QUALIFIED_WITH_RESTRICTIONS: "QUALIFIED_WITH_RESTRICTIONS";
+                ON_HOLD: "ON_HOLD";
+                EXPIRED: "EXPIRED";
+                REVOKED: "REVOKED";
+            }>;
+            requestedValidUntil: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+            restrictionInputs: z.ZodOptional<z.ZodObject<{
+                namedQualityOwnerAccountId: z.ZodOptional<z.ZodString>;
+                receivingInspectionPlanRef: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>>;
+            conditionFollowUps: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                obligationKey: z.ZodString;
+                capaLinkId: z.ZodOptional<z.ZodType<`cap_${string}`, string, z.core.$ZodTypeInternals<`cap_${string}`, string>>>;
+                jiraIssueId: z.ZodOptional<z.ZodString>;
+                dueAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+            }, z.core.$strict>>>;
+            supersedesRecordId: z.ZodOptional<z.ZodType<`qlr_${string}`, string, z.core.$ZodTypeInternals<`qlr_${string}`, string>>>;
+            rationale: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+        }, z.core.$strict>;
+        readonly result: z.ZodObject<{
+            recordId: z.ZodType<`qlr_${string}`, string, z.core.$ZodTypeInternals<`qlr_${string}`, string>>;
+            disposition: z.ZodEnum<{
+                SUSPENDED: "SUSPENDED";
+                PENDING: "PENDING";
+                QUALIFIED: "QUALIFIED";
+                QUALIFIED_WITH_RESTRICTIONS: "QUALIFIED_WITH_RESTRICTIONS";
+                ON_HOLD: "ON_HOLD";
+                EXPIRED: "EXPIRED";
+                REVOKED: "REVOKED";
+            }>;
+            effectiveFrom: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+            validUntil: z.ZodNullable<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+            restrictions: z.ZodArray<z.ZodObject<{
+                id: z.ZodType<`qrs_${string}`, string, z.core.$ZodTypeInternals<`qrs_${string}`, string>>;
+                kind: z.ZodEnum<{
+                    PERMITTED_USE: "PERMITTED_USE";
+                    RECEIVING_INSPECTION_REQUIRED: "RECEIVING_INSPECTION_REQUIRED";
+                    NAMED_QUALITY_OWNER: "NAMED_QUALITY_OWNER";
+                    QUANTITY_LIMIT: "QUANTITY_LIMIT";
+                    LOT_LIMIT: "LOT_LIMIT";
+                    EFFECTIVENESS_FOLLOW_UP: "EFFECTIVENESS_FOLLOW_UP";
+                    CUSTOM_TYPED: "CUSTOM_TYPED";
+                }>;
+                isCondition: z.ZodBoolean;
+                owner: z.ZodDiscriminatedUnion<[z.ZodObject<{
+                    type: z.ZodLiteral<"USER">;
+                    accountId: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
+                    type: z.ZodLiteral<"SYSTEM_JOB">;
+                    jobKey: z.ZodString;
+                    onBehalfOf: z.ZodOptional<z.ZodString>;
+                }, z.core.$strict>], "type">;
+                validUntil: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+                dueAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+                conditionObligationId: z.ZodOptional<z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>>;
+            }, z.core.$strict>>;
+            authorityMode: z.ZodEnum<{
+                INTERNAL_RECORD: "INTERNAL_RECORD";
+                EXTERNAL_SYSTEM: "EXTERNAL_SYSTEM";
+            }>;
+            externalStatus: z.ZodEnum<{
+                NOT_APPLICABLE: "NOT_APPLICABLE";
+                FAILED: "FAILED";
+                UNKNOWN: "UNKNOWN";
+                PENDING: "PENDING";
+                ACKNOWLEDGED: "ACKNOWLEDGED";
+            }>;
+            boundaryLabel: z.ZodString;
+            decisionBasisHash: z.ZodString;
+            supersededRecordId: z.ZodOptional<z.ZodType<`qlr_${string}`, string, z.core.$ZodTypeInternals<`qlr_${string}`, string>>>;
+        }, z.core.$strict>;
+    };
+};
+
+// @public
+export const QUALIFICATION_EVENTS: readonly [EventDefinition<"QualificationDecisionRecorded", z.ZodObject<{
+qualificationRecordId: z.ZodType<`qlr_${string}`, string, z.core.$ZodTypeInternals<`qlr_${string}`, string>>;
+runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+scopeVersionId: z.ZodType<`qsc_${string}`, string, z.core.$ZodTypeInternals<`qsc_${string}`, string>>;
+disposition: z.ZodEnum<{
+QUALIFIED: "QUALIFIED";
+QUALIFIED_WITH_RESTRICTIONS: "QUALIFIED_WITH_RESTRICTIONS";
+}>;
+validFrom: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+validUntil: z.ZodNullable<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+authorityMode: z.ZodEnum<{
+INTERNAL_RECORD: "INTERNAL_RECORD";
+EXTERNAL_SYSTEM: "EXTERNAL_SYSTEM";
+}>;
+supersededRecordId: z.ZodOptional<z.ZodType<`qlr_${string}`, string, z.core.$ZodTypeInternals<`qlr_${string}`, string>>>;
+}, z.core.$strict>>];
+
+// @public
+export const QUALIFICATION_REASON_CODES: readonly ["ROUTE_DISALLOWS_DISPOSITION", "CONTEXT_REVIEW_ROUTE", "NON_WAIVABLE_FINDING", "CONTAINMENT_NOT_EVIDENCED", "CONTAINMENT_WAIVED_NOT_ALLOWED", "INDEPENDENT_REVIEW_MISSING", "COMPLIANCE_REVIEW_MISSING", "RESTRICTED_DISPOSITION_APPROVAL_MISSING", "QUALITY_OWNER_UNRESOLVED", "CONDITION_CASE_MISSING", "VALIDITY_EXCEEDS_POLICY", "VALIDITY_UNBOUNDED", "CONFLICTING_EFFECTIVE_DISPOSITION", "SCOPE_NOT_APPROVED", "SCOPE_UNRESOLVED_DIMENSION", "SUPPLIER_ONLY_MATCH", "UNMAPPED_VALUE", "DIMENSION_MISMATCH", "REVIEWER_OVERRIDE", "TARGET_CANNOT_REPRESENT_RESTRICTION", "TARGET_CANNOT_REPRESENT_EXPIRY", "TARGET_CANNOT_REPRESENT_SCOPE", "READBACK_UNSUPPORTED", "ACK_NOT_AUTHORITATIVE", "READBACK_MISMATCH", "DISPOSITION_TRANSITION_INVALID", "VALIDITY_ELAPSED", "SANDBOX_RECORD", "DISPOSITION_NOT_DECIDABLE", "UNKNOWN_ROUTE", "DECISION_REVISION_CHANGED", "SCOPE_MISSING", "SCOPE_CHANGED", "CONTEXT_INCOMPLETE", "CONTEXT_STALE", "CONTEXT_CONFLICT", "HOLD_ACTIVE", "EXECUTION_GATE_UNSATISFIED", "CONDITION_OBLIGATION_MISSING", "CONDITION_DUE_INVALID", "VALIDITY_INVALID", "POLICY_MISSING", "POLICY_UNSUPPORTED", "DECIDER_NOT_INDEPENDENT", "DECISION_ALREADY_RECORDED", "SUPERSESSION_TARGET_MISMATCH", "RECORD_NOT_OPEN", "RECORD_NOT_CURRENT", "DISPOSITION_MISMATCH", "DERIVATION_CHANGED", "EXTERNAL_AUTHORITY_NOT_SUPPORTED"];
+
+// @public
+export const QUALIFICATION_RECORD_AGGREGATE = "qualification_record";
+
+// @public
+export const QUALIFICATION_RESTRICTION_KINDS: readonly ["PERMITTED_USE", "RECEIVING_INSPECTION_REQUIRED", "NAMED_QUALITY_OWNER", "QUANTITY_LIMIT", "LOT_LIMIT", "EFFECTIVENESS_FOLLOW_UP", "CUSTOM_TYPED"];
+
+// @public (undocumented)
+export const QUALIFICATION_RESTRICTION_STATUSES: readonly ["ACTIVE", "SATISFIED", "BREACHED", "EXPIRED", "SUPERSEDED"];
+
+// @public (undocumented)
+export const QualificationCheckCode: z.ZodEnum<{
+    CONTEXT_INCOMPLETE: "CONTEXT_INCOMPLETE";
+    CONTEXT_STALE: "CONTEXT_STALE";
+    CONTEXT_CONFLICT: "CONTEXT_CONFLICT";
+    SCOPE_AMBIGUOUS: "SCOPE_AMBIGUOUS";
+    HOLD_ACTIVE: "HOLD_ACTIVE";
+    CONFLICT_STALE_REVISION: "CONFLICT_STALE_REVISION";
+    SOD_VIOLATION: "SOD_VIOLATION";
+    DECISION_SUPERSEDED: "DECISION_SUPERSEDED";
+    OBLIGATION_UNSATISFIED: "OBLIGATION_UNSATISFIED";
+    DISPOSITION_NOT_PERMITTED: "DISPOSITION_NOT_PERMITTED";
+    ADAPTER_CAPABILITY_INSUFFICIENT: "ADAPTER_CAPABILITY_INSUFFICIENT";
+}>;
+
+// @public (undocumented)
+export type QualificationCheckCode = z.infer<typeof QualificationCheckCode>;
+
+// @public (undocumented)
+export type QualificationCommandName = keyof typeof QUALIFICATION_COMMANDS;
+
+// @public (undocumented)
+export const QualificationDecisionRecorded: EventDefinition<"QualificationDecisionRecorded", z.ZodObject<{
+qualificationRecordId: z.ZodType<`qlr_${string}`, string, z.core.$ZodTypeInternals<`qlr_${string}`, string>>;
+runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+scopeVersionId: z.ZodType<`qsc_${string}`, string, z.core.$ZodTypeInternals<`qsc_${string}`, string>>;
+disposition: z.ZodEnum<{
+QUALIFIED: "QUALIFIED";
+QUALIFIED_WITH_RESTRICTIONS: "QUALIFIED_WITH_RESTRICTIONS";
+}>;
+validFrom: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+validUntil: z.ZodNullable<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+authorityMode: z.ZodEnum<{
+INTERNAL_RECORD: "INTERNAL_RECORD";
+EXTERNAL_SYSTEM: "EXTERNAL_SYSTEM";
+}>;
+supersededRecordId: z.ZodOptional<z.ZodType<`qlr_${string}`, string, z.core.$ZodTypeInternals<`qlr_${string}`, string>>>;
+}, z.core.$strict>>;
+
+// @public
+export type QualificationDecisionView = {
+    readonly route: string;
+    readonly permittedDispositions: readonly QualificationDisposition[];
+    readonly subjectKind: QualificationSubjectKind | null;
+};
+
+// @public
 export const QualificationDisposition: z.ZodEnum<{
     SUSPENDED: "SUSPENDED";
     PENDING: "PENDING";
@@ -13653,6 +14484,224 @@ export interface QualificationGateway {
     // (undocumented)
     validateDispositionRequest(tx: Tx, req: DispositionRequest): Promise<DispositionCheck>;
 }
+
+// @public (undocumented)
+export type QualificationPolicyEngine = {
+    readonly key: string;
+    readonly version: string;
+    readProcedure(ir: unknown, procedureVersionId: string): ProcedurePolicyRead;
+    decisionView(ir: unknown, decision: {
+        readonly matchedRuleIds: readonly string[];
+        readonly route: string;
+    }): QualificationDecisionView | null;
+    scopeIdentity(tenantId: string, dimensions: readonly ExecutionScopeDimension[], subjectKind?: QualificationSubjectKind | null): ScopeIdentity;
+    identityComplete(identity: ScopeIdentity): boolean;
+    checkDisposition(input: DispositionInput): DispositionOutcome;
+    revalidate(stored: StoredDecision | null, request: DispositionRequest): DispositionCheck;
+    publicationCheck(ir: unknown, options: {
+        readonly externalAuthorityEnabled: boolean;
+    }): readonly QualificationPublicationDiagnostic[];
+};
+
+// @public
+export const QualificationPrincipalRef: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"USER">;
+    accountId: z.ZodString;
+}, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"SYSTEM_JOB">;
+    jobKey: z.ZodString;
+    onBehalfOf: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>], "type">;
+
+// @public (undocumented)
+export type QualificationPrincipalRef = z.output<typeof QualificationPrincipalRef>;
+
+// @public
+export const QualificationProcedurePolicy: z.ZodObject<{
+    schema: z.ZodLiteral<"qualification-procedure-policy@1">;
+    procedureVersionId: z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>;
+    restrictionPolicyRef: z.ZodNullable<z.ZodString>;
+    restrictionPolicy: z.ZodNullable<z.ZodObject<{
+        version: z.ZodString;
+        permittedUse: z.ZodString;
+        requireReceivingInspection: z.ZodBoolean;
+        requireNamedQualityOwner: z.ZodBoolean;
+        maximumValidityDays: z.ZodInt;
+        timeBasis: z.ZodLiteral<"authorized_disposition_effective_from">;
+        sampleEffectiveFrom: z.ZodEnum<{
+            trusted_final_decision_time: "trusted_final_decision_time";
+            separately_authorized_effective_time: "separately_authorized_effective_time";
+        }>;
+        renewal: z.ZodLiteral<"explicit_authorized_new_disposition_only">;
+        unresolvedFindingsRemainVisible: z.ZodLiteral<true>;
+        effectivenessFollowUp: z.ZodOptional<z.ZodObject<{
+            lifecycle: z.ZodEnum<{
+                execution_gate: "execution_gate";
+                qualification_condition: "qualification_condition";
+            }>;
+            attachedTo: z.ZodLiteral<"current_qualification_and_linked_capa_case">;
+            owner: z.ZodString;
+            linkedCaseRequiredBeforeCompletion: z.ZodBoolean;
+            verificationRequiredForUnrestrictedUpgrade: z.ZodBoolean;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
+    authority: z.ZodObject<{
+        schema: z.ZodLiteral<"authority-binding@1">;
+        mode: z.ZodEnum<{
+            INTERNAL_RECORD: "INTERNAL_RECORD";
+            EXTERNAL_SYSTEM: "EXTERNAL_SYSTEM";
+        }>;
+        actionRef: z.ZodString;
+        actionHash: z.ZodString;
+        requires: z.ZodArray<z.ZodString>;
+        externalEffectClaim: z.ZodEnum<{
+            NONE: "NONE";
+            CONFIRMED_BY_ADAPTER_READBACK: "CONFIRMED_BY_ADAPTER_READBACK";
+        }>;
+        externalAdapterRef: z.ZodNullable<z.ZodString>;
+        consumingProcess: z.ZodNullable<z.ZodString>;
+        procedureVersionId: z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>;
+        boundaryLabel: z.ZodString;
+    }, z.core.$strict>;
+    restrictedRoute: z.ZodArray<z.ZodObject<{
+        obligationKey: z.ZodString;
+        role: z.ZodEnum<{
+            CONTAINMENT: "CONTAINMENT";
+            INDEPENDENT_REVIEW: "INDEPENDENT_REVIEW";
+            COMPLIANCE_REVIEW: "COMPLIANCE_REVIEW";
+            RESTRICTED_DISPOSITION_APPROVAL: "RESTRICTED_DISPOSITION_APPROVAL";
+        }>;
+        approvalRoleKey: z.ZodNullable<z.ZodString>;
+    }, z.core.$strict>>;
+    conditions: z.ZodArray<z.ZodObject<{
+        obligationKey: z.ZodString;
+        lifecycle: z.ZodEnum<{
+            EXECUTION_GATE: "EXECUTION_GATE";
+            QUALIFICATION_CONDITION: "QUALIFICATION_CONDITION";
+        }>;
+        ownerRoleKey: z.ZodNullable<z.ZodString>;
+        dueWithin: z.ZodNullable<z.ZodType<IsoDuration, string, z.core.$ZodTypeInternals<IsoDuration, string>>>;
+        breachPolicy: z.ZodEnum<{
+            ON_HOLD: "ON_HOLD";
+            REQUALIFY: "REQUALIFY";
+            ON_HOLD_AND_REQUALIFY: "ON_HOLD_AND_REQUALIFY";
+            NOTIFY_ONLY: "NOTIFY_ONLY";
+        }>;
+        restrictionKind: z.ZodEnum<{
+            PERMITTED_USE: "PERMITTED_USE";
+            RECEIVING_INSPECTION_REQUIRED: "RECEIVING_INSPECTION_REQUIRED";
+            NAMED_QUALITY_OWNER: "NAMED_QUALITY_OWNER";
+            QUANTITY_LIMIT: "QUANTITY_LIMIT";
+            LOT_LIMIT: "LOT_LIMIT";
+            EFFECTIVENESS_FOLLOW_UP: "EFFECTIVENESS_FOLLOW_UP";
+            CUSTOM_TYPED: "CUSTOM_TYPED";
+        }>;
+        verificationContractRef: z.ZodNullable<z.ZodString>;
+    }, z.core.$strict>>;
+    namedQualityOwnerRole: z.ZodNullable<z.ZodObject<{
+        roleKey: z.ZodString;
+        mappingKey: z.ZodString;
+    }, z.core.$strict>>;
+    independentReviewerRoleKeys: z.ZodArray<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type QualificationProcedurePolicy = z.output<typeof QualificationProcedurePolicy>;
+
+// @public
+export type QualificationPublicationDiagnostic = {
+    readonly code: 'QUALIFICATION_AUTHORITY_MISSING' | 'QUALIFICATION_CONSUMING_PROCESS_MISSING' | 'QUALIFICATION_EXTERNAL_AUTHORITY_DISABLED' | 'QUALIFICATION_POLICY_UNSUPPORTED';
+    readonly severity: 'ERROR' | 'WARNING';
+    readonly path: string;
+    readonly messageKey: `pos.${string}`;
+};
+
+// @public (undocumented)
+export const QualificationReasonCode: z.ZodEnum<{
+    CONTEXT_INCOMPLETE: "CONTEXT_INCOMPLETE";
+    CONTEXT_STALE: "CONTEXT_STALE";
+    CONTEXT_CONFLICT: "CONTEXT_CONFLICT";
+    HOLD_ACTIVE: "HOLD_ACTIVE";
+    SCOPE_CHANGED: "SCOPE_CHANGED";
+    ROUTE_DISALLOWS_DISPOSITION: "ROUTE_DISALLOWS_DISPOSITION";
+    CONTEXT_REVIEW_ROUTE: "CONTEXT_REVIEW_ROUTE";
+    NON_WAIVABLE_FINDING: "NON_WAIVABLE_FINDING";
+    CONTAINMENT_NOT_EVIDENCED: "CONTAINMENT_NOT_EVIDENCED";
+    CONTAINMENT_WAIVED_NOT_ALLOWED: "CONTAINMENT_WAIVED_NOT_ALLOWED";
+    INDEPENDENT_REVIEW_MISSING: "INDEPENDENT_REVIEW_MISSING";
+    COMPLIANCE_REVIEW_MISSING: "COMPLIANCE_REVIEW_MISSING";
+    RESTRICTED_DISPOSITION_APPROVAL_MISSING: "RESTRICTED_DISPOSITION_APPROVAL_MISSING";
+    QUALITY_OWNER_UNRESOLVED: "QUALITY_OWNER_UNRESOLVED";
+    CONDITION_CASE_MISSING: "CONDITION_CASE_MISSING";
+    VALIDITY_EXCEEDS_POLICY: "VALIDITY_EXCEEDS_POLICY";
+    VALIDITY_UNBOUNDED: "VALIDITY_UNBOUNDED";
+    CONFLICTING_EFFECTIVE_DISPOSITION: "CONFLICTING_EFFECTIVE_DISPOSITION";
+    SCOPE_NOT_APPROVED: "SCOPE_NOT_APPROVED";
+    SCOPE_UNRESOLVED_DIMENSION: "SCOPE_UNRESOLVED_DIMENSION";
+    SUPPLIER_ONLY_MATCH: "SUPPLIER_ONLY_MATCH";
+    UNMAPPED_VALUE: "UNMAPPED_VALUE";
+    DIMENSION_MISMATCH: "DIMENSION_MISMATCH";
+    REVIEWER_OVERRIDE: "REVIEWER_OVERRIDE";
+    TARGET_CANNOT_REPRESENT_RESTRICTION: "TARGET_CANNOT_REPRESENT_RESTRICTION";
+    TARGET_CANNOT_REPRESENT_EXPIRY: "TARGET_CANNOT_REPRESENT_EXPIRY";
+    TARGET_CANNOT_REPRESENT_SCOPE: "TARGET_CANNOT_REPRESENT_SCOPE";
+    READBACK_UNSUPPORTED: "READBACK_UNSUPPORTED";
+    ACK_NOT_AUTHORITATIVE: "ACK_NOT_AUTHORITATIVE";
+    READBACK_MISMATCH: "READBACK_MISMATCH";
+    DISPOSITION_TRANSITION_INVALID: "DISPOSITION_TRANSITION_INVALID";
+    VALIDITY_ELAPSED: "VALIDITY_ELAPSED";
+    SANDBOX_RECORD: "SANDBOX_RECORD";
+    DISPOSITION_NOT_DECIDABLE: "DISPOSITION_NOT_DECIDABLE";
+    UNKNOWN_ROUTE: "UNKNOWN_ROUTE";
+    DECISION_REVISION_CHANGED: "DECISION_REVISION_CHANGED";
+    SCOPE_MISSING: "SCOPE_MISSING";
+    EXECUTION_GATE_UNSATISFIED: "EXECUTION_GATE_UNSATISFIED";
+    CONDITION_OBLIGATION_MISSING: "CONDITION_OBLIGATION_MISSING";
+    CONDITION_DUE_INVALID: "CONDITION_DUE_INVALID";
+    VALIDITY_INVALID: "VALIDITY_INVALID";
+    POLICY_MISSING: "POLICY_MISSING";
+    POLICY_UNSUPPORTED: "POLICY_UNSUPPORTED";
+    DECIDER_NOT_INDEPENDENT: "DECIDER_NOT_INDEPENDENT";
+    DECISION_ALREADY_RECORDED: "DECISION_ALREADY_RECORDED";
+    SUPERSESSION_TARGET_MISMATCH: "SUPERSESSION_TARGET_MISMATCH";
+    RECORD_NOT_OPEN: "RECORD_NOT_OPEN";
+    RECORD_NOT_CURRENT: "RECORD_NOT_CURRENT";
+    DISPOSITION_MISMATCH: "DISPOSITION_MISMATCH";
+    DERIVATION_CHANGED: "DERIVATION_CHANGED";
+    EXTERNAL_AUTHORITY_NOT_SUPPORTED: "EXTERNAL_AUTHORITY_NOT_SUPPORTED";
+}>;
+
+// @public (undocumented)
+export type QualificationReasonCode = z.infer<typeof QualificationReasonCode>;
+
+// @public
+export function qualificationReasonMessageKey(code: QualificationReasonCode): `pos.${string}`;
+
+// @public (undocumented)
+export const QualificationRestrictionKind: z.ZodEnum<{
+    PERMITTED_USE: "PERMITTED_USE";
+    RECEIVING_INSPECTION_REQUIRED: "RECEIVING_INSPECTION_REQUIRED";
+    NAMED_QUALITY_OWNER: "NAMED_QUALITY_OWNER";
+    QUANTITY_LIMIT: "QUANTITY_LIMIT";
+    LOT_LIMIT: "LOT_LIMIT";
+    EFFECTIVENESS_FOLLOW_UP: "EFFECTIVENESS_FOLLOW_UP";
+    CUSTOM_TYPED: "CUSTOM_TYPED";
+}>;
+
+// @public (undocumented)
+export type QualificationRestrictionKind = z.infer<typeof QualificationRestrictionKind>;
+
+// @public (undocumented)
+export const QualificationRestrictionStatus: z.ZodEnum<{
+    SUPERSEDED: "SUPERSEDED";
+    ACTIVE: "ACTIVE";
+    SATISFIED: "SATISFIED";
+    BREACHED: "BREACHED";
+    EXPIRED: "EXPIRED";
+}>;
+
+// @public (undocumented)
+export type QualificationRestrictionStatus = z.infer<typeof QualificationRestrictionStatus>;
 
 // @public
 export const QualificationSubjectKind: z.ZodEnum<{
@@ -13812,6 +14861,35 @@ export const RecordClauseReviewResult: z.ZodObject<{
 
 // @public (undocumented)
 export type RecordClauseReviewResult = z.infer<typeof RecordClauseReviewResult>;
+
+// @public (undocumented)
+export const RecordedRestrictionView: z.ZodObject<{
+    id: z.ZodType<`qrs_${string}`, string, z.core.$ZodTypeInternals<`qrs_${string}`, string>>;
+    kind: z.ZodEnum<{
+        PERMITTED_USE: "PERMITTED_USE";
+        RECEIVING_INSPECTION_REQUIRED: "RECEIVING_INSPECTION_REQUIRED";
+        NAMED_QUALITY_OWNER: "NAMED_QUALITY_OWNER";
+        QUANTITY_LIMIT: "QUANTITY_LIMIT";
+        LOT_LIMIT: "LOT_LIMIT";
+        EFFECTIVENESS_FOLLOW_UP: "EFFECTIVENESS_FOLLOW_UP";
+        CUSTOM_TYPED: "CUSTOM_TYPED";
+    }>;
+    isCondition: z.ZodBoolean;
+    owner: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        type: z.ZodLiteral<"USER">;
+        accountId: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+        type: z.ZodLiteral<"SYSTEM_JOB">;
+        jobKey: z.ZodString;
+        onBehalfOf: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>], "type">;
+    validUntil: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    dueAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    conditionObligationId: z.ZodOptional<z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RecordedRestrictionView = z.output<typeof RecordedRestrictionView>;
 
 // @public (undocumented)
 export const RecordEvidenceAssessmentPayload: z.ZodObject<{
@@ -13996,6 +15074,97 @@ export const RecordProcedureReviewResult: z.ZodObject<{
 
 // @public (undocumented)
 export type RecordProcedureReviewResult = z.output<typeof RecordProcedureReviewResult>;
+
+// @public (undocumented)
+export const RecordQualificationDecisionPayload: z.ZodObject<{
+    runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+    stepId: z.ZodType<`stp_${string}`, string, z.core.$ZodTypeInternals<`stp_${string}`, string>>;
+    scopeVersionId: z.ZodType<`qsc_${string}`, string, z.core.$ZodTypeInternals<`qsc_${string}`, string>>;
+    expectedDecisionRevision: z.ZodInt;
+    expectedObligationRevision: z.ZodInt;
+    requestedDisposition: z.ZodEnum<{
+        SUSPENDED: "SUSPENDED";
+        PENDING: "PENDING";
+        QUALIFIED: "QUALIFIED";
+        QUALIFIED_WITH_RESTRICTIONS: "QUALIFIED_WITH_RESTRICTIONS";
+        ON_HOLD: "ON_HOLD";
+        EXPIRED: "EXPIRED";
+        REVOKED: "REVOKED";
+    }>;
+    requestedValidUntil: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    restrictionInputs: z.ZodOptional<z.ZodObject<{
+        namedQualityOwnerAccountId: z.ZodOptional<z.ZodString>;
+        receivingInspectionPlanRef: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
+    conditionFollowUps: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        obligationKey: z.ZodString;
+        capaLinkId: z.ZodOptional<z.ZodType<`cap_${string}`, string, z.core.$ZodTypeInternals<`cap_${string}`, string>>>;
+        jiraIssueId: z.ZodOptional<z.ZodString>;
+        dueAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    }, z.core.$strict>>>;
+    supersedesRecordId: z.ZodOptional<z.ZodType<`qlr_${string}`, string, z.core.$ZodTypeInternals<`qlr_${string}`, string>>>;
+    rationale: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RecordQualificationDecisionPayload = z.output<typeof RecordQualificationDecisionPayload>;
+
+// @public (undocumented)
+export const RecordQualificationDecisionResult: z.ZodObject<{
+    recordId: z.ZodType<`qlr_${string}`, string, z.core.$ZodTypeInternals<`qlr_${string}`, string>>;
+    disposition: z.ZodEnum<{
+        SUSPENDED: "SUSPENDED";
+        PENDING: "PENDING";
+        QUALIFIED: "QUALIFIED";
+        QUALIFIED_WITH_RESTRICTIONS: "QUALIFIED_WITH_RESTRICTIONS";
+        ON_HOLD: "ON_HOLD";
+        EXPIRED: "EXPIRED";
+        REVOKED: "REVOKED";
+    }>;
+    effectiveFrom: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    validUntil: z.ZodNullable<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    restrictions: z.ZodArray<z.ZodObject<{
+        id: z.ZodType<`qrs_${string}`, string, z.core.$ZodTypeInternals<`qrs_${string}`, string>>;
+        kind: z.ZodEnum<{
+            PERMITTED_USE: "PERMITTED_USE";
+            RECEIVING_INSPECTION_REQUIRED: "RECEIVING_INSPECTION_REQUIRED";
+            NAMED_QUALITY_OWNER: "NAMED_QUALITY_OWNER";
+            QUANTITY_LIMIT: "QUANTITY_LIMIT";
+            LOT_LIMIT: "LOT_LIMIT";
+            EFFECTIVENESS_FOLLOW_UP: "EFFECTIVENESS_FOLLOW_UP";
+            CUSTOM_TYPED: "CUSTOM_TYPED";
+        }>;
+        isCondition: z.ZodBoolean;
+        owner: z.ZodDiscriminatedUnion<[z.ZodObject<{
+            type: z.ZodLiteral<"USER">;
+            accountId: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            type: z.ZodLiteral<"SYSTEM_JOB">;
+            jobKey: z.ZodString;
+            onBehalfOf: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>], "type">;
+        validUntil: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        dueAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+        conditionObligationId: z.ZodOptional<z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>>;
+    }, z.core.$strict>>;
+    authorityMode: z.ZodEnum<{
+        INTERNAL_RECORD: "INTERNAL_RECORD";
+        EXTERNAL_SYSTEM: "EXTERNAL_SYSTEM";
+    }>;
+    externalStatus: z.ZodEnum<{
+        NOT_APPLICABLE: "NOT_APPLICABLE";
+        FAILED: "FAILED";
+        UNKNOWN: "UNKNOWN";
+        PENDING: "PENDING";
+        ACKNOWLEDGED: "ACKNOWLEDGED";
+    }>;
+    boundaryLabel: z.ZodString;
+    decisionBasisHash: z.ZodString;
+    supersededRecordId: z.ZodOptional<z.ZodType<`qlr_${string}`, string, z.core.$ZodTypeInternals<`qlr_${string}`, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RecordQualificationDecisionResult = z.output<typeof RecordQualificationDecisionResult>;
 
 // @public (undocumented)
 export const REFRESH_SOURCE_MODES: readonly ["CHECK_ONLY", "CHECK_AND_IMPORT"];
@@ -14730,6 +15899,9 @@ export const ResourceRef: z.ZodObject<{
 export type ResourceRef = z.infer<typeof ResourceRef>;
 
 // @public
+export const RESTRICTED_ROUTE_ROLES: readonly ["CONTAINMENT", "INDEPENDENT_REVIEW", "COMPLIANCE_REVIEW", "RESTRICTED_DISPOSITION_APPROVAL"];
+
+// @public
 export const RestrictedItem: z.ZodObject<{
     id: z.ZodString;
     restricted: z.ZodLiteral<true>;
@@ -14737,6 +15909,94 @@ export const RestrictedItem: z.ZodObject<{
 
 // @public (undocumented)
 export type RestrictedItem = z.infer<typeof RestrictedItem>;
+
+// @public
+export const RestrictedRouteRequirement: z.ZodObject<{
+    obligationKey: z.ZodString;
+    role: z.ZodEnum<{
+        CONTAINMENT: "CONTAINMENT";
+        INDEPENDENT_REVIEW: "INDEPENDENT_REVIEW";
+        COMPLIANCE_REVIEW: "COMPLIANCE_REVIEW";
+        RESTRICTED_DISPOSITION_APPROVAL: "RESTRICTED_DISPOSITION_APPROVAL";
+    }>;
+    approvalRoleKey: z.ZodNullable<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RestrictedRouteRequirement = z.output<typeof RestrictedRouteRequirement>;
+
+// @public (undocumented)
+export const RestrictedRouteRole: z.ZodEnum<{
+    CONTAINMENT: "CONTAINMENT";
+    INDEPENDENT_REVIEW: "INDEPENDENT_REVIEW";
+    COMPLIANCE_REVIEW: "COMPLIANCE_REVIEW";
+    RESTRICTED_DISPOSITION_APPROVAL: "RESTRICTED_DISPOSITION_APPROVAL";
+}>;
+
+// @public (undocumented)
+export type RestrictedRouteRole = z.infer<typeof RestrictedRouteRole>;
+
+// @public
+export const RestrictionParameters: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    kind: z.ZodLiteral<"PERMITTED_USE">;
+    use: z.ZodEnum<{
+        PILOT_SUPPLY_ONLY: "PILOT_SUPPLY_ONLY";
+        ENGINEERING_SAMPLES_ONLY: "ENGINEERING_SAMPLES_ONLY";
+        PRODUCTION: "PRODUCTION";
+    }>;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"RECEIVING_INSPECTION_REQUIRED">;
+    inspectionPlanRef: z.ZodOptional<z.ZodString>;
+    samplingLevel: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"NAMED_QUALITY_OWNER">;
+    roleKey: z.ZodString;
+    accountId: z.ZodString;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"QUANTITY_LIMIT">;
+    maxUnits: z.ZodString;
+    unit: z.ZodString;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"LOT_LIMIT">;
+    maxLots: z.ZodInt;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"EFFECTIVENESS_FOLLOW_UP">;
+    findingKeys: z.ZodArray<z.ZodString>;
+    capaRefs: z.ZodArray<z.ZodString>;
+    verificationContractRef: z.ZodString;
+}, z.core.$strict>], "kind">;
+
+// @public (undocumented)
+export type RestrictionParameters = z.output<typeof RestrictionParameters>;
+
+// @public
+export const RestrictionPolicyV1: z.ZodObject<{
+    version: z.ZodString;
+    permittedUse: z.ZodString;
+    requireReceivingInspection: z.ZodBoolean;
+    requireNamedQualityOwner: z.ZodBoolean;
+    maximumValidityDays: z.ZodInt;
+    timeBasis: z.ZodLiteral<"authorized_disposition_effective_from">;
+    sampleEffectiveFrom: z.ZodEnum<{
+        trusted_final_decision_time: "trusted_final_decision_time";
+        separately_authorized_effective_time: "separately_authorized_effective_time";
+    }>;
+    renewal: z.ZodLiteral<"explicit_authorized_new_disposition_only">;
+    unresolvedFindingsRemainVisible: z.ZodLiteral<true>;
+    effectivenessFollowUp: z.ZodOptional<z.ZodObject<{
+        lifecycle: z.ZodEnum<{
+            execution_gate: "execution_gate";
+            qualification_condition: "qualification_condition";
+        }>;
+        attachedTo: z.ZodLiteral<"current_qualification_and_linked_capa_case">;
+        owner: z.ZodString;
+        linkedCaseRequiredBeforeCompletion: z.ZodBoolean;
+        verificationRequiredForUnrestrictedUpgrade: z.ZodBoolean;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RestrictionPolicyV1 = z.output<typeof RestrictionPolicyV1>;
 
 // @public (undocumented)
 export type Result<T> = Ok<T> | Err;
@@ -16818,6 +18078,12 @@ export type SaveProcedureDraftResult = z.output<typeof SaveProcedureDraftResult>
 export const SCOPE_MISMATCH_PREFIX = "SCOPE_DIMENSION_MISMATCH:";
 
 // @public (undocumented)
+export const SCOPE_RESOLUTION_STATUSES: readonly ["RESOLVED", "AMBIGUOUS", "UNRESOLVED"];
+
+// @public (undocumented)
+export const SCOPE_REVIEW_STATUSES: readonly ["AUTO_RESOLVED", "PROPOSED", "APPROVED", "REJECTED"];
+
+// @public (undocumented)
 export const SCOPED_QUALITY_CONTEXT_SCHEMA_REF: ContextVersionedRef;
 
 // @public
@@ -16841,6 +18107,17 @@ export const ScopeDimension: z.ZodObject<{
 
 // @public (undocumented)
 export type ScopeDimension = z.output<typeof ScopeDimension>;
+
+// @public
+export type ScopeIdentity = {
+    readonly identityKey: string;
+    readonly supplierLegalEntityId: string | null;
+    readonly supplierSiteId: string | null;
+    readonly receivingPlantId: string | null;
+    readonly subjectKind: QualificationSubjectKind;
+    readonly subjectId: string | null;
+    readonly subjectRevision: string | null;
+};
 
 // @public (undocumented)
 export const ScopeRef: z.ZodDiscriminatedUnion<[z.ZodObject<{
@@ -16905,6 +18182,27 @@ export const ScopeResolution: z.ZodObject<{
 
 // @public (undocumented)
 export type ScopeResolution = z.output<typeof ScopeResolution>;
+
+// @public (undocumented)
+export const ScopeResolutionStatus: z.ZodEnum<{
+    UNRESOLVED: "UNRESOLVED";
+    RESOLVED: "RESOLVED";
+    AMBIGUOUS: "AMBIGUOUS";
+}>;
+
+// @public (undocumented)
+export type ScopeResolutionStatus = z.infer<typeof ScopeResolutionStatus>;
+
+// @public (undocumented)
+export const ScopeReviewStatus: z.ZodEnum<{
+    APPROVED: "APPROVED";
+    REJECTED: "REJECTED";
+    PROPOSED: "PROPOSED";
+    AUTO_RESOLVED: "AUTO_RESOLVED";
+}>;
+
+// @public (undocumented)
+export type ScopeReviewStatus = z.infer<typeof ScopeReviewStatus>;
 
 // @public
 export const ScopesOverview: {
@@ -18784,6 +20082,26 @@ export const StepView: z.ZodObject<{
 export type StepView = z.output<typeof StepView>;
 
 // @public
+export type StoredDecision = {
+    readonly input: DispositionInput;
+    readonly record: {
+        readonly recordId: string;
+        readonly runId: string;
+        readonly decisionId: string;
+        readonly decisionRevision: number;
+        readonly obligationRevision: number;
+        readonly scopeVersionId: string;
+        readonly scopeHash: string;
+        readonly disposition: QualificationDisposition;
+        readonly isCurrent: boolean;
+        readonly effectiveFrom: Instant;
+        readonly validUntil: Instant | null;
+        readonly restrictionCount: number;
+        readonly authorityMode: DecisionAuthorityMode;
+    };
+};
+
+// @public
 export const SUBJECT_MAPPING_AGGREGATE = "subject_mapping";
 
 // @public (undocumented)
@@ -20362,6 +21680,9 @@ export const zPrincipalId: z.ZodString;
 
 // @public (undocumented)
 export const zProcedureKey: z.ZodString;
+
+// @public (undocumented)
+export const zQualificationAccountId: z.ZodString;
 
 // @public (undocumented)
 export const zRationale: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
