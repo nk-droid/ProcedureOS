@@ -203,7 +203,178 @@ const runParents = (tenant: TenantId): readonly CrossTenantParent[] => [
   },
 ];
 
+/** S06 procedure core (0020/0021): one procedure, draft, version, review per tenant. */
+const procedureIdOf = (tenant: TenantId) => `prc_${tenant.slice(4)}`;
+const draftIdOf = (tenant: TenantId) => `drf_${tenant.slice(4)}`;
+const versionIdOf = (tenant: TenantId) => `pv_${tenant.slice(4)}`;
+const reviewIdOf = (tenant: TenantId) => `prv_${tenant.slice(4)}`;
+const ACTOR = 'user:557058:author';
+const procedureColumns = (tenant: TenantId, n: number) => ({
+  id: procedureIdOf(tenant),
+  tenant_id: tenant,
+  key: `proc-${String(n)}`,
+  name: 'Incoming inspection',
+  owner_account_id: '557058:owner',
+  created_by: ACTOR,
+});
+const procedureRow = (tenant: TenantId): CrossTenantParent => ({
+  table: 'public.procedures',
+  row: procedureColumns(tenant, 0),
+});
+const draftColumns = () => ({
+  origin: 'MANUAL',
+  document: JSON.stringify({}),
+  document_hash: HASH,
+  schema_version: '1',
+  last_saved_by: ACTOR,
+  last_save_kind: 'EXPLICIT',
+});
+const draftRow = (tenant: TenantId): CrossTenantParent => ({
+  table: 'public.procedure_drafts',
+  row: {
+    id: draftIdOf(tenant),
+    tenant_id: tenant,
+    procedure_id: procedureIdOf(tenant),
+    ...draftColumns(),
+  },
+});
+/** A version as the application inserts it: IN_REVIEW and unpublished (versions_insert_guard). */
+const versionColumns = (tenant: TenantId, id: string, n: number) => ({
+  id,
+  procedure_id: procedureIdOf(tenant),
+  procedure_key: 'incoming-inspection',
+  semver: `1.0.${String(n)}`,
+  semver_sort: [1, 0, n],
+  draft_id: draftIdOf(tenant),
+  draft_revision: 1,
+  pdl_document: JSON.stringify({}),
+  pdl_hash: HASH,
+  pdl_schema_version: '1',
+  compilation_id: ids.next('cmp'),
+  ir: JSON.stringify({}),
+  ir_hash: HASH,
+  ir_schema_version: '1',
+  compiler_version: 'compiler@1.0.0',
+  compiler_options_hash: HASH,
+  candidate_hash: HASH,
+  release_notes: 'Initial release',
+  effective_from_mode: 'AT_PUBLICATION',
+  applicability_hash: HASH,
+  review_policy: JSON.stringify({}),
+  gate_policy: JSON.stringify({}),
+  contributors: JSON.stringify([]),
+  submitted_by: ACTOR,
+  submitted_at: new Date(),
+});
+const versionRow = (tenant: TenantId): CrossTenantParent => ({
+  table: 'public.procedure_versions',
+  row: { ...versionColumns(tenant, versionIdOf(tenant), 0), tenant_id: tenant },
+});
+const procedureParents = (tenant: TenantId): readonly CrossTenantParent[] => [
+  ...tenantRow(tenant),
+  procedureRow(tenant),
+  draftRow(tenant),
+];
+const versionParents = (tenant: TenantId): readonly CrossTenantParent[] => [
+  ...procedureParents(tenant),
+  versionRow(tenant),
+];
+const reviewColumns = (tenant: TenantId, id: string, n: number) => ({
+  id,
+  version_id: versionIdOf(tenant),
+  reviewer_account_id: `557058:reviewer-${String(n)}`,
+  candidate_hash: HASH,
+});
+const reviewParents = (tenant: TenantId): readonly CrossTenantParent[] => [
+  ...versionParents(tenant),
+  {
+    table: 'public.procedure_reviews',
+    row: { ...reviewColumns(tenant, reviewIdOf(tenant), 0), tenant_id: tenant },
+  },
+];
+
 const TENANT_TABLES: readonly CrossTenantTable[] = [
+  {
+    table: 'public.procedures',
+    parents: tenantRow,
+    row: (n, tenant) => ({ ...procedureColumns(tenant, n), id: ids.next('prc') }),
+  },
+  {
+    table: 'public.procedure_drafts',
+    parents: (tenant) => [...tenantRow(tenant), procedureRow(tenant)],
+    row: (_n, tenant) => ({
+      id: ids.next('drf'),
+      procedure_id: procedureIdOf(tenant),
+      ...draftColumns(),
+    }),
+  },
+  {
+    // Insert-only: the update and delete probes are refused by grants.
+    table: 'public.procedure_draft_revisions',
+    parents: procedureParents,
+    row: (n, tenant) => ({
+      id: ids.next('drv'),
+      draft_id: draftIdOf(tenant),
+      draft_revision: n,
+      kind: 'EXPLICIT',
+      document: JSON.stringify({}),
+      document_hash: HASH,
+      saved_by: ACTOR,
+    }),
+  },
+  {
+    // Inserted IN_REVIEW only and content-immutable: the guard trigger refuses updates to
+    // content columns and deletes; updates to other tenants' rows are filtered by RLS first.
+    table: 'public.procedure_versions',
+    parents: procedureParents,
+    row: (n, tenant) => versionColumns(tenant, ids.next('pv'), n),
+  },
+  {
+    // Insert-only: the update and delete probes are refused by grants.
+    table: 'public.procedure_dependencies',
+    parents: versionParents,
+    row: (n, tenant) => ({
+      version_id: versionIdOf(tenant),
+      kind: 'FACT_SCHEMA',
+      dep_key: `fact-${String(n)}`,
+    }),
+  },
+  {
+    // Insert-only: the update and delete probes are refused by grants.
+    table: 'public.procedure_sources',
+    parents: versionParents,
+    row: (_n, tenant) => ({
+      version_id: versionIdOf(tenant),
+      source_id: ids.next('src'),
+      snapshot_id: ids.next('snp'),
+      clause_mappings: JSON.stringify([]),
+      ledger_counts: JSON.stringify({}),
+      mapping_hash: HASH,
+    }),
+  },
+  {
+    table: 'public.procedure_reviews',
+    parents: versionParents,
+    row: (n, tenant) => reviewColumns(tenant, ids.next('prv'), n),
+  },
+  {
+    // Insert-only decisions; a counted approval must be an APPROVE.
+    table: 'public.procedure_approvals',
+    parents: reviewParents,
+    row: (n, tenant) => ({
+      id: ids.next('pap'),
+      version_id: versionIdOf(tenant),
+      review_id: reviewIdOf(tenant),
+      reviewer_account_id: `557058:approver-${String(n)}`,
+      outcome: 'APPROVE',
+      candidate_hash: HASH,
+      independence: 'INDEPENDENT',
+      counted: true,
+      authz_decision_id: 'dec-1',
+      authz_policy_version: 'policy@1',
+      decided_at: new Date(),
+    }),
+  },
   {
     // Append-only; pos_kernel's kernel_all policy reads every tenant by design, so it is not probed.
     table: 'kernel.audit_events',
