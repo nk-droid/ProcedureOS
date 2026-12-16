@@ -1,13 +1,16 @@
-import type { Environment, InstallationDetails, TenantSettingsFull } from '@procedureos/contracts';
+import type { InstallationDetails, TenantSettingsFull } from '@procedureos/contracts';
 import { PermissionDeniedState } from '@procedureos/ui-kit';
 import { Msg } from '../../../app/i18n/Msg.js';
-import type { MessageId } from '../../../app/i18n/messages.js';
 import { usePosQuery } from '../../../app/query/usePosQuery.js';
 import { DataBoundary } from '../../../app/state/DataBoundary.js';
 import { PosTime } from '../../../app/ui/PosTime.js';
 import { SystemStatusCard } from '../../system/SystemStatusCard.js';
 import { useAdminRoleName } from '../AdminLayout.js';
-import { INSTALLATION_STATUS_LABELS, PRODUCT_LABELS } from './installationText.js';
+import {
+  ENVIRONMENT_LABELS,
+  INSTALLATION_STATUS_LABELS,
+  PRODUCT_LABELS,
+} from './installationText.js';
 
 /*
  * Installation & environment (design §5.5) from S03 `getTenantSettings` (full view, for settings
@@ -18,12 +21,6 @@ import { INSTALLATION_STATUS_LABELS, PRODUCT_LABELS } from './installationText.j
  * report (an install time before Forge's lifecycle event arrived, a site URL) is said to be not
  * reported, never guessed.
  */
-
-export const ENVIRONMENT_LABELS: Readonly<Record<Environment, MessageId>> = {
-  development: 'pos.admin.environment.development',
-  staging: 'pos.admin.environment.staging',
-  production: 'pos.admin.environment.production',
-};
 
 function OrganizationDetails({ settings }: { settings: TenantSettingsFull }): React.JSX.Element {
   return (
