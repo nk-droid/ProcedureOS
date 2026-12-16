@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "1",
+  "ref": "evidence:restricted-disposition@1.0.0",
+  "title": "Restricted disposition",
+  "assurance": "STANDARD",
+  "acceptedTypes": ["STRUCTURED_VALUE", "ATTESTATION"],
+  "fields": {
+    "disposition": {
+      "type": "enum",
+      "required": true,
+      "values": ["RESTRICTED", "REJECT"]
+    },
+    "expiresOn": {
+      "type": "datetime_utc",
+      "required": true
+    }
+  },
+  "scopeBinding": {
+    "dimensions": [],
+    "match": "EXACT"
+  },
+  "verification": {
+    "acceptableMethods": ["HUMAN_ATTESTED"],
+    "reviewerAuthority": {
+      "roleBinding": "role-mapping:quality-reviewer",
+      "permission": "evidence.assess",
+      "independence": "NOT_SUBMITTER"
+    }
+  },
+  "freshness": {
+    "expiresAtField": "expiresOn",
+    "minRemainingValiditySeconds": 86400
+  }
+}

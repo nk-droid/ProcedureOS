@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "1",
+  "ref": "evidence:first-article-inspection@1.1.0",
+  "title": "First article inspection",
+  "assurance": "STANDARD",
+  "acceptedTypes": ["STRUCTURED_VALUE", "DOCUMENT_REFERENCE"],
+  "fields": {
+    "reportId": {
+      "type": "string",
+      "required": true
+    },
+    "site": {
+      "type": "string",
+      "required": true
+    },
+    "partRevision": {
+      "type": "string",
+      "required": true
+    },
+    "inspectedOn": {
+      "type": "datetime_utc",
+      "required": true
+    },
+    "documentRevision": {
+      "type": "string",
+      "required": true
+    }
+  },
+  "scopeBinding": {
+    "dimensions": [
+      {
+        "dimension": "site",
+        "claimFrom": "fields.site"
+      },
+      {
+        "dimension": "partRevision",
+        "claimFrom": "fields.partRevision"
+      }
+    ],
+    "match": "EXACT"
+  },
+  "verification": {
+    "acceptableMethods": ["HUMAN_ATTESTED", "SOURCE_CONFIRMED"],
+    "reviewerAuthority": {
+      "roleBinding": "role-mapping:quality-reviewer",
+      "permission": "evidence.assess",
+      "independence": "NOT_SUBMITTER"
+    },
+    "verifiers": ["jira-issue"]
+  },
+  "freshness": {
+    "observedAtField": "inspectedOn",
+    "maxAgeSeconds": 31536000
+  },
+  "issuer": {
+    "issuerField": "reportId",
+    "documentVersionField": "documentRevision",
+    "requiredDocumentVersionPattern": "^[A-Z]$"
+  }
+}

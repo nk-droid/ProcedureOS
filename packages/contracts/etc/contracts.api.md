@@ -973,6 +973,64 @@ export type ArchiveRoleMappingPayload = z.output<typeof ArchiveRoleMappingPayloa
 // @public
 export function assertAllowed(principalType: keyof PrincipalPolicyRow, operationClass: AtlassianOperationClass, mode: AtlassianCallMode): PrincipalPolicyAllowance;
 
+// @public (undocumented)
+export const AssessmentView: z.ZodObject<{
+    assessmentId: z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>;
+    evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+    kind: z.ZodEnum<{
+        REVIEWER: "REVIEWER";
+        REUSE: "REUSE";
+        AUTOMATED_INTAKE: "AUTOMATED_INTAKE";
+        VERIFIER: "VERIFIER";
+        INVALIDATION: "INVALIDATION";
+        RECHECK: "RECHECK";
+    }>;
+    checks: z.ZodObject<{
+        schema: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+        applicability: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+        freshness: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+        integrity: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+    }, z.core.$strict>;
+    method: z.ZodEnum<{
+        SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+        HUMAN_ATTESTED: "HUMAN_ATTESTED";
+        SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+        NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+    }>;
+    acceptance: z.ZodEnum<{
+        PENDING: "PENDING";
+        ACCEPTED: "ACCEPTED";
+        REJECTED: "REJECTED";
+        INVALIDATED: "INVALIDATED";
+    }>;
+    reasonCodes: z.ZodArray<z.ZodString>;
+    assessedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    verifierAccountId: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type AssessmentView = z.output<typeof AssessmentView>;
+
 // @public
 export const AssignmentScope: z.ZodDiscriminatedUnion<[z.ZodObject<{
     kind: z.ZodLiteral<"TENANT">;
@@ -1043,6 +1101,122 @@ export type AtlassianProduct = (typeof ATLASSIAN_PRODUCTS)[number];
 
 // @public (undocumented)
 export const AUDIT_KINDS: readonly ["COMMAND", "TRANSITION", "REJECTION", "SYSTEM", "ADMIN", "READ", "SECURITY"];
+
+// @public (undocumented)
+export const AUDIT_QUERIES: {
+    readonly queryAuditEvents: {
+        readonly permission: "audit.read";
+        readonly params: z.ZodObject<{
+            from: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+            until: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+            runId: z.ZodOptional<z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>>;
+            procedureId: z.ZodOptional<z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>>;
+            procedureVersionId: z.ZodOptional<z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>>;
+            principalRef: z.ZodOptional<z.ZodString>;
+            actions: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            results: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+                REJECTED: "REJECTED";
+                SUCCEEDED: "SUCCEEDED";
+            }>>>;
+            correlationId: z.ZodOptional<z.ZodType<`cor_${string}`, string, z.core.$ZodTypeInternals<`cor_${string}`, string>>>;
+            subject: z.ZodOptional<z.ZodObject<{
+                type: z.ZodString;
+                id: z.ZodType<`tnt_${string}` | `cor_${string}` | `run_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}` | `cor_${string}` | `run_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string>>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>;
+        readonly result: z.ZodObject<{
+            items: z.ZodArray<z.ZodObject<{
+                id: z.ZodType<`aud_${string}`, string, z.core.$ZodTypeInternals<`aud_${string}`, string>>;
+                eventType: z.ZodString;
+                occurredAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+                actor: z.ZodOptional<z.ZodObject<{
+                    type: z.ZodString;
+                    ref: z.ZodString;
+                }, z.core.$strict>>;
+                result: z.ZodEnum<{
+                    REJECTED: "REJECTED";
+                    SUCCEEDED: "SUCCEEDED";
+                }>;
+                aggregate: z.ZodOptional<z.ZodObject<{
+                    type: z.ZodString;
+                    id: z.ZodString;
+                    revision: z.ZodOptional<z.ZodNumber>;
+                }, z.core.$strict>>;
+                refs: z.ZodObject<{
+                    runId: z.ZodOptional<z.ZodString>;
+                    procedureVersionId: z.ZodOptional<z.ZodString>;
+                    stepId: z.ZodOptional<z.ZodString>;
+                    decisionId: z.ZodOptional<z.ZodString>;
+                }, z.core.$strict>;
+                summary: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>;
+                correlationId: z.ZodString;
+            }, z.core.$strict>>;
+            totalEstimate: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strict>;
+    };
+    readonly getExecutionTimeline: {
+        readonly permission: "execution.read";
+        readonly params: z.ZodObject<{
+            runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+            includeRejected: z.ZodDefault<z.ZodBoolean>;
+        }, z.core.$strict>;
+        readonly result: z.ZodObject<{
+            entries: z.ZodArray<z.ZodObject<{
+                at: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+                kind: z.ZodEnum<{
+                    STATE_CHANGE: "STATE_CHANGE";
+                    EVENT: "EVENT";
+                    REJECTED_ATTEMPT: "REJECTED_ATTEMPT";
+                }>;
+                eventType: z.ZodString;
+                actor: z.ZodOptional<z.ZodObject<{
+                    type: z.ZodString;
+                    ref: z.ZodString;
+                }, z.core.$strict>>;
+                refs: z.ZodObject<{
+                    runId: z.ZodOptional<z.ZodString>;
+                    procedureVersionId: z.ZodOptional<z.ZodString>;
+                    stepId: z.ZodOptional<z.ZodString>;
+                    decisionId: z.ZodOptional<z.ZodString>;
+                }, z.core.$strict>;
+                summary: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>;
+                rejected: z.ZodOptional<z.ZodObject<{
+                    attemptedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+                    command: z.ZodString;
+                    code: z.ZodString & z.ZodType<"CONTEXT_INCOMPLETE" | "CONTEXT_STALE" | "CONTEXT_CONFLICT" | "SCOPE_AMBIGUOUS" | "EVIDENCE_NOT_ACCEPTED" | "HOLD_ACTIVE" | "VALIDATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT_STALE_REVISION" | "IDEMPOTENCY_KEY_REUSED" | "PRECONDITION_FAILED" | "SOD_VIOLATION" | "DELEGATION_INVALID" | "DECISION_SUPERSEDED" | "OBLIGATION_UNSATISFIED" | "STEP_NOT_ACTIONABLE" | "EVIDENCE_INVALID" | "EVIDENCE_NOT_APPLICABLE" | "WAIVER_NOT_PERMITTED" | "DISPOSITION_NOT_PERMITTED" | "ADAPTER_CAPABILITY_INSUFFICIENT" | "EXTERNAL_RESULT_UNKNOWN" | "NO_ELIGIBLE_VERSION" | "VERSION_IMMUTABLE" | "PUBLICATION_BLOCKED" | "MIGRATION_PLAN_STALE" | "MIGRATION_NOT_PERMITTED" | "DRAFT_STALE" | "AI_UNAVAILABLE" | "AI_OUTPUT_REJECTED" | "SOURCE_UNAVAILABLE" | "SOURCE_ACCESS_DENIED" | "RATE_LIMITED" | "DEPENDENCY_UNAVAILABLE" | "INTERNAL_ERROR" | "EXECUTION_NOT_ACTIONABLE" | "HOLD_RELEASE_CONDITIONS_UNMET" | "CHANGE_DISPOSITION_NOT_PERMITTED" | "MIGRATION_DECISIONS_UNRESOLVED" | "LEGAL_HOLD_ACTIVE" | "INTEGRATION_NOT_CONFIGURED" | "SOURCE_RESPONSE_TOO_LARGE", string, z.core.$ZodTypeInternals<"CONTEXT_INCOMPLETE" | "CONTEXT_STALE" | "CONTEXT_CONFLICT" | "SCOPE_AMBIGUOUS" | "EVIDENCE_NOT_ACCEPTED" | "HOLD_ACTIVE" | "VALIDATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT_STALE_REVISION" | "IDEMPOTENCY_KEY_REUSED" | "PRECONDITION_FAILED" | "SOD_VIOLATION" | "DELEGATION_INVALID" | "DECISION_SUPERSEDED" | "OBLIGATION_UNSATISFIED" | "STEP_NOT_ACTIONABLE" | "EVIDENCE_INVALID" | "EVIDENCE_NOT_APPLICABLE" | "WAIVER_NOT_PERMITTED" | "DISPOSITION_NOT_PERMITTED" | "ADAPTER_CAPABILITY_INSUFFICIENT" | "EXTERNAL_RESULT_UNKNOWN" | "NO_ELIGIBLE_VERSION" | "VERSION_IMMUTABLE" | "PUBLICATION_BLOCKED" | "MIGRATION_PLAN_STALE" | "MIGRATION_NOT_PERMITTED" | "DRAFT_STALE" | "AI_UNAVAILABLE" | "AI_OUTPUT_REJECTED" | "SOURCE_UNAVAILABLE" | "SOURCE_ACCESS_DENIED" | "RATE_LIMITED" | "DEPENDENCY_UNAVAILABLE" | "INTERNAL_ERROR" | "EXECUTION_NOT_ACTIONABLE" | "HOLD_RELEASE_CONDITIONS_UNMET" | "CHANGE_DISPOSITION_NOT_PERMITTED" | "MIGRATION_DECISIONS_UNRESOLVED" | "LEGAL_HOLD_ACTIVE" | "INTEGRATION_NOT_CONFIGURED" | "SOURCE_RESPONSE_TOO_LARGE", string>>;
+                    messageKey: z.ZodString;
+                    surface: z.ZodString;
+                    principal: z.ZodOptional<z.ZodObject<{
+                        type: z.ZodString;
+                        ref: z.ZodString;
+                    }, z.core.$strict>>;
+                    correlationId: z.ZodString;
+                }, z.core.$strict>>;
+                correlationId: z.ZodString;
+            }, z.core.$strict>>;
+        }, z.core.$strict>;
+    };
+    readonly getRejectedAttempts: {
+        readonly permission: "execution.read";
+        readonly params: z.ZodObject<{
+            runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+        }, z.core.$strict>;
+        readonly result: z.ZodObject<{
+            items: z.ZodArray<z.ZodObject<{
+                attemptedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+                command: z.ZodString;
+                code: z.ZodString & z.ZodType<"CONTEXT_INCOMPLETE" | "CONTEXT_STALE" | "CONTEXT_CONFLICT" | "SCOPE_AMBIGUOUS" | "EVIDENCE_NOT_ACCEPTED" | "HOLD_ACTIVE" | "VALIDATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT_STALE_REVISION" | "IDEMPOTENCY_KEY_REUSED" | "PRECONDITION_FAILED" | "SOD_VIOLATION" | "DELEGATION_INVALID" | "DECISION_SUPERSEDED" | "OBLIGATION_UNSATISFIED" | "STEP_NOT_ACTIONABLE" | "EVIDENCE_INVALID" | "EVIDENCE_NOT_APPLICABLE" | "WAIVER_NOT_PERMITTED" | "DISPOSITION_NOT_PERMITTED" | "ADAPTER_CAPABILITY_INSUFFICIENT" | "EXTERNAL_RESULT_UNKNOWN" | "NO_ELIGIBLE_VERSION" | "VERSION_IMMUTABLE" | "PUBLICATION_BLOCKED" | "MIGRATION_PLAN_STALE" | "MIGRATION_NOT_PERMITTED" | "DRAFT_STALE" | "AI_UNAVAILABLE" | "AI_OUTPUT_REJECTED" | "SOURCE_UNAVAILABLE" | "SOURCE_ACCESS_DENIED" | "RATE_LIMITED" | "DEPENDENCY_UNAVAILABLE" | "INTERNAL_ERROR" | "EXECUTION_NOT_ACTIONABLE" | "HOLD_RELEASE_CONDITIONS_UNMET" | "CHANGE_DISPOSITION_NOT_PERMITTED" | "MIGRATION_DECISIONS_UNRESOLVED" | "LEGAL_HOLD_ACTIVE" | "INTEGRATION_NOT_CONFIGURED" | "SOURCE_RESPONSE_TOO_LARGE", string, z.core.$ZodTypeInternals<"CONTEXT_INCOMPLETE" | "CONTEXT_STALE" | "CONTEXT_CONFLICT" | "SCOPE_AMBIGUOUS" | "EVIDENCE_NOT_ACCEPTED" | "HOLD_ACTIVE" | "VALIDATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT_STALE_REVISION" | "IDEMPOTENCY_KEY_REUSED" | "PRECONDITION_FAILED" | "SOD_VIOLATION" | "DELEGATION_INVALID" | "DECISION_SUPERSEDED" | "OBLIGATION_UNSATISFIED" | "STEP_NOT_ACTIONABLE" | "EVIDENCE_INVALID" | "EVIDENCE_NOT_APPLICABLE" | "WAIVER_NOT_PERMITTED" | "DISPOSITION_NOT_PERMITTED" | "ADAPTER_CAPABILITY_INSUFFICIENT" | "EXTERNAL_RESULT_UNKNOWN" | "NO_ELIGIBLE_VERSION" | "VERSION_IMMUTABLE" | "PUBLICATION_BLOCKED" | "MIGRATION_PLAN_STALE" | "MIGRATION_NOT_PERMITTED" | "DRAFT_STALE" | "AI_UNAVAILABLE" | "AI_OUTPUT_REJECTED" | "SOURCE_UNAVAILABLE" | "SOURCE_ACCESS_DENIED" | "RATE_LIMITED" | "DEPENDENCY_UNAVAILABLE" | "INTERNAL_ERROR" | "EXECUTION_NOT_ACTIONABLE" | "HOLD_RELEASE_CONDITIONS_UNMET" | "CHANGE_DISPOSITION_NOT_PERMITTED" | "MIGRATION_DECISIONS_UNRESOLVED" | "LEGAL_HOLD_ACTIVE" | "INTEGRATION_NOT_CONFIGURED" | "SOURCE_RESPONSE_TOO_LARGE", string>>;
+                messageKey: z.ZodString;
+                surface: z.ZodString;
+                principal: z.ZodOptional<z.ZodObject<{
+                    type: z.ZodString;
+                    ref: z.ZodString;
+                }, z.core.$strict>>;
+                correlationId: z.ZodString;
+            }, z.core.$strict>>;
+        }, z.core.$strict>;
+    };
+};
 
 // @public (undocumented)
 export const AUDIT_RESULTS: readonly ["SUCCEEDED", "REJECTED", "ERROR"];
@@ -1157,6 +1331,40 @@ export type AuditPrincipalView = {
     readonly agent: AgentKind | null;
     readonly toolKey: string | null;
 };
+
+// @public (undocumented)
+export const AuditQueryEventView: z.ZodObject<{
+    id: z.ZodType<`aud_${string}`, string, z.core.$ZodTypeInternals<`aud_${string}`, string>>;
+    eventType: z.ZodString;
+    occurredAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    actor: z.ZodOptional<z.ZodObject<{
+        type: z.ZodString;
+        ref: z.ZodString;
+    }, z.core.$strict>>;
+    result: z.ZodEnum<{
+        REJECTED: "REJECTED";
+        SUCCEEDED: "SUCCEEDED";
+    }>;
+    aggregate: z.ZodOptional<z.ZodObject<{
+        type: z.ZodString;
+        id: z.ZodString;
+        revision: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>>;
+    refs: z.ZodObject<{
+        runId: z.ZodOptional<z.ZodString>;
+        procedureVersionId: z.ZodOptional<z.ZodString>;
+        stepId: z.ZodOptional<z.ZodString>;
+        decisionId: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>;
+    summary: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>;
+    correlationId: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type AuditQueryEventView = z.output<typeof AuditQueryEventView>;
+
+// @public (undocumented)
+export type AuditQueryName = keyof typeof AUDIT_QUERIES;
 
 // @public
 export interface AuditReader {
@@ -5963,8 +6171,660 @@ export class EventSizeError extends Error {
     constructor(eventKey: string, bytes: number, maxBytes: number);
 }
 
+// @public
+export const EVIDENCE_AGGREGATE: "evidence";
+
+// @public
+export const EVIDENCE_ASSESSMENT_KINDS: readonly ["AUTOMATED_INTAKE", "VERIFIER", "REVIEWER", "INVALIDATION", "REUSE", "RECHECK"];
+
 // @public (undocumented)
 export const EVIDENCE_AUDIT_VIEWS: readonly ["timeline", "table"];
+
+// @public
+export const EVIDENCE_CHECK_NAMES: readonly ["schema", "applicability", "freshness", "integrity"];
+
+// @public (undocumented)
+export const EVIDENCE_COMMANDS: {
+    readonly submitEvidence: {
+        readonly permission: "evidence.submit";
+        readonly payload: z.ZodObject<{
+            runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+            obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+            stepId: z.ZodOptional<z.ZodType<`stp_${string}`, string, z.core.$ZodTypeInternals<`stp_${string}`, string>>>;
+            expectedRevisions: z.ZodObject<{
+                decisionRevision: z.ZodNumber;
+                obligationRevision: z.ZodNumber;
+            }, z.core.$strict>;
+            contractRef: z.ZodString;
+            content: z.ZodDiscriminatedUnion<[z.ZodObject<{
+                type: z.ZodLiteral<"STRUCTURED_VALUE">;
+                fields: z.ZodRecord<z.ZodString, z.ZodType<JsonValue, JsonValue, z.core.$ZodTypeInternals<JsonValue, JsonValue>>>;
+            }, z.core.$strict>, z.ZodObject<{
+                type: z.ZodLiteral<"ATTESTATION">;
+                statement: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+                fields: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodType<JsonValue, JsonValue, z.core.$ZodTypeInternals<JsonValue, JsonValue>>>>;
+            }, z.core.$strict>], "type">;
+        }, z.core.$strict>;
+        readonly result: z.ZodObject<{
+            evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+            lineageId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+            versionNo: z.ZodNumber;
+            intakeAssessmentId: z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>;
+            checks: z.ZodObject<{
+                schema: z.ZodEnum<{
+                    PASS: "PASS";
+                    NOT_APPLICABLE: "NOT_APPLICABLE";
+                    FAIL: "FAIL";
+                    NOT_EVALUATED: "NOT_EVALUATED";
+                }>;
+                applicability: z.ZodEnum<{
+                    PASS: "PASS";
+                    NOT_APPLICABLE: "NOT_APPLICABLE";
+                    FAIL: "FAIL";
+                    NOT_EVALUATED: "NOT_EVALUATED";
+                }>;
+                freshness: z.ZodEnum<{
+                    PASS: "PASS";
+                    NOT_APPLICABLE: "NOT_APPLICABLE";
+                    FAIL: "FAIL";
+                    NOT_EVALUATED: "NOT_EVALUATED";
+                }>;
+                integrity: z.ZodEnum<{
+                    PASS: "PASS";
+                    NOT_APPLICABLE: "NOT_APPLICABLE";
+                    FAIL: "FAIL";
+                    NOT_EVALUATED: "NOT_EVALUATED";
+                }>;
+            }, z.core.$strict>;
+            verificationMethod: z.ZodEnum<{
+                SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+                HUMAN_ATTESTED: "HUMAN_ATTESTED";
+                SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+                NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+            }>;
+            acceptance: z.ZodEnum<{
+                PENDING: "PENDING";
+                ACCEPTED: "ACCEPTED";
+                REJECTED: "REJECTED";
+                INVALIDATED: "INVALIDATED";
+            }>;
+            reasonCodes: z.ZodArray<z.ZodString>;
+            gate: z.ZodObject<{
+                satisfied: z.ZodBoolean;
+                reasonCodes: z.ZodArray<z.ZodString>;
+            }, z.core.$strict>;
+        }, z.core.$strict>;
+    };
+    readonly recordEvidenceAssessment: {
+        readonly permission: "evidence.assess";
+        readonly payload: z.ZodObject<{
+            evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+            obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+            expectedRevisions: z.ZodObject<{
+                decisionRevision: z.ZodNumber;
+                obligationRevision: z.ZodNumber;
+            }, z.core.$strict>;
+            method: z.ZodLiteral<"HUMAN_ATTESTED">;
+            acceptance: z.ZodEnum<{
+                ACCEPTED: "ACCEPTED";
+                REJECTED: "REJECTED";
+            }>;
+            statement: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+            reasonCodes: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            reason: z.ZodOptional<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>;
+        }, z.core.$strict>;
+        readonly result: z.ZodObject<{
+            assessmentId: z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>;
+            acceptance: z.ZodEnum<{
+                PENDING: "PENDING";
+                ACCEPTED: "ACCEPTED";
+                REJECTED: "REJECTED";
+                INVALIDATED: "INVALIDATED";
+            }>;
+            checks: z.ZodObject<{
+                schema: z.ZodEnum<{
+                    PASS: "PASS";
+                    NOT_APPLICABLE: "NOT_APPLICABLE";
+                    FAIL: "FAIL";
+                    NOT_EVALUATED: "NOT_EVALUATED";
+                }>;
+                applicability: z.ZodEnum<{
+                    PASS: "PASS";
+                    NOT_APPLICABLE: "NOT_APPLICABLE";
+                    FAIL: "FAIL";
+                    NOT_EVALUATED: "NOT_EVALUATED";
+                }>;
+                freshness: z.ZodEnum<{
+                    PASS: "PASS";
+                    NOT_APPLICABLE: "NOT_APPLICABLE";
+                    FAIL: "FAIL";
+                    NOT_EVALUATED: "NOT_EVALUATED";
+                }>;
+                integrity: z.ZodEnum<{
+                    PASS: "PASS";
+                    NOT_APPLICABLE: "NOT_APPLICABLE";
+                    FAIL: "FAIL";
+                    NOT_EVALUATED: "NOT_EVALUATED";
+                }>;
+            }, z.core.$strict>;
+            method: z.ZodEnum<{
+                SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+                HUMAN_ATTESTED: "HUMAN_ATTESTED";
+                SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+                NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+            }>;
+            gate: z.ZodObject<{
+                satisfied: z.ZodBoolean;
+                reasonCodes: z.ZodArray<z.ZodString>;
+            }, z.core.$strict>;
+        }, z.core.$strict>;
+    };
+    readonly requestEvidenceVerification: {
+        readonly permission: "evidence.assess";
+        readonly payload: z.ZodObject<{
+            evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+            obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+            verifierKey: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>;
+        readonly result: z.ZodObject<{
+            assessmentId: z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>;
+            method: z.ZodEnum<{
+                SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+                HUMAN_ATTESTED: "HUMAN_ATTESTED";
+                SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+                NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+            }>;
+            outcome: z.ZodEnum<{
+                CONTRADICTED: "CONTRADICTED";
+                NOT_FOUND: "NOT_FOUND";
+                CONFIRMED: "CONFIRMED";
+                UNABLE: "UNABLE";
+            }>;
+        }, z.core.$strict>;
+    };
+};
+
+// @public
+export const EVIDENCE_CONTRACT_MAX_FIELDS = 64;
+
+// @public (undocumented)
+export const EVIDENCE_EVENTS: readonly [EventDefinition<"EvidenceSubmitted", z.ZodObject<{
+runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+obligationKey: z.ZodString;
+evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+lineageId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+versionNo: z.ZodNumber;
+evidenceType: z.ZodEnum<{
+STRUCTURED_VALUE: "STRUCTURED_VALUE";
+ATTESTATION: "ATTESTATION";
+APPROVAL_RECORD: "APPROVAL_RECORD";
+JIRA_REFERENCE: "JIRA_REFERENCE";
+CONFLUENCE_REFERENCE: "CONFLUENCE_REFERENCE";
+DOCUMENT_REFERENCE: "DOCUMENT_REFERENCE";
+DOCUMENT_UPLOAD: "DOCUMENT_UPLOAD";
+}>;
+recordKind: z.ZodEnum<{
+SUBMISSION: "SUBMISSION";
+REPLACEMENT: "REPLACEMENT";
+WITHDRAWAL: "WITHDRAWAL";
+REUSE: "REUSE";
+}>;
+contractRef: z.ZodString;
+intakeAcceptance: z.ZodEnum<{
+PENDING: "PENDING";
+ACCEPTED: "ACCEPTED";
+REJECTED: "REJECTED";
+INVALIDATED: "INVALIDATED";
+}>;
+}, z.core.$strict>>, EventDefinition<"EvidenceAssessmentRecorded", z.ZodObject<{
+runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+assessmentId: z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>;
+assessmentKind: z.ZodEnum<{
+REVIEWER: "REVIEWER";
+REUSE: "REUSE";
+AUTOMATED_INTAKE: "AUTOMATED_INTAKE";
+VERIFIER: "VERIFIER";
+INVALIDATION: "INVALIDATION";
+RECHECK: "RECHECK";
+}>;
+acceptance: z.ZodEnum<{
+PENDING: "PENDING";
+ACCEPTED: "ACCEPTED";
+REJECTED: "REJECTED";
+INVALIDATED: "INVALIDATED";
+}>;
+method: z.ZodEnum<{
+SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+HUMAN_ATTESTED: "HUMAN_ATTESTED";
+SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+}>;
+checks: z.ZodObject<{
+schema: z.ZodEnum<{
+PASS: "PASS";
+NOT_APPLICABLE: "NOT_APPLICABLE";
+FAIL: "FAIL";
+NOT_EVALUATED: "NOT_EVALUATED";
+}>;
+applicability: z.ZodEnum<{
+PASS: "PASS";
+NOT_APPLICABLE: "NOT_APPLICABLE";
+FAIL: "FAIL";
+NOT_EVALUATED: "NOT_EVALUATED";
+}>;
+freshness: z.ZodEnum<{
+PASS: "PASS";
+NOT_APPLICABLE: "NOT_APPLICABLE";
+FAIL: "FAIL";
+NOT_EVALUATED: "NOT_EVALUATED";
+}>;
+integrity: z.ZodEnum<{
+PASS: "PASS";
+NOT_APPLICABLE: "NOT_APPLICABLE";
+FAIL: "FAIL";
+NOT_EVALUATED: "NOT_EVALUATED";
+}>;
+}, z.core.$strict>;
+decisionRevision: z.ZodNumber;
+obligationRevision: z.ZodNumber;
+gateSatisfied: z.ZodBoolean;
+}, z.core.$strict>>, EventDefinition<"EvidenceInvalidated", z.ZodObject<{
+runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+assessmentId: z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>;
+trigger: z.ZodEnum<{
+EXPIRED: "EXPIRED";
+WITHDRAWN: "WITHDRAWN";
+REPLACED: "REPLACED";
+SOURCE_REVOKED: "SOURCE_REVOKED";
+APPLICABILITY_CHANGED: "APPLICABILITY_CHANGED";
+}>;
+action: z.ZodEnum<{
+INVALIDATE: "INVALIDATE";
+REQUIRE_RENEWED_REVIEW: "REQUIRE_RENEWED_REVIEW";
+}>;
+affectedApprovalIds: z.ZodArray<z.ZodString>;
+}, z.core.$strict>>];
+
+// @public (undocumented)
+export const EVIDENCE_FIELD_KEY_PATTERN: RegExp;
+
+// @public
+export const EVIDENCE_FIELD_TYPES: readonly ["string", "boolean", "integer", "decimal", "datetime_utc", "duration", "enum"];
+
+// @public (undocumented)
+export const EVIDENCE_QUERIES: {
+    readonly getRequiredEvidence: {
+        readonly permission: "execution.read";
+        readonly params: z.ZodObject<{
+            runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+            stepId: z.ZodOptional<z.ZodType<`stp_${string}`, string, z.core.$ZodTypeInternals<`stp_${string}`, string>>>;
+        }, z.core.$strict>;
+        readonly result: z.ZodObject<{
+            runRevision: z.ZodNumber;
+            obligationRevision: z.ZodNumber;
+            required: z.ZodArray<z.ZodObject<{
+                obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+                obligationKey: z.ZodString;
+                lifecycle: z.ZodEnum<{
+                    EXECUTION_GATE: "EXECUTION_GATE";
+                    QUALIFICATION_CONDITION: "QUALIFICATION_CONDITION";
+                }>;
+                status: z.ZodEnum<{
+                    ACTIVE: "ACTIVE";
+                    REQUIRES_REVIEW: "REQUIRES_REVIEW";
+                }>;
+                contract: z.ZodObject<{
+                    ref: z.ZodString;
+                    title: z.ZodString;
+                    acceptedTypes: z.ZodArray<z.ZodEnum<{
+                        STRUCTURED_VALUE: "STRUCTURED_VALUE";
+                        ATTESTATION: "ATTESTATION";
+                        APPROVAL_RECORD: "APPROVAL_RECORD";
+                        JIRA_REFERENCE: "JIRA_REFERENCE";
+                        CONFLUENCE_REFERENCE: "CONFLUENCE_REFERENCE";
+                        DOCUMENT_REFERENCE: "DOCUMENT_REFERENCE";
+                        DOCUMENT_UPLOAD: "DOCUMENT_UPLOAD";
+                    }>>;
+                    acceptableMethods: z.ZodArray<z.ZodEnum<{
+                        SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+                        HUMAN_ATTESTED: "HUMAN_ATTESTED";
+                        SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+                        NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+                    }>>;
+                    reviewerRole: z.ZodOptional<z.ZodObject<{
+                        roleKey: z.ZodString;
+                    }, z.core.$strict>>;
+                }, z.core.$strict>;
+                current: z.ZodArray<z.ZodObject<{
+                    evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+                    lineageId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+                    versionNo: z.ZodNumber;
+                    type: z.ZodEnum<{
+                        STRUCTURED_VALUE: "STRUCTURED_VALUE";
+                        ATTESTATION: "ATTESTATION";
+                        APPROVAL_RECORD: "APPROVAL_RECORD";
+                        JIRA_REFERENCE: "JIRA_REFERENCE";
+                        CONFLUENCE_REFERENCE: "CONFLUENCE_REFERENCE";
+                        DOCUMENT_REFERENCE: "DOCUMENT_REFERENCE";
+                        DOCUMENT_UPLOAD: "DOCUMENT_UPLOAD";
+                    }>;
+                    checks: z.ZodObject<{
+                        schema: z.ZodEnum<{
+                            PASS: "PASS";
+                            NOT_APPLICABLE: "NOT_APPLICABLE";
+                            FAIL: "FAIL";
+                            NOT_EVALUATED: "NOT_EVALUATED";
+                        }>;
+                        applicability: z.ZodEnum<{
+                            PASS: "PASS";
+                            NOT_APPLICABLE: "NOT_APPLICABLE";
+                            FAIL: "FAIL";
+                            NOT_EVALUATED: "NOT_EVALUATED";
+                        }>;
+                        freshness: z.ZodEnum<{
+                            PASS: "PASS";
+                            NOT_APPLICABLE: "NOT_APPLICABLE";
+                            FAIL: "FAIL";
+                            NOT_EVALUATED: "NOT_EVALUATED";
+                        }>;
+                        integrity: z.ZodEnum<{
+                            PASS: "PASS";
+                            NOT_APPLICABLE: "NOT_APPLICABLE";
+                            FAIL: "FAIL";
+                            NOT_EVALUATED: "NOT_EVALUATED";
+                        }>;
+                    }, z.core.$strict>;
+                    method: z.ZodEnum<{
+                        SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+                        HUMAN_ATTESTED: "HUMAN_ATTESTED";
+                        SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+                        NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+                    }>;
+                    methodLabelKey: z.ZodString;
+                    acceptance: z.ZodEnum<{
+                        PENDING: "PENDING";
+                        ACCEPTED: "ACCEPTED";
+                        REJECTED: "REJECTED";
+                        INVALIDATED: "INVALIDATED";
+                    }>;
+                    freshnessValidUntil: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+                }, z.core.$strict>>;
+                gate: z.ZodObject<{
+                    satisfied: z.ZodBoolean;
+                    blockReason: z.ZodOptional<z.ZodEnum<{
+                        EVIDENCE_MISSING: "EVIDENCE_MISSING";
+                        EVIDENCE_NOT_ACCEPTED: "EVIDENCE_NOT_ACCEPTED";
+                    }>>;
+                    reasonCodes: z.ZodArray<z.ZodString>;
+                }, z.core.$strict>;
+                nextAction: z.ZodObject<{
+                    kind: z.ZodEnum<{
+                        NONE: "NONE";
+                        SUBMIT: "SUBMIT";
+                        ASSESS: "ASSESS";
+                        REPLACE: "REPLACE";
+                        WAIT_FOR_REVIEW: "WAIT_FOR_REVIEW";
+                    }>;
+                    roleKey: z.ZodOptional<z.ZodString>;
+                    permitted: z.ZodBoolean;
+                }, z.core.$strict>;
+            }, z.core.$strict>>;
+            resolved: z.ZodArray<z.ZodObject<{
+                obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+                obligationKey: z.ZodString;
+                status: z.ZodString;
+            }, z.core.$strict>>;
+        }, z.core.$strict>;
+    };
+    readonly getEvidence: {
+        readonly permission: "execution.read";
+        readonly params: z.ZodObject<{
+            evidenceId: z.ZodOptional<z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>>;
+            lineageId: z.ZodOptional<z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>>;
+        }, z.core.$strict>;
+        readonly result: z.ZodObject<{
+            versions: z.ZodArray<z.ZodObject<{
+                evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+                lineageId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+                versionNo: z.ZodNumber;
+                recordKind: z.ZodEnum<{
+                    SUBMISSION: "SUBMISSION";
+                    REPLACEMENT: "REPLACEMENT";
+                    WITHDRAWAL: "WITHDRAWAL";
+                    REUSE: "REUSE";
+                }>;
+                obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+                obligationKey: z.ZodString;
+                type: z.ZodEnum<{
+                    STRUCTURED_VALUE: "STRUCTURED_VALUE";
+                    ATTESTATION: "ATTESTATION";
+                    APPROVAL_RECORD: "APPROVAL_RECORD";
+                    JIRA_REFERENCE: "JIRA_REFERENCE";
+                    CONFLUENCE_REFERENCE: "CONFLUENCE_REFERENCE";
+                    DOCUMENT_REFERENCE: "DOCUMENT_REFERENCE";
+                    DOCUMENT_UPLOAD: "DOCUMENT_UPLOAD";
+                }>;
+                contractRef: z.ZodString;
+                submittedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+                submittedByAccountId: z.ZodOptional<z.ZodString>;
+                latestAssessmentId: z.ZodOptional<z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>>;
+                checks: z.ZodObject<{
+                    schema: z.ZodEnum<{
+                        PASS: "PASS";
+                        NOT_APPLICABLE: "NOT_APPLICABLE";
+                        FAIL: "FAIL";
+                        NOT_EVALUATED: "NOT_EVALUATED";
+                    }>;
+                    applicability: z.ZodEnum<{
+                        PASS: "PASS";
+                        NOT_APPLICABLE: "NOT_APPLICABLE";
+                        FAIL: "FAIL";
+                        NOT_EVALUATED: "NOT_EVALUATED";
+                    }>;
+                    freshness: z.ZodEnum<{
+                        PASS: "PASS";
+                        NOT_APPLICABLE: "NOT_APPLICABLE";
+                        FAIL: "FAIL";
+                        NOT_EVALUATED: "NOT_EVALUATED";
+                    }>;
+                    integrity: z.ZodEnum<{
+                        PASS: "PASS";
+                        NOT_APPLICABLE: "NOT_APPLICABLE";
+                        FAIL: "FAIL";
+                        NOT_EVALUATED: "NOT_EVALUATED";
+                    }>;
+                }, z.core.$strict>;
+                method: z.ZodEnum<{
+                    SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+                    HUMAN_ATTESTED: "HUMAN_ATTESTED";
+                    SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+                    NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+                }>;
+                acceptance: z.ZodEnum<{
+                    PENDING: "PENDING";
+                    ACCEPTED: "ACCEPTED";
+                    REJECTED: "REJECTED";
+                    INVALIDATED: "INVALIDATED";
+                }>;
+            }, z.core.$strict>>;
+            assessments: z.ZodArray<z.ZodObject<{
+                assessmentId: z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>;
+                evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+                kind: z.ZodEnum<{
+                    REVIEWER: "REVIEWER";
+                    REUSE: "REUSE";
+                    AUTOMATED_INTAKE: "AUTOMATED_INTAKE";
+                    VERIFIER: "VERIFIER";
+                    INVALIDATION: "INVALIDATION";
+                    RECHECK: "RECHECK";
+                }>;
+                checks: z.ZodObject<{
+                    schema: z.ZodEnum<{
+                        PASS: "PASS";
+                        NOT_APPLICABLE: "NOT_APPLICABLE";
+                        FAIL: "FAIL";
+                        NOT_EVALUATED: "NOT_EVALUATED";
+                    }>;
+                    applicability: z.ZodEnum<{
+                        PASS: "PASS";
+                        NOT_APPLICABLE: "NOT_APPLICABLE";
+                        FAIL: "FAIL";
+                        NOT_EVALUATED: "NOT_EVALUATED";
+                    }>;
+                    freshness: z.ZodEnum<{
+                        PASS: "PASS";
+                        NOT_APPLICABLE: "NOT_APPLICABLE";
+                        FAIL: "FAIL";
+                        NOT_EVALUATED: "NOT_EVALUATED";
+                    }>;
+                    integrity: z.ZodEnum<{
+                        PASS: "PASS";
+                        NOT_APPLICABLE: "NOT_APPLICABLE";
+                        FAIL: "FAIL";
+                        NOT_EVALUATED: "NOT_EVALUATED";
+                    }>;
+                }, z.core.$strict>;
+                method: z.ZodEnum<{
+                    SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+                    HUMAN_ATTESTED: "HUMAN_ATTESTED";
+                    SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+                    NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+                }>;
+                acceptance: z.ZodEnum<{
+                    PENDING: "PENDING";
+                    ACCEPTED: "ACCEPTED";
+                    REJECTED: "REJECTED";
+                    INVALIDATED: "INVALIDATED";
+                }>;
+                reasonCodes: z.ZodArray<z.ZodString>;
+                assessedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+                verifierAccountId: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>;
+    };
+    readonly listEvidence: {
+        readonly permission: "execution.read";
+        readonly params: z.ZodObject<{
+            runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+            obligationKey: z.ZodOptional<z.ZodString>;
+            type: z.ZodOptional<z.ZodEnum<{
+                STRUCTURED_VALUE: "STRUCTURED_VALUE";
+                ATTESTATION: "ATTESTATION";
+                APPROVAL_RECORD: "APPROVAL_RECORD";
+                JIRA_REFERENCE: "JIRA_REFERENCE";
+                CONFLUENCE_REFERENCE: "CONFLUENCE_REFERENCE";
+                DOCUMENT_REFERENCE: "DOCUMENT_REFERENCE";
+                DOCUMENT_UPLOAD: "DOCUMENT_UPLOAD";
+            }>>;
+            acceptance: z.ZodOptional<z.ZodEnum<{
+                PENDING: "PENDING";
+                ACCEPTED: "ACCEPTED";
+                REJECTED: "REJECTED";
+                INVALIDATED: "INVALIDATED";
+            }>>;
+            method: z.ZodOptional<z.ZodEnum<{
+                SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+                HUMAN_ATTESTED: "HUMAN_ATTESTED";
+                SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+                NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+            }>>;
+        }, z.core.$strict>;
+        readonly result: z.ZodObject<{
+            evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+            lineageId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+            versionNo: z.ZodNumber;
+            recordKind: z.ZodEnum<{
+                SUBMISSION: "SUBMISSION";
+                REPLACEMENT: "REPLACEMENT";
+                WITHDRAWAL: "WITHDRAWAL";
+                REUSE: "REUSE";
+            }>;
+            obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+            obligationKey: z.ZodString;
+            type: z.ZodEnum<{
+                STRUCTURED_VALUE: "STRUCTURED_VALUE";
+                ATTESTATION: "ATTESTATION";
+                APPROVAL_RECORD: "APPROVAL_RECORD";
+                JIRA_REFERENCE: "JIRA_REFERENCE";
+                CONFLUENCE_REFERENCE: "CONFLUENCE_REFERENCE";
+                DOCUMENT_REFERENCE: "DOCUMENT_REFERENCE";
+                DOCUMENT_UPLOAD: "DOCUMENT_UPLOAD";
+            }>;
+            contractRef: z.ZodString;
+            submittedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+            submittedByAccountId: z.ZodOptional<z.ZodString>;
+            latestAssessmentId: z.ZodOptional<z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>>;
+            checks: z.ZodObject<{
+                schema: z.ZodEnum<{
+                    PASS: "PASS";
+                    NOT_APPLICABLE: "NOT_APPLICABLE";
+                    FAIL: "FAIL";
+                    NOT_EVALUATED: "NOT_EVALUATED";
+                }>;
+                applicability: z.ZodEnum<{
+                    PASS: "PASS";
+                    NOT_APPLICABLE: "NOT_APPLICABLE";
+                    FAIL: "FAIL";
+                    NOT_EVALUATED: "NOT_EVALUATED";
+                }>;
+                freshness: z.ZodEnum<{
+                    PASS: "PASS";
+                    NOT_APPLICABLE: "NOT_APPLICABLE";
+                    FAIL: "FAIL";
+                    NOT_EVALUATED: "NOT_EVALUATED";
+                }>;
+                integrity: z.ZodEnum<{
+                    PASS: "PASS";
+                    NOT_APPLICABLE: "NOT_APPLICABLE";
+                    FAIL: "FAIL";
+                    NOT_EVALUATED: "NOT_EVALUATED";
+                }>;
+            }, z.core.$strict>;
+            method: z.ZodEnum<{
+                SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+                HUMAN_ATTESTED: "HUMAN_ATTESTED";
+                SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+                NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+            }>;
+            acceptance: z.ZodEnum<{
+                PENDING: "PENDING";
+                ACCEPTED: "ACCEPTED";
+                REJECTED: "REJECTED";
+                INVALIDATED: "INVALIDATED";
+            }>;
+        }, z.core.$strict>;
+    };
+    readonly getEvidenceContract: {
+        readonly permission: "execution.read";
+        readonly params: z.ZodObject<{
+            ref: z.ZodString;
+        }, z.core.$strict>;
+        readonly result: z.ZodObject<{
+            definition: z.ZodUnknown;
+            definitionHash: z.ZodString;
+        }, z.core.$strict>;
+    };
+};
+
+// @public
+export const EVIDENCE_REASON_CODE_PATTERN: RegExp;
+
+// @public
+export const EVIDENCE_REASON_CODES: readonly ["SCHEMA_FIELD_MISSING", "SCHEMA_FIELD_INVALID", "SCHEMA_FIELD_UNKNOWN", "TYPE_NOT_ACCEPTED", "CONTRACT_NOT_PINNED", "ISSUER_NOT_ALLOWED", "DOCUMENT_VERSION_MISMATCH", "EXPIRED", "EXPIRY_MISSING", "EXPIRING_TOO_SOON", "STALE_OBSERVATION", "INTEGRITY_HASH_MISSING", "SCOPE_UNRESOLVED", "NOT_EVIDENCE_BOUND", "NO_EVIDENCE", "ACCEPTANCE_PENDING", "ACCEPTANCE_REJECTED", "ACCEPTANCE_INVALIDATED", "METHOD_NOT_ACCEPTABLE", "SCOPE_CHANGED", "CONTRACT_MISMATCH", "INSUFFICIENT_ACCEPTED", "OBLIGATION_REQUIRES_REVIEW", "CONTRACT_NOT_REGISTERED", "REVIEWER_ACCEPTED", "REVIEWER_REJECTED", "VERIFICATION_DEFERRED", "SOURCE_CONFIRMED"];
+
+// @public
+export const EVIDENCE_RECORD_KINDS: readonly ["SUBMISSION", "REPLACEMENT", "WITHDRAWAL", "REUSE"];
+
+// @public (undocumented)
+export const EVIDENCE_REF_PATTERN: RegExp;
+
+// @public
+export const EVIDENCE_TYPES: readonly ["STRUCTURED_VALUE", "ATTESTATION", "APPROVAL_RECORD", "JIRA_REFERENCE", "CONFLUENCE_REFERENCE", "DOCUMENT_REFERENCE", "DOCUMENT_UPLOAD"];
 
 // @public
 export const EvidenceAcceptance: z.ZodEnum<{
@@ -5977,6 +6837,89 @@ export const EvidenceAcceptance: z.ZodEnum<{
 // @public (undocumented)
 export type EvidenceAcceptance = z.infer<typeof EvidenceAcceptance>;
 
+// @public (undocumented)
+export const EvidenceAssessmentKind: z.ZodEnum<{
+    REVIEWER: "REVIEWER";
+    REUSE: "REUSE";
+    AUTOMATED_INTAKE: "AUTOMATED_INTAKE";
+    VERIFIER: "VERIFIER";
+    INVALIDATION: "INVALIDATION";
+    RECHECK: "RECHECK";
+}>;
+
+// @public (undocumented)
+export type EvidenceAssessmentKind = z.infer<typeof EvidenceAssessmentKind>;
+
+// @public (undocumented)
+export const EvidenceAssessmentRecorded: EventDefinition<"EvidenceAssessmentRecorded", z.ZodObject<{
+runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+assessmentId: z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>;
+assessmentKind: z.ZodEnum<{
+REVIEWER: "REVIEWER";
+REUSE: "REUSE";
+AUTOMATED_INTAKE: "AUTOMATED_INTAKE";
+VERIFIER: "VERIFIER";
+INVALIDATION: "INVALIDATION";
+RECHECK: "RECHECK";
+}>;
+acceptance: z.ZodEnum<{
+PENDING: "PENDING";
+ACCEPTED: "ACCEPTED";
+REJECTED: "REJECTED";
+INVALIDATED: "INVALIDATED";
+}>;
+method: z.ZodEnum<{
+SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+HUMAN_ATTESTED: "HUMAN_ATTESTED";
+SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+}>;
+checks: z.ZodObject<{
+schema: z.ZodEnum<{
+PASS: "PASS";
+NOT_APPLICABLE: "NOT_APPLICABLE";
+FAIL: "FAIL";
+NOT_EVALUATED: "NOT_EVALUATED";
+}>;
+applicability: z.ZodEnum<{
+PASS: "PASS";
+NOT_APPLICABLE: "NOT_APPLICABLE";
+FAIL: "FAIL";
+NOT_EVALUATED: "NOT_EVALUATED";
+}>;
+freshness: z.ZodEnum<{
+PASS: "PASS";
+NOT_APPLICABLE: "NOT_APPLICABLE";
+FAIL: "FAIL";
+NOT_EVALUATED: "NOT_EVALUATED";
+}>;
+integrity: z.ZodEnum<{
+PASS: "PASS";
+NOT_APPLICABLE: "NOT_APPLICABLE";
+FAIL: "FAIL";
+NOT_EVALUATED: "NOT_EVALUATED";
+}>;
+}, z.core.$strict>;
+decisionRevision: z.ZodNumber;
+obligationRevision: z.ZodNumber;
+gateSatisfied: z.ZodBoolean;
+}, z.core.$strict>>;
+
+// @public
+export const EvidenceAssurance: z.ZodEnum<{
+    STANDARD: "STANDARD";
+    LOW: "LOW";
+    HIGH: "HIGH";
+}>;
+
+// @public (undocumented)
+export type EvidenceAssurance = z.infer<typeof EvidenceAssurance>;
+
+// @public (undocumented)
+export type EvidenceCheckName = (typeof EVIDENCE_CHECK_NAMES)[number];
+
 // @public
 export const EvidenceCheckResult: z.ZodEnum<{
     PASS: "PASS";
@@ -5987,6 +6930,276 @@ export const EvidenceCheckResult: z.ZodEnum<{
 
 // @public (undocumented)
 export type EvidenceCheckResult = z.infer<typeof EvidenceCheckResult>;
+
+// @public (undocumented)
+export const EvidenceChecks: z.ZodObject<{
+    schema: z.ZodEnum<{
+        PASS: "PASS";
+        NOT_APPLICABLE: "NOT_APPLICABLE";
+        FAIL: "FAIL";
+        NOT_EVALUATED: "NOT_EVALUATED";
+    }>;
+    applicability: z.ZodEnum<{
+        PASS: "PASS";
+        NOT_APPLICABLE: "NOT_APPLICABLE";
+        FAIL: "FAIL";
+        NOT_EVALUATED: "NOT_EVALUATED";
+    }>;
+    freshness: z.ZodEnum<{
+        PASS: "PASS";
+        NOT_APPLICABLE: "NOT_APPLICABLE";
+        FAIL: "FAIL";
+        NOT_EVALUATED: "NOT_EVALUATED";
+    }>;
+    integrity: z.ZodEnum<{
+        PASS: "PASS";
+        NOT_APPLICABLE: "NOT_APPLICABLE";
+        FAIL: "FAIL";
+        NOT_EVALUATED: "NOT_EVALUATED";
+    }>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type EvidenceChecks = z.output<typeof EvidenceChecks>;
+
+// @public (undocumented)
+export type EvidenceCommandName = keyof typeof EVIDENCE_COMMANDS;
+
+// @public (undocumented)
+export type EvidenceContractDefinitionV1 = z.output<typeof EvidenceContractDefinitionV1Schema>;
+
+// @public (undocumented)
+export type EvidenceContractDefinitionV1Input = z.input<typeof EvidenceContractDefinitionV1Schema>;
+
+// @public (undocumented)
+export const EvidenceContractDefinitionV1Schema: z.ZodObject<{
+    schemaVersion: z.ZodLiteral<"1">;
+    ref: z.ZodString;
+    title: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+    description: z.ZodOptional<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>;
+    assurance: z.ZodEnum<{
+        STANDARD: "STANDARD";
+        LOW: "LOW";
+        HIGH: "HIGH";
+    }>;
+    acceptedTypes: z.ZodArray<z.ZodEnum<{
+        STRUCTURED_VALUE: "STRUCTURED_VALUE";
+        ATTESTATION: "ATTESTATION";
+        APPROVAL_RECORD: "APPROVAL_RECORD";
+        JIRA_REFERENCE: "JIRA_REFERENCE";
+        CONFLUENCE_REFERENCE: "CONFLUENCE_REFERENCE";
+        DOCUMENT_REFERENCE: "DOCUMENT_REFERENCE";
+        DOCUMENT_UPLOAD: "DOCUMENT_UPLOAD";
+    }>>;
+    upload: z.ZodOptional<z.ZodObject<{
+        allowed: z.ZodBoolean;
+        mimeTypes: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        maxBytes: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>>;
+    fields: z.ZodRecord<z.ZodString, z.ZodObject<{
+        type: z.ZodEnum<{
+            string: "string";
+            boolean: "boolean";
+            integer: "integer";
+            enum: "enum";
+            duration: "duration";
+            datetime_utc: "datetime_utc";
+            decimal: "decimal";
+        }>;
+        required: z.ZodDefault<z.ZodBoolean>;
+        nullable: z.ZodDefault<z.ZodBoolean>;
+        values: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        maxLength: z.ZodOptional<z.ZodNumber>;
+        pattern: z.ZodOptional<z.ZodString>;
+        restricted: z.ZodDefault<z.ZodBoolean>;
+    }, z.core.$strict>>;
+    scopeBinding: z.ZodObject<{
+        dimensions: z.ZodArray<z.ZodObject<{
+            dimension: z.ZodString;
+            claimFrom: z.ZodString;
+        }, z.core.$strict>>;
+        match: z.ZodDefault<z.ZodEnum<{
+            EXACT: "EXACT";
+            APPLICABILITY_RULE: "APPLICABILITY_RULE";
+        }>>;
+        applicabilityRule: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>;
+    verification: z.ZodObject<{
+        acceptableMethods: z.ZodArray<z.ZodEnum<{
+            SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+            HUMAN_ATTESTED: "HUMAN_ATTESTED";
+            SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+            NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+        }>>;
+        verifiers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        autoAcceptOnSourceConfirmed: z.ZodOptional<z.ZodBoolean>;
+        reviewerAuthority: z.ZodOptional<z.ZodObject<{
+            roleBinding: z.ZodString;
+            permission: z.ZodLiteral<"evidence.assess">;
+            independence: z.ZodDefault<z.ZodEnum<{
+                NOT_SUBMITTER: "NOT_SUBMITTER";
+                NOT_SUBMITTER_NOT_REQUESTER: "NOT_SUBMITTER_NOT_REQUESTER";
+            }>>;
+            minAcceptances: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>;
+    freshness: z.ZodOptional<z.ZodObject<{
+        expiresAtField: z.ZodOptional<z.ZodString>;
+        observedAtField: z.ZodOptional<z.ZodString>;
+        maxAgeSeconds: z.ZodOptional<z.ZodNumber>;
+        minRemainingValiditySeconds: z.ZodOptional<z.ZodNumber>;
+        reverifyAtCheckpoints: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+            controlled_approval: "controlled_approval";
+            qualification_decision: "qualification_decision";
+            external_application_if_configured: "external_application_if_configured";
+        }>>>;
+    }, z.core.$strict>>;
+    issuer: z.ZodOptional<z.ZodObject<{
+        issuerField: z.ZodString;
+        allowedIssuerIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        documentVersionField: z.ZodOptional<z.ZodString>;
+        requiredDocumentVersionPattern: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
+    invalidation: z.ZodOptional<z.ZodRecord<z.ZodEnum<{
+        EXPIRED: "EXPIRED";
+        WITHDRAWN: "WITHDRAWN";
+        REPLACED: "REPLACED";
+        SOURCE_REVOKED: "SOURCE_REVOKED";
+        APPLICABILITY_CHANGED: "APPLICABILITY_CHANGED";
+    }> & z.core.$partial, z.ZodEnum<{
+        INVALIDATE: "INVALIDATE";
+        REQUIRE_RENEWED_REVIEW: "REQUIRE_RENEWED_REVIEW";
+    }>>>;
+    reuse: z.ZodOptional<z.ZodObject<{
+        withinRunAcrossObligations: z.ZodOptional<z.ZodBoolean>;
+        migration: z.ZodOptional<z.ZodEnum<{
+            NEVER: "NEVER";
+            SAME_CONTRACT_AND_SCOPE: "SAME_CONTRACT_AND_SCOPE";
+        }>>;
+    }, z.core.$strict>>;
+    minAccepted: z.ZodDefault<z.ZodNumber>;
+    retentionClass: z.ZodOptional<z.ZodString>;
+    dataBoundary: z.ZodOptional<z.ZodObject<{
+        storeFieldValues: z.ZodEnum<{
+            ALL: "ALL";
+            NON_RESTRICTED_ONLY: "NON_RESTRICTED_ONLY";
+        }>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public
+export function evidenceContractHash(definition: EvidenceContractDefinitionV1): Sha256;
+
+// @public
+export function evidenceContractJsonSchema(): Record<string, unknown>;
+
+// @public (undocumented)
+export const EvidenceCurrentItem: z.ZodObject<{
+    evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+    lineageId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+    versionNo: z.ZodNumber;
+    type: z.ZodEnum<{
+        STRUCTURED_VALUE: "STRUCTURED_VALUE";
+        ATTESTATION: "ATTESTATION";
+        APPROVAL_RECORD: "APPROVAL_RECORD";
+        JIRA_REFERENCE: "JIRA_REFERENCE";
+        CONFLUENCE_REFERENCE: "CONFLUENCE_REFERENCE";
+        DOCUMENT_REFERENCE: "DOCUMENT_REFERENCE";
+        DOCUMENT_UPLOAD: "DOCUMENT_UPLOAD";
+    }>;
+    checks: z.ZodObject<{
+        schema: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+        applicability: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+        freshness: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+        integrity: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+    }, z.core.$strict>;
+    method: z.ZodEnum<{
+        SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+        HUMAN_ATTESTED: "HUMAN_ATTESTED";
+        SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+        NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+    }>;
+    methodLabelKey: z.ZodString;
+    acceptance: z.ZodEnum<{
+        PENDING: "PENDING";
+        ACCEPTED: "ACCEPTED";
+        REJECTED: "REJECTED";
+        INVALIDATED: "INVALIDATED";
+    }>;
+    freshnessValidUntil: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type EvidenceCurrentItem = z.output<typeof EvidenceCurrentItem>;
+
+// @public (undocumented)
+export const EvidenceFieldSpec: z.ZodObject<{
+    type: z.ZodEnum<{
+        string: "string";
+        boolean: "boolean";
+        integer: "integer";
+        enum: "enum";
+        duration: "duration";
+        datetime_utc: "datetime_utc";
+        decimal: "decimal";
+    }>;
+    required: z.ZodDefault<z.ZodBoolean>;
+    nullable: z.ZodDefault<z.ZodBoolean>;
+    values: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    maxLength: z.ZodOptional<z.ZodNumber>;
+    pattern: z.ZodOptional<z.ZodString>;
+    restricted: z.ZodDefault<z.ZodBoolean>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type EvidenceFieldSpec = z.output<typeof EvidenceFieldSpec>;
+
+// @public (undocumented)
+export const EvidenceFieldType: z.ZodEnum<{
+    string: "string";
+    boolean: "boolean";
+    integer: "integer";
+    enum: "enum";
+    duration: "duration";
+    datetime_utc: "datetime_utc";
+    decimal: "decimal";
+}>;
+
+// @public (undocumented)
+export type EvidenceFieldType = z.infer<typeof EvidenceFieldType>;
+
+// @public (undocumented)
+export const EvidenceFreshness: z.ZodObject<{
+    expiresAtField: z.ZodOptional<z.ZodString>;
+    observedAtField: z.ZodOptional<z.ZodString>;
+    maxAgeSeconds: z.ZodOptional<z.ZodNumber>;
+    minRemainingValiditySeconds: z.ZodOptional<z.ZodNumber>;
+    reverifyAtCheckpoints: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+        controlled_approval: "controlled_approval";
+        qualification_decision: "qualification_decision";
+        external_application_if_configured: "external_application_if_configured";
+    }>>>;
+}, z.core.$strict>;
 
 // @public
 export interface EvidenceGate {
@@ -6022,6 +7235,43 @@ export type EvidenceGateResult = {
     }[];
 };
 
+// @public (undocumented)
+export const EvidenceGateSummary: z.ZodObject<{
+    satisfied: z.ZodBoolean;
+    reasonCodes: z.ZodArray<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type EvidenceGateSummary = z.output<typeof EvidenceGateSummary>;
+
+// @public (undocumented)
+export const EvidenceInvalidated: EventDefinition<"EvidenceInvalidated", z.ZodObject<{
+runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+assessmentId: z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>;
+trigger: z.ZodEnum<{
+EXPIRED: "EXPIRED";
+WITHDRAWN: "WITHDRAWN";
+REPLACED: "REPLACED";
+SOURCE_REVOKED: "SOURCE_REVOKED";
+APPLICABILITY_CHANGED: "APPLICABILITY_CHANGED";
+}>;
+action: z.ZodEnum<{
+INVALIDATE: "INVALIDATE";
+REQUIRE_RENEWED_REVIEW: "REQUIRE_RENEWED_REVIEW";
+}>;
+affectedApprovalIds: z.ZodArray<z.ZodString>;
+}, z.core.$strict>>;
+
+// @public (undocumented)
+export const EvidenceIssuerRule: z.ZodObject<{
+    issuerField: z.ZodString;
+    allowedIssuerIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    documentVersionField: z.ZodOptional<z.ZodString>;
+    requiredDocumentVersionPattern: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
 // @public
 export const EvidenceMigrationClass: z.ZodEnum<{
     REUSABLE: "REUSABLE";
@@ -6033,6 +7283,169 @@ export const EvidenceMigrationClass: z.ZodEnum<{
 // @public (undocumented)
 export type EvidenceMigrationClass = z.infer<typeof EvidenceMigrationClass>;
 
+// @public (undocumented)
+export const EvidenceNextAction: z.ZodObject<{
+    kind: z.ZodEnum<{
+        NONE: "NONE";
+        SUBMIT: "SUBMIT";
+        ASSESS: "ASSESS";
+        REPLACE: "REPLACE";
+        WAIT_FOR_REVIEW: "WAIT_FOR_REVIEW";
+    }>;
+    roleKey: z.ZodOptional<z.ZodString>;
+    permitted: z.ZodBoolean;
+}, z.core.$strict>;
+
+// @public
+export const EvidenceProvenanceClass: z.ZodEnum<{
+    AUTHORITATIVE_SOURCE: "AUTHORITATIVE_SOURCE";
+    USER_PROVIDED: "USER_PROVIDED";
+}>;
+
+// @public (undocumented)
+export type EvidenceProvenanceClass = z.infer<typeof EvidenceProvenanceClass>;
+
+// @public (undocumented)
+export type EvidenceQueryName = keyof typeof EVIDENCE_QUERIES;
+
+// @public (undocumented)
+export type EvidenceReasonCode = (typeof EVIDENCE_REASON_CODES)[number];
+
+// @public (undocumented)
+export const EvidenceRecordKind: z.ZodEnum<{
+    SUBMISSION: "SUBMISSION";
+    REPLACEMENT: "REPLACEMENT";
+    WITHDRAWAL: "WITHDRAWAL";
+    REUSE: "REUSE";
+}>;
+
+// @public (undocumented)
+export type EvidenceRecordKind = z.infer<typeof EvidenceRecordKind>;
+
+// @public (undocumented)
+export const EvidenceReviewerAuthority: z.ZodObject<{
+    roleBinding: z.ZodString;
+    permission: z.ZodLiteral<"evidence.assess">;
+    independence: z.ZodDefault<z.ZodEnum<{
+        NOT_SUBMITTER: "NOT_SUBMITTER";
+        NOT_SUBMITTER_NOT_REQUESTER: "NOT_SUBMITTER_NOT_REQUESTER";
+    }>>;
+    minAcceptances: z.ZodOptional<z.ZodNumber>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export const EvidenceScopeBinding: z.ZodObject<{
+    dimensions: z.ZodArray<z.ZodObject<{
+        dimension: z.ZodString;
+        claimFrom: z.ZodString;
+    }, z.core.$strict>>;
+    match: z.ZodDefault<z.ZodEnum<{
+        EXACT: "EXACT";
+        APPLICABILITY_RULE: "APPLICABILITY_RULE";
+    }>>;
+    applicabilityRule: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export const EvidenceSubmissionResult: z.ZodObject<{
+    evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+    lineageId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+    versionNo: z.ZodNumber;
+    intakeAssessmentId: z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>;
+    checks: z.ZodObject<{
+        schema: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+        applicability: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+        freshness: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+        integrity: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+    }, z.core.$strict>;
+    verificationMethod: z.ZodEnum<{
+        SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+        HUMAN_ATTESTED: "HUMAN_ATTESTED";
+        SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+        NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+    }>;
+    acceptance: z.ZodEnum<{
+        PENDING: "PENDING";
+        ACCEPTED: "ACCEPTED";
+        REJECTED: "REJECTED";
+        INVALIDATED: "INVALIDATED";
+    }>;
+    reasonCodes: z.ZodArray<z.ZodString>;
+    gate: z.ZodObject<{
+        satisfied: z.ZodBoolean;
+        reasonCodes: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type EvidenceSubmissionResult = z.output<typeof EvidenceSubmissionResult>;
+
+// @public (undocumented)
+export const EvidenceSubmitted: EventDefinition<"EvidenceSubmitted", z.ZodObject<{
+runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+obligationKey: z.ZodString;
+evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+lineageId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+versionNo: z.ZodNumber;
+evidenceType: z.ZodEnum<{
+STRUCTURED_VALUE: "STRUCTURED_VALUE";
+ATTESTATION: "ATTESTATION";
+APPROVAL_RECORD: "APPROVAL_RECORD";
+JIRA_REFERENCE: "JIRA_REFERENCE";
+CONFLUENCE_REFERENCE: "CONFLUENCE_REFERENCE";
+DOCUMENT_REFERENCE: "DOCUMENT_REFERENCE";
+DOCUMENT_UPLOAD: "DOCUMENT_UPLOAD";
+}>;
+recordKind: z.ZodEnum<{
+SUBMISSION: "SUBMISSION";
+REPLACEMENT: "REPLACEMENT";
+WITHDRAWAL: "WITHDRAWAL";
+REUSE: "REUSE";
+}>;
+contractRef: z.ZodString;
+intakeAcceptance: z.ZodEnum<{
+PENDING: "PENDING";
+ACCEPTED: "ACCEPTED";
+REJECTED: "REJECTED";
+INVALIDATED: "INVALIDATED";
+}>;
+}, z.core.$strict>>;
+
+// @public (undocumented)
+export const EvidenceType: z.ZodEnum<{
+    STRUCTURED_VALUE: "STRUCTURED_VALUE";
+    ATTESTATION: "ATTESTATION";
+    APPROVAL_RECORD: "APPROVAL_RECORD";
+    JIRA_REFERENCE: "JIRA_REFERENCE";
+    CONFLUENCE_REFERENCE: "CONFLUENCE_REFERENCE";
+    DOCUMENT_REFERENCE: "DOCUMENT_REFERENCE";
+    DOCUMENT_UPLOAD: "DOCUMENT_UPLOAD";
+}>;
+
+// @public (undocumented)
+export type EvidenceType = z.infer<typeof EvidenceType>;
+
 // @public
 export const EvidenceVerificationMethod: z.ZodEnum<{
     SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
@@ -6043,6 +7456,75 @@ export const EvidenceVerificationMethod: z.ZodEnum<{
 
 // @public (undocumented)
 export type EvidenceVerificationMethod = z.infer<typeof EvidenceVerificationMethod>;
+
+// @public (undocumented)
+export const EvidenceVersionView: z.ZodObject<{
+    evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+    lineageId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+    versionNo: z.ZodNumber;
+    recordKind: z.ZodEnum<{
+        SUBMISSION: "SUBMISSION";
+        REPLACEMENT: "REPLACEMENT";
+        WITHDRAWAL: "WITHDRAWAL";
+        REUSE: "REUSE";
+    }>;
+    obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+    obligationKey: z.ZodString;
+    type: z.ZodEnum<{
+        STRUCTURED_VALUE: "STRUCTURED_VALUE";
+        ATTESTATION: "ATTESTATION";
+        APPROVAL_RECORD: "APPROVAL_RECORD";
+        JIRA_REFERENCE: "JIRA_REFERENCE";
+        CONFLUENCE_REFERENCE: "CONFLUENCE_REFERENCE";
+        DOCUMENT_REFERENCE: "DOCUMENT_REFERENCE";
+        DOCUMENT_UPLOAD: "DOCUMENT_UPLOAD";
+    }>;
+    contractRef: z.ZodString;
+    submittedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    submittedByAccountId: z.ZodOptional<z.ZodString>;
+    latestAssessmentId: z.ZodOptional<z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>>;
+    checks: z.ZodObject<{
+        schema: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+        applicability: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+        freshness: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+        integrity: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+    }, z.core.$strict>;
+    method: z.ZodEnum<{
+        SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+        HUMAN_ATTESTED: "HUMAN_ATTESTED";
+        SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+        NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+    }>;
+    acceptance: z.ZodEnum<{
+        PENDING: "PENDING";
+        ACCEPTED: "ACCEPTED";
+        REJECTED: "REJECTED";
+        INVALIDATED: "INVALIDATED";
+    }>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type EvidenceVersionView = z.output<typeof EvidenceVersionView>;
 
 // @public (undocumented)
 export const EXECUTION_TABS: readonly ["steps", "evidence", "approvals", "context", "deviations", "timeline", "links", "migrations"];
@@ -6459,6 +7941,44 @@ export type ExecutionTerminalOutcome = z.infer<typeof ExecutionTerminalOutcome>;
 
 // @public (undocumented)
 export type ExecutionTerminalState = (typeof EXECUTION_TERMINAL_STATES)[number];
+
+// @public (undocumented)
+export const ExecutionTimelineEntry: z.ZodObject<{
+    at: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    kind: z.ZodEnum<{
+        STATE_CHANGE: "STATE_CHANGE";
+        EVENT: "EVENT";
+        REJECTED_ATTEMPT: "REJECTED_ATTEMPT";
+    }>;
+    eventType: z.ZodString;
+    actor: z.ZodOptional<z.ZodObject<{
+        type: z.ZodString;
+        ref: z.ZodString;
+    }, z.core.$strict>>;
+    refs: z.ZodObject<{
+        runId: z.ZodOptional<z.ZodString>;
+        procedureVersionId: z.ZodOptional<z.ZodString>;
+        stepId: z.ZodOptional<z.ZodString>;
+        decisionId: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>;
+    summary: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>;
+    rejected: z.ZodOptional<z.ZodObject<{
+        attemptedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        command: z.ZodString;
+        code: z.ZodString & z.ZodType<"CONTEXT_INCOMPLETE" | "CONTEXT_STALE" | "CONTEXT_CONFLICT" | "SCOPE_AMBIGUOUS" | "EVIDENCE_NOT_ACCEPTED" | "HOLD_ACTIVE" | "VALIDATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT_STALE_REVISION" | "IDEMPOTENCY_KEY_REUSED" | "PRECONDITION_FAILED" | "SOD_VIOLATION" | "DELEGATION_INVALID" | "DECISION_SUPERSEDED" | "OBLIGATION_UNSATISFIED" | "STEP_NOT_ACTIONABLE" | "EVIDENCE_INVALID" | "EVIDENCE_NOT_APPLICABLE" | "WAIVER_NOT_PERMITTED" | "DISPOSITION_NOT_PERMITTED" | "ADAPTER_CAPABILITY_INSUFFICIENT" | "EXTERNAL_RESULT_UNKNOWN" | "NO_ELIGIBLE_VERSION" | "VERSION_IMMUTABLE" | "PUBLICATION_BLOCKED" | "MIGRATION_PLAN_STALE" | "MIGRATION_NOT_PERMITTED" | "DRAFT_STALE" | "AI_UNAVAILABLE" | "AI_OUTPUT_REJECTED" | "SOURCE_UNAVAILABLE" | "SOURCE_ACCESS_DENIED" | "RATE_LIMITED" | "DEPENDENCY_UNAVAILABLE" | "INTERNAL_ERROR" | "EXECUTION_NOT_ACTIONABLE" | "HOLD_RELEASE_CONDITIONS_UNMET" | "CHANGE_DISPOSITION_NOT_PERMITTED" | "MIGRATION_DECISIONS_UNRESOLVED" | "LEGAL_HOLD_ACTIVE" | "INTEGRATION_NOT_CONFIGURED" | "SOURCE_RESPONSE_TOO_LARGE", string, z.core.$ZodTypeInternals<"CONTEXT_INCOMPLETE" | "CONTEXT_STALE" | "CONTEXT_CONFLICT" | "SCOPE_AMBIGUOUS" | "EVIDENCE_NOT_ACCEPTED" | "HOLD_ACTIVE" | "VALIDATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT_STALE_REVISION" | "IDEMPOTENCY_KEY_REUSED" | "PRECONDITION_FAILED" | "SOD_VIOLATION" | "DELEGATION_INVALID" | "DECISION_SUPERSEDED" | "OBLIGATION_UNSATISFIED" | "STEP_NOT_ACTIONABLE" | "EVIDENCE_INVALID" | "EVIDENCE_NOT_APPLICABLE" | "WAIVER_NOT_PERMITTED" | "DISPOSITION_NOT_PERMITTED" | "ADAPTER_CAPABILITY_INSUFFICIENT" | "EXTERNAL_RESULT_UNKNOWN" | "NO_ELIGIBLE_VERSION" | "VERSION_IMMUTABLE" | "PUBLICATION_BLOCKED" | "MIGRATION_PLAN_STALE" | "MIGRATION_NOT_PERMITTED" | "DRAFT_STALE" | "AI_UNAVAILABLE" | "AI_OUTPUT_REJECTED" | "SOURCE_UNAVAILABLE" | "SOURCE_ACCESS_DENIED" | "RATE_LIMITED" | "DEPENDENCY_UNAVAILABLE" | "INTERNAL_ERROR" | "EXECUTION_NOT_ACTIONABLE" | "HOLD_RELEASE_CONDITIONS_UNMET" | "CHANGE_DISPOSITION_NOT_PERMITTED" | "MIGRATION_DECISIONS_UNRESOLVED" | "LEGAL_HOLD_ACTIVE" | "INTEGRATION_NOT_CONFIGURED" | "SOURCE_RESPONSE_TOO_LARGE", string>>;
+        messageKey: z.ZodString;
+        surface: z.ZodString;
+        principal: z.ZodOptional<z.ZodObject<{
+            type: z.ZodString;
+            ref: z.ZodString;
+        }, z.core.$strict>>;
+        correlationId: z.ZodString;
+    }, z.core.$strict>>;
+    correlationId: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ExecutionTimelineEntry = z.output<typeof ExecutionTimelineEntry>;
 
 // @public (undocumented)
 export const ExecutionVariableSensitivity: z.ZodEnum<{
@@ -7566,6 +9086,150 @@ export const GetEligibleVersionPreviewParams: z.ZodObject<{
 export type GetEligibleVersionPreviewParams = z.output<typeof GetEligibleVersionPreviewParams>;
 
 // @public (undocumented)
+export const GetEvidenceContractParams: z.ZodObject<{
+    ref: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export const GetEvidenceContractResult: z.ZodObject<{
+    definition: z.ZodUnknown;
+    definitionHash: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export const GetEvidenceParams: z.ZodObject<{
+    evidenceId: z.ZodOptional<z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>>;
+    lineageId: z.ZodOptional<z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetEvidenceParams = z.output<typeof GetEvidenceParams>;
+
+// @public (undocumented)
+export const GetEvidenceResult: z.ZodObject<{
+    versions: z.ZodArray<z.ZodObject<{
+        evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+        lineageId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+        versionNo: z.ZodNumber;
+        recordKind: z.ZodEnum<{
+            SUBMISSION: "SUBMISSION";
+            REPLACEMENT: "REPLACEMENT";
+            WITHDRAWAL: "WITHDRAWAL";
+            REUSE: "REUSE";
+        }>;
+        obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+        obligationKey: z.ZodString;
+        type: z.ZodEnum<{
+            STRUCTURED_VALUE: "STRUCTURED_VALUE";
+            ATTESTATION: "ATTESTATION";
+            APPROVAL_RECORD: "APPROVAL_RECORD";
+            JIRA_REFERENCE: "JIRA_REFERENCE";
+            CONFLUENCE_REFERENCE: "CONFLUENCE_REFERENCE";
+            DOCUMENT_REFERENCE: "DOCUMENT_REFERENCE";
+            DOCUMENT_UPLOAD: "DOCUMENT_UPLOAD";
+        }>;
+        contractRef: z.ZodString;
+        submittedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        submittedByAccountId: z.ZodOptional<z.ZodString>;
+        latestAssessmentId: z.ZodOptional<z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>>;
+        checks: z.ZodObject<{
+            schema: z.ZodEnum<{
+                PASS: "PASS";
+                NOT_APPLICABLE: "NOT_APPLICABLE";
+                FAIL: "FAIL";
+                NOT_EVALUATED: "NOT_EVALUATED";
+            }>;
+            applicability: z.ZodEnum<{
+                PASS: "PASS";
+                NOT_APPLICABLE: "NOT_APPLICABLE";
+                FAIL: "FAIL";
+                NOT_EVALUATED: "NOT_EVALUATED";
+            }>;
+            freshness: z.ZodEnum<{
+                PASS: "PASS";
+                NOT_APPLICABLE: "NOT_APPLICABLE";
+                FAIL: "FAIL";
+                NOT_EVALUATED: "NOT_EVALUATED";
+            }>;
+            integrity: z.ZodEnum<{
+                PASS: "PASS";
+                NOT_APPLICABLE: "NOT_APPLICABLE";
+                FAIL: "FAIL";
+                NOT_EVALUATED: "NOT_EVALUATED";
+            }>;
+        }, z.core.$strict>;
+        method: z.ZodEnum<{
+            SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+            HUMAN_ATTESTED: "HUMAN_ATTESTED";
+            SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+            NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+        }>;
+        acceptance: z.ZodEnum<{
+            PENDING: "PENDING";
+            ACCEPTED: "ACCEPTED";
+            REJECTED: "REJECTED";
+            INVALIDATED: "INVALIDATED";
+        }>;
+    }, z.core.$strict>>;
+    assessments: z.ZodArray<z.ZodObject<{
+        assessmentId: z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>;
+        evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+        kind: z.ZodEnum<{
+            REVIEWER: "REVIEWER";
+            REUSE: "REUSE";
+            AUTOMATED_INTAKE: "AUTOMATED_INTAKE";
+            VERIFIER: "VERIFIER";
+            INVALIDATION: "INVALIDATION";
+            RECHECK: "RECHECK";
+        }>;
+        checks: z.ZodObject<{
+            schema: z.ZodEnum<{
+                PASS: "PASS";
+                NOT_APPLICABLE: "NOT_APPLICABLE";
+                FAIL: "FAIL";
+                NOT_EVALUATED: "NOT_EVALUATED";
+            }>;
+            applicability: z.ZodEnum<{
+                PASS: "PASS";
+                NOT_APPLICABLE: "NOT_APPLICABLE";
+                FAIL: "FAIL";
+                NOT_EVALUATED: "NOT_EVALUATED";
+            }>;
+            freshness: z.ZodEnum<{
+                PASS: "PASS";
+                NOT_APPLICABLE: "NOT_APPLICABLE";
+                FAIL: "FAIL";
+                NOT_EVALUATED: "NOT_EVALUATED";
+            }>;
+            integrity: z.ZodEnum<{
+                PASS: "PASS";
+                NOT_APPLICABLE: "NOT_APPLICABLE";
+                FAIL: "FAIL";
+                NOT_EVALUATED: "NOT_EVALUATED";
+            }>;
+        }, z.core.$strict>;
+        method: z.ZodEnum<{
+            SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+            HUMAN_ATTESTED: "HUMAN_ATTESTED";
+            SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+            NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+        }>;
+        acceptance: z.ZodEnum<{
+            PENDING: "PENDING";
+            ACCEPTED: "ACCEPTED";
+            REJECTED: "REJECTED";
+            INVALIDATED: "INVALIDATED";
+        }>;
+        reasonCodes: z.ZodArray<z.ZodString>;
+        assessedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        verifierAccountId: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetEvidenceResult = z.output<typeof GetEvidenceResult>;
+
+// @public (undocumented)
 export const GetExecutionObligationsParams: z.ZodObject<{
     runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
     status: z.ZodOptional<z.ZodArray<z.ZodEnum<{
@@ -7652,6 +9316,55 @@ export const GetExecutionParams: z.ZodObject<{
 
 // @public (undocumented)
 export type GetExecutionParams = z.output<typeof GetExecutionParams>;
+
+// @public (undocumented)
+export const GetExecutionTimelineParams: z.ZodObject<{
+    runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+    includeRejected: z.ZodDefault<z.ZodBoolean>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetExecutionTimelineParams = z.output<typeof GetExecutionTimelineParams>;
+
+// @public (undocumented)
+export const GetExecutionTimelineResult: z.ZodObject<{
+    entries: z.ZodArray<z.ZodObject<{
+        at: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        kind: z.ZodEnum<{
+            STATE_CHANGE: "STATE_CHANGE";
+            EVENT: "EVENT";
+            REJECTED_ATTEMPT: "REJECTED_ATTEMPT";
+        }>;
+        eventType: z.ZodString;
+        actor: z.ZodOptional<z.ZodObject<{
+            type: z.ZodString;
+            ref: z.ZodString;
+        }, z.core.$strict>>;
+        refs: z.ZodObject<{
+            runId: z.ZodOptional<z.ZodString>;
+            procedureVersionId: z.ZodOptional<z.ZodString>;
+            stepId: z.ZodOptional<z.ZodString>;
+            decisionId: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>;
+        summary: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>;
+        rejected: z.ZodOptional<z.ZodObject<{
+            attemptedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+            command: z.ZodString;
+            code: z.ZodString & z.ZodType<"CONTEXT_INCOMPLETE" | "CONTEXT_STALE" | "CONTEXT_CONFLICT" | "SCOPE_AMBIGUOUS" | "EVIDENCE_NOT_ACCEPTED" | "HOLD_ACTIVE" | "VALIDATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT_STALE_REVISION" | "IDEMPOTENCY_KEY_REUSED" | "PRECONDITION_FAILED" | "SOD_VIOLATION" | "DELEGATION_INVALID" | "DECISION_SUPERSEDED" | "OBLIGATION_UNSATISFIED" | "STEP_NOT_ACTIONABLE" | "EVIDENCE_INVALID" | "EVIDENCE_NOT_APPLICABLE" | "WAIVER_NOT_PERMITTED" | "DISPOSITION_NOT_PERMITTED" | "ADAPTER_CAPABILITY_INSUFFICIENT" | "EXTERNAL_RESULT_UNKNOWN" | "NO_ELIGIBLE_VERSION" | "VERSION_IMMUTABLE" | "PUBLICATION_BLOCKED" | "MIGRATION_PLAN_STALE" | "MIGRATION_NOT_PERMITTED" | "DRAFT_STALE" | "AI_UNAVAILABLE" | "AI_OUTPUT_REJECTED" | "SOURCE_UNAVAILABLE" | "SOURCE_ACCESS_DENIED" | "RATE_LIMITED" | "DEPENDENCY_UNAVAILABLE" | "INTERNAL_ERROR" | "EXECUTION_NOT_ACTIONABLE" | "HOLD_RELEASE_CONDITIONS_UNMET" | "CHANGE_DISPOSITION_NOT_PERMITTED" | "MIGRATION_DECISIONS_UNRESOLVED" | "LEGAL_HOLD_ACTIVE" | "INTEGRATION_NOT_CONFIGURED" | "SOURCE_RESPONSE_TOO_LARGE", string, z.core.$ZodTypeInternals<"CONTEXT_INCOMPLETE" | "CONTEXT_STALE" | "CONTEXT_CONFLICT" | "SCOPE_AMBIGUOUS" | "EVIDENCE_NOT_ACCEPTED" | "HOLD_ACTIVE" | "VALIDATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT_STALE_REVISION" | "IDEMPOTENCY_KEY_REUSED" | "PRECONDITION_FAILED" | "SOD_VIOLATION" | "DELEGATION_INVALID" | "DECISION_SUPERSEDED" | "OBLIGATION_UNSATISFIED" | "STEP_NOT_ACTIONABLE" | "EVIDENCE_INVALID" | "EVIDENCE_NOT_APPLICABLE" | "WAIVER_NOT_PERMITTED" | "DISPOSITION_NOT_PERMITTED" | "ADAPTER_CAPABILITY_INSUFFICIENT" | "EXTERNAL_RESULT_UNKNOWN" | "NO_ELIGIBLE_VERSION" | "VERSION_IMMUTABLE" | "PUBLICATION_BLOCKED" | "MIGRATION_PLAN_STALE" | "MIGRATION_NOT_PERMITTED" | "DRAFT_STALE" | "AI_UNAVAILABLE" | "AI_OUTPUT_REJECTED" | "SOURCE_UNAVAILABLE" | "SOURCE_ACCESS_DENIED" | "RATE_LIMITED" | "DEPENDENCY_UNAVAILABLE" | "INTERNAL_ERROR" | "EXECUTION_NOT_ACTIONABLE" | "HOLD_RELEASE_CONDITIONS_UNMET" | "CHANGE_DISPOSITION_NOT_PERMITTED" | "MIGRATION_DECISIONS_UNRESOLVED" | "LEGAL_HOLD_ACTIVE" | "INTEGRATION_NOT_CONFIGURED" | "SOURCE_RESPONSE_TOO_LARGE", string>>;
+            messageKey: z.ZodString;
+            surface: z.ZodString;
+            principal: z.ZodOptional<z.ZodObject<{
+                type: z.ZodString;
+                ref: z.ZodString;
+            }, z.core.$strict>>;
+            correlationId: z.ZodString;
+        }, z.core.$strict>>;
+        correlationId: z.ZodString;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetExecutionTimelineResult = z.output<typeof GetExecutionTimelineResult>;
 
 // @public
 export const GetMyCapabilitiesParams: z.ZodObject<{
@@ -7874,6 +9587,157 @@ export const GetProcedureParams: z.ZodObject<{
 
 // @public (undocumented)
 export type GetProcedureParams = z.output<typeof GetProcedureParams>;
+
+// @public (undocumented)
+export const GetRejectedAttemptsParams: z.ZodObject<{
+    runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export const GetRejectedAttemptsResult: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        attemptedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        command: z.ZodString;
+        code: z.ZodString & z.ZodType<"CONTEXT_INCOMPLETE" | "CONTEXT_STALE" | "CONTEXT_CONFLICT" | "SCOPE_AMBIGUOUS" | "EVIDENCE_NOT_ACCEPTED" | "HOLD_ACTIVE" | "VALIDATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT_STALE_REVISION" | "IDEMPOTENCY_KEY_REUSED" | "PRECONDITION_FAILED" | "SOD_VIOLATION" | "DELEGATION_INVALID" | "DECISION_SUPERSEDED" | "OBLIGATION_UNSATISFIED" | "STEP_NOT_ACTIONABLE" | "EVIDENCE_INVALID" | "EVIDENCE_NOT_APPLICABLE" | "WAIVER_NOT_PERMITTED" | "DISPOSITION_NOT_PERMITTED" | "ADAPTER_CAPABILITY_INSUFFICIENT" | "EXTERNAL_RESULT_UNKNOWN" | "NO_ELIGIBLE_VERSION" | "VERSION_IMMUTABLE" | "PUBLICATION_BLOCKED" | "MIGRATION_PLAN_STALE" | "MIGRATION_NOT_PERMITTED" | "DRAFT_STALE" | "AI_UNAVAILABLE" | "AI_OUTPUT_REJECTED" | "SOURCE_UNAVAILABLE" | "SOURCE_ACCESS_DENIED" | "RATE_LIMITED" | "DEPENDENCY_UNAVAILABLE" | "INTERNAL_ERROR" | "EXECUTION_NOT_ACTIONABLE" | "HOLD_RELEASE_CONDITIONS_UNMET" | "CHANGE_DISPOSITION_NOT_PERMITTED" | "MIGRATION_DECISIONS_UNRESOLVED" | "LEGAL_HOLD_ACTIVE" | "INTEGRATION_NOT_CONFIGURED" | "SOURCE_RESPONSE_TOO_LARGE", string, z.core.$ZodTypeInternals<"CONTEXT_INCOMPLETE" | "CONTEXT_STALE" | "CONTEXT_CONFLICT" | "SCOPE_AMBIGUOUS" | "EVIDENCE_NOT_ACCEPTED" | "HOLD_ACTIVE" | "VALIDATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT_STALE_REVISION" | "IDEMPOTENCY_KEY_REUSED" | "PRECONDITION_FAILED" | "SOD_VIOLATION" | "DELEGATION_INVALID" | "DECISION_SUPERSEDED" | "OBLIGATION_UNSATISFIED" | "STEP_NOT_ACTIONABLE" | "EVIDENCE_INVALID" | "EVIDENCE_NOT_APPLICABLE" | "WAIVER_NOT_PERMITTED" | "DISPOSITION_NOT_PERMITTED" | "ADAPTER_CAPABILITY_INSUFFICIENT" | "EXTERNAL_RESULT_UNKNOWN" | "NO_ELIGIBLE_VERSION" | "VERSION_IMMUTABLE" | "PUBLICATION_BLOCKED" | "MIGRATION_PLAN_STALE" | "MIGRATION_NOT_PERMITTED" | "DRAFT_STALE" | "AI_UNAVAILABLE" | "AI_OUTPUT_REJECTED" | "SOURCE_UNAVAILABLE" | "SOURCE_ACCESS_DENIED" | "RATE_LIMITED" | "DEPENDENCY_UNAVAILABLE" | "INTERNAL_ERROR" | "EXECUTION_NOT_ACTIONABLE" | "HOLD_RELEASE_CONDITIONS_UNMET" | "CHANGE_DISPOSITION_NOT_PERMITTED" | "MIGRATION_DECISIONS_UNRESOLVED" | "LEGAL_HOLD_ACTIVE" | "INTEGRATION_NOT_CONFIGURED" | "SOURCE_RESPONSE_TOO_LARGE", string>>;
+        messageKey: z.ZodString;
+        surface: z.ZodString;
+        principal: z.ZodOptional<z.ZodObject<{
+            type: z.ZodString;
+            ref: z.ZodString;
+        }, z.core.$strict>>;
+        correlationId: z.ZodString;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export const GetRequiredEvidenceParams: z.ZodObject<{
+    runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+    stepId: z.ZodOptional<z.ZodType<`stp_${string}`, string, z.core.$ZodTypeInternals<`stp_${string}`, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetRequiredEvidenceParams = z.output<typeof GetRequiredEvidenceParams>;
+
+// @public (undocumented)
+export const GetRequiredEvidenceResult: z.ZodObject<{
+    runRevision: z.ZodNumber;
+    obligationRevision: z.ZodNumber;
+    required: z.ZodArray<z.ZodObject<{
+        obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+        obligationKey: z.ZodString;
+        lifecycle: z.ZodEnum<{
+            EXECUTION_GATE: "EXECUTION_GATE";
+            QUALIFICATION_CONDITION: "QUALIFICATION_CONDITION";
+        }>;
+        status: z.ZodEnum<{
+            ACTIVE: "ACTIVE";
+            REQUIRES_REVIEW: "REQUIRES_REVIEW";
+        }>;
+        contract: z.ZodObject<{
+            ref: z.ZodString;
+            title: z.ZodString;
+            acceptedTypes: z.ZodArray<z.ZodEnum<{
+                STRUCTURED_VALUE: "STRUCTURED_VALUE";
+                ATTESTATION: "ATTESTATION";
+                APPROVAL_RECORD: "APPROVAL_RECORD";
+                JIRA_REFERENCE: "JIRA_REFERENCE";
+                CONFLUENCE_REFERENCE: "CONFLUENCE_REFERENCE";
+                DOCUMENT_REFERENCE: "DOCUMENT_REFERENCE";
+                DOCUMENT_UPLOAD: "DOCUMENT_UPLOAD";
+            }>>;
+            acceptableMethods: z.ZodArray<z.ZodEnum<{
+                SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+                HUMAN_ATTESTED: "HUMAN_ATTESTED";
+                SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+                NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+            }>>;
+            reviewerRole: z.ZodOptional<z.ZodObject<{
+                roleKey: z.ZodString;
+            }, z.core.$strict>>;
+        }, z.core.$strict>;
+        current: z.ZodArray<z.ZodObject<{
+            evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+            lineageId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+            versionNo: z.ZodNumber;
+            type: z.ZodEnum<{
+                STRUCTURED_VALUE: "STRUCTURED_VALUE";
+                ATTESTATION: "ATTESTATION";
+                APPROVAL_RECORD: "APPROVAL_RECORD";
+                JIRA_REFERENCE: "JIRA_REFERENCE";
+                CONFLUENCE_REFERENCE: "CONFLUENCE_REFERENCE";
+                DOCUMENT_REFERENCE: "DOCUMENT_REFERENCE";
+                DOCUMENT_UPLOAD: "DOCUMENT_UPLOAD";
+            }>;
+            checks: z.ZodObject<{
+                schema: z.ZodEnum<{
+                    PASS: "PASS";
+                    NOT_APPLICABLE: "NOT_APPLICABLE";
+                    FAIL: "FAIL";
+                    NOT_EVALUATED: "NOT_EVALUATED";
+                }>;
+                applicability: z.ZodEnum<{
+                    PASS: "PASS";
+                    NOT_APPLICABLE: "NOT_APPLICABLE";
+                    FAIL: "FAIL";
+                    NOT_EVALUATED: "NOT_EVALUATED";
+                }>;
+                freshness: z.ZodEnum<{
+                    PASS: "PASS";
+                    NOT_APPLICABLE: "NOT_APPLICABLE";
+                    FAIL: "FAIL";
+                    NOT_EVALUATED: "NOT_EVALUATED";
+                }>;
+                integrity: z.ZodEnum<{
+                    PASS: "PASS";
+                    NOT_APPLICABLE: "NOT_APPLICABLE";
+                    FAIL: "FAIL";
+                    NOT_EVALUATED: "NOT_EVALUATED";
+                }>;
+            }, z.core.$strict>;
+            method: z.ZodEnum<{
+                SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+                HUMAN_ATTESTED: "HUMAN_ATTESTED";
+                SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+                NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+            }>;
+            methodLabelKey: z.ZodString;
+            acceptance: z.ZodEnum<{
+                PENDING: "PENDING";
+                ACCEPTED: "ACCEPTED";
+                REJECTED: "REJECTED";
+                INVALIDATED: "INVALIDATED";
+            }>;
+            freshnessValidUntil: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+        }, z.core.$strict>>;
+        gate: z.ZodObject<{
+            satisfied: z.ZodBoolean;
+            blockReason: z.ZodOptional<z.ZodEnum<{
+                EVIDENCE_MISSING: "EVIDENCE_MISSING";
+                EVIDENCE_NOT_ACCEPTED: "EVIDENCE_NOT_ACCEPTED";
+            }>>;
+            reasonCodes: z.ZodArray<z.ZodString>;
+        }, z.core.$strict>;
+        nextAction: z.ZodObject<{
+            kind: z.ZodEnum<{
+                NONE: "NONE";
+                SUBMIT: "SUBMIT";
+                ASSESS: "ASSESS";
+                REPLACE: "REPLACE";
+                WAIT_FOR_REVIEW: "WAIT_FOR_REVIEW";
+            }>;
+            roleKey: z.ZodOptional<z.ZodString>;
+            permitted: z.ZodBoolean;
+        }, z.core.$strict>;
+    }, z.core.$strict>>;
+    resolved: z.ZodArray<z.ZodObject<{
+        obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+        obligationKey: z.ZodString;
+        status: z.ZodString;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetRequiredEvidenceResult = z.output<typeof GetRequiredEvidenceResult>;
 
 // @public
 export const GetRoleMappingParams: z.ZodObject<{
@@ -8795,6 +10659,9 @@ export type IsoDuration = string & {
 // @public (undocumented)
 export function isPermissionKey(value: string): value is PermissionKey;
 
+// @public (undocumented)
+export const isRe2SafePattern: (pattern: string) => boolean;
+
 // @public
 export const IssueSecurityAttestation: z.ZodObject<{
     attested: z.ZodBoolean;
@@ -8974,6 +10841,36 @@ export const ListDeadLetterItemsParams: z.ZodObject<{
 
 // @public (undocumented)
 export type ListDeadLetterItemsParams = z.output<typeof ListDeadLetterItemsParams>;
+
+// @public (undocumented)
+export const ListEvidenceParams: z.ZodObject<{
+    runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+    obligationKey: z.ZodOptional<z.ZodString>;
+    type: z.ZodOptional<z.ZodEnum<{
+        STRUCTURED_VALUE: "STRUCTURED_VALUE";
+        ATTESTATION: "ATTESTATION";
+        APPROVAL_RECORD: "APPROVAL_RECORD";
+        JIRA_REFERENCE: "JIRA_REFERENCE";
+        CONFLUENCE_REFERENCE: "CONFLUENCE_REFERENCE";
+        DOCUMENT_REFERENCE: "DOCUMENT_REFERENCE";
+        DOCUMENT_UPLOAD: "DOCUMENT_UPLOAD";
+    }>>;
+    acceptance: z.ZodOptional<z.ZodEnum<{
+        PENDING: "PENDING";
+        ACCEPTED: "ACCEPTED";
+        REJECTED: "REJECTED";
+        INVALIDATED: "INVALIDATED";
+    }>>;
+    method: z.ZodOptional<z.ZodEnum<{
+        SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+        HUMAN_ATTESTED: "HUMAN_ATTESTED";
+        SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+        NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+    }>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ListEvidenceParams = z.output<typeof ListEvidenceParams>;
 
 // @public (undocumented)
 export const ListExecutionsParams: z.ZodObject<{
@@ -9193,6 +11090,9 @@ export const MAX_AGE_SECONDS_MIN = 1;
 
 // @public (undocumented)
 export const MAX_APP_CONTEXT_GRANTS = 100;
+
+// @public (undocumented)
+export const MAX_AUDIT_QUERY_SPAN_DAYS = 366;
 
 // @public
 export const MAX_CAPABILITY_RESOURCES = 100;
@@ -9927,6 +11827,12 @@ export function parseContextRef(value: string, expected?: ContextRefKind): Parse
 
 // @public
 export function parseDeepLink(link: string): DeepLink | null;
+
+// @public
+export function parseEvidenceContractRef(ref: string): {
+    readonly key: string;
+    readonly version: string;
+} | null;
 
 // @public
 export function parseId<P extends IdPrefix>(value: string, expected: P): ParseResult<PrefixedId<P>, IdParseFailure>;
@@ -11697,6 +13603,63 @@ export const QualificationSubjectKind: z.ZodEnum<{
 // @public (undocumented)
 export type QualificationSubjectKind = z.infer<typeof QualificationSubjectKind>;
 
+// @public (undocumented)
+export const QueryAuditEventsParams: z.ZodObject<{
+    from: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    until: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    runId: z.ZodOptional<z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>>;
+    procedureId: z.ZodOptional<z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>>;
+    procedureVersionId: z.ZodOptional<z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>>;
+    principalRef: z.ZodOptional<z.ZodString>;
+    actions: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    results: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+        REJECTED: "REJECTED";
+        SUCCEEDED: "SUCCEEDED";
+    }>>>;
+    correlationId: z.ZodOptional<z.ZodType<`cor_${string}`, string, z.core.$ZodTypeInternals<`cor_${string}`, string>>>;
+    subject: z.ZodOptional<z.ZodObject<{
+        type: z.ZodString;
+        id: z.ZodType<`tnt_${string}` | `cor_${string}` | `run_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}` | `cor_${string}` | `run_${string}` | `ins_${string}` | `rol_${string}` | `rmp_${string}` | `dlg_${string}` | `src_${string}` | `snp_${string}` | `cls_${string}` | `clr_${string}` | `cct_${string}` | `fsc_${string}` | `smp_${string}` | `cob_${string}` | `ced_${string}` | `cfa_${string}` | `css_${string}` | `crj_${string}` | `prc_${string}` | `drf_${string}` | `pv_${string}` | `prv_${string}` | `tst_${string}` | `trn_${string}` | `sbx_${string}` | `rpl_${string}` | `cmp_${string}` | `exr_${string}` | `exi_${string}` | `rvi_${string}` | `dec_${string}` | `obl_${string}` | `chk_${string}` | `tmr_${string}` | `ate_${string}` | `prj_${string}` | `stp_${string}` | `asg_${string}` | `apr_${string}` | `frm_${string}` | `evc_${string}` | `evd_${string}` | `eva_${string}` | `eob_${string}` | `dev_${string}` | `wvr_${string}` | `cap_${string}` | `dsr_${string}` | `qsc_${string}` | `qlr_${string}` | `qrs_${string}` | `qfd_${string}` | `cae_${string}` | `xap_${string}` | `rqc_${string}` | `chg_${string}` | `imp_${string}` | `cdp_${string}` | `hld_${string}` | `mig_${string}` | `mga_${string}` | `ixn_${string}` | `ijb_${string}` | `ilk_${string}` | `agd_${string}` | `agi_${string}` | `aud_${string}` | `obx_${string}` | `clm_${string}` | `vss_${string}` | `ipp_${string}` | `ibe_${string}` | `dlq_${string}` | `ffl_${string}` | `aar_${string}` | `apv_${string}` | `sod_${string}` | `rmb_${string}` | `org_${string}` | `cfp_${string}` | `upl_${string}` | `dly_${string}` | `eds_${string}` | `dcm_${string}` | `pap_${string}` | `drv_${string}` | `sbxid_${string}` | `sin_${string}` | `ntf_${string}` | `rms_${string}` | `eus_${string}` | `lgh_${string}` | `ffm_${string}` | `fae_${string}` | `rtr_${string}` | `gco_${string}` | `tcv_${string}` | `svw_${string}` | `mtd_${string}` | `sim_${string}` | `arq_${string}` | `psn_${string}` | `evp_${string}` | `dsc_${string}` | `cev_${string}` | `rtn_${string}` | `pur_${string}` | `tex_${string}` | `sbn_${string}` | `dns_${string}` | `fxm_${string}` | `ipi_${string}`, string>>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type QueryAuditEventsParams = z.output<typeof QueryAuditEventsParams>;
+
+// @public (undocumented)
+export const QueryAuditEventsResult: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        id: z.ZodType<`aud_${string}`, string, z.core.$ZodTypeInternals<`aud_${string}`, string>>;
+        eventType: z.ZodString;
+        occurredAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        actor: z.ZodOptional<z.ZodObject<{
+            type: z.ZodString;
+            ref: z.ZodString;
+        }, z.core.$strict>>;
+        result: z.ZodEnum<{
+            REJECTED: "REJECTED";
+            SUCCEEDED: "SUCCEEDED";
+        }>;
+        aggregate: z.ZodOptional<z.ZodObject<{
+            type: z.ZodString;
+            id: z.ZodString;
+            revision: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strict>>;
+        refs: z.ZodObject<{
+            runId: z.ZodOptional<z.ZodString>;
+            procedureVersionId: z.ZodOptional<z.ZodString>;
+            stepId: z.ZodOptional<z.ZodString>;
+            decisionId: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>;
+        summary: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>;
+        correlationId: z.ZodString;
+    }, z.core.$strict>>;
+    totalEstimate: z.ZodOptional<z.ZodNumber>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type QueryAuditEventsResult = z.output<typeof QueryAuditEventsResult>;
+
 // @public
 export const QueryEnvelope: z.ZodObject<{
     query: z.ZodString;
@@ -11734,6 +13697,9 @@ export const QueryMethod: z.ZodEnum<{
 
 // @public (undocumented)
 export type QueryMethod = z.infer<typeof QueryMethod>;
+
+// @public
+export const R1_EVIDENCE_TYPES: readonly ["STRUCTURED_VALUE", "ATTESTATION"];
 
 // @public
 export const READ_PERMISSION_BY_RESOURCE_KIND: Readonly<Record<ResourceKind, PermissionKey | null>>;
@@ -11785,6 +13751,77 @@ export const RecordClauseReviewResult: z.ZodObject<{
 
 // @public (undocumented)
 export type RecordClauseReviewResult = z.infer<typeof RecordClauseReviewResult>;
+
+// @public (undocumented)
+export const RecordEvidenceAssessmentPayload: z.ZodObject<{
+    evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+    obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+    expectedRevisions: z.ZodObject<{
+        decisionRevision: z.ZodNumber;
+        obligationRevision: z.ZodNumber;
+    }, z.core.$strict>;
+    method: z.ZodLiteral<"HUMAN_ATTESTED">;
+    acceptance: z.ZodEnum<{
+        ACCEPTED: "ACCEPTED";
+        REJECTED: "REJECTED";
+    }>;
+    statement: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+    reasonCodes: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    reason: z.ZodOptional<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RecordEvidenceAssessmentPayload = z.output<typeof RecordEvidenceAssessmentPayload>;
+
+// @public (undocumented)
+export const RecordEvidenceAssessmentResult: z.ZodObject<{
+    assessmentId: z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>;
+    acceptance: z.ZodEnum<{
+        PENDING: "PENDING";
+        ACCEPTED: "ACCEPTED";
+        REJECTED: "REJECTED";
+        INVALIDATED: "INVALIDATED";
+    }>;
+    checks: z.ZodObject<{
+        schema: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+        applicability: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+        freshness: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+        integrity: z.ZodEnum<{
+            PASS: "PASS";
+            NOT_APPLICABLE: "NOT_APPLICABLE";
+            FAIL: "FAIL";
+            NOT_EVALUATED: "NOT_EVALUATED";
+        }>;
+    }, z.core.$strict>;
+    method: z.ZodEnum<{
+        SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+        HUMAN_ATTESTED: "HUMAN_ATTESTED";
+        SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+        NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+    }>;
+    gate: z.ZodObject<{
+        satisfied: z.ZodBoolean;
+        reasonCodes: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RecordEvidenceAssessmentResult = z.output<typeof RecordEvidenceAssessmentResult>;
 
 // @public (undocumented)
 export const RecordInstallationUninstalledResult: z.ZodObject<{
@@ -12065,6 +14102,23 @@ export const RegistryFactSchemaEntry: z.ZodObject<{
 export type RegistryFactSchemaEntry = z.output<typeof RegistryFactSchemaEntry>;
 
 // @public (undocumented)
+export const RejectedAttemptView: z.ZodObject<{
+    attemptedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    command: z.ZodString;
+    code: z.ZodString & z.ZodType<"CONTEXT_INCOMPLETE" | "CONTEXT_STALE" | "CONTEXT_CONFLICT" | "SCOPE_AMBIGUOUS" | "EVIDENCE_NOT_ACCEPTED" | "HOLD_ACTIVE" | "VALIDATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT_STALE_REVISION" | "IDEMPOTENCY_KEY_REUSED" | "PRECONDITION_FAILED" | "SOD_VIOLATION" | "DELEGATION_INVALID" | "DECISION_SUPERSEDED" | "OBLIGATION_UNSATISFIED" | "STEP_NOT_ACTIONABLE" | "EVIDENCE_INVALID" | "EVIDENCE_NOT_APPLICABLE" | "WAIVER_NOT_PERMITTED" | "DISPOSITION_NOT_PERMITTED" | "ADAPTER_CAPABILITY_INSUFFICIENT" | "EXTERNAL_RESULT_UNKNOWN" | "NO_ELIGIBLE_VERSION" | "VERSION_IMMUTABLE" | "PUBLICATION_BLOCKED" | "MIGRATION_PLAN_STALE" | "MIGRATION_NOT_PERMITTED" | "DRAFT_STALE" | "AI_UNAVAILABLE" | "AI_OUTPUT_REJECTED" | "SOURCE_UNAVAILABLE" | "SOURCE_ACCESS_DENIED" | "RATE_LIMITED" | "DEPENDENCY_UNAVAILABLE" | "INTERNAL_ERROR" | "EXECUTION_NOT_ACTIONABLE" | "HOLD_RELEASE_CONDITIONS_UNMET" | "CHANGE_DISPOSITION_NOT_PERMITTED" | "MIGRATION_DECISIONS_UNRESOLVED" | "LEGAL_HOLD_ACTIVE" | "INTEGRATION_NOT_CONFIGURED" | "SOURCE_RESPONSE_TOO_LARGE", string, z.core.$ZodTypeInternals<"CONTEXT_INCOMPLETE" | "CONTEXT_STALE" | "CONTEXT_CONFLICT" | "SCOPE_AMBIGUOUS" | "EVIDENCE_NOT_ACCEPTED" | "HOLD_ACTIVE" | "VALIDATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT_STALE_REVISION" | "IDEMPOTENCY_KEY_REUSED" | "PRECONDITION_FAILED" | "SOD_VIOLATION" | "DELEGATION_INVALID" | "DECISION_SUPERSEDED" | "OBLIGATION_UNSATISFIED" | "STEP_NOT_ACTIONABLE" | "EVIDENCE_INVALID" | "EVIDENCE_NOT_APPLICABLE" | "WAIVER_NOT_PERMITTED" | "DISPOSITION_NOT_PERMITTED" | "ADAPTER_CAPABILITY_INSUFFICIENT" | "EXTERNAL_RESULT_UNKNOWN" | "NO_ELIGIBLE_VERSION" | "VERSION_IMMUTABLE" | "PUBLICATION_BLOCKED" | "MIGRATION_PLAN_STALE" | "MIGRATION_NOT_PERMITTED" | "DRAFT_STALE" | "AI_UNAVAILABLE" | "AI_OUTPUT_REJECTED" | "SOURCE_UNAVAILABLE" | "SOURCE_ACCESS_DENIED" | "RATE_LIMITED" | "DEPENDENCY_UNAVAILABLE" | "INTERNAL_ERROR" | "EXECUTION_NOT_ACTIONABLE" | "HOLD_RELEASE_CONDITIONS_UNMET" | "CHANGE_DISPOSITION_NOT_PERMITTED" | "MIGRATION_DECISIONS_UNRESOLVED" | "LEGAL_HOLD_ACTIVE" | "INTEGRATION_NOT_CONFIGURED" | "SOURCE_RESPONSE_TOO_LARGE", string>>;
+    messageKey: z.ZodString;
+    surface: z.ZodString;
+    principal: z.ZodOptional<z.ZodObject<{
+        type: z.ZodString;
+        ref: z.ZodString;
+    }, z.core.$strict>>;
+    correlationId: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RejectedAttemptView = z.output<typeof RejectedAttemptView>;
+
+// @public (undocumented)
 export const RelationshipPath: z.ZodObject<{
     from: z.ZodEnum<{
         PROCEDURE_VERSION: "PROCEDURE_VERSION";
@@ -12276,11 +14330,160 @@ export const ReplayDeadLetterItemPayload: z.ZodObject<{
 // @public (undocumented)
 export type ReplayDeadLetterItemPayload = z.output<typeof ReplayDeadLetterItemPayload>;
 
+// @public (undocumented)
+export const RequestEvidenceVerificationPayload: z.ZodObject<{
+    evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+    obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+    verifierKey: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RequestEvidenceVerificationPayload = z.output<typeof RequestEvidenceVerificationPayload>;
+
+// @public (undocumented)
+export const RequestEvidenceVerificationResult: z.ZodObject<{
+    assessmentId: z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>;
+    method: z.ZodEnum<{
+        SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+        HUMAN_ATTESTED: "HUMAN_ATTESTED";
+        SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+        NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+    }>;
+    outcome: z.ZodEnum<{
+        CONTRADICTED: "CONTRADICTED";
+        NOT_FOUND: "NOT_FOUND";
+        CONFIRMED: "CONFIRMED";
+        UNABLE: "UNABLE";
+    }>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RequestEvidenceVerificationResult = z.output<typeof RequestEvidenceVerificationResult>;
+
+// @public (undocumented)
+export const RequiredEvidenceItem: z.ZodObject<{
+    obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+    obligationKey: z.ZodString;
+    lifecycle: z.ZodEnum<{
+        EXECUTION_GATE: "EXECUTION_GATE";
+        QUALIFICATION_CONDITION: "QUALIFICATION_CONDITION";
+    }>;
+    status: z.ZodEnum<{
+        ACTIVE: "ACTIVE";
+        REQUIRES_REVIEW: "REQUIRES_REVIEW";
+    }>;
+    contract: z.ZodObject<{
+        ref: z.ZodString;
+        title: z.ZodString;
+        acceptedTypes: z.ZodArray<z.ZodEnum<{
+            STRUCTURED_VALUE: "STRUCTURED_VALUE";
+            ATTESTATION: "ATTESTATION";
+            APPROVAL_RECORD: "APPROVAL_RECORD";
+            JIRA_REFERENCE: "JIRA_REFERENCE";
+            CONFLUENCE_REFERENCE: "CONFLUENCE_REFERENCE";
+            DOCUMENT_REFERENCE: "DOCUMENT_REFERENCE";
+            DOCUMENT_UPLOAD: "DOCUMENT_UPLOAD";
+        }>>;
+        acceptableMethods: z.ZodArray<z.ZodEnum<{
+            SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+            HUMAN_ATTESTED: "HUMAN_ATTESTED";
+            SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+            NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+        }>>;
+        reviewerRole: z.ZodOptional<z.ZodObject<{
+            roleKey: z.ZodString;
+        }, z.core.$strict>>;
+    }, z.core.$strict>;
+    current: z.ZodArray<z.ZodObject<{
+        evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+        lineageId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
+        versionNo: z.ZodNumber;
+        type: z.ZodEnum<{
+            STRUCTURED_VALUE: "STRUCTURED_VALUE";
+            ATTESTATION: "ATTESTATION";
+            APPROVAL_RECORD: "APPROVAL_RECORD";
+            JIRA_REFERENCE: "JIRA_REFERENCE";
+            CONFLUENCE_REFERENCE: "CONFLUENCE_REFERENCE";
+            DOCUMENT_REFERENCE: "DOCUMENT_REFERENCE";
+            DOCUMENT_UPLOAD: "DOCUMENT_UPLOAD";
+        }>;
+        checks: z.ZodObject<{
+            schema: z.ZodEnum<{
+                PASS: "PASS";
+                NOT_APPLICABLE: "NOT_APPLICABLE";
+                FAIL: "FAIL";
+                NOT_EVALUATED: "NOT_EVALUATED";
+            }>;
+            applicability: z.ZodEnum<{
+                PASS: "PASS";
+                NOT_APPLICABLE: "NOT_APPLICABLE";
+                FAIL: "FAIL";
+                NOT_EVALUATED: "NOT_EVALUATED";
+            }>;
+            freshness: z.ZodEnum<{
+                PASS: "PASS";
+                NOT_APPLICABLE: "NOT_APPLICABLE";
+                FAIL: "FAIL";
+                NOT_EVALUATED: "NOT_EVALUATED";
+            }>;
+            integrity: z.ZodEnum<{
+                PASS: "PASS";
+                NOT_APPLICABLE: "NOT_APPLICABLE";
+                FAIL: "FAIL";
+                NOT_EVALUATED: "NOT_EVALUATED";
+            }>;
+        }, z.core.$strict>;
+        method: z.ZodEnum<{
+            SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
+            HUMAN_ATTESTED: "HUMAN_ATTESTED";
+            SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
+            NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
+        }>;
+        methodLabelKey: z.ZodString;
+        acceptance: z.ZodEnum<{
+            PENDING: "PENDING";
+            ACCEPTED: "ACCEPTED";
+            REJECTED: "REJECTED";
+            INVALIDATED: "INVALIDATED";
+        }>;
+        freshnessValidUntil: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    }, z.core.$strict>>;
+    gate: z.ZodObject<{
+        satisfied: z.ZodBoolean;
+        blockReason: z.ZodOptional<z.ZodEnum<{
+            EVIDENCE_MISSING: "EVIDENCE_MISSING";
+            EVIDENCE_NOT_ACCEPTED: "EVIDENCE_NOT_ACCEPTED";
+        }>>;
+        reasonCodes: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>;
+    nextAction: z.ZodObject<{
+        kind: z.ZodEnum<{
+            NONE: "NONE";
+            SUBMIT: "SUBMIT";
+            ASSESS: "ASSESS";
+            REPLACE: "REPLACE";
+            WAIT_FOR_REVIEW: "WAIT_FOR_REVIEW";
+        }>;
+        roleKey: z.ZodOptional<z.ZodString>;
+        permitted: z.ZodBoolean;
+    }, z.core.$strict>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RequiredEvidenceItem = z.output<typeof RequiredEvidenceItem>;
+
 // @public
 export const RESERVED_INPUT_NAMES: readonly ["tenantId", "accountId", "installationId", "cloudId", "principal"];
 
 // @public
 export function resolvedMaxAge(contract: Pick<ContextContractShape, 'freshness'>, source: SourceDecl): number | undefined;
+
+// @public (undocumented)
+export const ResolvedObligationItem: z.ZodObject<{
+    obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+    obligationKey: z.ZodString;
+    status: z.ZodString;
+}, z.core.$strict>;
 
 // @public (undocumented)
 export type ResolvedPrincipals = {
@@ -14483,6 +16686,9 @@ export const SaveProcedureDraftResult: z.ZodObject<{
 export type SaveProcedureDraftResult = z.output<typeof SaveProcedureDraftResult>;
 
 // @public (undocumented)
+export const SCOPE_MISMATCH_PREFIX = "SCOPE_DIMENSION_MISMATCH:";
+
+// @public (undocumented)
 export const SCOPED_QUALITY_CONTEXT_SCHEMA_REF: ContextVersionedRef;
 
 // @public
@@ -16590,6 +18796,42 @@ export const SubjectResolutionResult: z.ZodObject<{
 // @public (undocumented)
 export type SubjectResolutionResult = z.output<typeof SubjectResolutionResult>;
 
+// @public
+export const SubmitEvidenceContent: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"STRUCTURED_VALUE">;
+    fields: z.ZodRecord<z.ZodString, z.ZodType<JsonValue, JsonValue, z.core.$ZodTypeInternals<JsonValue, JsonValue>>>;
+}, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"ATTESTATION">;
+    statement: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+    fields: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodType<JsonValue, JsonValue, z.core.$ZodTypeInternals<JsonValue, JsonValue>>>>;
+}, z.core.$strict>], "type">;
+
+// @public (undocumented)
+export type SubmitEvidenceContent = z.output<typeof SubmitEvidenceContent>;
+
+// @public (undocumented)
+export const SubmitEvidencePayload: z.ZodObject<{
+    runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+    obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
+    stepId: z.ZodOptional<z.ZodType<`stp_${string}`, string, z.core.$ZodTypeInternals<`stp_${string}`, string>>>;
+    expectedRevisions: z.ZodObject<{
+        decisionRevision: z.ZodNumber;
+        obligationRevision: z.ZodNumber;
+    }, z.core.$strict>;
+    contractRef: z.ZodString;
+    content: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        type: z.ZodLiteral<"STRUCTURED_VALUE">;
+        fields: z.ZodRecord<z.ZodString, z.ZodType<JsonValue, JsonValue, z.core.$ZodTypeInternals<JsonValue, JsonValue>>>;
+    }, z.core.$strict>, z.ZodObject<{
+        type: z.ZodLiteral<"ATTESTATION">;
+        statement: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+        fields: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodType<JsonValue, JsonValue, z.core.$ZodTypeInternals<JsonValue, JsonValue>>>>;
+    }, z.core.$strict>], "type">;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SubmitEvidencePayload = z.output<typeof SubmitEvidencePayload>;
+
 // @public (undocumented)
 export const SubmitProcedureForReviewPayload: z.ZodObject<{
     draftId: z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>;
@@ -17910,6 +20152,12 @@ export const zDiscardReason: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<str
 
 // @public
 export const zDomainValue: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean, z.ZodNull]>;
+
+// @public (undocumented)
+export const zEvidenceContractRef: z.ZodString;
+
+// @public (undocumented)
+export const zEvidenceReasonCode: z.ZodString;
 
 // @public (undocumented)
 export const zExternalValue: z.ZodString;

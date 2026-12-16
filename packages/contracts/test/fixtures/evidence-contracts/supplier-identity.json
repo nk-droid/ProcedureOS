@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1",
+  "ref": "evidence:supplier-identity@1.0.0",
+  "title": "Supplier identity",
+  "assurance": "STANDARD",
+  "acceptedTypes": ["STRUCTURED_VALUE", "ATTESTATION"],
+  "fields": {
+    "supplierId": {
+      "type": "string",
+      "required": true
+    },
+    "legalName": {
+      "type": "string",
+      "required": true
+    },
+    "verifiedOn": {
+      "type": "datetime_utc",
+      "required": true
+    }
+  },
+  "scopeBinding": {
+    "dimensions": [
+      {
+        "dimension": "supplier",
+        "claimFrom": "fields.supplierId"
+      }
+    ],
+    "match": "EXACT"
+  },
+  "verification": {
+    "acceptableMethods": ["HUMAN_ATTESTED"],
+    "reviewerAuthority": {
+      "roleBinding": "role-mapping:quality-reviewer",
+      "permission": "evidence.assess",
+      "independence": "NOT_SUBMITTER"
+    }
+  }
+}

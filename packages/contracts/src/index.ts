@@ -37,3 +37,4 @@ export { SEMVER_PATTERN } from './context/index.js';
 export * from './runtime/index.js';
 // Runtime repeats the procedure key schema; the root exposes the procedure (owner) one.
 export { zProcedureKey } from './procedure/index.js';
+export * from './evidence/index.js';

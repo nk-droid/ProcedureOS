@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "1",
+  "ref": "evidence:scoped-containment@1.0.0",
+  "title": "Scoped containment record",
+  "assurance": "STANDARD",
+  "acceptedTypes": ["STRUCTURED_VALUE", "ATTESTATION"],
+  "fields": {
+    "site": {
+      "type": "string",
+      "required": true
+    },
+    "partRevision": {
+      "type": "string",
+      "required": true
+    },
+    "summary": {
+      "type": "string",
+      "required": true
+    }
+  },
+  "scopeBinding": {
+    "dimensions": [
+      {
+        "dimension": "site",
+        "claimFrom": "fields.site"
+      },
+      {
+        "dimension": "partRevision",
+        "claimFrom": "fields.partRevision"
+      }
+    ],
+    "match": "EXACT"
+  },
+  "verification": {
+    "acceptableMethods": ["HUMAN_ATTESTED", "SUBMITTED_UNVERIFIED"],
+    "reviewerAuthority": {
+      "roleBinding": "role-mapping:quality-reviewer",
+      "permission": "evidence.assess",
+      "independence": "NOT_SUBMITTER"
+    }
+  }
+}

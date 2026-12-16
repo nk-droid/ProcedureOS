@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1",
+  "ref": "evidence:quality-review@1.0.0",
+  "title": "Quality review",
+  "assurance": "STANDARD",
+  "acceptedTypes": ["ATTESTATION"],
+  "fields": {
+    "reviewedOn": {
+      "type": "datetime_utc",
+      "required": true
+    }
+  },
+  "scopeBinding": {
+    "dimensions": [],
+    "match": "EXACT"
+  },
+  "verification": {
+    "acceptableMethods": ["HUMAN_ATTESTED"],
+    "reviewerAuthority": {
+      "roleBinding": "role-mapping:quality-reviewer",
+      "permission": "evidence.assess",
+      "independence": "NOT_SUBMITTER"
+    }
+  }
+}
