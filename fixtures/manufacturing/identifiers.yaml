@@ -1,0 +1,181 @@
+# Canonical identifiers for the Northstar demonstration (S19 design §3.6, S19-DR-051).
+#
+# SYNTHETIC: Northstar Industrial Systems, its plants, suppliers, parts, batches and records are
+# fictional. Every identifier used in fixtures/manufacturing/**, the package content and
+# docs/DEMO-FIXTURES.md must be declared here exactly once (`pnpm seed validate`).
+# Product code must never contain these values (S19-DR-057, `lint:demo-ids`, T19-035).
+#
+# `r1: false` marks identifiers that are declared for consistency but not authored in R1
+# (DEFERRED(R2, PRG-DEC-02), see plans/specs/00-program/r1-demo-cut.md).
+schemaVersion: 1
+dataOrigin: SYNTHETIC
+namespace: demo:northstar
+
+organization:
+  id: NS
+  display: Northstar Industrial Systems
+
+plants:
+  - { id: NS-PLANT-01, display: Northstar Plant 01 }
+  - { id: NS-PLANT-02, display: Northstar Plant 02 }
+
+suppliers:
+  - { id: SUP-ACME, display: Acme Industrial Components }
+  - { id: SUP-ACMA, display: Acma Precision Castings, note: look-alike name of SUP-ACME }
+
+supplierSites:
+  - { id: SUP-ACME-SITE-01, supplier: SUP-ACME, display: Acme Site A }
+  - { id: SUP-ACME-SITE-02, supplier: SUP-ACME, display: Acme Site B }
+  - { id: SUP-ACMA-SITE-01, supplier: SUP-ACMA, display: Acma Site A }
+
+components:
+  - { id: BRK-17, display: Mounting bracket, revisions: [B, C, D] }
+  - { id: BRK-22, display: Support bracket, revisions: [A] }
+
+batches:
+  - id: LOT-2611-047
+    display: Lot received at Plant 01
+    supplierSite: SUP-ACME-SITE-01
+    receivingPlant: NS-PLANT-01
+    component: BRK-17
+    revision: C
+
+# Qualification scopes (kind COMPONENT_REVISION). SCOPE-A is the baseline; every other scope
+# differs from it only in the dimensions listed in `differsIn` (S19-AC-005).
+scopes:
+  - key: SCOPE-A
+    supplier: SUP-ACME
+    supplierSite: SUP-ACME-SITE-01
+    receivingPlant: NS-PLANT-01
+    component: BRK-17
+    revision: C
+    baseline: true
+    usedBy: F-ADVERSE, RUN-HISTORICAL, RUN-ACTIVE, offline F-UNKNOWN and negatives
+  - key: SCOPE-B
+    supplier: SUP-ACME
+    supplierSite: SUP-ACME-SITE-02
+    receivingPlant: NS-PLANT-01
+    component: BRK-17
+    revision: C
+    differsIn: [supplierSite]
+    usedBy: RUN-NEW-V11 (site isolation)
+  - key: SCOPE-C
+    supplier: SUP-ACME
+    supplierSite: SUP-ACME-SITE-01
+    receivingPlant: NS-PLANT-01
+    component: BRK-17
+    revision: D
+    differsIn: [revision]
+    usedBy: F-OUT-OF-SCOPE (revision)
+  - key: SCOPE-D
+    supplier: SUP-ACME
+    supplierSite: SUP-ACME-SITE-01
+    receivingPlant: NS-PLANT-01
+    component: BRK-22
+    revision: A
+    # A different component necessarily has its own revision.
+    differsIn: [component, revision]
+    usedBy: F-NORMAL (live)
+  - key: SCOPE-E
+    supplier: SUP-ACME
+    supplierSite: SUP-ACME-SITE-01
+    receivingPlant: NS-PLANT-02
+    component: BRK-17
+    revision: C
+    differsIn: [receivingPlant]
+    usedBy: F-UNKNOWN live (ambiguous identity), plant-isolation query
+
+# Readable fixture keys of the Jira register records (S19 design §3.6). Jira assigns its own
+# issue keys at import; these keys appear in summaries and labels only.
+jiraRecords:
+  - { key: SUP-ACME, recordType: SUPPLIER_PROFILE, r1: false }
+  - { key: SUP-ACMA, recordType: SUPPLIER_PROFILE, r1: false }
+  - { key: QR-100, recordType: QUALIFICATION_REQUEST, scope: SCOPE-D }
+  - { key: QR-101, recordType: QUALIFICATION_REQUEST, scope: SCOPE-A }
+  - { key: QR-102, recordType: QUALIFICATION_REQUEST, scope: SCOPE-A }
+  - { key: QR-103, recordType: QUALIFICATION_REQUEST, scope: SCOPE-C }
+  - { key: QR-104, recordType: QUALIFICATION_REQUEST, scope: SCOPE-B }
+  - { key: QR-105, recordType: QUALIFICATION_REQUEST, scope: SCOPE-E }
+  - { key: QR-106, recordType: QUALIFICATION_REQUEST, scope: SCOPE-E, r1: false }
+  - { key: INSP-311, recordType: INCOMING_INSPECTION }
+  - { key: NCR-204, recordType: NCR }
+  - { key: CAPA-88, recordType: CAPA }
+  - { key: NCR-219, recordType: NCR }
+  - { key: NCR-226, recordType: NCR }
+  - { key: NCR-228, recordType: NCR, r1: false }
+  - {
+      key: NCR-301,
+      recordType: NCR,
+      r1: false,
+      note: offline only (F-CONTEXT-CHANGE-DURING-APPROVAL),
+    }
+
+sources:
+  - key: SOP-SQ-001
+    title: SOP-SQ-001 Supplier Qualification (SYNTHETIC — Northstar demo)
+    versions: [v1.0, v1.1]
+
+# Explicit clause IDs of SOP-SQ-001. S04 derives the anchor `id:<clause>` from each (S04-DR-032).
+clauses:
+  - { id: SQ-1.1, since: v1.0 }
+  - { id: SQ-1.2, since: v1.0 }
+  - { id: SQ-2.1, since: v1.0 }
+  - { id: SQ-2.2, since: v1.0 }
+  - { id: SQ-3.1, since: v1.0 }
+  - { id: SQ-3.2, since: v1.0 }
+  - { id: SQ-3.3, since: v1.1 }
+  - { id: SQ-4.1, since: v1.0 }
+  - { id: SQ-4.2, since: v1.0 }
+  - { id: SQ-4.3, since: v1.0 }
+  - { id: SQ-4.3.1, since: v1.0 }
+  - { id: SQ-4.4, since: v1.0 }
+  - { id: SQ-4.5, since: v1.0 }
+  - { id: SQ-4.6, since: v1.0 }
+  - { id: SQ-5.1, since: v1.0 }
+  - { id: SQ-5.2, since: v1.0 }
+  - { id: SQ-5.3, since: v1.0 }
+  - { id: SQ-5.4, since: v1.0 }
+  - { id: SQ-6.1, since: v1.0 }
+  - { id: SQ-6.2, since: v1.0 }
+  - { id: SQ-6.3, since: v1.0 }
+  - { id: SQ-6.4, since: v1.0 }
+  - { id: SQ-7.1, since: v1.0 }
+  - { id: SQ-7.2, since: v1.0 }
+  - { id: SQ-7.3, since: v1.1 }
+  - { id: SQ-8.1, since: v1.0 }
+
+# Fixture, run, comparison and compile-failure keys (S19 design §5.4–§5.6). F-UNKNOWN variants
+# are written `F-UNKNOWN/<VARIANT>`.
+fixtures:
+  - { key: F-NORMAL }
+  - { key: F-ADVERSE }
+  - key: F-UNKNOWN
+    variants: [MISSING-SCOPES, STALE, SOURCE-OUTAGE, TRUNCATED, AMBIGUOUS-IDENTITY, INACCESSIBLE]
+  - { key: F-OUT-OF-SCOPE }
+  - { key: F-NONWAIVABLE }
+  - { key: F-UNVERIFIED-EFFECTIVENESS }
+  - { key: F-MISSING-CONTAINMENT }
+  - { key: F-REVIEW-REJECTED }
+  - { key: F-MISSING-CERT }
+  - { key: F-EXPIRED-CERT }
+  - { key: F-WRONG-SCOPE-EVIDENCE }
+  - { key: F-HASH-ONLY-EVIDENCE }
+  - { key: F-SELF-APPROVAL }
+  - { key: F-CONTEXT-CHANGE-DURING-APPROVAL }
+  - { key: F-INCOMPATIBLE-MIGRATION }
+runs:
+  - { key: RUN-HISTORICAL, request: QR-101, scope: SCOPE-A }
+  - { key: RUN-ACTIVE, request: QR-102, scope: SCOPE-A }
+  - { key: RUN-NEW-V11, request: QR-104, scope: SCOPE-B }
+comparisons:
+  - { key: CMP-ADVERSE-VS-NORMAL }
+compileFailures:
+  - { key: CF-UNDECLARED-FACT }
+  - { key: CF-MISSING-BINDING }
+  - { key: CF-UNREACHABLE-UNKNOWN }
+  - { key: CF-CONDITIONAL-EVIDENCE }
+  - { key: CF-UNAUTHORIZED-SUCCESS-PATH }
+  - { key: CF-SOURCE-UNSUPPORTED }
+  - { key: CF-FRESHNESS-UNSPECIFIED }
+  - { key: CF-UNBOUNDED-LOOP }
+  - { key: CF-APPROVAL-NO-ASSIGNMENT }

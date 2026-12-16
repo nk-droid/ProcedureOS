@@ -1,0 +1,22 @@
+# Northstar fixture set (S19 design §2.1, §3.5). Index of the demo content; `pnpm seed validate`
+# checks that every listed file exists and that every identifier in them is declared in
+# identifiers.yaml. All content is SYNTHETIC.
+schemaVersion: 1
+fixtureSet:
+  key: northstar
+  version: 1.0.0
+  dataOrigin: SYNTHETIC
+  namespace: demo:northstar
+  label: SYNTHETIC — Northstar demo
+  # Visible text of every seeded object ends with this suffix (S19-DR-050).
+  textSuffix: (SYNTHETIC — Northstar demo)
+package:
+  key: procedureos.manufacturing.supplier-quality
+  versions: [1.0.0, 1.1.0]
+r1:
+  decision: PRG-DEC-02
+  # R1 adds no Jira or Confluence write scopes: the PM creates the Atlassian objects by hand from
+  # docs/DEMO-FIXTURES.md, using the files below (S19 T19-028 thin).
+  atlassianSeeding: MANUAL
+files:
+  identifiers: identifiers.yaml
