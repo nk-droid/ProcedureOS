@@ -14,6 +14,16 @@ modules:
       # (developer.atlassian.com/platform/forge/custom-ui-bridge/invokeRemote, read 2026-12-11).
       resolver:
         endpoint: pos-control-plane-endpoint
+  jira:issuePanel:
+    # Issue panel (T15-027): linked runs, scope chip and "Start qualification" for the open issue.
+    # Same invokeRemote path as the global page. Module and field names are [VERIFY: SPK-01 Q01]
+    # against the live manifest reference; icon is a plain geometric mark at icons/pos.svg (outside static/, which is build output).
+    - key: pos-issue-panel
+      title: ProcedureOS
+      resource: issue-panel
+      icon: resource:icons;pos.svg
+      resolver:
+        endpoint: pos-control-plane-endpoint
   endpoint:
     - key: pos-control-plane-endpoint
       remote: pos-control-plane
@@ -31,6 +41,10 @@ modules:
 resources:
   - key: workspace
     path: static/workspace
+  - key: issue-panel
+    path: static/issue-panel
+  - key: icons
+    path: icons
 remotes:
   - key: pos-control-plane
     # Per-environment base URL (S01-DR-038, SPK-01 Q10): development default; staging and
@@ -44,6 +58,8 @@ permissions:
   scopes:
     - read:jira-user # resolve account IDs and group membership for role mappings
     - read:jira-work # read what you can see in Jira; covers the site admin check [VERIFY: SPK-03 Q07]
+    - read:page:confluence # import SOP pages the user can read; version number for drift checks [VERIFY: SPK-03]
+    - read:space:confluence # show space names in the import page picker [VERIFY: SPK-03]
   external:
     fetch:
       backend:
