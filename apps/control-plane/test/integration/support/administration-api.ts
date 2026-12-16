@@ -31,6 +31,7 @@ import type { AdminOverviewDeps } from '../../../src/composition/admin-overview.
 import type { AuditQueryDeps } from '../../../src/modules/audit/index.js';
 import type { EvidenceModuleDeps } from '../../../src/modules/evidence/index.js';
 import type { ContextQueryDeps } from '../../../src/modules/context/index.js';
+import type { IssueLinkModuleDeps } from '../../../src/modules/integration/index.js';
 import type { ProcedureModuleDeps } from '../../../src/modules/procedure/index.js';
 import { registerProcessCommands } from '../../../src/composition/command-registry.js';
 import { composeCompiler } from '../../../src/composition/compiler.js';
@@ -254,6 +255,8 @@ export async function startAdministrationApi(
     readonly context?: ContextQueryDeps;
     /** The evidence module (S12), wired with its own run reader. */
     readonly evidence?: EvidenceModuleDeps;
+    /** The execution to Jira issue links (S15). */
+    readonly integration?: Omit<IssueLinkModuleDeps, 'authz'>;
     /** The audit queries (S12); `reader` is built here from the harness's cursor keys. */
     readonly auditRuns?: AuditQueryDeps['runs'];
   },
@@ -320,6 +323,9 @@ export async function startAdministrationApi(
     ...(options.procedure === undefined ? {} : { procedure: options.procedure }),
     compiler: compiler.module,
     ...(options.evidence === undefined ? {} : { evidence: options.evidence }),
+    ...(options.integration === undefined
+      ? {}
+      : { integration: { ...options.integration, authz: authorization.authz } }),
     ...(options.auditRuns === undefined
       ? {}
       : {
@@ -367,6 +373,9 @@ export async function startAdministrationApi(
     ...(options.procedure === undefined ? {} : { procedure: options.procedure }),
     ...(options.context === undefined ? {} : { context: options.context }),
     ...(options.evidence === undefined ? {} : { evidence: options.evidence }),
+    ...(options.integration === undefined
+      ? {}
+      : { integration: { ...options.integration, authz: authorization.authz } }),
     ...(options.auditRuns === undefined
       ? {}
       : {

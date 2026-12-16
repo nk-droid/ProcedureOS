@@ -10016,6 +10016,56 @@ export const GetExecutionTimelineResult: z.ZodObject<{
 export type GetExecutionTimelineResult = z.output<typeof GetExecutionTimelineResult>;
 
 // @public
+export const GetIssueLinksParams: z.ZodObject<{
+    jiraIssueId: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetIssueLinksParams = z.output<typeof GetIssueLinksParams>;
+
+// @public
+export const GetIssueLinksResult: z.ZodObject<{
+    links: z.ZodArray<z.ZodObject<{
+        linkId: z.ZodType<`ilk_${string}`, string, z.core.$ZodTypeInternals<`ilk_${string}`, string>>;
+        runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+        linkRole: z.ZodEnum<{
+            ORIGIN_REQUEST: "ORIGIN_REQUEST";
+            WORK_ITEM: "WORK_ITEM";
+            RELATED: "RELATED";
+            CAPA_CASE: "CAPA_CASE";
+            JSM_REQUEST: "JSM_REQUEST";
+        }>;
+        linkState: z.ZodEnum<{
+            ACTIVE: "ACTIVE";
+            ISSUE_DELETED: "ISSUE_DELETED";
+            INACCESSIBLE_TO_APP: "INACCESSIBLE_TO_APP";
+            UNLINKED: "UNLINKED";
+        }>;
+        jiraIssueId: z.ZodString;
+        viewerAccess: z.ZodEnum<{
+            ACCESS_LIMITED: "ACCESS_LIMITED";
+            VISIBLE: "VISIBLE";
+        }>;
+        issue: z.ZodOptional<z.ZodObject<{
+            key: z.ZodString;
+            statusName: z.ZodOptional<z.ZodString>;
+            statusCategory: z.ZodOptional<z.ZodEnum<{
+                IN_PROGRESS: "IN_PROGRESS";
+                UNKNOWN: "UNKNOWN";
+                TO_DO: "TO_DO";
+                DONE: "DONE";
+            }>>;
+        }, z.core.$strict>>;
+        lastSyncedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+        mirrorNotice: z.ZodLiteral<"JIRA_STATUS_IS_NOT_PROCEDURE_STATE">;
+        createdAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetIssueLinksResult = z.output<typeof GetIssueLinksResult>;
+
+// @public
 export const GetMyCapabilitiesParams: z.ZodObject<{
     resources: z.ZodArray<z.ZodObject<{
         kind: z.ZodEnum<{
@@ -11234,6 +11284,103 @@ export const InstrumentationBoundary: z.ZodEnum<{
 // @public (undocumented)
 export type InstrumentationBoundary = z.infer<typeof InstrumentationBoundary>;
 
+// @public (undocumented)
+export const INTEGRATION_COMMANDS: {
+    readonly linkExecutionToIssue: {
+        readonly permission: "execution.start";
+        readonly payload: z.ZodObject<{
+            runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+            jiraIssueId: z.ZodString;
+            linkRole: z.ZodLiteral<"ORIGIN_REQUEST">;
+        }, z.core.$strict>;
+        readonly result: z.ZodObject<{
+            link: z.ZodObject<{
+                linkId: z.ZodType<`ilk_${string}`, string, z.core.$ZodTypeInternals<`ilk_${string}`, string>>;
+                runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+                linkRole: z.ZodEnum<{
+                    ORIGIN_REQUEST: "ORIGIN_REQUEST";
+                    WORK_ITEM: "WORK_ITEM";
+                    RELATED: "RELATED";
+                    CAPA_CASE: "CAPA_CASE";
+                    JSM_REQUEST: "JSM_REQUEST";
+                }>;
+                linkState: z.ZodEnum<{
+                    ACTIVE: "ACTIVE";
+                    ISSUE_DELETED: "ISSUE_DELETED";
+                    INACCESSIBLE_TO_APP: "INACCESSIBLE_TO_APP";
+                    UNLINKED: "UNLINKED";
+                }>;
+                jiraIssueId: z.ZodString;
+                viewerAccess: z.ZodEnum<{
+                    ACCESS_LIMITED: "ACCESS_LIMITED";
+                    VISIBLE: "VISIBLE";
+                }>;
+                issue: z.ZodOptional<z.ZodObject<{
+                    key: z.ZodString;
+                    statusName: z.ZodOptional<z.ZodString>;
+                    statusCategory: z.ZodOptional<z.ZodEnum<{
+                        IN_PROGRESS: "IN_PROGRESS";
+                        UNKNOWN: "UNKNOWN";
+                        TO_DO: "TO_DO";
+                        DONE: "DONE";
+                    }>>;
+                }, z.core.$strict>>;
+                lastSyncedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+                mirrorNotice: z.ZodLiteral<"JIRA_STATUS_IS_NOT_PROCEDURE_STATE">;
+                createdAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+            }, z.core.$strict>;
+            replayed: z.ZodBoolean;
+        }, z.core.$strict>;
+    };
+};
+
+// @public (undocumented)
+export const INTEGRATION_QUERIES: {
+    readonly getIssueLinks: {
+        readonly permission: "execution.read";
+        readonly params: z.ZodObject<{
+            jiraIssueId: z.ZodString;
+        }, z.core.$strict>;
+        readonly result: z.ZodObject<{
+            links: z.ZodArray<z.ZodObject<{
+                linkId: z.ZodType<`ilk_${string}`, string, z.core.$ZodTypeInternals<`ilk_${string}`, string>>;
+                runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+                linkRole: z.ZodEnum<{
+                    ORIGIN_REQUEST: "ORIGIN_REQUEST";
+                    WORK_ITEM: "WORK_ITEM";
+                    RELATED: "RELATED";
+                    CAPA_CASE: "CAPA_CASE";
+                    JSM_REQUEST: "JSM_REQUEST";
+                }>;
+                linkState: z.ZodEnum<{
+                    ACTIVE: "ACTIVE";
+                    ISSUE_DELETED: "ISSUE_DELETED";
+                    INACCESSIBLE_TO_APP: "INACCESSIBLE_TO_APP";
+                    UNLINKED: "UNLINKED";
+                }>;
+                jiraIssueId: z.ZodString;
+                viewerAccess: z.ZodEnum<{
+                    ACCESS_LIMITED: "ACCESS_LIMITED";
+                    VISIBLE: "VISIBLE";
+                }>;
+                issue: z.ZodOptional<z.ZodObject<{
+                    key: z.ZodString;
+                    statusName: z.ZodOptional<z.ZodString>;
+                    statusCategory: z.ZodOptional<z.ZodEnum<{
+                        IN_PROGRESS: "IN_PROGRESS";
+                        UNKNOWN: "UNKNOWN";
+                        TO_DO: "TO_DO";
+                        DONE: "DONE";
+                    }>>;
+                }, z.core.$strict>>;
+                lastSyncedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+                mirrorNotice: z.ZodLiteral<"JIRA_STATUS_IS_NOT_PROCEDURE_STATE">;
+                createdAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>;
+    };
+};
+
 // @public
 export const IntegrationJobStatus: z.ZodEnum<{
     UNKNOWN: "UNKNOWN";
@@ -11324,6 +11471,69 @@ export function isPermissionKey(value: string): value is PermissionKey;
 // @public (undocumented)
 export const isRe2SafePattern: (pattern: string) => boolean;
 
+// @public (undocumented)
+export const IssueLinkRole: z.ZodEnum<{
+    ORIGIN_REQUEST: "ORIGIN_REQUEST";
+    WORK_ITEM: "WORK_ITEM";
+    RELATED: "RELATED";
+    CAPA_CASE: "CAPA_CASE";
+    JSM_REQUEST: "JSM_REQUEST";
+}>;
+
+// @public (undocumented)
+export type IssueLinkRole = z.output<typeof IssueLinkRole>;
+
+// @public (undocumented)
+export const IssueLinkState: z.ZodEnum<{
+    ACTIVE: "ACTIVE";
+    ISSUE_DELETED: "ISSUE_DELETED";
+    INACCESSIBLE_TO_APP: "INACCESSIBLE_TO_APP";
+    UNLINKED: "UNLINKED";
+}>;
+
+// @public (undocumented)
+export type IssueLinkState = z.output<typeof IssueLinkState>;
+
+// @public
+export const IssueLinkView: z.ZodObject<{
+    linkId: z.ZodType<`ilk_${string}`, string, z.core.$ZodTypeInternals<`ilk_${string}`, string>>;
+    runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+    linkRole: z.ZodEnum<{
+        ORIGIN_REQUEST: "ORIGIN_REQUEST";
+        WORK_ITEM: "WORK_ITEM";
+        RELATED: "RELATED";
+        CAPA_CASE: "CAPA_CASE";
+        JSM_REQUEST: "JSM_REQUEST";
+    }>;
+    linkState: z.ZodEnum<{
+        ACTIVE: "ACTIVE";
+        ISSUE_DELETED: "ISSUE_DELETED";
+        INACCESSIBLE_TO_APP: "INACCESSIBLE_TO_APP";
+        UNLINKED: "UNLINKED";
+    }>;
+    jiraIssueId: z.ZodString;
+    viewerAccess: z.ZodEnum<{
+        ACCESS_LIMITED: "ACCESS_LIMITED";
+        VISIBLE: "VISIBLE";
+    }>;
+    issue: z.ZodOptional<z.ZodObject<{
+        key: z.ZodString;
+        statusName: z.ZodOptional<z.ZodString>;
+        statusCategory: z.ZodOptional<z.ZodEnum<{
+            IN_PROGRESS: "IN_PROGRESS";
+            UNKNOWN: "UNKNOWN";
+            TO_DO: "TO_DO";
+            DONE: "DONE";
+        }>>;
+    }, z.core.$strict>>;
+    lastSyncedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    mirrorNotice: z.ZodLiteral<"JIRA_STATUS_IS_NOT_PROCEDURE_STATE">;
+    createdAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type IssueLinkView = z.output<typeof IssueLinkView>;
+
 // @public
 export const IssueSecurityAttestation: z.ZodObject<{
     attested: z.ZodBoolean;
@@ -11332,6 +11542,17 @@ export const IssueSecurityAttestation: z.ZodObject<{
     verifiedViaApi: z.ZodBoolean;
     note: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
+
+// @public (undocumented)
+export const IssueStatusCategory: z.ZodEnum<{
+    IN_PROGRESS: "IN_PROGRESS";
+    UNKNOWN: "UNKNOWN";
+    TO_DO: "TO_DO";
+    DONE: "DONE";
+}>;
+
+// @public (undocumented)
+export type IssueStatusCategory = z.output<typeof IssueStatusCategory>;
 
 // @public
 export const JIRA_FIELD_ID_PATTERN: RegExp;
@@ -11483,6 +11704,59 @@ export const LifecycleUpgradedPayload: z.ZodObject<{
 
 // @public (undocumented)
 export type LifecycleUpgradedPayload = z.output<typeof LifecycleUpgradedPayload>;
+
+// @public (undocumented)
+export const LinkExecutionToIssuePayload: z.ZodObject<{
+    runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+    jiraIssueId: z.ZodString;
+    linkRole: z.ZodLiteral<"ORIGIN_REQUEST">;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type LinkExecutionToIssuePayload = z.output<typeof LinkExecutionToIssuePayload>;
+
+// @public (undocumented)
+export const LinkExecutionToIssueResult: z.ZodObject<{
+    link: z.ZodObject<{
+        linkId: z.ZodType<`ilk_${string}`, string, z.core.$ZodTypeInternals<`ilk_${string}`, string>>;
+        runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
+        linkRole: z.ZodEnum<{
+            ORIGIN_REQUEST: "ORIGIN_REQUEST";
+            WORK_ITEM: "WORK_ITEM";
+            RELATED: "RELATED";
+            CAPA_CASE: "CAPA_CASE";
+            JSM_REQUEST: "JSM_REQUEST";
+        }>;
+        linkState: z.ZodEnum<{
+            ACTIVE: "ACTIVE";
+            ISSUE_DELETED: "ISSUE_DELETED";
+            INACCESSIBLE_TO_APP: "INACCESSIBLE_TO_APP";
+            UNLINKED: "UNLINKED";
+        }>;
+        jiraIssueId: z.ZodString;
+        viewerAccess: z.ZodEnum<{
+            ACCESS_LIMITED: "ACCESS_LIMITED";
+            VISIBLE: "VISIBLE";
+        }>;
+        issue: z.ZodOptional<z.ZodObject<{
+            key: z.ZodString;
+            statusName: z.ZodOptional<z.ZodString>;
+            statusCategory: z.ZodOptional<z.ZodEnum<{
+                IN_PROGRESS: "IN_PROGRESS";
+                UNKNOWN: "UNKNOWN";
+                TO_DO: "TO_DO";
+                DONE: "DONE";
+            }>>;
+        }, z.core.$strict>>;
+        lastSyncedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+        mirrorNotice: z.ZodLiteral<"JIRA_STATUS_IS_NOT_PROCEDURE_STATE">;
+        createdAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    }, z.core.$strict>;
+    replayed: z.ZodBoolean;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type LinkExecutionToIssueResult = z.output<typeof LinkExecutionToIssueResult>;
 
 // @public
 export const ListDeadLetterItemsParams: z.ZodObject<{
@@ -11841,6 +12115,9 @@ export const MAX_FIELD_SOURCES = 20;
 
 // @public
 export const MAX_FLAG_VARIANTS = 16;
+
+// @public (undocumented)
+export const MAX_ISSUE_LINKS = 50;
 
 // @public (undocumented)
 export const MAX_PAGE_LIMIT = 200;
@@ -21857,6 +22134,9 @@ export const zIsoDuration: z.ZodType<IsoDuration, string>;
 
 // @public (undocumented)
 export const zJiraFieldId: z.ZodString;
+
+// @public (undocumented)
+export const zJiraIssueId: z.ZodString;
 
 // @public (undocumented)
 export const zJqlTemplateRef: z.ZodString;

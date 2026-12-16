@@ -16,6 +16,8 @@ import type { ProcedureModuleDeps } from '../modules/procedure/index.js';
 import { registerDeadLetterCommands } from './dead-letters.js';
 import type { DeadLetterCommandDeps } from './dead-letters.js';
 import type { SourceCommandDeps } from './source.js';
+import { registerIntegrationCommands } from '../modules/integration/index.js';
+import type { IssueLinkModuleDeps } from '../modules/integration/index.js';
 import { registerEvidenceCommands } from '../modules/evidence/index.js';
 import type { EvidenceModuleDeps } from '../modules/evidence/index.js';
 
@@ -31,6 +33,8 @@ export type ProcessCommandDeps = DeadLetterCommandDeps &
     readonly compiler?: CompilerModuleDeps;
     /** The evidence module (S12): submission, assessment and verification commands. */
     readonly evidence?: EvidenceModuleDeps;
+    /** The execution to Jira issue links (S15): `linkExecutionToIssue`, served with its browse proof. */
+    readonly integration?: IssueLinkModuleDeps;
     /** The runtime commands whose ports are composed (`composeTasks`), with their locks. */
     readonly runtime?: Pick<ComposedRuntime, 'commands' | 'locks'>;
     /** `decideApproval` (T11-013), registered once S10's runtime is bound (`composeWork`). */
@@ -64,6 +68,7 @@ export function registerProcessCommands(
   registerProcedureCommands(registry, locks, deps.procedure);
   registerCompilerCommands(registry, deps.compiler);
   if (deps.evidence !== undefined) registerEvidenceCommands(registry, deps.evidence);
+  if (deps.integration !== undefined) registerIntegrationCommands(registry, deps.integration);
   registerContextCommands(registry);
   if (deps.qualification !== undefined) {
     registerQualificationCommands(registry, { ...deps.qualification, payloads: deps.payloads });

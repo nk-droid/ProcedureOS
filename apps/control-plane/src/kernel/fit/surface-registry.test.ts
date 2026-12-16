@@ -10,6 +10,11 @@ describe('SurfaceRegistry', () => {
       surface: 'UI_GLOBAL_PAGE',
       principal: 'USER',
     });
+    expect(registry.lookup('pos-issue-panel')).toEqual({
+      moduleKey: 'pos-issue-panel',
+      surface: 'UI_ISSUE_PANEL',
+      principal: 'USER',
+    });
     expect(registry.lookup('pos-control-plane-endpoint')).toBeUndefined();
     expect(registry.lookup(null)).toBeUndefined();
   });
@@ -49,6 +54,6 @@ describe('SurfaceRegistry', () => {
         registry.register(entry);
       }).toThrow(entry.moduleKey === 'has space' ? 'bad module key' : /surface entry/);
     }
-    expect(registry.entries()).toHaveLength(1);
+    expect(registry.entries()).toHaveLength(S01_SURFACES.length);
   });
 });

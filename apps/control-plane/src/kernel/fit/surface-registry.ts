@@ -31,6 +31,8 @@ const TOOL_KEY = /^[A-Za-z0-9_.:-]{1,100}$/;
  */
 export const S01_SURFACES: readonly SurfaceEntry[] = [
   { moduleKey: 'pos-workspace', surface: 'UI_GLOBAL_PAGE', principal: 'USER' },
+  // `jira:issuePanel` (T15-027); the module key is the manifest's [VERIFY: SPK-01 Q01].
+  { moduleKey: 'pos-issue-panel', surface: 'UI_ISSUE_PANEL', principal: 'USER' },
 ];
 
 function invalid(entry: SurfaceEntry, why: string): KernelInvariantError {

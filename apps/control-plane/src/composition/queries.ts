@@ -45,6 +45,8 @@ import type { ContextQueryDeps } from '../modules/context/index.js';
 import { registerCompilerQueries } from '../modules/compiler/index.js';
 import { registerAuditQueries } from '../modules/audit/index.js';
 import type { AuditQueryDeps } from '../modules/audit/index.js';
+import { registerIntegrationQueries } from '../modules/integration/index.js';
+import type { IssueLinkModuleDeps } from '../modules/integration/index.js';
 import { registerEvidenceQueries } from '../modules/evidence/index.js';
 import type { EvidenceModuleDeps } from '../modules/evidence/index.js';
 import { registerProcedureQueries } from '../modules/procedure/index.js';
@@ -87,6 +89,8 @@ export type QueryCompositionDeps = {
   readonly procedure?: ProcedureModuleDeps;
   /** The evidence read queries (S12); left out when absent. */
   readonly evidence?: EvidenceModuleDeps;
+  /** The execution to Jira issue link queries (S15); left out when absent. */
+  readonly integration?: IssueLinkModuleDeps;
   /** The audit and execution timeline queries (S12); left out when absent. */
   readonly auditQueries?: AuditQueryDeps;
   /** The context queries (`getDecisionExplanation`, S05); left out when absent. */
@@ -141,6 +145,7 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
       ...(deps.runtime === undefined ? {} : { runs: deps.runtime.reads }),
     });
   if (deps.evidence !== undefined) registerEvidenceQueries(registry, deps.evidence);
+  if (deps.integration !== undefined) registerIntegrationQueries(registry, deps.integration);
   if (deps.auditQueries !== undefined) registerAuditQueries(registry, deps.auditQueries);
   if (deps.source !== undefined) {
     for (const query of sourceQueries(deps.source)) registry.register(query);
