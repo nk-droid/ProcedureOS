@@ -3,6 +3,7 @@ import {
   IAM_EVENTS,
   MESSAGES_EN,
   TENANCY_EVENTS,
+  PERMISSION_KEYS,
   buildEventRegistry,
   permissionMeta,
 } from '@procedureos/contracts';
@@ -375,24 +376,36 @@ describe('getMyCapabilities (T03-014)', () => {
     });
   });
 
-  it('adds the tenant-level permissions for navigation', async () => {
+  it('adds every permission before any resource is named, for navigation (S17-DR-018)', async () => {
     const tenantFacts: AuthzFacts = { kind: 'TENANT', loadedAt: clock.now(), loadedBy: 'iam' };
     const tenantRef: ResourceRef = { kind: 'TENANT', id: tenantId };
-    for (const accountId of [MANAGER, PARTICIPANT]) {
+    for (const accountId of [MANAGER, PARTICIPANT, APPROVER]) {
       const map = await capabilitiesOf(accountId, [], true);
-      const expected: Partial<Record<PermissionKey, CapabilityState>> = {};
-      for (const permission of ACTIONS_BY_RESOURCE_KIND.get('TENANT') ?? []) {
-        expected[permission] = await authorizedState(
-          ctxOf(accountId),
+      expect(Object.keys(map.tenant)).toEqual([...PERMISSION_KEYS]);
+      // A permission on the tenant alone is decided there, as authorize decides it.
+      for (const permission of PERMISSION_KEYS) {
+        if (permissionMeta(permission).resourceKinds.join() !== 'TENANT') continue;
+        expect({ permission, state: map.tenant[permission] }).toEqual({
           permission,
-          tenantRef,
-          tenantFacts,
-        );
+          state: await authorizedState(ctxOf(accountId), permission, tenantRef, tenantFacts),
+        });
       }
-      expect(map.tenant).toEqual(expected);
     }
-    expect((await capabilitiesOf(MANAGER, [], true)).tenant['roles.manage']).toBe('ALLOWED');
-    expect((await capabilitiesOf(PARTICIPANT, [], true)).tenant['roles.manage']).toBe('DENIED');
+    expect((await capabilitiesOf(MANAGER, [], true)).tenant).toMatchObject({
+      'roles.manage': 'ALLOWED',
+      'execution.read': 'ALLOWED',
+      'approval.decide': 'DENIED',
+    });
+    expect((await capabilitiesOf(PARTICIPANT, [], true)).tenant).toMatchObject({
+      'roles.manage': 'DENIED',
+      'procedure.read': 'ALLOWED',
+      'execution.read': 'CONDITIONAL',
+      'approval.decide': 'DENIED',
+    });
+    expect((await capabilitiesOf(APPROVER, [], true)).tenant).toMatchObject({
+      'execution.read': 'CONDITIONAL',
+      'approval.decide': 'ALLOWED',
+    });
     expect((await capabilitiesOf(PARTICIPANT, [])).tenant).toEqual({});
   });
 

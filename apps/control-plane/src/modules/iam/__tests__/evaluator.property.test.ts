@@ -1689,19 +1689,51 @@ async function parityHolds(s: ParityScenario): Promise<void> {
   }
   expect(map.omittedCount).toBe(unique.length - map.resources.length);
 
-  const tenant: Partial<Record<PermissionKey, CapabilityState>> = {};
-  if (s.includeTenant) {
-    const ref: ResourceRef = { kind: 'TENANT', id: TENANT };
-    for (const permission of ACTIONS_BY_RESOURCE_KIND.get('TENANT') ?? []) {
-      tenant[permission] = await authorizedState(authorization, ctx, permission, ref, TENANT_FACTS);
+  if (!s.includeTenant) {
+    expect(map.tenant).toEqual({});
+    return;
+  }
+  // Before any resource is named (S03 design §5.7): the same answer whatever was asked for.
+  const alone = await capabilities.getMyCapabilities(ctx, [], { includeTenant: true });
+  expect(map.tenant).toEqual(alone.tenant);
+  expect(Object.keys(map.tenant)).toEqual([...PERMISSION_KEYS]);
+  const tenantRef: ResourceRef = { kind: 'TENANT', id: TENANT };
+  for (const permission of PERMISSION_KEYS) {
+    const { resourceKinds, controlled } = permissionMeta(permission);
+    const state = map.tenant[permission];
+    if (resourceKinds.includes('TENANT')) {
+      const onTenant = await authorizedState(
+        authorization,
+        ctx,
+        permission,
+        tenantRef,
+        TENANT_FACTS,
+      );
+      if (onTenant !== 'DENIED' || resourceKinds.length === 1) {
+        expect({ permission, state }).toEqual({ permission, state: onTenant });
+      } else {
+        expect({ permission, state }).not.toEqual({ permission, state: 'ALLOWED' });
+      }
+    }
+    // S03-DR-043: navigation never offers an agent a controlled action.
+    expect(agent && controlled && (state === 'ALLOWED' || state === 'CONDITIONAL')).toBe(false);
+  }
+  // Navigation never hides what a resource admits (S17-DR-018).
+  for (const { ref, actions } of map.resources) {
+    for (const [permission, action] of Object.entries(actions)) {
+      if (action.state !== 'ALLOWED') continue;
+      expect({ ref, permission, state: map.tenant[permission as PermissionKey] }).not.toEqual({
+        ref,
+        permission,
+        state: 'DENIED',
+      });
     }
   }
-  expect(map.tenant).toEqual(tenant);
 }
 
 describe('capability parity (S03-AC-024, S03-DR-049)', () => {
   it(
-    'answers ALLOWED exactly when authorize allows, for every action, and omits invisible resources',
+    'answers ALLOWED exactly when authorize allows, for every action, and omits invisible resources; the tenant-level answer reveals none and hides none',
     { timeout: TIMEOUT_MS },
     async () => {
       await fc.assert(fc.asyncProperty(parityScenarioArb, parityHolds), OPTIONS);

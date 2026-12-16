@@ -1,6 +1,7 @@
 import {
   MAX_CAPABILITY_RESOURCES,
   PERMISSION_CATALOG,
+  PERMISSION_KEYS,
   evaluatedPrincipalOf,
   permissionMeta,
 } from '@procedureos/contracts';
@@ -13,10 +14,12 @@ import type {
   PermissionKey,
   ResourceKind,
   ResourceRef,
+  TenantCapabilityState,
   TrustedContext,
   Tx,
 } from '@procedureos/contracts';
 import type { Database } from '@procedureos/kernel';
+import type { Reach } from '../domain/evaluator/evaluate.js';
 import { explainDenial, readCheckOf } from '../domain/safe-denial.js';
 import { EvaluationSession } from './evaluation-session.js';
 import type { EvaluationDeps } from './evaluation-session.js';
@@ -57,7 +60,7 @@ export type CapabilitiesOptions = EvaluationDeps & {
 };
 
 export type CapabilitiesRequest = {
-  /** Also evaluate the tenant-level permissions, for navigation. */
+  /** Also evaluate every catalog permission before any resource is named, for navigation. */
   readonly includeTenant?: boolean;
   /** The caller's read transaction; without one the service opens its own. */
   readonly tx?: Tx;
@@ -76,6 +79,13 @@ function capabilityOf(
   return { state, reasonKey: messageKey, remediationRoleKey: remediation.roleKey };
 }
 
+/** A permission on other resources, by how far the caller's grants of it reach. */
+const STATE_BY_REACH: Readonly<Record<Reach, TenantCapabilityState>> = {
+  TENANT_WIDE: 'ALLOWED',
+  SOME: 'CONDITIONAL',
+  NONE: 'DENIED',
+};
+
 function distinct(refs: readonly ResourceRef[]): ResourceRef[] {
   const seen = new Map<string, ResourceRef>();
   for (const ref of refs) {
@@ -90,7 +100,9 @@ function distinct(refs: readonly ResourceRef[]): ResourceRef[] {
  * per kind, invisible or missing refs omitted alike (only counted), then every action of each
  * visible resource evaluated by the same path as `authorize`, without audit or decision metrics.
  * Advisory only: every command is authorized again. A controlled action whose group memberships
- * cannot be confirmed fresh is `INDETERMINATE`.
+ * cannot be confirmed fresh is `INDETERMINATE`. With `includeTenant` every catalog permission is
+ * also answered before any resource is named, so navigation can offer an area to whoever holds a
+ * grant that admits at least one of its resources (S17-DR-018).
  */
 export class CapabilitiesService implements Pick<AuthorizationService, 'getMyCapabilities'> {
   readonly #options: CapabilitiesOptions;
@@ -143,12 +155,10 @@ export class CapabilitiesService implements Pick<AuthorizationService, 'getMyCap
       resources.push({ ref, actions });
     }
 
-    const tenant: Partial<Record<PermissionKey, CapabilityState>> = {};
+    const tenant: Partial<Record<PermissionKey, TenantCapabilityState>> = {};
     if (includeTenant) {
-      const ref: ResourceRef = { kind: 'TENANT', id: ctx.tenantId };
-      const tenantFacts: AuthzFacts = { kind: 'TENANT', loadedAt: session.now, loadedBy: 'iam' };
-      for (const permission of ACTIONS_BY_RESOURCE_KIND.get('TENANT') ?? []) {
-        tenant[permission] = (await this.#capability(session, permission, ref, tenantFacts)).state;
+      for (const permission of PERMISSION_KEYS) {
+        tenant[permission] = await this.#tenantCapability(session, ctx, permission);
       }
     }
 
@@ -160,6 +170,35 @@ export class CapabilitiesService implements Pick<AuthorizationService, 'getMyCap
       resources,
       omittedCount: unique.length - resources.length,
     };
+  }
+
+  /**
+   * A permission before any resource is named (S03 design §5.7 `includeTenant`, read by S17
+   * navigation): decided on the tenant when it applies there, as `authorize` would; otherwise, or
+   * when the tenant refuses a permission that also applies elsewhere, by how far the caller's
+   * grants reach. It reads no resource, so it reveals none.
+   */
+  async #tenantCapability(
+    session: EvaluationSession,
+    ctx: TrustedContext,
+    permission: PermissionKey,
+  ): Promise<TenantCapabilityState> {
+    const { resourceKinds, controlled } = permissionMeta(permission);
+    const onTenant = resourceKinds.includes('TENANT');
+    if (onTenant) {
+      const ref: ResourceRef = { kind: 'TENANT', id: ctx.tenantId };
+      const facts: AuthzFacts = { kind: 'TENANT', loadedAt: session.now, loadedBy: 'iam' };
+      const { state } = await this.#capability(session, permission, ref, facts);
+      if (state !== 'DENIED' || resourceKinds.length === 1) return state;
+    }
+    try {
+      const reach = await session.reach(permission, controlled);
+      // Refused on the tenant itself, so at most some of its other resources.
+      return onTenant && reach !== 'NONE' ? 'CONDITIONAL' : STATE_BY_REACH[reach];
+    } catch (error) {
+      if (error instanceof GroupsUnavailableError) return 'INDETERMINATE';
+      throw error;
+    }
   }
 
   /** The same read check as safe denial, so a concealed resource is an omitted one. */

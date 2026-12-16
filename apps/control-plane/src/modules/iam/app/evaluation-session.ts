@@ -9,8 +9,13 @@ import type {
   Tx,
 } from '@procedureos/contracts';
 import { KernelInvariantError } from '@procedureos/kernel';
-import { NO_POLICY_VERSION, evaluate } from '../domain/evaluator/evaluate.js';
-import type { EvaluationInput, GroupMembershipView } from '../domain/evaluator/evaluate.js';
+import { NO_POLICY_VERSION, evaluate, evaluateReach } from '../domain/evaluator/evaluate.js';
+import type {
+  EvaluationInput,
+  GroupMembershipView,
+  Reach,
+  ReachInput,
+} from '../domain/evaluator/evaluate.js';
 import type { ContinuationEvidence } from '../domain/evaluator/principal-gate.js';
 import type { SodEvaluator } from '../domain/evaluator/sod.js';
 import type { ContinuationSource } from './continuations.js';
@@ -48,7 +53,8 @@ export type PolicyRead = 'LOCKED' | 'CACHED';
  * One caller's evaluations in one transaction (S03 design §5.3): the tenant policy and the acting
  * account's directory entry are read once and the clock once; the account's groups only when an
  * evaluation asks for them, once per freshness class. `authorize` decides once and
- * `getMyCapabilities` many times, through the same path.
+ * `getMyCapabilities` many times, through the same path, and asks how far grants reach for its
+ * tenant-level answer.
  */
 export class EvaluationSession {
   readonly #ctx: TrustedContext;
@@ -128,6 +134,33 @@ export class EvaluationSession {
     controlled: boolean,
   ): Promise<AuthzDecision> {
     const input: EvaluationInput = {
+      ...this.#input(permission, controlled),
+      resource,
+      facts,
+      sod: this.#deps.sod,
+    };
+    const first = evaluate(input);
+    if (first.kind === 'DECIDED') return first.decision;
+    const second = evaluate({ ...input, groups: await this.#groupsFor(controlled) });
+    if (second.kind === 'DECIDED') return second.decision;
+    throw new KernelInvariantError('iam.groups_loop', 'groups asked twice');
+  }
+
+  /**
+   * How far the caller's grants of one permission reach before any resource is named, for the
+   * tenant-level capabilities. Throws `GroupsUnavailableError` like `decide`.
+   */
+  async reach(permission: PermissionKey, controlled: boolean): Promise<Reach> {
+    const input = this.#input(permission, controlled);
+    const first = evaluateReach(input);
+    if (first.kind === 'DECIDED') return first.reach;
+    const second = evaluateReach({ ...input, groups: await this.#groupsFor(controlled) });
+    if (second.kind === 'DECIDED') return second.reach;
+    throw new KernelInvariantError('iam.groups_loop', 'groups asked twice');
+  }
+
+  #input(permission: PermissionKey, controlled: boolean): ReachInput {
+    return {
       tenantId: this.#ctx.tenantId,
       tenantStatus: this.#tenant.status,
       policy: this.#tenant.policy,
@@ -135,17 +168,9 @@ export class EvaluationSession {
       standing: this.#entry?.standing ?? null,
       permission,
       controlled,
-      resource,
-      facts,
-      sod: this.#deps.sod,
       ...(this.#continuation === undefined ? {} : { continuation: this.#continuation }),
       now: this.#now,
     };
-    const first = evaluate(input);
-    if (first.kind === 'DECIDED') return first.decision;
-    const second = evaluate({ ...input, groups: await this.#groupsFor(controlled) });
-    if (second.kind === 'DECIDED') return second.decision;
-    throw new KernelInvariantError('iam.groups_loop', 'groups asked twice');
   }
 
   #groupsFor(controlled: boolean): Promise<GroupMembershipView> {

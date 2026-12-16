@@ -19,6 +19,7 @@ import {
   constraintSatisfied,
   factsDescribe,
   mappingKeyOf,
+  scopeAdmitsAny,
   scopeMatches,
 } from './facts.js';
 import { principalGate } from './principal-gate.js';
@@ -63,10 +64,35 @@ export type Evaluation =
   /** Group grants or group mapping members could apply: load the groups and evaluate again. */
   | { readonly kind: 'NEEDS_GROUPS' };
 
+/**
+ * How far the caller's grants of a permission reach before any resource is named (S03 design
+ * §5.7, tenant-level capabilities): `TENANT_WIDE` when a grant admits every resource (tenant
+ * scope, constraint `ANY`), `SOME` when grants admit only some (a narrower constraint or a
+ * procedure scope), `NONE` without a grant or when the principal or tenant gate refuses.
+ */
+export type Reach = 'TENANT_WIDE' | 'SOME' | 'NONE';
+
+export type ReachEvaluation =
+  { readonly kind: 'DECIDED'; readonly reach: Reach } | { readonly kind: 'NEEDS_GROUPS' };
+
+/** What a reach evaluation reads: no resource, no facts, no SoD. */
+export type ReachInput = Omit<EvaluationInput, 'resource' | 'facts' | 'sod'>;
+
 /** Decisions of a tenant without a policy version name this placeholder. */
 export const NO_POLICY_VERSION = 'apv_none';
 
 class GroupsNeeded extends Error {}
+
+/** The principal-type and status gates: refused, admitted without grants, or the grants decide. */
+type Admission =
+  | { readonly kind: 'DENY'; readonly reason: AuthzReason }
+  | { readonly kind: 'ALLOW' }
+  | {
+      readonly kind: 'GRANTS';
+      readonly accountId: string;
+      readonly agentUse: boolean;
+      readonly policy: CompiledPolicy;
+    };
 
 type GrantSearch =
   | { readonly found: true; readonly via: 'ROLE' | 'GROUP'; readonly path: AuthzGrantPathEntry[] }
@@ -94,6 +120,39 @@ export function evaluate(input: EvaluationInput): Evaluation {
   }
 }
 
+/** How far one grant reaches: `NONE` when it is not active or its scope admits nothing. */
+function reachOf(grant: CompiledGrant, now: Instant): Reach {
+  if (!activeAt(grant, now) || !scopeAdmitsAny(grant.scope)) return 'NONE';
+  return grant.scope.kind === 'TENANT' && grant.constraint === 'ANY' ? 'TENANT_WIDE' : 'SOME';
+}
+
+function widest(reaches: readonly Reach[]): Reach {
+  if (reaches.includes('TENANT_WIDE')) return 'TENANT_WIDE';
+  return reaches.includes('SOME') ? 'SOME' : 'NONE';
+}
+
+/**
+ * The same gates as `evaluate` (principal type, tenant and principal status, an agent's own
+ * `agent.use`), then the widest of the caller's active grants of the permission, direct before
+ * group. It names no resource, so it reads no facts and judges no binding or SoD: those are
+ * decided per resource. Deny by default: an unknown permission or an `ORG_UNIT` scope (R3)
+ * reaches nothing.
+ */
+export function evaluateReach(input: ReachInput): ReachEvaluation {
+  const evaluation: EvaluationInput = {
+    ...input,
+    resource: { kind: 'TENANT', id: input.tenantId },
+    facts: undefined,
+    sod: () => [],
+  };
+  try {
+    return { kind: 'DECIDED', reach: new Evaluator(evaluation).reach() };
+  } catch (error) {
+    if (error instanceof GroupsNeeded) return { kind: 'NEEDS_GROUPS' };
+    throw error;
+  }
+}
+
 class Evaluator {
   readonly #in: EvaluationInput;
   readonly #facts: AuthzFacts | undefined;
@@ -113,30 +172,12 @@ class Evaluator {
   }
 
   decide(): AuthzDecision {
-    const { principal, permission, controlled, policy, standing, resource } = this.#in;
-    if (!isPermissionKey(permission)) return this.#deny('NO_GRANT');
+    const { permission, resource } = this.#in;
+    const admission = this.#admit();
+    if (admission.kind === 'DENY') return this.#deny(admission.reason);
+    if (admission.kind === 'ALLOW') return this.#finish(true, []);
+    const { accountId, policy } = admission;
 
-    const gate = principalGate({
-      tenantId: this.#in.tenantId,
-      principal,
-      permission,
-      controlled,
-      continuation: this.#in.continuation,
-      now: this.#in.now,
-    });
-    if (gate.kind === 'DENY') return this.#deny(gate.reason);
-    if (gate.kind === 'ALLOW') {
-      this.#onBehalfOf = gate.onBehalfOfAccountId;
-      return this.#finish(true, []);
-    }
-    const { accountId } = gate;
-
-    if (this.#in.tenantStatus !== 'ACTIVE' || policy === null) {
-      return this.#deny('TENANT_NOT_ACTIVE');
-    }
-    if (standing?.status !== 'ACTIVE' || standing.accountType !== 'atlassian') {
-      return this.#deny('PRINCIPAL_INACTIVE');
-    }
     const facts = this.#facts;
     if (
       facts === undefined ||
@@ -145,13 +186,7 @@ class Evaluator {
     ) {
       return this.#deny('NO_GRANT');
     }
-
-    if (gate.agentUse) {
-      const tenantFacts: AuthzFacts = { kind: 'TENANT', loadedAt: this.#in.now, loadedBy: 'iam' };
-      if (!this.#grant(policy, accountId, 'agent.use', tenantFacts).found) {
-        return this.#deny('NO_GRANT');
-      }
-    }
+    if (admission.agentUse && !this.#agentMayUse(policy, accountId)) return this.#deny('NO_GRANT');
 
     const grant = this.#grant(policy, accountId, permission, facts);
     if (!grant.found) return this.#deny(grant.reason);
@@ -189,6 +224,63 @@ class Evaluator {
       return this.#finish(false, [`SOD_${violation.rule}`], 'SOD_VIOLATION');
     }
     return this.#finish(true, [grant.via === 'GROUP' ? 'GRANT_VIA_GROUP' : 'GRANT_VIA_ROLE']);
+  }
+
+  /** See `evaluateReach`. */
+  reach(): Reach {
+    const admission = this.#admit();
+    if (admission.kind === 'DENY') return 'NONE';
+    if (admission.kind === 'ALLOW') return 'TENANT_WIDE';
+    const { accountId, policy } = admission;
+    if (admission.agentUse && !this.#agentMayUse(policy, accountId)) return 'NONE';
+
+    const { permission, now } = this.#in;
+    const direct = (policy.userGrants.get(accountId)?.get(permission) ?? []).map((grant) =>
+      reachOf(grant, now),
+    );
+    if (direct.includes('TENANT_WIDE')) return 'TENANT_WIDE';
+    const viaGroups = (policy.groupGrants.get(permission) ?? []).filter(
+      (g) => reachOf(g.grant, now) !== 'NONE',
+    );
+    if (viaGroups.length === 0) return widest(direct);
+    const groups = this.#groups();
+    return widest([
+      ...direct,
+      ...viaGroups.filter((g) => groups.groupIds.has(g.groupId)).map((g) => reachOf(g.grant, now)),
+    ]);
+  }
+
+  /** (1) The principal-type gate, then (2) the tenant's and the principal's status. */
+  #admit(): Admission {
+    const { principal, permission, controlled, policy, standing } = this.#in;
+    if (!isPermissionKey(permission)) return { kind: 'DENY', reason: 'NO_GRANT' };
+
+    const gate = principalGate({
+      tenantId: this.#in.tenantId,
+      principal,
+      permission,
+      controlled,
+      continuation: this.#in.continuation,
+      now: this.#in.now,
+    });
+    if (gate.kind === 'DENY') return gate;
+    if (gate.kind === 'ALLOW') {
+      this.#onBehalfOf = gate.onBehalfOfAccountId;
+      return { kind: 'ALLOW' };
+    }
+    if (this.#in.tenantStatus !== 'ACTIVE' || policy === null) {
+      return { kind: 'DENY', reason: 'TENANT_NOT_ACTIVE' };
+    }
+    if (standing?.status !== 'ACTIVE' || standing.accountType !== 'atlassian') {
+      return { kind: 'DENY', reason: 'PRINCIPAL_INACTIVE' };
+    }
+    return { kind: 'GRANTS', accountId: gate.accountId, agentUse: gate.agentUse, policy };
+  }
+
+  /** An agent acts only for a user who holds `agent.use` on the tenant. */
+  #agentMayUse(policy: CompiledPolicy, accountId: string): boolean {
+    const tenantFacts: AuthzFacts = { kind: 'TENANT', loadedAt: this.#in.now, loadedBy: 'iam' };
+    return this.#grant(policy, accountId, 'agent.use', tenantFacts).found;
   }
 
   #groups(): GroupMembershipView {

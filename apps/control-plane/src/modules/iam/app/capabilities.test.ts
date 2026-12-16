@@ -2,6 +2,7 @@ import {
   DEFAULT_PUBLICATION_POLICY,
   GetMyCapabilitiesResult,
   MAX_CAPABILITY_RESOURCES,
+  PERMISSION_KEYS,
   permissionMeta,
 } from '@procedureos/contracts';
 import type {
@@ -11,11 +12,14 @@ import type {
   PermissionKey,
   PolicySnapshotMember,
   ResourceRef,
+  RoleTemplateKey,
+  TenantCapabilityState,
   Tx,
 } from '@procedureos/contracts';
 import { FixedClock, TEST_TENANT_ID, trustedContext } from '@procedureos/kernel/testing';
 import { describe, expect, it } from 'vitest';
 import { compilePolicy } from '../domain/evaluator/compiled-policy.js';
+import type { CompiledPolicy } from '../domain/evaluator/compiled-policy.js';
 import { evaluate } from '../domain/evaluator/evaluate.js';
 import type { GroupMembershipView } from '../domain/evaluator/evaluate.js';
 import { buildPolicySnapshot } from '../domain/policy-snapshot.js';
@@ -39,59 +43,60 @@ const member = (
   target: PolicySnapshotMember['target'],
   principal: PolicySnapshotMember['principal'],
   memberDecisionGrant = false,
+  scope: PolicySnapshotMember['scope'] = { kind: 'TENANT' },
 ): PolicySnapshotMember => ({
   id,
   target,
   principal,
-  scope: { kind: 'TENANT' },
+  scope,
   validFrom: EARLIER,
   validUntil: null,
   memberDecisionGrant,
 });
 
-/** APPROVER and PARTICIPANT for `APPROVER`, PARTICIPANT for `PARTICIPANT`; `grp-finance` decides. */
-const policy = compilePolicy(
-  buildPolicySnapshot({
-    tenantId: TEST_TENANT_ID,
-    templateVersion: 1,
-    roles: TEMPLATE_ROLE_SEEDS.map((seed) => ({
-      id: `rol_${seed.key}`,
-      key: seed.key,
-      kind: 'TEMPLATE',
-      status: 'ACTIVE',
-      permissions: seed.permissions,
-    })),
-    members: [
-      member('rmb_0001', { kind: 'ROLE', id: 'rol_APPROVER' }, { type: 'USER', id: APPROVER }),
-      member('rmb_0002', { kind: 'ROLE', id: 'rol_PARTICIPANT' }, { type: 'USER', id: APPROVER }),
-      member(
-        'rmb_0003',
-        { kind: 'ROLE', id: 'rol_PARTICIPANT' },
-        { type: 'USER', id: PARTICIPANT },
-      ),
-      member(
-        'rmb_0009',
-        { kind: 'ROLE_MAPPING', id: 'rmp_finance' },
-        { type: 'GROUP', id: 'grp-finance' },
-        true,
-      ),
-    ],
-    roleMappings: [
-      {
-        id: 'rmp_finance',
-        key: 'finance-approvers',
-        purpose: 'APPROVAL',
-        requiredPermissions: [],
+/** The template roles with these members, and the `finance-approvers` mapping. */
+const compile = (members: readonly PolicySnapshotMember[]): CompiledPolicy =>
+  compilePolicy(
+    buildPolicySnapshot({
+      tenantId: TEST_TENANT_ID,
+      templateVersion: 1,
+      roles: TEMPLATE_ROLE_SEEDS.map((seed) => ({
+        id: `rol_${seed.key}`,
+        key: seed.key,
+        kind: 'TEMPLATE',
         status: 'ACTIVE',
-      },
-    ],
-    sodPolicies: [],
-    delegations: [],
-    appContextGrants: [],
-    publicationPolicy: DEFAULT_PUBLICATION_POLICY,
-  }),
-  { id: 'apv_0007', no: 7 },
-);
+        permissions: seed.permissions,
+      })),
+      members: [...members],
+      roleMappings: [
+        {
+          id: 'rmp_finance',
+          key: 'finance-approvers',
+          purpose: 'APPROVAL',
+          requiredPermissions: [],
+          status: 'ACTIVE',
+        },
+      ],
+      sodPolicies: [],
+      delegations: [],
+      appContextGrants: [],
+      publicationPolicy: DEFAULT_PUBLICATION_POLICY,
+    }),
+    { id: 'apv_0007', no: 7 },
+  );
+
+/** APPROVER and PARTICIPANT for `APPROVER`, PARTICIPANT for `PARTICIPANT`; `grp-finance` decides. */
+const policy = compile([
+  member('rmb_0001', { kind: 'ROLE', id: 'rol_APPROVER' }, { type: 'USER', id: APPROVER }),
+  member('rmb_0002', { kind: 'ROLE', id: 'rol_PARTICIPANT' }, { type: 'USER', id: APPROVER }),
+  member('rmb_0003', { kind: 'ROLE', id: 'rol_PARTICIPANT' }, { type: 'USER', id: PARTICIPANT }),
+  member(
+    'rmb_0009',
+    { kind: 'ROLE_MAPPING', id: 'rmp_finance' },
+    { type: 'GROUP', id: 'grp-finance' },
+    true,
+  ),
+]);
 
 const GROUPS: Readonly<Record<string, GroupMembershipView>> = {
   [APPROVER]: {
@@ -148,6 +153,8 @@ type HarnessOptions = {
   readonly groupsUnavailable?: boolean;
   /** The policy cannot be read. */
   readonly policyUnavailable?: boolean;
+  /** Another policy than the approver one. */
+  readonly policy?: CompiledPolicy;
 };
 
 function harness(options: HarnessOptions = {}): Harness {
@@ -179,7 +186,7 @@ function harness(options: HarnessOptions = {}): Harness {
       cached: () => {
         calls.policies += 1;
         if (options.policyUnavailable === true) return Promise.reject(new Error('database down'));
-        return Promise.resolve({ status: 'ACTIVE', policy });
+        return Promise.resolve({ status: 'ACTIVE', policy: options.policy ?? policy });
       },
     },
     directory: {
@@ -317,16 +324,24 @@ describe('CapabilitiesService.getMyCapabilities', () => {
     expect(map.omittedCount).toBe(5);
   });
 
-  it('adds the tenant-level permissions for navigation on request', async () => {
+  it('adds every catalog permission before any resource is named, on request', async () => {
     const { service } = harness();
     const map = await service.getMyCapabilities(ctxOf(APPROVER), [], { includeTenant: true });
 
-    expect(Object.keys(map.tenant).sort()).toEqual(
-      [...(ACTIONS_BY_RESOURCE_KIND.get('TENANT') ?? [])].sort(),
+    expect(Object.keys(map.tenant)).toEqual([...PERMISSION_KEYS]);
+    expect(map.tenant).toMatchObject({
+      'roles.manage': 'DENIED',
+      'agent.use': 'ALLOWED',
+      'approval.decide': 'ALLOWED',
+      'execution.read': 'CONDITIONAL',
+    });
+    expect(new Set(Object.values(map.tenant))).toEqual(
+      new Set(['ALLOWED', 'CONDITIONAL', 'DENIED']),
     );
-    expect(map.tenant['roles.manage']).toBe('DENIED');
-    expect(new Set(Object.values(map.tenant))).toEqual(new Set(['ALLOWED', 'DENIED']));
     expect(map.resources).toEqual([]);
+    expect((await service.getMyCapabilities(ctxOf(APPROVER), [approval('apr_1')])).tenant).toEqual(
+      {},
+    );
   });
 
   it('agrees with the evaluator on every action', async () => {
@@ -376,6 +391,179 @@ describe('CapabilitiesService.getMyCapabilities', () => {
     expect(
       GetMyCapabilitiesResult.safeParse({ ...map, resources: [...map.resources] }).success,
     ).toBe(true);
+  });
+});
+
+describe('tenant-level capabilities (S03 design §5.7, S17-DR-018)', () => {
+  const USER = 'acc-user';
+  let next = 100;
+  const role = (key: RoleTemplateKey, scope?: PolicySnapshotMember['scope']) =>
+    member(
+      `rmb_${String((next += 1))}`,
+      { kind: 'ROLE', id: `rol_${key}` },
+      { type: 'USER', id: USER },
+      false,
+      scope,
+    );
+  const tenantOf = async (
+    members: readonly PolicySnapshotMember[],
+    options: HarnessOptions = {},
+  ): Promise<CapabilityMap['tenant']> => {
+    const { service } = harness({ ...options, policy: compile(members) });
+    return (await service.getMyCapabilities(ctxOf(USER), [], { includeTenant: true })).tenant;
+  };
+
+  it('is ALLOWED through a tenant-wide grant', async () => {
+    expect(await tenantOf([role('OPERATIONS_MANAGER')])).toMatchObject({
+      'execution.read': 'ALLOWED',
+      'execution.manage': 'ALLOWED',
+      'deviation.raise': 'ALLOWED',
+    });
+  });
+
+  it('is CONDITIONAL through a constrained or procedure-scoped grant only', async () => {
+    expect(await tenantOf([role('PARTICIPANT')])).toMatchObject({
+      'execution.read': 'CONDITIONAL',
+      'evidence.submit': 'CONDITIONAL',
+      'execution.start': 'ALLOWED',
+    });
+    const scoped = await tenantOf([role('PROCEDURE_AUTHOR', { kind: 'PROCEDURE', id: 'prc_1' })]);
+    expect(scoped).toMatchObject({
+      'procedure.read': 'CONDITIONAL',
+      'procedure.author': 'CONDITIONAL',
+      // On the tenant only: a procedure-scoped grant admits nothing.
+      'procedure.create': 'DENIED',
+      // On the tenant and on sources: refused on the tenant, admitted on some sources.
+      'source.import': 'CONDITIONAL',
+    });
+    // An owner's audit read covers their own procedures and runs, not the tenant's audit.
+    expect((await tenantOf([role('PROCEDURE_OWNER')]))['audit.read']).toBe('CONDITIONAL');
+  });
+
+  it('is DENIED without a grant', async () => {
+    const tenant = await tenantOf([]);
+    expect(Object.keys(tenant)).toEqual([...PERMISSION_KEYS]);
+    expect(new Set(Object.values(tenant))).toEqual(new Set(['DENIED']));
+  });
+
+  it('gives ORG_ADMIN alone the administration and the library, and no run work', async () => {
+    const tenant = await tenantOf([role('ORG_ADMIN')]);
+    expect(tenant).toMatchObject({
+      'tenant.admin': 'ALLOWED',
+      'roles.manage': 'ALLOWED',
+      'integrations.manage': 'ALLOWED',
+      'procedure.read': 'ALLOWED',
+      'execution.read': 'DENIED',
+      'approval.decide': 'DENIED',
+      'audit.read': 'DENIED',
+    });
+  });
+
+  it('is INDETERMINATE when a controlled group grant cannot be confirmed fresh', async () => {
+    const viaGroup = member(
+      'rmb_0200',
+      { kind: 'ROLE', id: 'rol_APPROVER' },
+      { type: 'GROUP', id: 'grp-approvers' },
+    );
+    const tenant = await tenantOf([viaGroup], { groupsUnavailable: true });
+    expect(tenant['approval.decide']).toBe('INDETERMINATE');
+    expect(tenant['execution.read']).toBe('DENIED');
+  });
+
+  it('names no resource and does not depend on the resources asked for', async () => {
+    const { service } = harness({
+      facts: { apr_1: approvalFacts(), apr_2: approvalFacts({ participants: [APPROVER] }) },
+    });
+    const alone = await service.getMyCapabilities(ctxOf(PARTICIPANT), [], { includeTenant: true });
+    const asked = await service.getMyCapabilities(
+      ctxOf(PARTICIPANT),
+      [approval('apr_1'), approval('apr_2')],
+      { includeTenant: true },
+    );
+    expect(asked.tenant).toEqual(alone.tenant);
+    expect(alone.tenant['execution.read']).toBe('CONDITIONAL');
+    expect(JSON.stringify(alone)).not.toMatch(/apr_|prc_|run_/);
+  });
+
+  /** COMPACT_3 platform roles (docs/DEMO-FIXTURES.md, tools/seed procedureos plan). */
+  const PERSONAS: Readonly<Record<string, readonly RoleTemplateKey[]>> = {
+    U1: ['PROCEDURE_AUTHOR', 'PROCEDURE_OWNER', 'PARTICIPANT'],
+    U2: ['PROCEDURE_REVIEWER', 'APPROVER'],
+    U3: ['PUBLISHER_CONTROL_OWNER', 'APPROVER'],
+    admin: ['ORG_ADMIN'],
+  };
+  const NAV_KEYS: readonly PermissionKey[] = [
+    'procedure.read',
+    'procedure.create',
+    'procedure.review',
+    'source.import',
+    'execution.read',
+    'execution.start',
+    'approval.decide',
+    'evidence.assess',
+    'tenant.admin',
+  ];
+
+  it.each<[string, Partial<Record<PermissionKey, TenantCapabilityState>>]>([
+    [
+      'U1',
+      {
+        'procedure.read': 'ALLOWED',
+        'procedure.create': 'ALLOWED',
+        'procedure.review': 'DENIED',
+        'source.import': 'ALLOWED',
+        'execution.read': 'CONDITIONAL',
+        'execution.start': 'ALLOWED',
+        'approval.decide': 'DENIED',
+        'evidence.assess': 'DENIED',
+        'tenant.admin': 'DENIED',
+      },
+    ],
+    [
+      'U2',
+      {
+        'procedure.read': 'ALLOWED',
+        'procedure.create': 'DENIED',
+        'procedure.review': 'ALLOWED',
+        'source.import': 'DENIED',
+        'execution.read': 'CONDITIONAL',
+        'execution.start': 'DENIED',
+        'approval.decide': 'ALLOWED',
+        'evidence.assess': 'ALLOWED',
+        'tenant.admin': 'DENIED',
+      },
+    ],
+    [
+      'U3',
+      {
+        'procedure.read': 'ALLOWED',
+        'procedure.create': 'DENIED',
+        'procedure.review': 'ALLOWED',
+        'source.import': 'DENIED',
+        'execution.read': 'ALLOWED',
+        'execution.start': 'DENIED',
+        'approval.decide': 'ALLOWED',
+        'evidence.assess': 'ALLOWED',
+        'tenant.admin': 'DENIED',
+      },
+    ],
+    [
+      'admin',
+      {
+        'procedure.read': 'ALLOWED',
+        'procedure.create': 'DENIED',
+        'procedure.review': 'DENIED',
+        'source.import': 'DENIED',
+        'execution.read': 'DENIED',
+        'execution.start': 'DENIED',
+        'approval.decide': 'DENIED',
+        'evidence.assess': 'DENIED',
+        'tenant.admin': 'ALLOWED',
+      },
+    ],
+  ])('answers the COMPACT_3 persona %s', async (persona, expected) => {
+    const tenant = await tenantOf((PERSONAS[persona] ?? []).map((key) => role(key)));
+    expect(Object.fromEntries(NAV_KEYS.map((key) => [key, tenant[key]]))).toEqual(expected);
   });
 });
 

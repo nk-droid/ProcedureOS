@@ -197,6 +197,17 @@ export function scopeMatches(scope: MemberScope, facts: AuthzFacts): boolean {
   }
 }
 
+/** Whether a scope can admit any resource: `ORG_UNIT` scopes match nothing until R3. */
+export function scopeAdmitsAny(scope: MemberScope): boolean {
+  switch (scope.kind) {
+    case 'TENANT':
+    case 'PROCEDURE':
+      return true;
+    case 'ORG_UNIT':
+      return false;
+  }
+}
+
 /** Within `[validFrom, validUntil)` (S03-DR-033). */
 export function activeAt(
   interval: { readonly validFrom: Instant; readonly validUntil: Instant | null },

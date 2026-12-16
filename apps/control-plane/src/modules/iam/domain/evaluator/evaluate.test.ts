@@ -19,8 +19,8 @@ import { sodEngine } from '../sod/rules/index.js';
 import { compilePolicy } from './compiled-policy.js';
 import { authzAuditFragment } from './decision.js';
 import type { CompiledPolicy } from './compiled-policy.js';
-import { evaluate } from './evaluate.js';
-import type { EvaluationInput, GroupMembershipView } from './evaluate.js';
+import { evaluate, evaluateReach } from './evaluate.js';
+import type { EvaluationInput, GroupMembershipView, ReachInput } from './evaluate.js';
 import { factsDigest } from './facts.js';
 import type { SodEvaluator } from './sod.js';
 
@@ -686,5 +686,102 @@ describe('separation of duties with the seeded rules (S03-AC-016/017/019)', () =
     expect(
       outcome(run(viaGroup(false), 'evidence.submit', ref('STEP'), task, { sod: sodEngine })),
     ).toEqual(ALLOWED);
+  });
+});
+
+describe('reach before any resource is named (S03 design §5.7, tenant-level capabilities)', () => {
+  const groups = (ids: string[]): GroupMembershipView => ({
+    groupIds: new Set(ids),
+    syncedAt: '2026-12-11T09:59:00.000Z' as Instant,
+  });
+
+  function reach(
+    p: CompiledPolicy | null,
+    permission: PermissionKey,
+    over: Partial<ReachInput> = {},
+  ) {
+    const result = evaluateReach({
+      tenantId: TENANT,
+      tenantStatus: 'ACTIVE',
+      policy: p,
+      principal: user,
+      standing: { status: 'ACTIVE', accountType: 'atlassian' },
+      permission,
+      controlled: false,
+      now: NOW,
+      ...over,
+    });
+    return result.kind === 'DECIDED' ? result.reach : result.kind;
+  }
+
+  it('reaches every resource through a tenant-scoped grant without a constraint', () => {
+    const approver = policy([{ role: 'APPROVER' }]);
+    expect(reach(approver, 'approval.decide')).toBe('TENANT_WIDE');
+    expect(reach(approver, 'evidence.assess')).toBe('TENANT_WIDE');
+  });
+
+  it('reaches some resources through a constraint or a procedure scope', () => {
+    // PARTICIPANT reads only the runs it takes part in; PROCEDURE_OWNER owns some procedures.
+    expect(reach(policy([{ role: 'PARTICIPANT' }]), 'execution.read')).toBe('SOME');
+    expect(reach(policy([{ role: 'PROCEDURE_OWNER' }]), 'procedure.own')).toBe('SOME');
+    const scoped = policy([{ role: 'PROCEDURE_AUTHOR', procedure: PROCEDURE_A }]);
+    expect(reach(scoped, 'procedure.author')).toBe('SOME');
+    // The widest grant wins.
+    const both = policy([{ role: 'PARTICIPANT' }, { role: 'OPERATIONS_MANAGER' }]);
+    expect(reach(both, 'execution.read')).toBe('TENANT_WIDE');
+  });
+
+  it('reaches nothing without a grant, outside its validity, or for an unknown permission', () => {
+    expect(reach(policy([]), 'procedure.read')).toBe('NONE');
+    expect(reach(policy([{ role: 'PARTICIPANT' }]), 'approval.decide')).toBe('NONE');
+    expect(reach(policy([{ role: 'APPROVER', validFrom: LATER }]), 'approval.decide')).toBe('NONE');
+    expect(reach(policy([{ role: 'APPROVER', validUntil: NOW }]), 'approval.decide')).toBe('NONE');
+    expect(reach(policy([{ role: 'APPROVER', user: OTHER }]), 'approval.decide')).toBe('NONE');
+    expect(reach(policy([{ role: 'ORG_ADMIN' }]), 'procedure.teleport' as PermissionKey)).toBe(
+      'NONE',
+    );
+  });
+
+  it('gives ORG_ADMIN the admin keys and the library read, and no run work', () => {
+    const admin = policy([{ role: 'ORG_ADMIN' }]);
+    expect(reach(admin, 'roles.manage')).toBe('TENANT_WIDE');
+    expect(reach(admin, 'procedure.read')).toBe('TENANT_WIDE');
+    expect(reach(admin, 'execution.read')).toBe('NONE');
+    expect(reach(admin, 'approval.decide')).toBe('NONE');
+  });
+
+  it('passes the same gates as authorize', () => {
+    const approver = policy([{ role: 'APPROVER' }, { role: 'PROCEDURE_AUTHOR' }]);
+    expect(reach(approver, 'approval.decide', { tenantStatus: 'SUSPENDED' })).toBe('NONE');
+    expect(reach(approver, 'approval.decide', { policy: null })).toBe('NONE');
+    expect(reach(approver, 'approval.decide', { standing: null })).toBe('NONE');
+    const agent = (toolKey: string): Principal => ({
+      type: 'AGENT_ON_BEHALF_OF_USER',
+      accountId: U,
+      agent: 'ROVO',
+      toolKey,
+    });
+    expect(
+      reach(approver, 'approval.decide', { principal: agent('approval.decide'), controlled: true }),
+    ).toBe('NONE');
+    expect(reach(approver, 'procedure.read', { principal: agent('procedure.get') })).toBe(
+      'TENANT_WIDE',
+    );
+    const withoutAgentUse = policy([{ role: 'ORG_ADMIN' }]);
+    expect(reach(withoutAgentUse, 'procedure.read', { principal: agent('procedure.get') })).toBe(
+      'NONE',
+    );
+  });
+
+  it('asks for groups only when a group grant could widen the reach', () => {
+    const viaGroup = policy([
+      { role: 'PARTICIPANT' },
+      { role: 'OPERATIONS_MANAGER', group: 'grp-ops' },
+    ]);
+    expect(reach(viaGroup, 'execution.read')).toBe('NEEDS_GROUPS');
+    expect(reach(viaGroup, 'execution.read', { groups: groups(['grp-ops']) })).toBe('TENANT_WIDE');
+    expect(reach(viaGroup, 'execution.read', { groups: groups(['grp-other']) })).toBe('SOME');
+    expect(reach(policy([{ role: 'OPERATIONS_MANAGER' }]), 'execution.read')).toBe('TENANT_WIDE');
+    expect(reach(viaGroup, 'roles.manage')).toBe('NONE');
   });
 });
