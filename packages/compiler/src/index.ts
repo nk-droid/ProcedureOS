@@ -14,3 +14,4 @@ export * from './normalize/normalize.js';
 export * from './resolve/collect-references.js';
 export * from './resolve/environment.js';
 export * from './resolve/resolve.js';
+export * from './cfg/graph.js';

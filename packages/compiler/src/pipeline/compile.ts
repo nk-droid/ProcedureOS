@@ -13,6 +13,7 @@ import {
   type SourceMap,
   type TypeScope,
 } from '@procedureos/pdl';
+import { buildCfg, type Cfg } from '../cfg/graph.js';
 import { compilerDiagnostic } from '../diagnostics.js';
 import { normalize, type NormalizedProcedure } from '../normalize/normalize.js';
 import { collectReferences, type ReferenceRequest } from '../resolve/collect-references.js';
@@ -29,7 +30,7 @@ export type CompilerOptions = {
   readonly messageLocale?: string;
 };
 
-export type StageName = 'parse' | 'schema' | 'normalize' | 'resolve' | 'typecheck';
+export type StageName = 'parse' | 'schema' | 'normalize' | 'resolve' | 'typecheck' | 'cfg';
 
 /** Optional observer, e.g. for stage timings; the pure pipeline reads no clock itself. */
 export type CompileHooks = {
@@ -55,6 +56,7 @@ export type CompileState = {
     string,
     { readonly when: IRExpr | null; readonly appliesTo: IRExpr | null }
   >;
+  readonly cfg?: Cfg;
   readonly skipped: readonly string[];
 };
 
@@ -176,12 +178,19 @@ const typecheckStage: Stage = (state) => {
   return { state: { ...state, scope, edgeGuards, ruleGuards }, diagnostics };
 };
 
+const cfgStage: Stage = (state) => {
+  if (state.model === undefined) return { state, diagnostics: [] };
+  const { cfg, diagnostics } = buildCfg(state.model, state.sourceMap);
+  return { state: { ...state, cfg }, diagnostics };
+};
+
 const STAGES: readonly (readonly [StageName, Stage])[] = [
   ['parse', parseStage],
   ['schema', schemaStage],
   ['normalize', normalizeStage],
   ['resolve', resolveStage],
   ['typecheck', typecheckStage],
+  ['cfg', cfgStage],
 ];
 
 /** Hash of the options that change semantics (S06-DR-056); the message locale does not. */
