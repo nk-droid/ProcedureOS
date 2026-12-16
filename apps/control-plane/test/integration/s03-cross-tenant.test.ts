@@ -127,6 +127,7 @@ import {
   ensureTenantSettings,
   provisionInstallation,
   readInstallationDetails,
+  readTenantSiteUrl,
   readTenantSettings,
   resolveInstallation,
   touchLastSeen,
@@ -169,6 +170,7 @@ type Site = 'A' | 'B';
 const SITES = {
   A: {
     cloudId: 'cloud-a',
+    siteUrl: 'https://site-a.example.test',
     installationId: 'ari:cloud:ecosystem::installation/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     // The shared account approves for finance on site A and administers site B.
     sharedGroups: [G_FINANCE],
@@ -176,6 +178,7 @@ const SITES = {
   },
   B: {
     cloudId: 'cloud-b',
+    siteUrl: 'https://site-b.example.test',
     installationId: 'ari:cloud:ecosystem::installation/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
     sharedGroups: [G_ADMINS],
     minIndependentApprovals: 2,
@@ -299,6 +302,11 @@ async function provision(site: Site): Promise<TenantId> {
 async function seed(site: Site): Promise<Tenant> {
   const { cloudId, installationId, sharedGroups, minIndependentApprovals } = SITES[site];
   const tenantId = await provision(site);
+  // Both sites record a URL, so a null read of B's from A can only come from RLS.
+  await sql('UPDATE public.tenants SET site_url = $2 WHERE id = $1', [
+    tenantId,
+    SITES[site].siteUrl,
+  ]);
   const label = `(${site})`;
   const only = site.toLowerCase();
   const onlyHere = `557058:only-${only}`;
@@ -1002,6 +1010,15 @@ function repositoryCases(): readonly RepositoryCase[] {
         const details = await inA((tx) => readInstallationDetails(tx, a.tenantId));
         expect(details).toMatchObject({ tenantId: a.tenantId, cloudId: a.cloudId });
         expect(details?.installations.map((i) => i.id)).toEqual([a.installationRowId]);
+      },
+    },
+    {
+      fn: 'tenancy/infra/tenancy-repository#readTenantSiteUrl',
+      rls: async ({ b, inA }) => {
+        expect(await inA((tx) => readTenantSiteUrl(tx, b.tenantId))).toBeNull();
+      },
+      app: async ({ a, inA }) => {
+        expect(await inA((tx) => readTenantSiteUrl(tx, a.tenantId))).toBe(SITES.A.siteUrl);
       },
     },
     {
