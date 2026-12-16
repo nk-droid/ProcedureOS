@@ -90,6 +90,13 @@ export type StepInputRecord = {
   readonly payloadHash: string;
   readonly submittedByAccountId: string;
   readonly aiAssisted: boolean;
+  /** Attestations given with the submission (statement, actor's time), for dossiers (EVD-002). */
+  readonly attestations: readonly {
+    readonly fieldKey: string;
+    readonly statementKey: string;
+    readonly statementVersion: string;
+    readonly attestedAt: Instant;
+  }[];
   readonly decisionRevision: number;
   readonly obligationRevision: number;
   readonly createdAt: Instant;

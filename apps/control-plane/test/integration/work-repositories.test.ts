@@ -8,6 +8,7 @@ import type { NewApprovalRecord } from '../../src/modules/work/repo/approval-rec
 import { AssignmentsRepository } from '../../src/modules/work/repo/assignments.repo.js';
 import type { NewAssignment } from '../../src/modules/work/repo/assignments.repo.js';
 import { FormsRepository } from '../../src/modules/work/repo/forms.repo.js';
+import type { NewStepInput } from '../../src/modules/work/repo/step-inputs.repo.js';
 import { StepInputsRepository } from '../../src/modules/work/repo/step-inputs.repo.js';
 import { contiguousMigrations } from './runtime-migrations-dir.js';
 
@@ -231,7 +232,7 @@ describe('step inputs', () => {
     outputs: {},
     fieldProvenance: { result: { class: 'USER_PROVIDED' as const, aiAssisted: true } },
     agentDraftId: null,
-    attestations: [],
+    attestations: [] as NewStepInput['attestations'],
     submittedByAccountId: 'account-performer-01',
     authzPolicyVersionId: 'policy-1',
     decisionId: null,
@@ -250,6 +251,23 @@ describe('step inputs', () => {
     const record = await inTenant(tenantA, (tx) => stepInputs.getForStep(tx, tenantA, stepId));
     expect(record).toMatchObject({ payload: { result: 'PASS' }, aiAssisted: true });
     expect(JSON.stringify(record)).not.toContain('restricted');
+  });
+
+  it('returns attestations with the statement, version and time (S11-AC-013)', async () => {
+    const form = await inTenant(tenantA, (tx) => forms.materialize(tx, tenantA, newForm()));
+    const attestations = [
+      {
+        fieldKey: 'confirm',
+        statementKey: 'pos.attest.inspected',
+        statementVersion: '1',
+        attestedAt: '2026-12-16T10:00:00.000Z',
+      },
+    ];
+    await inTenant(tenantA, (tx) =>
+      stepInputs.insert(tx, tenantA, input(form.id, { attestations })),
+    );
+    const record = await inTenant(tenantA, (tx) => stepInputs.getForStep(tx, tenantA, stepId));
+    expect(record).toMatchObject({ attestations, submittedByAccountId: 'account-performer-01' });
   });
 
   it('rejects a form from another tenant', async () => {
