@@ -13,6 +13,8 @@ import {
   type SourceMap,
   type TypeScope,
 } from '@procedureos/pdl';
+import { analyzeDecisions, type DecisionSummary } from '../analyses/decisions.js';
+import { analyzeRuleSet, type RuleGuards } from '../analyses/rule-sets.js';
 import { buildCfg, type Cfg } from '../cfg/graph.js';
 import { compilerDiagnostic } from '../diagnostics.js';
 import { normalize, type NormalizedProcedure } from '../normalize/normalize.js';
@@ -30,7 +32,8 @@ export type CompilerOptions = {
   readonly messageLocale?: string;
 };
 
-export type StageName = 'parse' | 'schema' | 'normalize' | 'resolve' | 'typecheck' | 'cfg';
+export type StageName =
+  'parse' | 'schema' | 'normalize' | 'resolve' | 'typecheck' | 'cfg' | 'decisions';
 
 /** Optional observer, e.g. for stage timings; the pure pipeline reads no clock itself. */
 export type CompileHooks = {
@@ -52,11 +55,9 @@ export type CompileState = {
   readonly scope?: TypeScope;
   /** Type-checked transition guards by edge ID; null when the guard has errors. */
   readonly edgeGuards: ReadonlyMap<string, IRExpr | null>;
-  readonly ruleGuards: ReadonlyMap<
-    string,
-    { readonly when: IRExpr | null; readonly appliesTo: IRExpr | null }
-  >;
+  readonly ruleGuards: RuleGuards;
   readonly cfg?: Cfg;
+  readonly decisions: readonly DecisionSummary[];
   readonly skipped: readonly string[];
 };
 
@@ -67,6 +68,7 @@ export type CompileOutput = {
   readonly hashes: { readonly sourceHash: Sha256 | null };
   readonly optionsHash: Sha256;
   readonly analysisSummary: {
+    readonly decisions: readonly DecisionSummary[];
     readonly skipped: readonly string[];
   };
   readonly state: CompileState;
@@ -184,6 +186,29 @@ const cfgStage: Stage = (state) => {
   return { state: { ...state, cfg }, diagnostics };
 };
 
+const decisionsStage: Stage = (state) => {
+  const { model, cfg, scope, resolution } = state;
+  if (model === undefined || cfg === undefined || scope === undefined || resolution === undefined) {
+    return { state, diagnostics: [] };
+  }
+  const context = {
+    cfg,
+    guards: state.edgeGuards,
+    scope,
+    seed: state.sourceHash ?? sha256Canonical(state.text),
+    ...(state.sourceMap === undefined ? {} : { sourceMap: state.sourceMap }),
+  };
+  const decisions = analyzeDecisions(context);
+  const schemaClasses = model.decisionRules
+    ? resolution.routeClasses(model.decisionRules.outputType)
+    : {};
+  const rules = analyzeRuleSet(model, state.ruleGuards, schemaClasses, context);
+  return {
+    state: { ...state, decisions: decisions.summaries },
+    diagnostics: [...decisions.diagnostics, ...rules],
+  };
+};
+
 const STAGES: readonly (readonly [StageName, Stage])[] = [
   ['parse', parseStage],
   ['schema', schemaStage],
@@ -191,6 +216,7 @@ const STAGES: readonly (readonly [StageName, Stage])[] = [
   ['resolve', resolveStage],
   ['typecheck', typecheckStage],
   ['cfg', cfgStage],
+  ['decisions', decisionsStage],
 ];
 
 /** Hash of the options that change semantics (S06-DR-056); the message locale does not. */
@@ -217,6 +243,7 @@ export function compile(
     text: input.text,
     edgeGuards: new Map(),
     ruleGuards: new Map(),
+    decisions: [],
     skipped: [],
   };
   const all: Diagnostic[] = [];
@@ -234,7 +261,7 @@ export function compile(
     diagnosticsTotal: sorted.length,
     hashes: { sourceHash: state.sourceHash ?? null },
     optionsHash: optionsHash(options),
-    analysisSummary: { skipped: state.skipped },
+    analysisSummary: { decisions: state.decisions, skipped: state.skipped },
     state,
   };
 }

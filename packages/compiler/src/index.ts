@@ -15,3 +15,6 @@ export * from './resolve/collect-references.js';
 export * from './resolve/environment.js';
 export * from './resolve/resolve.js';
 export * from './cfg/graph.js';
+export * from './analyses/valuations.js';
+export * from './analyses/decisions.js';
+export * from './analyses/rule-sets.js';
