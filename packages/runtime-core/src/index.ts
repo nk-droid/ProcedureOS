@@ -83,3 +83,13 @@ export {
 } from './obligations/compatibility.js';
 export { applicableKeys, materializeObligations } from './obligations/materialize.js';
 export type { MaterializeResult } from './obligations/materialize.js';
+export { MAIN_TOKEN, byTokenAndNode, currentStep } from './graph/tokens.js';
+export {
+  EXCEPTION_TOKENS,
+  chooseEdge,
+  defaultOutcome,
+  outgoing,
+  routeToken,
+} from './graph/traverse.js';
+export type { GuardTruth } from './graph/traverse.js';
+export { deadNodes } from './graph/dead-path.js';
