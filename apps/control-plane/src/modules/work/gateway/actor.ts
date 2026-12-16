@@ -1,6 +1,6 @@
 import type { ActorCheck, HumanStepView, TrustedContext, Tx } from '@procedureos/contracts';
 import { TaskAssigned } from '@procedureos/contracts/work';
-import { buildStepPerformFacts } from '../domain/step-facts.js';
+import { buildStepActorFacts } from '../domain/sod-facts.js';
 import type { WorkGatewayDeps } from '../ports/index.js';
 import { holderOf } from '../repo/assignments.repo.js';
 import type { AssignmentRecord } from '../repo/assignments.repo.js';
@@ -77,7 +77,7 @@ export async function checkActor(
     ctx,
     'execution.read',
     { kind: 'STEP', id: step.stepId },
-    buildStepPerformFacts({
+    buildStepActorFacts({
       step,
       actorAccountId: me,
       ...(open.poolMappingKey === null ? {} : { roleBinding: open.poolMappingKey }),

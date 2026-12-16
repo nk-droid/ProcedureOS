@@ -7,14 +7,11 @@ import type { AssignmentPlan } from '../domain/assignment-plan.js';
 import { dueAt } from '../domain/due-dates.js';
 import { adaptHumanNode } from '../domain/ir-adapter.js';
 import { HumanPolicyError } from '../domain/policy-error.js';
+import { coveredPerformers, requesterOf } from '../domain/sod-facts.js';
 import type { ApprovalPolicy } from '@procedureos/contracts/work';
 import type { WorkGatewayDeps } from '../ports/index.js';
 import type { AssignmentRecord, NewAssignment } from '../repo/assignments.repo.js';
 import type { WorkRepos } from './repos.js';
-
-/** The account that asked for the run: the requester, else whoever initiated it. */
-export const requesterOf = (step: HumanStepView): string | undefined =>
-  step.run.requesterAccountId ?? step.run.initiatedBy.accountId;
 
 type Slot = {
   readonly slotKey: string;
@@ -38,20 +35,17 @@ function resultFrom(step: HumanStepView, rows: readonly AssignmentRecord[]): Hum
   };
 }
 
-/** Accounts a slot's reviewer may not be: the requester and the performers of covered work. */
+/**
+ * Accounts kept out of an approver pool for convenience (S11-DR-038): the requester and initiator
+ * when the policy forbids self-approval, and the performers of covered work (with one required
+ * approval, any of them would be the sole approver). Evidence submitters are not known here;
+ * `decideApproval` enforces the full SoD at decision time (T11-007, T11-013).
+ */
 function barredApprovers(step: HumanStepView, policy: ApprovalPolicy): ReadonlySet<string> {
-  const barred = new Set<string>();
+  const barred = new Set<string>(coveredPerformers(step, policy, []));
   if (policy.sod.requesterSelfApproval === 'forbidden') {
-    const requester = requesterOf(step);
-    if (requester !== undefined) barred.add(requester);
-  }
-  for (const fact of step.performerFacts) {
-    const covered = fact.obligationKeys.some((key) => policy.coversObligationKeys.includes(key));
-    if (
-      policy.forbidPerformersOf.includes(fact.nodeId) ||
-      (policy.sod.evidencePerformerSoleApproval === 'forbidden' && covered)
-    ) {
-      barred.add(fact.accountId);
+    for (const account of [requesterOf(step), step.run.initiatedBy.accountId]) {
+      if (account !== undefined) barred.add(account);
     }
   }
   return barred;
