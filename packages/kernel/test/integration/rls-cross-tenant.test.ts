@@ -293,6 +293,56 @@ const reviewParents = (tenant: TenantId): readonly CrossTenantParent[] => [
   },
 ];
 
+/** S12 evidence core (0025): one contract and one evidence version per tenant as parents. */
+const evcIdOf = (tenant: TenantId) => `evc_${tenant.slice(4)}`;
+const evidenceIdOf = (tenant: TenantId) => `evd_${tenant.slice(4)}`;
+const contractColumns = (tenant: TenantId, id: string, n: number) => ({
+  id,
+  tenant_id: tenant,
+  contract_key: `quality-review-${String(n)}`,
+  contract_version: `1.0.${String(n)}`,
+  contract_ref: `evidence:quality-review-${String(n)}@1.0.${String(n)}`,
+  definition: JSON.stringify({ schemaVersion: '1' }),
+  definition_hash: HASH,
+  correlation_id: ids.next('cor'),
+});
+const evidenceColumns = (tenant: TenantId, id: string) => ({
+  id,
+  tenant_id: tenant,
+  lineage_id: id,
+  version_no: 1,
+  record_kind: 'SUBMISSION',
+  run_id: runIdOf(tenant),
+  procedure_version_id: 'pv_01JF0000000000000000000001',
+  obligation_id: 'obl_01JF0000000000000000000001',
+  obligation_key: 'qualityReview',
+  decision_id: 'dec_01JF0000000000000000000001',
+  decision_revision: 1,
+  obligation_revision: 1,
+  contract_id: evcIdOf(tenant),
+  contract_ref: 'evidence:quality-review@1.0.0',
+  evidence_type: 'STRUCTURED_VALUE',
+  payload: JSON.stringify({ reviewed: true }),
+  content_hash: HASH,
+  run_scope: JSON.stringify({ scopeHash: HASH }),
+  submitted_by: JSON.stringify({ type: 'USER', accountId: '557058:submitter' }),
+  submitted_at: '2026-12-10T12:00:00.000Z',
+  correlation_id: ids.next('cor'),
+});
+const withoutTenant = <T extends { tenant_id: string }>(row: T) =>
+  Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'tenant_id')) as Omit<
+    T,
+    'tenant_id'
+  >;
+const contractParents = (tenant: TenantId): readonly CrossTenantParent[] => [
+  ...tenantRow(tenant),
+  { table: 'public.evidence_contracts', row: contractColumns(tenant, evcIdOf(tenant), 0) },
+];
+const evidenceParents = (tenant: TenantId): readonly CrossTenantParent[] => [
+  ...contractParents(tenant),
+  { table: 'public.evidence_records', row: evidenceColumns(tenant, evidenceIdOf(tenant)) },
+];
+
 const TENANT_TABLES: readonly CrossTenantTable[] = [
   {
     table: 'public.procedures',
@@ -994,6 +1044,47 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
     table: 'public.kernel_test_rls_ref',
     row: (n) => ({ id: `ref_${String(n)}`, label: `row ${String(n)}` }),
     roles: ['pos_app', 'pos_analytics_ro'],
+  },
+  {
+    // Insert-only (class I): update and delete probes are refused by grants.
+    table: 'public.evidence_contracts',
+    parents: tenantRow,
+    row: (n, tenant) => {
+      return withoutTenant(contractColumns(tenant, ids.next('evc'), n + 1));
+    },
+  },
+  {
+    table: 'public.evidence_records',
+    parents: contractParents,
+    row: (n, tenant) => {
+      const columns = withoutTenant(evidenceColumns(tenant, ids.next('evd')));
+      return { ...columns, lineage_id: columns.id, obligation_key: `key-${String(n)}` };
+    },
+  },
+  {
+    table: 'public.evidence_assessments',
+    parents: evidenceParents,
+    row: (_n, tenant) => ({
+      id: ids.next('eva'),
+      evidence_id: evidenceIdOf(tenant),
+      contract_id: evcIdOf(tenant),
+      run_id: runIdOf(tenant),
+      obligation_id: 'obl_01JF0000000000000000000001',
+      decision_id: 'dec_01JF0000000000000000000001',
+      decision_revision: 1,
+      obligation_revision: 1,
+      scope_hash: HASH,
+      assessment_kind: 'AUTOMATED_INTAKE',
+      schema_result: 'PASS',
+      applicability_result: 'NOT_EVALUATED',
+      freshness_result: 'NOT_APPLICABLE',
+      integrity_result: 'NOT_APPLICABLE',
+      verification_method: 'SUBMITTED_UNVERIFIED',
+      acceptance: 'PENDING',
+      verifier: JSON.stringify({ kind: 'SYSTEM', verifierKey: 'intake', verifierVersion: '1' }),
+      assessed_at: '2026-12-10T12:00:00.000Z',
+      correlation_id: ids.next('cor'),
+    }),
   },
 ];
 

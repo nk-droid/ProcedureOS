@@ -27,6 +27,8 @@ export const EVIDENCE_FIELD_TYPES = [
   'datetime_utc',
   'duration',
   'enum',
+  /** Opaque JSON (PDL object and array fields): shape is the form's, not the contract's. */
+  'json',
 ] as const;
 export const EvidenceFieldType = z.enum(EVIDENCE_FIELD_TYPES);
 export type EvidenceFieldType = z.infer<typeof EvidenceFieldType>;
@@ -237,9 +239,6 @@ export const EvidenceContractDefinitionV1Schema = z
     const versionPattern = def.issuer?.requiredDocumentVersionPattern;
     if (versionPattern !== undefined && !isRe2SafePattern(versionPattern)) {
       issue(['issuer', 'requiredDocumentVersionPattern'], 'Pattern is not RE2-safe');
-    }
-    if (def.freshness?.maxAgeSeconds !== undefined && def.freshness.observedAtField === undefined) {
-      issue(['freshness', 'observedAtField'], 'maxAgeSeconds needs observedAtField');
     }
     if (
       (def.freshness?.minRemainingValiditySeconds ?? 0) > 0 &&
