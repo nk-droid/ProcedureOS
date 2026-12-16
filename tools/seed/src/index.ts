@@ -1,8 +1,9 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { buildJiraCsv } from './jira/csv.js';
 import { CSV_PATH, loadJiraContent } from './jira/model.js';
 import { repoRoot } from './paths.js';
+import { PROFILES, buildPlan, type ProfileName } from './procedureos/plan.js';
 import { formatIssue, validateContent } from './validate/index.js';
 import { loadContentFiles } from './validate/load.js';
 
@@ -25,7 +26,30 @@ function main(argv: readonly string[]): number {
     console.log(`wrote ${CSV_PATH} (${String(content.records.length)} records)`);
     return 0;
   }
-  console.error('usage: pnpm seed validate | pnpm seed jira-csv');
+  if (command === 'procedureos-plan') {
+    // Dry run only: prints the setup commands for the demo tenant as JSON. It calls nothing.
+    const flag = (name: string): string | undefined => {
+      const at = argv.indexOf(`--${name}`);
+      return at < 0 ? undefined : argv[at + 1];
+    };
+    const profile = (flag('profile') ?? 'COMPACT_3') as ProfileName;
+    if (!PROFILES.includes(profile))
+      throw new Error(`--profile must be one of ${PROFILES.join(', ')}`);
+    const accountsFile = flag('accounts');
+    const accounts =
+      accountsFile === undefined
+        ? {}
+        : (JSON.parse(readFileSync(accountsFile, 'utf8')) as Record<string, string>);
+    const plan = buildPlan(loadContentFiles(repoRoot), { profile, accounts });
+    console.log(JSON.stringify(plan, null, 2));
+    if (plan.unbound.length > 0) {
+      console.error(`no account for: ${plan.unbound.join(', ')} (pass --accounts <file.json>)`);
+    }
+    return 0;
+  }
+  console.error(
+    'usage: pnpm seed validate | jira-csv | procedureos-plan [--profile P] [--accounts F]',
+  );
   return 2;
 }
 
