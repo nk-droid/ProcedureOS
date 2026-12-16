@@ -39,6 +39,7 @@ const audit: AuditWriter = { append: () => Promise.resolve(ids.next('aud')) };
 const deadLetters: DeadLetterSink = {
   deadLetter: () => Promise.reject(new Error('no dead letters expected')),
   resolveReplay: () => Promise.resolve(null),
+  findRecorded: () => Promise.resolve(null),
 };
 
 /** Records each advance and clears the flag, as the core loop will (T10-006). */

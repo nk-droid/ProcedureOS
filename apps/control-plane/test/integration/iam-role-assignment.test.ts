@@ -20,11 +20,11 @@ const U = '557058:user-0003';
 const STRANGER = '557058:unknown-0009';
 
 /**
- * Stand-in for S05's `saveProcedureDraft` (not built yet): `procedure.author` on a draft of the
- * named procedure, `procedure.read` to learn it exists, as the real command will declare them.
+ * Probe with `saveProcedureDraft`'s permissions: `procedure.author` on a draft of the named
+ * procedure, `procedure.read` to learn it exists. Its own name keeps it clear of the real command.
  */
-const saveProcedureDraft = defineCommand({
-  name: 'saveProcedureDraft',
+const probeProcedureDraft = defineCommand({
+  name: 'probeProcedureDraft',
   payload: z.strictObject({ procedureId: z.string().regex(/^prc_/) }),
   result: z.strictObject({ saved: z.boolean() }),
   permission: 'procedure.author',
@@ -55,7 +55,7 @@ const user = (accountId: string): Caller => ({ site, accountId });
 
 beforeAll(async () => {
   tdb = await createTestDatabase();
-  api = await startAdministrationApi(tdb, { now: NOW, extraCommands: [saveProcedureDraft] });
+  api = await startAdministrationApi(tdb, { now: NOW, extraCommands: [probeProcedureDraft] });
 });
 
 afterAll(async () => {
@@ -112,7 +112,7 @@ const revoke = (roleMemberId: string, revision = 1, caller: Caller = admin) =>
   );
 
 const draft = (caller: Caller, procedureId = 'prc_00000000000000000000000001') =>
-  api.command(caller, 'saveProcedureDraft', { procedureId });
+  api.command(caller, 'probeProcedureDraft', { procedureId });
 
 const versionNo = async () => {
   const [row] = await sql<{ n: string }>(
