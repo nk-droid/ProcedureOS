@@ -94,6 +94,23 @@ describe('Qualification decision and record (T17-028, SEQ-07, SEQ-08)', () => {
     });
   });
 
+  it('sends no scope version for a run that pins none: the server derives it', async () => {
+    const { container, requests } = await mountShell(
+      path,
+      routes(
+        { recordQualificationDecision: okResponse(recorded) },
+        qualificationRun({ scope: undefined }),
+      ),
+    );
+    await fillAndRecord(container);
+    await waitFor(() => {
+      expect(named(requests, 'recordQualificationDecision')).toHaveLength(1);
+    });
+    const payload = bodyOf(named(requests, 'recordQualificationDecision')[0])?.payload;
+    expect(payload).toMatchObject({ runId: RUN_ID, stepId: STEP_ID });
+    expect(payload).not.toHaveProperty('scopeVersionId');
+  });
+
   it('needs a rationale and a confirmation before anything is sent', async () => {
     const { container, requests } = await mountShell(path, routes());
     await waitFor(() => {

@@ -64,11 +64,9 @@ export function DecisionForm({
       if (ok !== undefined) onRecorded(ok.result);
     },
   });
+  // The server derives the scope version from the run's context snapshot; a pinned one is checked.
   const scopeVersionId = run.scope?.scopeVersionId;
-  const incomplete =
-    disposition === undefined ||
-    scopeVersionId === undefined ||
-    rationale.trim().length < MIN_RATIONALE_LENGTH;
+  const incomplete = disposition === undefined || rationale.trim().length < MIN_RATIONALE_LENGTH;
 
   const onSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -83,7 +81,7 @@ export function DecisionForm({
       payload: {
         runId: run.runId,
         stepId,
-        scopeVersionId,
+        ...(scopeVersionId === undefined ? {} : { scopeVersionId }),
         expectedDecisionRevision: run.revisions.decision,
         expectedObligationRevision: run.revisions.obligation,
         requestedDisposition: disposition,
@@ -197,11 +195,6 @@ export function DecisionForm({
           )}
         </Field>
       </fieldset>
-      {scopeVersionId === undefined ? (
-        <p role="note" data-testid="qualification-no-scope">
-          <Msg id="pos.qualdecision.noScope" />
-        </p>
-      ) : null}
       {missing === undefined ? (
         <CommandFeedback command={decide} headingLevel={5} />
       ) : (

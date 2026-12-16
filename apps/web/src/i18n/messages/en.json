@@ -804,7 +804,6 @@
   "pos.qualdecision.noExpiry": "No expiry set",
   "pos.qualdecision.none": "This run has no qualification decision step waiting.",
   "pos.qualdecision.none.title": "No decision is waiting",
-  "pos.qualdecision.noScope": "This run has no resolved qualification scope, so a decision cannot be recorded.",
   "pos.qualdecision.owner": "Owner",
   "pos.qualdecision.owner.system": "System job {job}",
   "pos.qualdecision.pending": "A qualification scope is resolved for this run; no decision has been recorded yet.",
