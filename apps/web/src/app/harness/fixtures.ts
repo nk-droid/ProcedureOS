@@ -16,7 +16,10 @@ const MODULE_BY_ENTRY: Readonly<Record<Entry, string>> = {
 
 export function harnessContext(entry: Entry): unknown {
   return {
-    extension: { type: MODULE_BY_ENTRY[entry] },
+    extension: {
+      type: MODULE_BY_ENTRY[entry],
+      ...(entry === 'issue-panel' ? { issue: { id: '10101', key: 'QR-101' } } : {}),
+    },
     locale: 'en-US',
     timezone: 'UTC',
     environmentType: 'DEVELOPMENT',

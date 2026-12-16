@@ -26,6 +26,27 @@ describe('resolveSurface', () => {
     ).toEqual({ ok: true, surface: 'UI_GLOBAL_PAGE' });
   });
 
+  it('reads the issue of an issue panel, and nothing malformed', () => {
+    expect(
+      resolveSurface(
+        'issue-panel',
+        context('jira:issuePanel', { issue: { id: '10101', key: 'QR-101' } }),
+      ),
+    ).toEqual({ ok: true, surface: 'UI_ISSUE_PANEL', issue: { id: '10101', key: 'QR-101' } });
+    expect(
+      resolveSurface(
+        'issue-panel',
+        context('jira:issuePanel', { issue: { id: 10101, key: 'bad key' } }),
+      ),
+    ).toEqual({ ok: true, surface: 'UI_ISSUE_PANEL', issue: { id: '10101' } });
+    for (const issue of [undefined, null, {}, { id: 'abc' }, { id: '1; DROP' }, { id: '' }]) {
+      expect(resolveSurface('issue-panel', context('jira:issuePanel', { issue }))).toEqual({
+        ok: true,
+        surface: 'UI_ISSUE_PANEL',
+      });
+    }
+  });
+
   it('rejects unknown modules and missing or malformed contexts', () => {
     for (const ctx of [undefined, null, {}, { extension: null }, context(42), context('x:y')]) {
       expect(resolveSurface('workspace', ctx)).toEqual({ ok: false, reason: 'UNKNOWN_MODULE' });

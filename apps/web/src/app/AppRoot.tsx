@@ -8,7 +8,7 @@ import { Msg } from './i18n/Msg.js';
 import { effectiveLocale, effectiveTimezone } from './i18n/locale.js';
 import type { EffectiveLocale } from './i18n/locale.js';
 import { resolveSurface } from './surface.js';
-import type { Entry, UiSurface } from './surface.js';
+import type { Entry, IssueRef, UiSurface } from './surface.js';
 import { ReloadButton } from './ui/ReloadButton.js';
 
 /** What an entry knows once the Forge context is read. */
@@ -16,6 +16,8 @@ export type ShellBoot = {
   readonly entry: Entry;
   readonly surface: UiSurface;
   readonly projectKey?: string;
+  /** The issue an issue panel is open on (absent on other surfaces or when Forge sent none). */
+  readonly issue?: IssueRef;
   /** Forge context locale and timezone [VERIFY: SPK-01 Q01]; inputs to §5.7.5 resolution. */
   readonly forgeLocale?: string;
   readonly forgeTimezone?: string;
@@ -64,6 +66,7 @@ export function toBootState(entry: Entry, context: unknown): BootState {
       entry,
       surface: resolved.surface,
       ...(resolved.projectKey === undefined ? {} : { projectKey: resolved.projectKey }),
+      ...(resolved.issue === undefined ? {} : { issue: resolved.issue }),
       ...(forgeLocale === undefined ? {} : { forgeLocale }),
       ...(forgeTimezone === undefined ? {} : { forgeTimezone }),
       harness,

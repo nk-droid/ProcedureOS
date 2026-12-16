@@ -28,8 +28,16 @@ export const ENTRY_SURFACES: Readonly<Record<Entry, readonly UiSurface[]>> = Obj
   admin: ['UI_ADMIN'],
 });
 
+/** The Jira issue an issue panel is open on, from the Forge view context. */
+export type IssueRef = { readonly id: string; readonly key?: string };
+
 export type SurfaceResolution =
-  | { readonly ok: true; readonly surface: UiSurface; readonly projectKey?: string }
+  | {
+      readonly ok: true;
+      readonly surface: UiSurface;
+      readonly projectKey?: string;
+      readonly issue?: IssueRef;
+    }
   | { readonly ok: false; readonly reason: 'UNKNOWN_MODULE' | 'WRONG_ENTRY' };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -50,6 +58,26 @@ function projectKeyOf(context: unknown): string | undefined {
   return typeof key === 'string' ? key : undefined;
 }
 
+const ISSUE_ID = /^[0-9]{1,20}$/;
+const ISSUE_KEY = /^[A-Z][A-Z0-9_]{0,99}-[0-9]{1,20}$/;
+
+/**
+ * The issue of a `jira:issuePanel` view context (`extension.issue.id` and `.key`) [VERIFY: SPK-01
+ * Q01]. Display and lookup only: the control plane never takes an issue ID as proof, it filters
+ * what the viewer may read and checks Jira browse access before it links (T15-020). A malformed
+ * ID is no issue.
+ */
+function issueOf(context: unknown): IssueRef | undefined {
+  if (!isRecord(context) || !isRecord(context['extension'])) return undefined;
+  const issue = context['extension']['issue'];
+  if (!isRecord(issue)) return undefined;
+  const id = issue['id'];
+  const key = issue['key'];
+  const idText = typeof id === 'number' ? String(id) : id;
+  if (typeof idText !== 'string' || !ISSUE_ID.test(idText)) return undefined;
+  return typeof key === 'string' && ISSUE_KEY.test(key) ? { id: idText, key } : { id: idText };
+}
+
 /**
  * Resolves the surface an entry runs on. An unknown module type, or a surface the entry does not
  * serve, is unsupported: the entry renders `pos.shell.unsupportedSurface` (S17-DR-002). The
@@ -60,6 +88,10 @@ export function resolveSurface(entry: Entry, context: unknown): SurfaceResolutio
   const surface = type === undefined ? undefined : MODULE_SURFACES[type];
   if (surface === undefined) return { ok: false, reason: 'UNKNOWN_MODULE' };
   if (!ENTRY_SURFACES[entry].includes(surface)) return { ok: false, reason: 'WRONG_ENTRY' };
+  if (surface === 'UI_ISSUE_PANEL') {
+    const issue = issueOf(context);
+    return issue === undefined ? { ok: true, surface } : { ok: true, surface, issue };
+  }
   if (surface !== 'UI_PROJECT_PAGE') return { ok: true, surface };
   const projectKey = projectKeyOf(context);
   return projectKey === undefined ? { ok: true, surface } : { ok: true, surface, projectKey };
