@@ -1,6 +1,7 @@
 import {
   AdminHealthOverview,
   CompilationResultView,
+  DiffSourceSnapshotsResult,
   ExecutionSummary,
   ExecutionView,
   GetExecutionObligationsResult,
@@ -71,6 +72,7 @@ const RESULT_SCHEMAS: Readonly<Record<QueryName, Schema>> = {
   getSource: GetSourceResult,
   getSourceSnapshot: GetSourceSnapshotResult,
   getSourceClauses: pageOf(SourceClauseItem),
+  diffSourceSnapshots: DiffSourceSnapshotsResult,
   listProcedures: pageOf(ProcedureView),
   getProcedure: ProcedureView,
   getCompilationResult: CompilationResultView,

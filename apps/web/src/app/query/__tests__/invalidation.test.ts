@@ -90,7 +90,7 @@ describe('command invalidation (S17-DR-010)', () => {
   it('declares only read-model names, never itself or another command', () => {
     for (const [command, queries] of Object.entries(COMMAND_INVALIDATIONS)) {
       expect(queries).not.toContain(command);
-      expect(queries.every((name) => /^(get|list|preview)[A-Z]/.test(name))).toBe(true);
+      expect(queries.every((name) => /^(get|list|preview|diff)[A-Z]/.test(name))).toBe(true);
     }
   });
 

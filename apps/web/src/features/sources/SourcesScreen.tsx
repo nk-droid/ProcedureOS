@@ -11,6 +11,7 @@ import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { SEP } from '../../app/ui/Sep.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 import { ImportSourceForm } from './ImportSourceForm.js';
+import { SourceChanges } from './SourceChanges.js';
 
 /*
  * Sources (T08-030 thin, S04 queries): import a Confluence SOP page and open an imported source.
@@ -34,6 +35,7 @@ function SourceRow({ source }: { source: SourceSummary }): React.JSX.Element {
         )}
         <Msg id="pos.sources.updated" /> <PosTime instant={source.updatedAt} />
       </p>
+      <SourceChanges sourceId={source.sourceId} />
     </li>
   );
 }

@@ -19,6 +19,8 @@ import type {
   GetRejectedAttemptsResult as GetRejectedAttemptsResultSchema,
   GetRequiredEvidenceParams,
   GetRequiredEvidenceResult,
+  DiffSourceSnapshotsParams,
+  DiffSourceSnapshotsResult,
   GetSourceClausesParams,
   GetSourceParams,
   GetSourceResult,
@@ -36,6 +38,8 @@ import type {
   SubmitEvidencePayload,
   ImportSourceInput,
   ImportSourceResult,
+  RefreshSourceInput,
+  RefreshSourceResult,
   LinkExecutionToIssuePayload,
   LinkExecutionToIssueResult,
   ListExecutionsParams,
@@ -139,6 +143,7 @@ export type QueryCatalog = {
   getSource: { params: GetSourceParams; result: GetSourceResult };
   getSourceSnapshot: { params: GetSourceSnapshotParams; result: GetSourceSnapshotResult };
   getSourceClauses: { params: GetSourceClausesParams; result: Page<SourceClauseItem> };
+  diffSourceSnapshots: { params: DiffSourceSnapshotsParams; result: DiffSourceSnapshotsResult };
   // S09 catalog and S06 compilation.
   listProcedures: { params: ListProceduresParams; result: Page<ProcedureView> };
   getProcedure: { params: GetProcedureParams; result: ProcedureView };
@@ -206,6 +211,7 @@ export type CommandCatalog = {
   replayDeadLetterItem: { payload: ReplayDeadLetterItemPayload; result: DeadLetterItemChange };
   discardDeadLetterItem: { payload: DiscardDeadLetterItemPayload; result: DeadLetterItemChange };
   importSource: { payload: ImportSourceInput; result: ImportSourceResult };
+  refreshSource: { payload: RefreshSourceInput; result: RefreshSourceResult };
   createProcedure: { payload: CreateProcedurePayload; result: CreateProcedureResult };
   createProcedureDraft: {
     payload: CreateProcedureDraftPayload;

@@ -60,6 +60,15 @@ export type PlannedCommandName =
   | 'requestWaiver'
   | 'decideWaiver';
 
+/** What the Sources screen shows after a page was checked or imported again. */
+const SOURCE_STATE: readonly InvalidatableQuery[] = [
+  'listSources',
+  'listSourceSyncStatus',
+  'getSource',
+  'getSourceClauses',
+  'diffSourceSnapshots',
+];
+
 const RUN_STATE: readonly InvalidatableQuery[] = [
   'getExecutionSummary',
   'listExecutions',
@@ -125,8 +134,8 @@ export const COMMAND_INVALIDATIONS: Readonly<
   setDefaultSavedView: ['listSavedViews', 'getUiBootstrap'],
   createProcedure: ['listProcedures', 'getOverviewDashboard'],
   createProcedureDraft: ['listProcedureVersions'],
-  importSource: ['listSources', 'listSourceSyncStatus'],
-  refreshSource: ['listSources', 'listSourceSyncStatus', 'getSourceStatusForPage'],
+  importSource: SOURCE_STATE,
+  refreshSource: [...SOURCE_STATE, 'getSourceStatusForPage'],
   validateProcedure: ['getCompilationResult', 'listProcedureVersions'],
   submitProcedureForReview: ['listProcedureVersions', 'getProcedure'],
   recordProcedureReview: ['listProcedureVersions'],
