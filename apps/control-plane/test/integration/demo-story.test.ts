@@ -532,22 +532,17 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
   };
 
   /**
-   * `accountId` decides the approval step `nodeId`. The controlled-approval checkpoint re-reads the
-   * context; a new snapshot ID is a material decision input, so the first attempt can meet
-   * `DECISION_SUPERSEDED` (retryable). The approver reloads and decides again, as the UI does.
+   * `accountId` decides the approval step `nodeId` on the first attempt: the controlled-approval
+   * checkpoint re-reads the context and, with the same facts, reaffirms the decision (S10-DR-025).
    */
   const approve = async (nodeId: string, accountId: string) => {
-    const attempt = async () => {
-      const step = await stepOf(story.runId, nodeId);
-      return api.command(caller(accountId), 'decideApproval', {
-        stepId: step.id,
-        outcome: 'APPROVE',
-        comment: 'Reviewed for the exact supplier site, plant, component and revision.',
-        expected: { stepRevision: step.revision, ...(await runRevisions(story.runId)) },
-      });
-    };
-    const first = await attempt();
-    return errorOf(first)?.code === 'DECISION_SUPERSEDED' ? attempt() : first;
+    const step = await stepOf(story.runId, nodeId);
+    return api.command(caller(accountId), 'decideApproval', {
+      stepId: step.id,
+      outcome: 'APPROVE',
+      comment: 'Reviewed for the exact supplier site, plant, component and revision.',
+      expected: { stepRevision: step.revision, ...(await runRevisions(story.runId)) },
+    });
   };
 
   it('U1 submits the containment evidence and U2, not the submitter, accepts it (SEQ-08)', async () => {
