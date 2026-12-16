@@ -27,6 +27,7 @@ import { RuntimeQueryRepository } from '../../../src/modules/runtime/index.js';
 import { NORTHSTAR_SOP_ADF } from '../../../src/modules/source/__tests__/fixtures/northstar-sop.js';
 import { createSeedInvoker } from '../../../src/scripts/seed-demo.js';
 import { loadSeedTool } from '../../../src/scripts/seed-tool.js';
+import { procedureDocument } from './manufacturing-package.js';
 import { startAdministrationApi } from './administration-api.js';
 import type { AdministrationApi, ApiResponse, Caller, ScriptedSite } from './administration-api.js';
 
@@ -45,6 +46,8 @@ export const U2 = '557058:persona-u2';
 export const U3 = '557058:persona-u3';
 /** An account the site knows that holds no role and no role mapping. */
 export const STRANGER = '557058:persona-stranger';
+/** Every account the world knows. */
+export const DEMO_ACCOUNTS: readonly string[] = [ADMIN, U1, U2, U3, STRANGER];
 export const PROCEDURE_KEY = 'manufacturing.scoped-supplier-qualification';
 /** CAPA-88, the corrective action the effectiveness follow-up is linked to. */
 export const CAPA_88 = `cap_01KCN${'0'.repeat(15)}CAPA88`;
@@ -85,6 +88,21 @@ const NCR_204: JiraIssue = {
   links: [],
 };
 
+/**
+ * Supplier sites besides QR-101's, each with its own open finding in the register, so each is a
+ * scope of its own: one scope holds one current qualification record, so a suite that records
+ * several decisions gives each its own site.
+ */
+export const EXTRA_SITES: readonly string[] = [2, 3, 4, 5, 6, 7, 8, 9].map(
+  (n) => `SUP-ACME-SITE-0${String(n)}`,
+);
+const EXTRA_FINDINGS: readonly JiraIssue[] = EXTRA_SITES.map((site, i) => ({
+  ...NCR_204,
+  id: String(10211 + i),
+  key: `NCR-${String(211 + i)}`,
+  fields: { ...NCR_204.fields, [SITE_IDS['supplierSiteId'] ?? '']: [site] },
+}));
+
 export type DemoWorld = {
   readonly api: AdministrationApi;
   readonly context: ComposedContext;
@@ -105,7 +123,7 @@ export async function startDemoWorld(
 ): Promise<DemoWorld> {
   const clock = new FixedClock(DEMO_NOW);
   const ids = new UlidGenerator();
-  const findings = new FakeJira({ issues: [NCR_204] });
+  const findings = new FakeJira({ issues: [NCR_204, ...EXTRA_FINDINGS] });
   const actions = new FakeJira({ issues: [] });
   /** One adapter for both registers; the CAPA template goes to the corrective-action fake. */
   const jira: JiraRegisterPort = {
@@ -230,4 +248,46 @@ export async function startDemoWorld(
       throw new Error(JSON.stringify(error));
     });
   return { api, context, tenantId, site, caller };
+}
+
+/**
+ * Publishes the reference procedure v1.0.0 as the story does (SEQ-03/04): U1 authors and submits,
+ * U2 reviews, U3 publishes.
+ */
+export async function publishReferenceProcedure(world: DemoWorld): Promise<void> {
+  const { api } = world;
+  const caller = (accountId: string) => world.caller(accountId);
+  const created = resultOf(
+    await api.command(caller(U1), 'createProcedure', {
+      key: PROCEDURE_KEY,
+      name: 'Scoped supplier qualification',
+    }),
+  );
+  const draft = resultOf(
+    await api.command(caller(U1), 'createProcedureDraft', {
+      procedureId: created['procedureId'],
+      origin: 'MANUAL',
+      document: procedureDocument(),
+    }),
+  );
+  const draftId = String(draft['draftId']);
+  const submitted = resultOf(
+    await api.command(
+      caller(U1),
+      'submitProcedureForReview',
+      {
+        draftId,
+        semver: '1.0.0',
+        releaseNotes: 'First release',
+        effectivity: { effectiveFrom: { mode: 'AT_PUBLICATION' } },
+        applicability: { kind: 'ALL_SCOPES' },
+      },
+      { expected: [{ aggregate: 'procedure_draft', id: draftId, revision: 1 }] },
+    ),
+  );
+  const version = { versionId: submitted['versionId'], candidateHash: submitted['candidateHash'] };
+  resultOf(
+    await api.command(caller(U2), 'recordProcedureReview', { ...version, outcome: 'APPROVE' }),
+  );
+  resultOf(await api.command(caller(U3), 'publishProcedureVersion', version));
 }
