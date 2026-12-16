@@ -53,6 +53,14 @@ import {
 import type { KernelMetrics } from '../../../src/telemetry/metrics.js';
 import { startTracing } from '../../../src/telemetry/tracing.js';
 import type { Tracing } from '../../../src/telemetry/tracing.js';
+import {
+  logTenantUsage,
+  meteredCommandHooks,
+  meteredJobHooks,
+  meteredOutboxHooks,
+  meteredQueryHooks,
+} from '../../../src/telemetry/usage.js';
+import { UsageMeter } from '../../../src/usage/meter.js';
 import { FakeAuthorizationService } from '../../../src/testing/authorization.js';
 import { FakeFlagReader } from '../../../src/testing/flags.js';
 import { createTestDatabase } from '../../../src/testing/db.js';
@@ -415,6 +423,8 @@ export class CanaryHarness {
   #queries: QueryBus | undefined;
   readonly logger: Logger;
   readonly metrics: KernelMetrics;
+  /** Per-tenant usage, flushed by the test as `tenant.usage` lines (S02-DR-126). */
+  readonly usage: UsageMeter;
   readonly commands: CommandRegistry;
   readonly queryRegistry: QueryRegistry;
 
@@ -429,6 +439,8 @@ export class CanaryHarness {
         },
       }),
     );
+    // No timer: the test flushes when it reads the lines.
+    this.usage = new UsageMeter({ clock, onFlush: logTenantUsage(this.logger) });
     this.commands = new CommandRegistry()
       .register(noteCommand(this.script))
       .register(editCommand)
@@ -667,7 +679,7 @@ export class CanaryHarness {
       clock,
       ids,
       pseudonymSalt: SALT,
-      hooks: this.#commandHooks(),
+      hooks: meteredCommandHooks(this.#commandHooks(), this.usage),
     });
     this.#bus = bus;
 
@@ -730,7 +742,7 @@ export class CanaryHarness {
       deadLetters,
       clock,
       environment: 'development',
-      hooks: this.#jobHooks(),
+      hooks: meteredJobHooks(this.#jobHooks(), this.usage),
       pools: poolsConfig(tdb.postgres),
       tasks,
       queueGcIntervalMs: 0,
@@ -753,7 +765,7 @@ export class CanaryHarness {
       audit,
       deadLetters,
       clock,
-      hooks: this.#publisherHooks(),
+      hooks: meteredOutboxHooks(this.#publisherHooks(), this.usage),
     });
 
     this.#queries = new QueryBus({
@@ -768,7 +780,7 @@ export class CanaryHarness {
         this.#seen({ invariant, security });
         this.logger.warn({ reason: invariant }, 'security.invariant_violation');
       },
-      hooks: this.#queryHooks(),
+      hooks: meteredQueryHooks(this.#queryHooks(), this.usage),
     });
   }
 

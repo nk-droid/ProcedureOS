@@ -169,7 +169,11 @@ const envelope = (command: string, payload: unknown, extra: Record<string, unkno
 };
 
 /** The HTTP path: the outcome the caller would get, rejections included. */
+/** Commands sent per tenant, for the `tenant.usage` check. */
+const sent = new Map<TenantId, number>();
+
 async function send(routeName: string, body: unknown, ctx: TrustedContext) {
+  sent.set(ctx.tenantId, (sent.get(ctx.tenantId) ?? 0) + 1);
   try {
     const response = await h.bus.execute({ routeName, body, ctx });
     return { ok: true, ...response } as CommandOutcome;
@@ -512,6 +516,33 @@ describe('commands: every stage S3–S14, success and replay (S02-AC-019, S02-AC
     const stages = new Set([...outcomes].map((key) => key.split(':')[0]));
     expect([...stages].sort()).toEqual([...new Set(Object.values(EXPECTED))].sort());
   }, 900_000);
+
+  it('reports each tenant once on its tenant.usage line: commands and audit rows (S02-DR-126)', async () => {
+    const from = h.lines.length;
+    h.usage.flush();
+    const raw = h.lines.slice(from);
+    checkLogShape(raw);
+    const lines = raw
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .filter((line) => line['msg'] === 'tenant.usage');
+    const byTenant = new Map(lines.map((line) => [line['tenantId'], line]));
+    expect(byTenant.size).toBe(lines.length);
+    expect([...byTenant.keys()].sort()).toEqual([...sent.keys()].sort());
+    for (const [tenantId, commands] of sent) {
+      // Only command runs so far: every audit row of the tenant is one the bus wrote.
+      const [audit] = await h.tdb.postgres.sql<{ rows: number }>(
+        'SELECT count(*)::int AS rows FROM kernel.audit_events WHERE tenant_id = $1',
+        [tenantId],
+      );
+      expect(byTenant.get(tenantId)).toMatchObject({
+        commands,
+        queries: 0,
+        auditRows: audit?.rows,
+        outboxEvents: 0,
+        bytesIn: 0,
+      });
+    }
+  });
 });
 
 // --- queries -----------------------------------------------------------------------------------
