@@ -118,6 +118,15 @@ describe('compile pipeline (T06-017)', () => {
     expect(output.diagnostics.every((d) => d.stage === 'PARSE')).toBe(true);
   });
 
+  it('reports a new draft without steps instead of failing', () => {
+    const output = compileDoc({ schemaVersion: '1.1', key: 'draft.new', steps: [] });
+    const bare = compileDoc({ schemaVersion: '1.1', key: 'draft.new' });
+    expect(output.status).toBe('FAILED');
+    expect(bare.status).toBe('FAILED');
+    expect(codes(bare)).toContain('REQUIRED_FIELD_MISSING');
+    expect(bare.ir).toBeNull();
+  });
+
   it('orders diagnostics identically across runs and source orderings', () => {
     const noisy = procedure({
       steps: [...steps(), { id: 'orphan', type: 'end', name: 'Orphan', outcome: 'failure' }],

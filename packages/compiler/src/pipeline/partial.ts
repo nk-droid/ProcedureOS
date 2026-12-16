@@ -201,6 +201,8 @@ export function partialDocument(
     // Cross-block presence rules (e.g. a contract without onMaterialContextChange) cannot be
     // fixed by exclusion; everything else in the value already conforms.
     if (pointers.every((pointer) => missingSection(root, pointer))) {
+      // Without its graph there is nothing to analyse (a new draft has no steps yet).
+      if (!Array.isArray(root['steps']) || !Array.isArray(root['transitions'])) return null;
       return {
         document: root as PdlDocument,
         indexes: pruner.indexes,
