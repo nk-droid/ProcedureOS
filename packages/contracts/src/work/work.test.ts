@@ -130,6 +130,7 @@ describe('approval policy', () => {
       vetoOnReject: true,
       requestChangesResolves: true,
       coversObligationKeys: [],
+      forbidPerformersOf: [],
       sod: { requesterSelfApproval: 'forbidden', evidencePerformerSoleApproval: 'forbidden' },
       policyHash: `sha256:${'a'.repeat(64)}`,
     };

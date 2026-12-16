@@ -121,6 +121,8 @@ export const ApprovalPolicy = z.strictObject({
   vetoOnReject: z.boolean(),
   requestChangesResolves: z.boolean(),
   coversObligationKeys: z.array(z.string().max(128)).max(100),
+  /** Nodes whose performers may not approve (IR `sod.forbidPerformersOf`). */
+  forbidPerformersOf: z.array(z.string().min(1).max(64)).max(50),
   sod: ApprovalSodPolicy,
   policyHash: zSha256,
 });
