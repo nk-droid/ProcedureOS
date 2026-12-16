@@ -7,7 +7,7 @@ import type {
 } from '@procedureos/contracts';
 import { usePosQuery } from '../query/usePosQuery.js';
 
-/** Tenant-level capabilities for navigation (S17-DR-018); no resources. */
+/** Every permission before any resource is named, for navigation (S17-DR-018); no resources. */
 export const CAPABILITY_PARAMS: GetMyCapabilitiesParams = { resources: [], includeTenant: true };
 /** S17-DR-020: refetched every 5 minutes while the page is visible. */
 export const CAPABILITY_REFRESH_MS = 5 * 60_000;
@@ -52,8 +52,9 @@ export function useCapabilities(): CapabilitiesState {
 }
 
 /**
- * Whether a tenant-level permission is currently `ALLOWED`; `undefined` while unknown. For
- * affordances only: action buttons prefer server `permitted` flags (S17-DR-021).
+ * Whether a permission is currently `ALLOWED` on every resource; `undefined` while unknown.
+ * `CONDITIONAL` is `false` here: only the resource can tell. For affordances only: action buttons
+ * prefer server `permitted` flags or the resource's capabilities (S17-DR-021).
  */
 export function useCan(key: PermissionKey): boolean | undefined {
   const state = useCapabilities();

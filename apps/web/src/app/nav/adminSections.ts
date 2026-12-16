@@ -1,5 +1,7 @@
 import { ADMIN_SECTIONS } from '@procedureos/contracts';
-import type { CapabilityMap, PermissionKey } from '@procedureos/contracts';
+import type { PermissionKey } from '@procedureos/contracts';
+import { reachesAny } from '../capabilities/tenantCapabilities.js';
+import type { TenantCapabilities } from '../capabilities/tenantCapabilities.js';
 
 /**
  * The administration console's sections (design §5.5) and who sees each in the navigation and on
@@ -33,11 +35,7 @@ export const ADMIN_SECTION_RULES: Readonly<Record<AdminSection, readonly Permiss
   validation: ['validation.manage', 'claims.publish'],
 };
 
-/** Sections the caller's tenant-level capabilities allow, in console order. */
-export function permittedAdminSections(
-  caps: Pick<CapabilityMap, 'tenant'>,
-): readonly AdminSection[] {
-  return ADMIN_SECTIONS.filter((section) =>
-    ADMIN_SECTION_RULES[section].some((key) => caps.tenant[key] === 'ALLOWED'),
-  );
+/** Sections the caller's tenant-level capabilities reach, in console order. */
+export function permittedAdminSections(caps: TenantCapabilities): readonly AdminSection[] {
+  return ADMIN_SECTIONS.filter((section) => reachesAny(caps, ADMIN_SECTION_RULES[section]));
 }

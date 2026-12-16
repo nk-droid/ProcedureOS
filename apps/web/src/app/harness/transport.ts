@@ -33,8 +33,11 @@ const RESULTS: Readonly<Record<string, unknown>> = {
       'integrations.manage': 'ALLOWED',
       'retention.manage': 'ALLOWED',
       'demo.manage': 'ALLOWED',
+      'procedure.read': 'ALLOWED',
       'procedure.create': 'ALLOWED',
       'source.import': 'ALLOWED',
+      // A grant that admits only some runs, as S03 answers before any resource is named.
+      'execution.read': 'CONDITIONAL',
       'audit.read': 'ALLOWED',
       'analytics.read': 'DENIED',
       'validation.manage': 'DENIED',

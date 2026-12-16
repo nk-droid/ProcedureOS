@@ -1,22 +1,19 @@
 import { ADMIN_SECTIONS, buildDeepLink } from '@procedureos/contracts';
-import type {
-  CapabilityMap,
-  DeepLink,
-  DeepLinkRouteName,
-  PermissionKey,
-} from '@procedureos/contracts';
+import type { DeepLink, DeepLinkRouteName, PermissionKey } from '@procedureos/contracts';
+import { reachesAny } from '../capabilities/tenantCapabilities.js';
+import type { TenantCapabilities } from '../capabilities/tenantCapabilities.js';
 import type { MessageId } from '../i18n/messages.js';
 import { ADMIN_SECTION_RULES } from './adminSections.js';
 import { ADMIN_SECTION_TITLES, ROUTE_AVAILABILITY } from '../routing/routes.js';
 
+export type { TenantCapabilities } from '../capabilities/tenantCapabilities.js';
+
 /**
  * Global navigation (S17-DR-018, design §5.3): the 11 SRS §14.1 items in order, shown when any of
- * their permissions is `ALLOWED` in the caller's tenant-level capabilities. Navigation is a
- * convenience only: hidden areas still open by URL and the server decides (S17-DR-019).
- *
- * Cross-spec gap: S03 `getMyCapabilities({ includeTenant: true })` evaluates only TENANT-kind
- * permissions. Keys such as `procedure.read`, `execution.read` or `approval.decide` are never in
- * `caps.tenant`, so items gated only by them stay hidden until S03 evaluates them tenant-wide.
+ * their permissions reaches at least one resource in the caller's tenant-level capabilities:
+ * `ALLOWED`, or `CONDITIONAL` for grants that admit only some resources, such as an approver's
+ * runs (S03 design §5.7). Navigation is a convenience only: hidden areas still open by URL and
+ * the server decides (S17-DR-019).
  */
 
 export const NAV_ITEM_KEYS = [
@@ -204,16 +201,13 @@ export type NavSelection = {
   readonly limited: boolean;
 };
 
-/** Only the tenant-level states are read. */
-export type TenantCapabilities = Pick<CapabilityMap, 'tenant'>;
-
 /** What shows while capabilities load: the items that need no permission. */
 export function alwaysVisibleItems(): readonly NavItem[] {
   return NAV_MODEL.filter((item) => item.anyOf === 'ALWAYS');
 }
 
 function allows(caps: TenantCapabilities, rule: NavRule): boolean {
-  return rule === 'ALWAYS' || rule.some((key) => caps.tenant[key] === 'ALLOWED');
+  return rule === 'ALWAYS' || reachesAny(caps, rule);
 }
 
 /** Items whose route is not served in this release (e.g. R2 Process Intelligence) are omitted. */
