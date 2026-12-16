@@ -34,7 +34,11 @@ describe('getMyCapabilities result', () => {
     policyVersionId: 'apv_01JF0000000000000000000009',
     evaluatedAt: '2026-12-11T10:00:00.000Z' as CapabilityMap['evaluatedAt'],
     principal: 'user:acc-1',
-    tenant: { 'procedure.create': 'ALLOWED', 'tenant.admin': 'DENIED' },
+    tenant: {
+      'procedure.create': 'ALLOWED',
+      'tenant.admin': 'DENIED',
+      'execution.read': 'CONDITIONAL',
+    },
     resources: [
       {
         ref: { kind: 'APPROVAL', id: 'apr_1' },
@@ -66,6 +70,14 @@ describe('getMyCapabilities result', () => {
     expect(valid({ tenant: { 'tenant.nope': 'ALLOWED' } })).toBe(false);
     expect(valid({ tenant: { 'tenant.admin': 'MAYBE' } })).toBe(false);
     const action = { state: 'DENIED', reasonKey: 'Your request for Acme failed' };
+    // CONDITIONAL is tenant-level only: a resource's actions are always decided.
+    const conditional = [
+      {
+        ref: { kind: 'APPROVAL', id: 'a' },
+        actions: { 'execution.read': { state: 'CONDITIONAL' } },
+      },
+    ];
+    expect(valid({ resources: conditional })).toBe(false);
     const resources = [
       { ref: { kind: 'APPROVAL', id: 'a' }, actions: { 'execution.read': action } },
     ];

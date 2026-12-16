@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { zInstant, zKey } from '../validation/index.js';
-import { CAPABILITY_STATES } from './capabilities.js';
+import { CAPABILITY_STATES, TENANT_CAPABILITY_STATES } from './capabilities.js';
 import { zRoleMappingKey } from './mappings.js';
 import { PERMISSION_KEYS, ROLE_TEMPLATE_KEYS } from './permissions.js';
 import { ResourceRef } from './resource.js';
@@ -17,7 +17,7 @@ export const MAX_CAPABILITY_RESOURCES = 100;
 /** `getMyCapabilities` — any authenticated principal; advisory, every command re-checks. */
 export const GetMyCapabilitiesParams = z.strictObject({
   resources: z.array(ResourceRef).max(MAX_CAPABILITY_RESOURCES),
-  /** Also evaluate the tenant-level permissions, for navigation. */
+  /** Also evaluate every catalog permission before any resource is named, for navigation. */
   includeTenant: z.boolean().optional(),
 });
 export type GetMyCapabilitiesParams = z.output<typeof GetMyCapabilitiesParams>;
@@ -30,7 +30,7 @@ export const GetMyCapabilitiesResult = z.strictObject({
   policyVersionId: z.string().min(1).max(64),
   evaluatedAt: zInstant,
   principal: z.string().min(1).max(256),
-  tenant: z.partialRecord(zPermissionKey, zCapabilityState),
+  tenant: z.partialRecord(zPermissionKey, z.enum(TENANT_CAPABILITY_STATES)),
   resources: z
     .array(
       z.strictObject({

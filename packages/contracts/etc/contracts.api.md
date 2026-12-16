@@ -1901,7 +1901,7 @@ export type CapabilityMap = {
     readonly policyVersionId: string;
     readonly evaluatedAt: Instant;
     readonly principal: string;
-    readonly tenant: Readonly<Partial<Record<PermissionKey, CapabilityState>>>;
+    readonly tenant: Readonly<Partial<Record<PermissionKey, TenantCapabilityState>>>;
     readonly resources: readonly {
         readonly ref: ResourceRef;
         readonly actions: Readonly<Partial<Record<PermissionKey, {
@@ -10254,6 +10254,7 @@ export const GetMyCapabilitiesResult: z.ZodObject<{
         SOD_BLOCKED: "SOD_BLOCKED";
         REQUIRES_DELEGATION: "REQUIRES_DELEGATION";
         INDETERMINATE: "INDETERMINATE";
+        CONDITIONAL: "CONDITIONAL";
     }>>;
     resources: z.ZodArray<z.ZodObject<{
         ref: z.ZodObject<{
@@ -21457,6 +21458,9 @@ export const TENANT_ADMIN_IMPLIES: readonly ["tenant.settings.manage", "roles.ma
 export const TENANT_ADMINISTRATION_CLAIMED_AUDIT_ACTION = "tenancy.administration.claimed";
 
 // @public
+export const TENANT_CAPABILITY_STATES: readonly ["ALLOWED", "DENIED", "SOD_BLOCKED", "REQUIRES_DELEGATION", "INDETERMINATE", "CONDITIONAL"];
+
+// @public
 export const TENANT_SETTINGS_AGGREGATE = "tenant_settings";
 
 // @public
@@ -21482,6 +21486,9 @@ export const TenantAdministrationClaimedAuditPayload: z.ZodObject<{
 
 // @public (undocumented)
 export type TenantAdministrationClaimedAuditPayload = z.output<typeof TenantAdministrationClaimedAuditPayload>;
+
+// @public (undocumented)
+export type TenantCapabilityState = (typeof TENANT_CAPABILITY_STATES)[number];
 
 // @public (undocumented)
 export type TenantId = PrefixedId<'tnt'>;
