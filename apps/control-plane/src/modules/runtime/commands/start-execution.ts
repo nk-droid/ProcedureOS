@@ -4,14 +4,18 @@ import {
   StartExecutionPayload,
   sha256Canonical,
 } from '@procedureos/contracts';
-import type { ProcedureVersionSelector, StartExecutionResult } from '@procedureos/contracts';
+import type {
+  Instant,
+  ProcedureVersionSelector,
+  StartExecutionResult,
+} from '@procedureos/contracts';
 import {
   DomainRejection,
   KernelInvariantError,
   defineCommand,
   fieldError,
 } from '@procedureos/kernel';
-import type { HandlerResult } from '@procedureos/kernel';
+import type { HandlerResult, ResolvedResource } from '@procedureos/kernel';
 import { startExecution, typeRunInputs } from '@procedureos/runtime-core';
 import { z } from 'zod';
 import type { RunHeader } from '../repo/state-repository.js';
@@ -37,6 +41,26 @@ const StartExecutionAudit = z.object({
 });
 
 /**
+ * S8 for a start: the procedure to launch as a `PROCEDURE_VERSION` resource keyed by its key,
+ * since the version is selected in the handler. `execution.start` grants are `ANY`, so only the
+ * grant's scope reads these facts; procedure-scoped grants match once S09 resolves the key.
+ */
+const launchResource = (procedureKey: string, loadedAt: Instant): ResolvedResource => ({
+  ref: { kind: 'PROCEDURE_VERSION', id: procedureKey },
+  facts: {
+    kind: 'PROCEDURE_VERSION',
+    procedureId: procedureKey,
+    versionId: procedureKey,
+    ownerAccountIds: [],
+    draftAuthorAccountIds: [],
+    reviews: [],
+    policies: {},
+    loadedAt,
+    loadedBy: 'runtime',
+  },
+});
+
+/**
  * `startExecution` (T10-018, S10-DR-001, E1→E2/E3): select the eligible version (IF-25), pin its
  * hash-verified IR, type the inputs against it, create the run `READY` with `LOCKED` steps, then
  * run the `RUN_START` checkpoint as the invoking user. A clear checkpoint applies the first
@@ -51,6 +75,8 @@ export function startExecutionCommand(deps: StartExecutionDeps) {
     result: RUNTIME_COMMANDS.startExecution.result,
     permission: RUNTIME_COMMANDS.startExecution.permission,
     auditPayload: StartExecutionAudit,
+    resource: (_tx, payload, ctx) =>
+      Promise.resolve(launchResource(payload.procedureKey, ctx.receivedAt)),
     auditRefs: (_payload, result) => ({
       executionId: result.runId,
       procedureVersionId: result.versionId,

@@ -22,6 +22,8 @@ import type { HandlerContext, HandlerResult } from '@procedureos/kernel';
 import { isTerminalObligationStatus } from '@procedureos/runtime-core';
 import type { ExecStep } from '@procedureos/runtime-core';
 import { z } from 'zod';
+import { runResource } from '../queries/deps.js';
+import type { RuntimeQueryRepository } from '../repo/query-repository.js';
 import type { LoadedRun, RuntimeStateRepository } from '../repo/state-repository.js';
 import type { RuntimeEngine } from '../services/engine.js';
 import type { PinnedIr, RuntimeIrCache } from '../services/ir-cache.js';
@@ -37,6 +39,8 @@ export type StepCommandDeps = {
   readonly holds: HoldQuery;
   /** S12 (IF-32): evidence acceptance per linked obligation. */
   readonly evidence: EvidenceGate;
+  /** S8: the run's `EXECUTION` facts. */
+  readonly reads: RuntimeQueryRepository;
 };
 
 type Located = {
@@ -91,6 +95,7 @@ export function startStepCommand(deps: StepCommandDeps) {
     result: RUNTIME_COMMANDS.startStep.result,
     permission: RUNTIME_COMMANDS.startStep.permission,
     requireExpected: true,
+    resource: runResource(deps),
     auditRefs: (payload) => ({
       executionId: payload.runId,
       subjects: [{ type: 'step', id: payload.stepId }],
@@ -151,6 +156,7 @@ export function completeStepCommand(deps: StepCommandDeps) {
     result: RUNTIME_COMMANDS.completeStep.result,
     permission: RUNTIME_COMMANDS.completeStep.permission,
     requireExpected: true,
+    resource: runResource(deps),
     auditPayload: CompleteStepAudit,
     auditRefs: (payload) => ({
       executionId: payload.runId,

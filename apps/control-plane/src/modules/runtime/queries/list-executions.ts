@@ -1,5 +1,6 @@
 import { RUNTIME_QUERIES } from '@procedureos/contracts';
 import { defineQuery } from '@procedureos/kernel';
+import { executionRegister } from './deps.js';
 import type { RuntimeQueryDeps } from './deps.js';
 
 const SPEC = RUNTIME_QUERIES.listExecutions;
@@ -17,6 +18,7 @@ export function listExecutionsQuery(deps: Pick<RuntimeQueryDeps, 'reads'>) {
     permission: SPEC.permission,
     sort: { keys: ['updatedAt'], direction: 'desc' },
     cursorKey: (item) => [item.updatedAt, item.runId],
+    resource: (_tx, _params, ctx) => Promise.resolve(executionRegister(ctx.receivedAt)),
     async handler({ trusted, tx }, params, page) {
       const after =
         page.after === null ? null : ([String(page.after[0]), String(page.after[1])] as const);

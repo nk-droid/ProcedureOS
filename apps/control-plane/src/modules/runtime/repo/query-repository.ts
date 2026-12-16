@@ -1,6 +1,8 @@
 import { formatInstant } from '@procedureos/contracts';
 import type {
   BlockReason,
+  ExecutionFacts,
+  ExecutionPrincipalRef,
   ExecutionSummary,
   ExecutionView,
   ListExecutionsParams,
@@ -33,6 +35,40 @@ export type RunKeyset = readonly [updatedAt: string, runId: string];
  * the tenant. Nothing here selects variable values or activating facts (no raw fact values).
  */
 export class RuntimeQueryRepository {
+  /**
+   * S9 facts of a run as an `EXECUTION` resource, or `null` when the tenant has no such run. The
+   * initiator and requester are its participants; procedure owners and per-procedure policies are
+   * S09's and stay empty until its facts loader joins them.
+   */
+  async executionFacts(tx: Tx, tenantId: TenantId, runId: string): Promise<ExecutionFacts | null> {
+    const row = await db(tx)
+      .selectFrom('execution_runs')
+      .select([
+        'id',
+        'procedure_id',
+        'procedure_version_id',
+        'initiated_by',
+        'requester_account_id',
+      ])
+      .where('tenant_id', '=', tenantId)
+      .where('id', '=', runId)
+      .executeTakeFirst();
+    if (row === undefined) return null;
+    const initiator = (row.initiated_by as ExecutionPrincipalRef).accountId ?? '';
+    const requester = row.requester_account_id ?? initiator;
+    return {
+      runId: row.id,
+      procedureId: row.procedure_id,
+      versionId: row.procedure_version_id,
+      requesterAccountId: requester,
+      initiatorAccountId: initiator,
+      ownerAccountIds: [],
+      participantAccountIds: [...new Set([initiator, requester])].filter((id) => id !== ''),
+      procedureOwnerAccountIds: [],
+      policies: {},
+    };
+  }
+
   async runExists(tx: Tx, tenantId: TenantId, runId: string): Promise<boolean> {
     const row = await db(tx)
       .selectFrom('execution_runs')
