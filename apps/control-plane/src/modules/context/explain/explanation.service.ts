@@ -3,14 +3,17 @@ import type {
   AuthorizationService,
   CanonicalKey,
   Clock,
+  AuthzFacts,
   ContextSnapshot,
   DisclosureLevel,
   ExplainedExclusion,
   ExplainedFact,
   ExplanationChain,
+  ExecutionFacts,
   ExplanationNotice,
   FactFieldValue,
   JsonValue,
+  TenantId,
   TrustedContext,
   Tx,
 } from '@procedureos/contracts';
@@ -32,6 +35,13 @@ export type ExplanationServiceDeps = {
   readonly authz: Pick<AuthorizationService, 'authorize'>;
   readonly decisions: DecisionRecordReader;
   readonly viewer: ViewerAccess;
+  /**
+   * S10's run facts (owners, participants), so a participant-scoped `execution.read` grant is
+   * judged against the decision's own run. Without them only a tenant-wide grant admits.
+   */
+  readonly runs?: {
+    executionFacts(tx: Tx, tenantId: TenantId, runId: string): Promise<ExecutionFacts | null>;
+  };
 };
 
 const MESSAGE_KEY: Readonly<Record<DisclosureLevel, string>> = {
@@ -137,22 +147,30 @@ export class ExplanationService {
       decision.subject.kind === 'QUALIFICATION_SCOPE' ? 'qualification.read' : 'execution.read';
     let allowed: boolean;
     try {
-      const result = await this.#deps.authz.authorize(
-        ctx,
-        permission,
-        decision.subject,
-        undefined,
-        {
-          tx,
-          controlled: false,
-        },
-      );
+      const facts = await this.#runFacts(tx, ctx, decision);
+      if (facts === null) throw new DomainRejection('NOT_FOUND', { reason: 'DECISION_NOT_FOUND' });
+      const result = await this.#deps.authz.authorize(ctx, permission, decision.subject, facts, {
+        tx,
+        controlled: false,
+      });
       allowed = result.allowed;
     } catch (error) {
       if (error instanceof KernelError) throw error;
       throw new DomainRejection('DEPENDENCY_UNAVAILABLE', { reason: 'AUTHZ_FAILED' });
     }
     if (!allowed) throw new DomainRejection('NOT_FOUND', { reason: 'DECISION_NOT_FOUND' });
+  }
+
+  /** The run's facts for an EXECUTION subject; `undefined` without the port, `null` for no run. */
+  async #runFacts(
+    tx: Tx,
+    ctx: TrustedContext,
+    decision: DecisionTraceView,
+  ): Promise<AuthzFacts | undefined | null> {
+    if (decision.subject.kind !== 'EXECUTION' || this.#deps.runs === undefined) return undefined;
+    const execution = await this.#deps.runs.executionFacts(tx, ctx.tenantId, decision.subject.id);
+    if (execution === null) return null;
+    return { kind: 'EXECUTION', execution, loadedAt: ctx.receivedAt, loadedBy: 'context' };
   }
 
   async #sourcesVisible(

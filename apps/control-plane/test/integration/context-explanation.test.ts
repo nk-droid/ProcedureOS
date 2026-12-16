@@ -2,6 +2,8 @@ import type {
   AuditWriter,
   AuthorizationService,
   AuthzDecision,
+  AuthzFacts,
+  ExecutionFacts,
   OutboxWriter,
   PermissionFilteredExplanation,
   TenantId,
@@ -268,6 +270,49 @@ describe('getDecisionExplanation (design §5.8)', () => {
     expect((await explain(id)).chains[0]?.disclosureLevel).toBe('FULL');
     browse = { '10001': false };
     expect((await explain(id)).chains[0]?.disclosureLevel).toBe('ACTION_ONLY');
+  });
+
+  it("judges a participant grant against the decision's own run facts", async () => {
+    const id = await decision(true);
+    const runId = decisions.get(id)?.subject.id ?? '';
+    const execution: ExecutionFacts = {
+      runId,
+      procedureId: 'prc_1',
+      versionId: 'pv_1',
+      requesterAccountId: EVALUATOR,
+      initiatorAccountId: EVALUATOR,
+      ownerAccountIds: [],
+      participantAccountIds: [EVALUATOR],
+      procedureOwnerAccountIds: [],
+      policies: {},
+    };
+    let known = true;
+    const seen: (AuthzFacts | undefined)[] = [];
+    const participating = new ExplanationService({
+      db: { withTenantTx: (ctx, opts, fn) => tdb.db.withTenantTx(ctx, opts, fn) },
+      clock,
+      authz: {
+        authorize: (_ctx, _action, _resource, facts) => {
+          seen.push(facts);
+          return Promise.resolve({
+            allowed: facts?.kind === 'EXECUTION' && facts.execution.runId === runId,
+            policyVersionId: 'pol-1',
+            evaluatedPrincipal: 'user',
+            reasons: [],
+          } satisfies AuthzDecision);
+        },
+      },
+      decisions: reader,
+      viewer: new JiraViewerAccess(jira),
+      runs: { executionFacts: () => Promise.resolve(known ? execution : null) },
+    });
+    const explained = await participating.getDecisionExplanation(viewer(), id);
+    expect(explained.chains[0]?.disclosureLevel).toBe('FULL');
+    expect(seen).toEqual([expect.objectContaining({ kind: 'EXECUTION', execution })]);
+    known = false;
+    const gone = await rejection(participating.getDecisionExplanation(viewer(), id));
+    expect(gone.code).toBe('NOT_FOUND');
+    expect(seen).toHaveLength(1);
   });
 
   it('is NOT_FOUND for an unknown or unreadable decision; a purged snapshot is RETENTION_EXPIRED', async () => {
