@@ -591,3 +591,14 @@ export async function readPublication(
     irHash: r.ir_hash,
   };
 }
+
+/** Takes a `FOR SHARE` lock on the governing version so a concurrent suspension serializes (E-17). */
+export async function lockVersionShared(tx: Tx, tenantId: TenantId, id: string): Promise<void> {
+  await db(tx)
+    .selectFrom('procedure_versions')
+    .select('id')
+    .where('tenant_id', '=', tenantId)
+    .where('id', '=', id)
+    .forShare()
+    .execute();
+}

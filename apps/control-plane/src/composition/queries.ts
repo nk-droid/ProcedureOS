@@ -41,6 +41,7 @@ import type {
   RoleMappingResolver,
 } from '../modules/iam/index.js';
 import { registerProcedureQueries } from '../modules/procedure/index.js';
+import type { ProcedureModuleDeps } from '../modules/procedure/index.js';
 import {
   getAdminHealthOverviewQuery,
   getInstallationDetailsQuery,
@@ -73,6 +74,8 @@ export type QueryCompositionDeps = {
   readonly source?: SourceQueryDeps;
   /** The ADM-007 overview's extra providers, budget and failure hook (T03-024). */
   readonly adminOverview?: Omit<AdminOverviewDeps, 'db'>;
+  /** Ports of the procedure module (holds, ...). */
+  readonly procedure?: ProcedureModuleDeps;
 };
 
 export type ComposedQueries = {
@@ -113,7 +116,7 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
     .register(
       getAdminHealthOverviewQuery(composeAdminOverview({ ...deps.adminOverview, db: deps.db })),
     );
-  registerProcedureQueries(registry);
+  registerProcedureQueries(registry, deps.procedure);
   if (deps.source !== undefined) {
     for (const query of sourceQueries(deps.source)) registry.register(query);
   }

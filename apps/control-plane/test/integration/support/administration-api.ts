@@ -300,6 +300,7 @@ export async function startAdministrationApi(
     onInvariant: () => undefined,
     onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
     ...(options.adminOverview === undefined ? {} : { adminOverview: options.adminOverview }),
+    ...(options.procedure === undefined ? {} : { procedure: options.procedure }),
   });
   checkRegistrationConformance({ commands, queries: queries.registry });
 

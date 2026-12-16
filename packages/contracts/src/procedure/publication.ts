@@ -3,6 +3,7 @@ import { ProcedureLifecycleState } from '../enums.js';
 import { zId, zInstant } from '../validation/index.js';
 import { SignatureStatus } from './enums.js';
 import { GateResult } from './gates.js';
+import { ApplicabilityScope } from './applicability.js';
 import { zHashString, zReason } from './shared.js';
 
 export const PublishProcedureVersionPayload = z.strictObject({
@@ -43,3 +44,30 @@ export const VersionStateChangeResult = z.strictObject({
   state: ProcedureLifecycleState,
 });
 export type VersionStateChangeResult = z.output<typeof VersionStateChangeResult>;
+
+/** `getEligibleVersionPreview` (S09 design §4.3): what a new execution would be pinned to. */
+export const GetEligibleVersionPreviewParams = z.strictObject({
+  procedureKey: z.string().min(1).max(128),
+  scope: ApplicabilityScope,
+  at: zInstant.optional(),
+});
+export type GetEligibleVersionPreviewParams = z.output<typeof GetEligibleVersionPreviewParams>;
+
+export const EligibleVersionPreview = z.strictObject({
+  outcome: z.enum(['SELECTED', 'NO_ELIGIBLE_VERSION', 'BLOCKED']),
+  versionId: zId('pv').optional(),
+  semver: z.string().min(1).max(32).optional(),
+  artifactHash: zHashString.optional(),
+  effectiveFrom: zInstant.optional(),
+  reasons: z
+    .array(
+      z.strictObject({
+        code: z.string().min(1).max(64),
+        versionId: zId('pv').optional(),
+      }),
+    )
+    .max(100)
+    .optional(),
+  holdIds: z.array(z.string().min(1).max(64)).max(50).optional(),
+});
+export type EligibleVersionPreview = z.output<typeof EligibleVersionPreview>;

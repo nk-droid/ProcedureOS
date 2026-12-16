@@ -1,4 +1,5 @@
 import type { AggregateLockRegistry, CommandRegistry, QueryRegistry } from '@procedureos/kernel';
+import type { HoldQuery } from '../ports/hold-query.js';
 import type { ArtifactSigner } from '../ports/artifact-signer.js';
 import type { AuthorizationPort } from '../ports/authorization.js';
 import type { CompilerPort } from '../ports/compiler.js';
@@ -18,6 +19,7 @@ import { saveProcedureDraftCommand } from './commands/save-procedure-draft.js';
 import { archiveProcedureCommand } from './commands/archive-procedure.js';
 import { createProcedureCommand } from './commands/create-procedure.js';
 import { updateProcedureMetadataCommand } from './commands/update-procedure-metadata.js';
+import { getEligibleVersionPreviewQuery } from './queries/get-eligible-version-preview.js';
 import { getProcedureQuery } from './queries/get-procedure.js';
 import { listProcedureTemplatesQuery } from './queries/list-procedure-templates.js';
 import { listProceduresQuery } from './queries/list-procedures.js';
@@ -32,6 +34,8 @@ export type ProcedureModuleDeps = {
   readonly authorization?: AuthorizationPort;
   /** S22 signer; none in R1, so versions are `UNSIGNED_NO_KEY` in development. */
   readonly signer?: ArtifactSigner;
+  /** S14 (IF-30): operational holds at selection; none until delivered. */
+  readonly holds?: HoldQuery;
   readonly templates?: TemplateCatalog;
 };
 
@@ -79,6 +83,7 @@ export function registerProcedureQueries(
   return registry
     .register(getProcedureQuery())
     .register(listProceduresQuery())
+    .register(getEligibleVersionPreviewQuery(deps.holds === undefined ? {} : { holds: deps.holds }))
     .register(
       listProcedureTemplatesQuery(
         deps.templates === undefined ? {} : { templates: deps.templates },

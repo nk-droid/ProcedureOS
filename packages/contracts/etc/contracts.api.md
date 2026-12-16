@@ -5120,6 +5120,27 @@ export const DraftStatus: z.ZodEnum<{
 export type DraftStatus = z.infer<typeof DraftStatus>;
 
 // @public (undocumented)
+export const EligibleVersionPreview: z.ZodObject<{
+    outcome: z.ZodEnum<{
+        BLOCKED: "BLOCKED";
+        NO_ELIGIBLE_VERSION: "NO_ELIGIBLE_VERSION";
+        SELECTED: "SELECTED";
+    }>;
+    versionId: z.ZodOptional<z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>>;
+    semver: z.ZodOptional<z.ZodString>;
+    artifactHash: z.ZodOptional<z.ZodString>;
+    effectiveFrom: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    reasons: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        code: z.ZodString;
+        versionId: z.ZodOptional<z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>>;
+    }, z.core.$strict>>>;
+    holdIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type EligibleVersionPreview = z.output<typeof EligibleVersionPreview>;
+
+// @public (undocumented)
 export type Environment = (typeof ENVIRONMENTS)[number];
 
 // @public
@@ -7362,6 +7383,20 @@ export const GetExecutionParams: z.ZodObject<{
 
 // @public (undocumented)
 export type GetExecutionParams = z.output<typeof GetExecutionParams>;
+
+// @public
+export const GetEligibleVersionPreviewParams: z.ZodObject<{
+    procedureKey: z.ZodString;
+    scope: z.ZodObject<{
+        scopeKind: z.ZodOptional<z.ZodString>;
+        dimensions: z.ZodRecord<z.ZodString, z.ZodString>;
+        scopeVersionId: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>;
+    at: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetEligibleVersionPreviewParams = z.output<typeof GetEligibleVersionPreviewParams>;
 
 // @public
 export const GetMyCapabilitiesParams: z.ZodObject<{
