@@ -17,7 +17,12 @@ import { RUNTIME_CORE_VERSION } from '../version.js';
 import { evaluateRules } from './evaluate.js';
 import { bindingsOf, buildInputs } from './inputs.js';
 import type { DecisionSnapshot, RunInputValues } from './inputs.js';
-import { evaluationHash, materialInputsHash, supportingValuesHash } from './material-hash.js';
+import {
+  evaluationHash,
+  materialInputNames,
+  materialInputsHash,
+  supportingValuesHash,
+} from './material-hash.js';
 
 /*
  * One decision evaluation and its immutable record (T10-006, CDR-009, S10-DR-020–029). The core
@@ -94,7 +99,9 @@ export function evaluateDecision(
       lifecycle: def?.lifecycle ?? 'EXECUTION_GATE',
     } satisfies ActivatedObligation;
   });
-  const material = materialInputsHash(inputs);
+  // Only what a rule reads is material (S10-DR-025): every input is still recorded.
+  const names = materialInputNames(rules);
+  const material = materialInputsHash(inputs.filter((i) => names.has(i.name)));
   return {
     inputs,
     materialInputsHash: material,

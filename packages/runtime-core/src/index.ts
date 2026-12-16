@@ -55,6 +55,7 @@ export { DECISION_REASON_CODES, evaluateRules } from './decision/evaluate.js';
 export type { RuleEvaluation } from './decision/evaluate.js';
 export {
   evaluationHash,
+  materialInputNames,
   materialInputsHash,
   supportingValuesHash,
 } from './decision/material-hash.js';

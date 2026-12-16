@@ -1,11 +1,14 @@
 import { sha256Canonical } from '@procedureos/contracts';
 import type { Sha256, TypedDecisionInput } from '@procedureos/contracts';
+import type { RuntimeRuleSet } from '../types/ir-view.js';
 
 /*
  * Decision hashes (T10-006, S10-DR-024/025) over RFC 8785 canonical JSON (IF-03). The material
- * projection of an input is what the rules can observe: its name, state, value and exclusion
- * reason. `checkedAt` and source references are not material, so a refresh that re-reads the same
- * facts hashes the same and is `REAFFIRMED`.
+ * inputs are the ones a rule reads (S10-DR-025); obligation applicability is by rule, so there are
+ * no others. The material projection of an input is what the rules can observe: its name, state,
+ * value and exclusion reason. `checkedAt`, source references and the fields no rule reads (such as
+ * the snapshot's own ID) are not material, so a refresh that re-reads the same facts hashes the
+ * same and is `REAFFIRMED`.
  */
 
 const material = (input: TypedDecisionInput) => ({
@@ -18,7 +21,12 @@ const material = (input: TypedDecisionInput) => ({
 const byName = (a: { name: string }, b: { name: string }) =>
   a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
 
-/** `material_inputs_hash`: order-independent over the inputs' material projection. */
+/** The names of the inputs some rule reads: the material ones (S10-DR-025). */
+export function materialInputNames(rules: Pick<RuntimeRuleSet, 'rules'>): ReadonlySet<string> {
+  return new Set(rules.rules.flatMap((rule) => rule.inputs.map((input) => input.path)));
+}
+
+/** `material_inputs_hash`: order-independent over the material projection of `inputs`. */
 export function materialInputsHash(inputs: readonly TypedDecisionInput[]): Sha256 {
   return sha256Canonical([...inputs].map(material).sort(byName));
 }
