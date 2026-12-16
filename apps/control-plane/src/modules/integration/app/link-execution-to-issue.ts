@@ -34,6 +34,7 @@ export function linkExecutionToIssueCommand(
     permission: SPEC.permission,
     readPermission: 'execution.read',
     auditPayload: LinkAudit,
+    auditRefs: (payload) => ({ executionId: payload.runId }),
     allowedPrincipals: ['USER'],
 
     async resource(tx, payload, ctx) {

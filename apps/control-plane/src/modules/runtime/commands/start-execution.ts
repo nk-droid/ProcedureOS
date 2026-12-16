@@ -175,6 +175,13 @@ export function startExecutionCommand(deps: StartExecutionDeps) {
         resolution,
       );
       const { run } = loaded.state;
+      ctx.transition({
+        aggregate: { type: RUNTIME_AGGREGATES.run, id: runId },
+        before: null,
+        after: { state: run.state, revision: run.revisions.execution },
+        action: 'execution.started',
+        refs: { executionId: runId, procedureVersionId: selection.versionId },
+      });
       return {
         result: {
           runId,

@@ -275,6 +275,7 @@ export function decideApprovalCommand(deps: DecideApprovalDeps, repos: WorkRepos
     permission: PERMISSION,
     readPermission: 'execution.read',
     auditPayload: DecideApprovalAudit,
+    auditRefs: (payload) => ({ subjects: [{ type: 'step', id: payload.stepId }] }),
 
     async resource(tx, payload, ctx) {
       const actor = userAccountOf(ctx);
@@ -415,6 +416,7 @@ export function decideApprovalCommand(deps: DecideApprovalDeps, repos: WorkRepos
         decision: clearance.decisionRevision,
         obligation: clearance.obligationRevision,
       };
+      let stepState: string = view.state;
       if (after.resolved && after.outcome !== undefined) {
         const applied = await runtime.applyApprovalOutcome(tx, trusted, {
           clearance,
@@ -423,6 +425,7 @@ export function decideApprovalCommand(deps: DecideApprovalDeps, repos: WorkRepos
           approvalRecordIds: after.countedApprovalRecordIds,
         });
         const closed = await runtime.getStepView(tx, trusted, view.stepId);
+        stepState = closed.state;
         revisions = {
           step: closed.stepRevision,
           execution: applied.revisions.execution,
@@ -431,6 +434,13 @@ export function decideApprovalCommand(deps: DecideApprovalDeps, repos: WorkRepos
         };
       }
 
+      ctx.transition({
+        aggregate: { type: WORK_AGGREGATES.step, id: view.stepId },
+        before: { state: view.state, revision: view.stepRevision },
+        after: { state: stepState, revision: revisions.step },
+        action: 'approval.decided',
+        refs: { executionId: view.runId },
+      });
       ctx.emit({
         eventType: ApprovalDecided.type,
         schemaVersion: ApprovalDecided.schemaVersion,

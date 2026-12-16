@@ -124,6 +124,13 @@ export function startStepCommand(deps: StepCommandDeps) {
         ctx.now,
       );
       const started = findStep(after, step.stepId) ?? step;
+      ctx.transition({
+        aggregate: { type: RUNTIME_AGGREGATES.step, id: step.stepId },
+        before: { state: step.state, revision: step.revision },
+        after: { state: started.state, revision: started.revision },
+        action: 'execution.stepStarted',
+        refs: { executionId: payload.runId },
+      });
       return {
         result: {
           stepId: step.stepId,
@@ -227,6 +234,13 @@ export function completeStepCommand(deps: StepCommandDeps) {
         ctx.now,
       );
       const done = findStep(after, step.stepId) ?? step;
+      ctx.transition({
+        aggregate: { type: RUNTIME_AGGREGATES.step, id: step.stepId },
+        before: { state: step.state, revision: step.revision },
+        after: { state: done.state, revision: done.revision },
+        action: 'execution.stepCompleted',
+        refs: { executionId: payload.runId },
+      });
       return {
         result: {
           stepId: done.stepId,
