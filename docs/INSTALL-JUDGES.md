@@ -1,0 +1,174 @@
+# Judge installation guide (draft)
+
+This guide lets a judge install ProcedureOS on an Atlassian Cloud site and reproduce the demo story. It is a draft: the judge host is not chosen yet, several steps are marked `[VERIFY: …]`, and nothing here has been timed by a non-developer (Gate I).
+
+## To fill once the host is chosen
+
+Replace these before the guide is frozen. Nothing else in this file names a real site, account or host.
+
+- [ ] `<JUDGE_HOST>`: the HTTPS base URL of the hosted control plane that the production Forge environment calls (section 3).
+- [ ] `<JUDGE_INSTALL_LINK>`: the Forge installation link for the production environment `[VERIFY: SPK-01]`.
+- [ ] `<JUDGE_HEALTH_URL>`: `<JUDGE_HOST>/v1/health`, to confirm the backend is up before installing.
+- [ ] `<VIDEO_URL>` and `<DEVPOST_URL>`: links in section 0.
+- [ ] `<STATUS_CONTACT>`: where to report a problem (section 18).
+- [ ] Path B (section 17): decide whether a reference site is offered. Credentials go only in the Devpost testing-instructions field, never in this repository.
+- [ ] Measured times for each step (section 0), from the Gate I dry run by a non-developer.
+- [ ] Screenshots, with alt text and the SYNTHETIC label visible.
+
+## 0. At a glance
+
+ProcedureOS turns an approved Confluence SOP into a checked, versioned procedure. It runs supplier qualification for a Jira request, enforces the evidence and approvals the procedure requires, and keeps an audit trail.
+
+| Item            | Value                                                                                           |
+| --------------- | ----------------------------------------------------------------------------------------------- |
+| Category        | Apps for Specialized Industries `[VERIFY: official rules]`                                      |
+| Products used   | Jira (global page and issue panel), Confluence (source import)                                  |
+| Video           | `<VIDEO_URL>`                                                                                   |
+| Devpost         | `<DEVPOST_URL>`                                                                                 |
+| Fixture detail  | [DEMO-FIXTURES.md](DEMO-FIXTURES.md)                                                            |
+| Demo script     | [DEMO-SCRIPT.md](DEMO-SCRIPT.md)                                                                |
+| Time (measured) | install `[measure at Gate I]`, users and roles `[measure]`, data `[measure]`, story `[measure]` |
+
+## 1. Data and honesty notice
+
+All organizations, people, incidents and results are synthetic (Northstar Industrial Systems, Acme Industrial Components). Every seeded object carries the suffix "(SYNTHETIC — Northstar demo)". There is no customer data. ProcedureOS is not a compliance or certification tool, and no result here is a production customer outcome.
+
+## 2. Prerequisites
+
+- An Atlassian Cloud site with Jira and Confluence: `<your-site>.atlassian.net`. Plan limits that affect the story are `[VERIFY: SPK-03]`.
+- Site-admin rights on that site, and Jira administrator and Confluence space administrator rights to create the sample data.
+- Three user accounts you control (U1, U2, U3). One account cannot play all three because the app enforces separation of duties (section 6).
+- A current desktop browser.
+- Rovo and Teamwork Graph are not part of this build's story. Nothing in this guide needs them.
+
+## 3. Install (Path A)
+
+1. Open `<JUDGE_INSTALL_LINK>` while signed in as the site administrator and choose your site. `[VERIFY: SPK-01]` for the link mechanics and the consent screen.
+2. Approve the permissions listed in section 4.
+3. Check the install: open Jira, then Apps, then ProcedureOS (the global page). Open any Jira issue and look for the ProcedureOS panel. `[VERIFY: menu path on a fresh site]`
+4. First use: the first time a site administrator opens ProcedureOS, a card reads "ProcedureOS has no administrator yet" with the action "Claim administration". Press it. You become the ProcedureOS administrator.
+5. If the page shows the app cannot reach its backend, open `<JUDGE_HEALTH_URL>` in a browser; it should answer with a health response. Otherwise see section 16.
+
+If the site already has a development build of this app, uninstall it first or use a fresh site; the install link installs the production environment only.
+
+For people building from the repository instead of using the link, the operator steps are in the Forge section of [DEVELOPMENT.md](DEVELOPMENT.md#forge-dev-loop-and-live-steps): build the web app, `pnpm forge:lint`, deploy, install, run the control plane over HTTPS and set `FORGE_APP_ID` and `FORGE_ALLOWED_ENVIRONMENT_IDS`. Judges do not need them.
+
+## 4. Permissions and scopes
+
+| Scope                   | Why                                                                | Feature                        |
+| ----------------------- | ------------------------------------------------------------------ | ------------------------------ |
+| `read:jira-user`        | Resolve account IDs and group membership for role mappings         | Roles and users                |
+| `read:jira-work`        | Read the Jira issues you can see; also covers the site admin check | Issue panel, context from Jira |
+| `read:page:confluence`  | Import SOP pages you can read; read the page version               | Sources                        |
+| `read:space:confluence` | Show space names in the import picker                              | Sources                        |
+
+There are no write scopes. ProcedureOS never edits Jira or Confluence; the sample data is created by hand (section 7). The app calls one declared external backend, the ProcedureOS control plane at `<JUDGE_HOST>`, through Forge Remote with a signed Forge token. The control plane stores the imported SOP text, procedures, runs, evidence and audit records for your tenant. This table must match `apps/forge/manifest.yml`; check it again whenever the manifest changes. `[VERIFY: scope list against the production manifest]`
+
+## 5. Authority boundary
+
+The qualification record that ProcedureOS produces has the authority `INTERNAL_RECORD`: it is ProcedureOS's own record. No ERP, QMS or purchasing system is read or changed. Moving a Jira issue to Done does not satisfy a control (you will see this in step 5 of the story).
+
+## 6. Roles and users
+
+Use the COMPACT_3 profile from [DEMO-FIXTURES.md](DEMO-FIXTURES.md#personas-and-role-mappings).
+
+| User | Plays                                                           | Holds                                                                                              |
+| ---- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| U1   | Procurement requester, procedure author, participant            | Starts runs and submits evidence. Cannot publish or approve.                                       |
+| U2   | Supplier quality reviewer, finance approver, procedure reviewer | Reviews procedures, accepts evidence, approves quality and finance.                                |
+| U3   | Compliance reviewer, control owner, publisher                   | Publishes, approves compliance and the restricted disposition, records the qualification decision. |
+
+Separation of duties needs three people: the author cannot publish, the submitter cannot accept their own evidence, and the quality reviewer cannot approve the restricted disposition. A judge with one account can read the screens but cannot complete the story; see Path B (section 17).
+
+To bind the three accounts, follow "Seed steps" in DEMO-FIXTURES Part B. Each person must open ProcedureOS once first.
+
+## 7. Seed sample data
+
+There is no one-click seeding in this build. The sample data is created by hand in about 45 minutes, following DEMO-FIXTURES Part A:
+
+1. Create the Confluence space `NSQ` and the page "SOP-SQ-001 Supplier Qualification (SYNTHETIC — Northstar demo)" from the version 1.0 file.
+2. Create the Jira project and fields, import the records CSV (11 issues: QR-100 to QR-105, INSP-311, NCR-204, CAPA-88, NCR-219, NCR-226) and create the 9 links.
+3. Check with the JQL queries in Part A, step 5.
+4. Seed the ProcedureOS side with `pnpm seed procedureos-plan` and `pnpm --filter @procedureos/control-plane seed:demo` (DEMO-FIXTURES Part B). These need a checkout of the repository and access to the control plane's database, so for a hosted judge environment they are run by the operator `[VERIFY: who runs them for judges]`.
+
+Do not edit the page before the change story. The Jira issue keys are assigned by Jira; the guide uses the fixture keys, which are in each summary.
+
+## 8. Synchronization prerequisites
+
+- Context is read from Jira when a run starts and again at the decision. It must be fresh: refresh it if more than two minutes passed (the 120 s limit is a sample value).
+- Confluence page changes can take a few minutes to arrive. In this build you import the edited page again to pick up a new page version.
+- Coverage banners on a decision trace say how much of the register was read.
+
+## 9. Reproduce the main story
+
+Follow DEMO-FIXTURES Part C ("The seven beats") and its pre-record checklist, which gives the exact on-screen text to expect. In short:
+
+| #   | Do                                                                                     | Who        | Expect                                                                                               |
+| --- | -------------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
+| 1   | Open QR-101 and the ProcedureOS panel                                                  | U1         | "No runs for this issue" and "Start qualification"                                                   |
+| 2   | Sources: import the page by its ID; open clause SQ-4.5                                 | U1         | "Imported page version N with 24 clauses"; SQ-4.5 beside its rule, obligation and role               |
+| 3   | Procedures: check the failing draft, then the fixed one; submit, review, publish 1.0.0 | U1, U2, U3 | Diagnostic `OBLIGATION_UNSATISFIABLE`; then "No errors. The procedure compiles."; U1 cannot publish  |
+| 4   | QR-101: start the run with the scope of SCOPE-A                                        | U1         | Route ENHANCED, "LIVE · Jira direct"; trace names NCR-204 with freshness and coverage                |
+| 5   | Record "Qualified with restrictions" before containment                                | U3         | "The decision was not recorded", missing `containment`; Jira Done changes nothing                    |
+| 6   | Submit and accept evidence; approvals; record the decision                             | U1, U2, U3 | Qualification record "Qualified with restrictions", four restrictions, "Internal ProcedureOS"        |
+| 7   | Import the edited page, publish 1.1.0, "What changed"                                  | U1, U2, U3 | A material change list; the version 1.0.0 run and record are unchanged `[UPDATE after beat 7 lands]` |
+
+## 10. Reproduce the fixtures
+
+The expected route for each request is in DEMO-FIXTURES ("Identifiers and scopes") and the applicability matrix it links.
+
+| Fixture      | Request | Expected                                                        |
+| ------------ | ------- | --------------------------------------------------------------- |
+| Normal       | QR-100  | No finding applies: STANDARD route                              |
+| Adverse      | QR-101  | NCR-204 applies: ENHANCED route                                 |
+| Unknown      | QR-105  | NCR-226 unclear: CONTEXT_REVIEW `[VERIFY: live QR-105 routing]` |
+| Out of scope | QR-103  | NCR-204 excluded for a different revision                       |
+| Other site   | QR-104  | NCR-204 excluded for a different site: STANDARD                 |
+
+## 11. Change scenario
+
+Beat 7 of section 9. Replace the page body with the version 1.1 file (DEMO-FIXTURES Part A, step 6) only when you reach it. A run for QR-102 under 1.1.0 reaches the first-article inspection step; a run for QR-104 does not. Holding and migrating a run that is already in flight is not in this build. `[UPDATE after beat 7 lands]`
+
+## 12. Ask the agent
+
+Not in this build. There is no Rovo agent or MCP server in the submitted story.
+
+## 13. Export the dossier
+
+Not in this build. To review a case, open the run workspace: the decision trace, evidence, approvals and the qualification record are on its tabs, and the audit trail is in the administration area `[VERIFY: audit screen name]`.
+
+## 14. Reset
+
+There is no reset command in this build. Between attempts use a fresh tenant or database, delete the Jira issues labelled `pos-demo-northstar` and import the CSV again, and create a new page from the version 1.0 file (Confluence versions cannot be removed). See DEMO-FIXTURES, "Reset between rehearsals".
+
+## 15. Known limitations
+
+- Synthetic data only; no customer data; no production outcome is claimed.
+- The qualification is an internal record. It does not change any ERP or purchasing system.
+- Seeding and reset are manual or operator-run.
+- The restricted qualification expires after at most 7 days; afterwards the current record shows it as expired while the completed run is unchanged.
+- Context comes from Jira directly. Teamwork Graph discovery, the Rovo agent, MCP, the dossier export, sandbox tests, and holding or migrating an in-flight run are not in this build.
+- The change story is partly built (section 11).
+- Confluence changes are picked up asynchronously, and the data is not available instantly.
+- Some Forge platform behavior is still unconfirmed (`[VERIFY: SPK-01]`, `[VERIFY: SPK-03]`).
+
+## 16. Troubleshooting
+
+| Symptom                                                   | Cause                                              | Fix                                                                            |
+| --------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Install is blocked                                        | Site policy or you are not a site administrator    | Use a site you administer, or ask its administrator                            |
+| App cannot reach its backend                              | Backend is down or its URL is not allowed          | Open `<JUDGE_HEALTH_URL>`; report to `<STATUS_CONTACT>` if it fails            |
+| "ProcedureOS has no administrator yet" and you cannot act | Nobody has claimed administration                  | A Jira site administrator opens ProcedureOS and presses "Claim administration" |
+| Run is hidden from U2                                     | Reviewers see a run only once it has work for them | Expected; continue from U1's containment submission (DEMO-FIXTURES Part C)     |
+| Decision refused with the independence sentence           | Separation of duties                               | Use the other persona                                                          |
+| Context looks stale                                       | More than 120 s since the last read                | Refresh the context, then retry                                                |
+| Clause headings missing after import                      | Page format `[VERIFY: SPK-03 Q10]`                 | Check the page against the version 1.0 file                                    |
+| Backend unavailable                                       | Hosting outage                                     | Wait and retry; report to `<STATUS_CONTACT>`                                   |
+
+## 17. Path B — reference site
+
+`[VERIFY: official rules]` on whether testing instructions may include a reference site. If offered, the login details are in the Devpost testing-instructions field only. State here the rules of use and how to start your own run so the shared records stay untouched. Not decided.
+
+## 18. Contact
+
+Use the Devpost project page: `<STATUS_CONTACT>`. Questions are answered through the official channel only.
