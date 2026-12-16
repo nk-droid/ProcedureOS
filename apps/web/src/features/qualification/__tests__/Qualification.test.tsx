@@ -1,0 +1,220 @@
+/** @vitest-environment jsdom */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { buttonNamed, click, find, findField, setFieldValue } from '../../../test/input.js';
+import { waitFor } from '../../../test/render.js';
+import { errResponse, okResponse } from '../../../test/transport.js';
+import {
+  baseRoutes,
+  bodyOf,
+  main,
+  mountShell,
+  named,
+  unmountShell,
+} from '../../__tests__/harness.js';
+import { EXECUTION_SLOTS } from '../../executions/slots.js';
+import { registerQualificationSlot } from '../register.js';
+import { RUN_ID, SCOPE_ID, STEP_ID, qualificationRun, recorded } from './data.js';
+
+beforeEach(registerQualificationSlot);
+afterEach(() => {
+  unmountShell();
+  delete EXECUTION_SLOTS.qualification;
+});
+
+const path = `/executions/${RUN_ID}?tab=approvals`;
+const routes = (extra = {}, run = qualificationRun()) =>
+  baseRoutes({
+    getExecution: okResponse(run),
+    getDecisionExplanation: errResponse('NOT_FOUND'),
+    ...extra,
+  });
+
+const fillAndRecord = async (container: HTMLElement) => {
+  await waitFor(() => {
+    expect(main(container).querySelector('[data-testid="qualification-form"]')).not.toBeNull();
+  });
+  await setFieldValue(
+    findField(container, 'textarea[name="rationale"]'),
+    'Containment verified and reviewed.',
+  );
+  await click(buttonNamed(container, 'Record qualification decision'));
+  await click(buttonNamed(container, 'Confirm and record'));
+};
+
+describe('Qualification decision and record (T17-028, SEQ-07, SEQ-08)', () => {
+  it('shows the backend rejection with the missing obligations and the correlation ID (beat 5)', async () => {
+    const { container, requests } = await mountShell(
+      path,
+      routes({
+        recordQualificationDecision: errResponse('OBLIGATION_UNSATISFIED', {
+          messageKey: 'pos.error.obligationUnsatisfied',
+          fieldErrors: [
+            {
+              path: 'obligations.containmentEvidence',
+              code: 'CUSTOM:OBLIGATION_UNSATISFIED',
+              message: 'x',
+            },
+            {
+              path: 'obligations.independentReview',
+              code: 'CUSTOM:OBLIGATION_UNSATISFIED',
+              message: 'x',
+            },
+          ],
+        }),
+      }),
+    );
+    await fillAndRecord(container);
+    await waitFor(() => {
+      expect(
+        main(container).querySelector('[data-testid="qualification-rejection"]'),
+      ).not.toBeNull();
+    });
+    const panel = find(main(container), '[data-testid="qualification-rejection"]');
+    expect(panel.getAttribute('data-error-code')).toBe('OBLIGATION_UNSATISFIED');
+    expect(
+      [...panel.querySelectorAll('[data-obligation]')].map((li) =>
+        li.getAttribute('data-obligation'),
+      ),
+    ).toEqual(['containmentEvidence', 'independentReview']);
+    expect(panel.textContent).toContain('cor_01JSERVER');
+    expect(panel.textContent).toContain('kept in the audit trail');
+    expect(main(container).querySelector('[data-testid="qualification-record"]')).toBeNull();
+    // What was typed stays, and the request carried the revisions and scope the user looked at.
+    expect(findField(container, 'textarea[name="rationale"]').value).toBe(
+      'Containment verified and reviewed.',
+    );
+    expect(bodyOf(named(requests, 'recordQualificationDecision')[0])?.payload).toEqual({
+      runId: RUN_ID,
+      stepId: STEP_ID,
+      scopeVersionId: SCOPE_ID,
+      expectedDecisionRevision: 2,
+      expectedObligationRevision: 5,
+      requestedDisposition: 'QUALIFIED_WITH_RESTRICTIONS',
+      rationale: 'Containment verified and reviewed.',
+    });
+  });
+
+  it('needs a rationale and a confirmation before anything is sent', async () => {
+    const { container, requests } = await mountShell(path, routes());
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="qualification-form"]')).not.toBeNull();
+    });
+    await setFieldValue(findField(container, 'textarea[name="rationale"]'), 'too short');
+    await click(buttonNamed(container, 'Record qualification decision'));
+    expect(main(container).querySelector('[data-testid="qualification-confirm"]')).toBeNull();
+    await setFieldValue(
+      findField(container, 'textarea[name="rationale"]'),
+      'A long enough reason.',
+    );
+    await click(buttonNamed(container, 'Record qualification decision'));
+    expect(main(container).querySelector('[data-testid="qualification-confirm"]')).not.toBeNull();
+    expect(named(requests, 'recordQualificationDecision')).toHaveLength(0);
+    await click(buttonNamed(container, 'Back'));
+    expect(main(container).querySelector('[data-testid="qualification-confirm"]')).toBeNull();
+  });
+
+  it('shows the restricted record: restrictions, conditions with owner and due date, expiry, internal authority, and no green badge', async () => {
+    const { container, requests } = await mountShell(
+      path,
+      routes({ recordQualificationDecision: okResponse(recorded) }),
+    );
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="qualification-form"]')).not.toBeNull();
+    });
+    await setFieldValue(findField(container, 'input[name="validUntil"]'), '2026-12-23');
+    await setFieldValue(findField(container, 'input[name="receivingInspectionPlanRef"]'), 'RIP-17');
+    await setFieldValue(
+      findField(container, 'input[name="namedQualityOwnerAccountId"]'),
+      'acct-quality-owner',
+    );
+    await setFieldValue(
+      findField(container, 'textarea[name="rationale"]'),
+      'Reviews are complete.',
+    );
+    await click(buttonNamed(container, 'Record qualification decision'));
+    await click(buttonNamed(container, 'Confirm and record'));
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="qualification-record"]')).not.toBeNull();
+    });
+    expect(bodyOf(named(requests, 'recordQualificationDecision')[0])?.payload).toMatchObject({
+      requestedValidUntil: '2026-12-23T23:59:59.000Z',
+      restrictionInputs: {
+        namedQualityOwnerAccountId: 'acct-quality-owner',
+        receivingInspectionPlanRef: 'RIP-17',
+      },
+    });
+    const record = find(main(container), '[data-testid="qualification-record"]');
+    const badge = find(record, '[data-pos-domain="disposition"]');
+    expect(badge.getAttribute('data-pos-value')).toBe('QUALIFIED_WITH_RESTRICTIONS');
+    expect(badge.getAttribute('data-pos-tone')).toBe('warning');
+    expect(badge.textContent).toBe('Qualified with restrictions');
+    expect(record.querySelector('[data-pos-tone="success"]')).toBeNull();
+    expect(record.textContent).toContain('Restricted: this is not a general qualification.');
+    expect(find(record, '[data-testid="record-scope"]').textContent).toBe(SCOPE_ID);
+    expect(find(record, '[data-testid="record-valid-until"]').textContent).toContain(
+      'Dec 23, 2026',
+    );
+    const restrictions = find(record, '[data-testid="record-restrictions"]');
+    expect(restrictions.textContent).toContain('Permitted use only');
+    expect(restrictions.textContent).toContain('Receiving inspection required');
+    const conditions = find(record, '[data-testid="record-conditions"]');
+    expect(conditions.textContent).toContain('Effectiveness follow-up');
+    expect(conditions.textContent).toContain('acct-quality-owner');
+    expect(conditions.textContent).toContain('Dec 20, 2026');
+    const authority = find(record, '[data-testid="record-authority"]');
+    expect(authority.getAttribute('data-authority')).toBe('INTERNAL_RECORD');
+    expect(authority.textContent).toContain('no external system was changed');
+    // Technical identifiers sit behind a disclosure.
+    expect(find(record, 'details').textContent).toContain(recorded.recordId);
+  });
+
+  it('shows another refusal with the server reason and keeps the form', async () => {
+    const { container } = await mountShell(
+      path,
+      routes({
+        recordQualificationDecision: errResponse('SOD_VIOLATION', {
+          messageKey: 'pos.error.sodViolation',
+          fieldErrors: [
+            { path: 'reasons.0', code: 'CUSTOM:DECIDER_NOT_INDEPENDENT', message: 'x' },
+          ],
+        }),
+      }),
+    );
+    await fillAndRecord(container);
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="qualification-reasons"]')).not.toBeNull();
+    });
+    expect(main(container).textContent).toContain('Separation-of-duties');
+    expect(find(main(container), '[data-testid="qualification-reasons"]').textContent).toContain(
+      'DECIDER_NOT_INDEPENDENT',
+    );
+    expect(main(container).querySelector('[data-testid="qualification-form"]')).not.toBeNull();
+  });
+
+  it('shows the recorded decision after a reload and the empty state without a decision step', async () => {
+    const acked = await mountShell(
+      path,
+      routes(
+        {},
+        qualificationRun({
+          activeSteps: [],
+          finalDecisionAck: {
+            qualificationRecordId: recorded.recordId,
+            status: 'INTERNAL_RECORDED',
+            at: '2026-12-16T10:30:00.000Z',
+          },
+        }),
+      ),
+    );
+    await waitFor(() => {
+      expect(
+        main(acked.container).querySelector('[data-testid="qualification-acknowledged"]'),
+      ).not.toBeNull();
+    });
+    unmountShell();
+    const idle = await mountShell(path, routes({}, qualificationRun({ activeSteps: [] })));
+    await waitFor(() => {
+      expect(main(idle.container).textContent).toContain('No decision is waiting');
+    });
+  });
+});

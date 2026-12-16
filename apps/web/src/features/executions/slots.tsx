@@ -15,6 +15,8 @@ export const EXECUTION_SLOTS: {
   approvals?: ExecutionSlot;
   /** Evidence tab, below the required-evidence summary: the submission form. */
   evidenceSubmission?: ExecutionSlot;
+  /** Approvals tab, below the approvals: the qualification decision and record (T17-028). */
+  qualification?: ExecutionSlot;
   /** Steps tab, below the step list: the participant task view. */
   participantTask?: ExecutionSlot;
 } = {};

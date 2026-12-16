@@ -1,6 +1,7 @@
 import { registerApprovalsSlot } from './approvals/register.js';
 import { registerEvidenceSlot } from './evidence/register.js';
 import { registerParticipantSlot } from './participant/register.js';
+import { registerQualificationSlot } from './qualification/register.js';
 
 /**
  * Fills the execution workspace's slots with the human-work views: the participant task
@@ -11,4 +12,5 @@ export function registerWorkSlots(): void {
   registerParticipantSlot();
   registerEvidenceSlot();
   registerApprovalsSlot();
+  registerQualificationSlot();
 }

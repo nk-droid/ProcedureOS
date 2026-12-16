@@ -93,14 +93,20 @@ function Steps({ run }: { run: ExecutionView }): React.JSX.Element {
 
 function Approvals({ runId }: { runId: PrefixedId<'run'> }): React.JSX.Element {
   const Slot = EXECUTION_SLOTS.approvals;
-  return Slot === undefined ? (
-    <EmptyState
-      headingLevel={4}
-      title={<Msg id="pos.execution.approvals.empty.title" />}
-      description={<Msg id="pos.execution.approvals.empty" />}
-    />
-  ) : (
-    <>{Slot({ runId })}</>
+  const Qualification = EXECUTION_SLOTS.qualification;
+  return (
+    <>
+      {Slot === undefined ? (
+        <EmptyState
+          headingLevel={4}
+          title={<Msg id="pos.execution.approvals.empty.title" />}
+          description={<Msg id="pos.execution.approvals.empty" />}
+        />
+      ) : (
+        Slot({ runId })
+      )}
+      {Qualification === undefined ? null : Qualification({ runId })}
+    </>
   );
 }
 
