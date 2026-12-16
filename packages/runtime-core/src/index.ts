@@ -1,5 +1,23 @@
 /**
- * @procedureos/runtime-core — Pure transition engine, rule evaluation, obligation calculus.
- * Owner: S10. Placeholder created by S01 (IF-01); the owner replaces it.
+ * @procedureos/runtime-core — the pure execution engine (S10, IF-27): state types, the injected
+ * environment, transition tables and derived state. No I/O, clock, randomness or environment
+ * access (S00 §6 rule 2): the shell passes time, IDs and the S06 evaluator in `RuntimeEnv`.
  */
-export {};
+
+/** Recorded on every decision as `runtime_core_version`; equals this package's version. */
+export const RUNTIME_CORE_VERSION = '0.1.0';
+
+export type * from './types/state.js';
+export type * from './types/inputs.js';
+export type * from './types/effects.js';
+export type * from './types/ir-view.js';
+export type {
+  IdSource,
+  RuntimeEnv,
+  RuntimeEvalErrorCode,
+  RuntimeEvalResult,
+  RuntimeEvaluator,
+  RuntimeExpr,
+} from './types/env.js';
+export { DEFAULT_MAX_AUTO_TRANSITIONS } from './types/env.js';
+export { createRuntimeEnv, listIdSource, sequentialIdSource } from './env/env.js';

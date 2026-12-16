@@ -347,6 +347,10 @@ importers:
       '@procedureos/pdl':
         specifier: workspace:*
         version: link:../pdl
+    devDependencies:
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
 
   packages/test-kit:
     dependencies:
