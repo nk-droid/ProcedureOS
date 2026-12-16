@@ -147,7 +147,11 @@ export function runBlocked(w: Work, reasons: readonly BlockReason[]): RuntimeRej
   return null;
 }
 
-/** A checkpoint cleared run-level codes (E4); a run with no decision yet waits in `READY`. */
+/**
+ * A checkpoint cleared run-level codes (E4); a run with no decision yet waits in `READY`. A
+ * procedure without decision rules has no decision to wait for (`NOT_APPLICABLE`, S10-DR-008):
+ * its first clear checkpoint starts the graph.
+ */
 export function runBlockCleared(
   w: Work,
   codes: readonly BlockReasonCode[],
@@ -159,5 +163,9 @@ export function runBlockCleared(
     blockReasons,
     state: unstarted && blockReasons.length === 0 ? 'READY' : w.run.state,
   };
+  if (w.ir.rules === null && w.run.state === 'READY' && blockReasons.length === 0) {
+    w.run = { ...w.run, state: 'RUNNING' };
+    startGraph(w);
+  }
   return null;
 }

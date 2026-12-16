@@ -204,6 +204,14 @@ describe('reducer flows in memory (T10-014)', () => {
     expect(h.state.run).toMatchObject({ state: 'COMPLETED', blockReasons: [] });
   });
 
+  it('starts a procedure without decision rules on its first clear checkpoint', () => {
+    const h = new Harness({ ...referenceIr(), rules: null });
+    h.send({ kind: 'RUN_BLOCK_CLEARED', codes: ['CONTEXT_INCOMPLETE'] });
+    expect(h.state.run).toMatchObject({ currentDecisionId: null });
+    expect(h.state.run.state).not.toBe('READY');
+    expect(h.states()['start']).not.toBe('LOCKED');
+  });
+
   it('hands over to runtime.advance when the budget runs out', () => {
     const h = new Harness();
     h.maxAutoTransitions = 1;
