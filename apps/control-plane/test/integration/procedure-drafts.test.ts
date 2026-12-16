@@ -71,6 +71,37 @@ const save = (
   );
 
 describe('createProcedureDraft', () => {
+  it('parses pasted PDL text into the draft document and refuses text that does not parse', async () => {
+    const p = await procedure();
+    const yamlText = 'schemaVersion: "1.1"\nkey: supplier.qualification\nsteps: []\n';
+    const created = ok(
+      await world.api.command(author(), 'createProcedureDraft', {
+        procedureId: p.id,
+        origin: 'MANUAL',
+        yamlText,
+      }),
+    );
+    const [row] = await sql(`SELECT document, yaml_text FROM procedure_drafts WHERE id = $1`, [
+      created['draftId'],
+    ]);
+    expect(row).toMatchObject({
+      document: { key: 'supplier.qualification', schemaVersion: '1.1', steps: [] },
+      yaml_text: yamlText,
+    });
+    const broken = await world.api.command(author(), 'createProcedureDraft', {
+      procedureId: p.id,
+      origin: 'MANUAL',
+      yamlText: 'key: [broken',
+    });
+    expect(errorOf(broken)?.code).toBe('VALIDATION_FAILED');
+    const wrongKey = await world.api.command(author(), 'createProcedureDraft', {
+      procedureId: p.id,
+      origin: 'MANUAL',
+      yamlText: 'schemaVersion: "1.1"\nkey: another.procedure\nsteps: []\n',
+    });
+    expect(errorOf(wrongKey)?.code).toBe('VALIDATION_FAILED');
+  });
+
   it('creates an empty draft at revision 1 with the author as contributor', async () => {
     const d = await createDraft();
     const [row] = await sql(

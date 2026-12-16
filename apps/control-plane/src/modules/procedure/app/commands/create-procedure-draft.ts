@@ -7,6 +7,7 @@ import {
 import type { CreateProcedureDraftResult as Result } from '@procedureos/contracts';
 import { CanonicalJsonError } from '@procedureos/contracts';
 import { DomainRejection, defineCommand, fieldError } from '@procedureos/kernel';
+import { parsePdl } from '@procedureos/pdl';
 import type { HandlerResult } from '@procedureos/kernel';
 import { z } from 'zod';
 import {
@@ -42,7 +43,8 @@ const refuse = (path: string[], code: string, reason: string) =>
 /**
  * `createProcedureDraft` (S09 design §4.1, T09-007; S09-DR-010, 011, 013): an editable copy of a
  * procedure, empty or from a document. `procedure.author`; an agent may create one, and its draft
- * is `AGENT_DRAFT` whatever it asked for. The procedure row is locked while the open drafts are
+ * is `AGENT_DRAFT` whatever it asked for. Pasted `yamlText` without a `document` is parsed here;
+ * text that does not parse is `VALIDATION_FAILED(YAML_INVALID)`. The procedure row is locked while the open drafts are
  * counted: a sixth is `PRECONDITION_FAILED(DRAFT_LIMIT)`.
  */
 export function createProcedureDraftCommand() {
@@ -90,7 +92,14 @@ export function createProcedureDraftCommand() {
       ) {
         throw refuse(['baseVersionId'], 'BASE_VERSION_UNKNOWN', 'BASE_VERSION_UNKNOWN');
       }
-      const document = payload.document ?? emptyDocument(procedure.key);
+      // The author may paste the PDL text instead of a parsed document (the web's draft form).
+      let document = payload.document;
+      if (document === undefined && payload.yamlText !== undefined) {
+        const parsed = parsePdl(payload.yamlText);
+        if (!parsed.ok) throw refuse(['yamlText'], 'YAML_INVALID', 'YAML_INVALID');
+        document = structuredClone(parsed.value) as Record<string, unknown>;
+      }
+      document ??= emptyDocument(procedure.key);
       if (document['key'] !== procedure.key) {
         throw refuse(['document', 'key'], 'KEY_MISMATCH', 'DOCUMENT_KEY_MISMATCH');
       }
