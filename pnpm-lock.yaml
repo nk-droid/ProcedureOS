@@ -71,6 +71,9 @@ importers:
       '@procedureos/atlassian-gateway':
         specifier: workspace:*
         version: link:../../packages/atlassian-gateway
+      '@procedureos/compiler':
+        specifier: workspace:*
+        version: link:../../packages/compiler
       '@procedureos/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -80,6 +83,9 @@ importers:
       '@procedureos/kernel':
         specifier: workspace:*
         version: link:../../packages/kernel
+      '@procedureos/pdl':
+        specifier: workspace:*
+        version: link:../../packages/pdl
       '@procedureos/runtime-core':
         specifier: workspace:*
         version: link:../../packages/runtime-core
