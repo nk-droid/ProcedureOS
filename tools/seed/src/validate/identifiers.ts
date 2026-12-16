@@ -95,6 +95,7 @@ export const IDENTIFIER_KINDS = [
   'supplier',
   'supplierSite',
   'component',
+  'componentRevision',
   'batch',
   'scope',
   'jiraRecord',
@@ -132,6 +133,10 @@ export function buildIndex(reg: IdentifierRegistry): IdentifierIndex {
   });
   reg.components.forEach((e) => {
     add(e.id, 'component');
+    // Canonical revision IDs (`<component>/<revision>`) of the subject mappings (T19-017).
+    e.revisions.forEach((r) => {
+      add(`${e.id}/${r}`, 'componentRevision');
+    });
   });
   reg.batches.forEach((e) => {
     add(e.id, 'batch');

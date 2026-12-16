@@ -11,7 +11,8 @@ export type IssueCode =
   | 'UNDECLARED_IDENTIFIER'
   | 'IDENTIFIER_CASE_MISMATCH'
   | 'FILE_MISSING'
-  | 'CONTENT_INVALID';
+  | 'CONTENT_INVALID'
+  | 'SOD_VIOLATION';
 
 export type ValidationIssue = {
   code: IssueCode;

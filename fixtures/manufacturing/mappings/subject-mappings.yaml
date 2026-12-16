@@ -1,0 +1,93 @@
+# Subject mappings for the Northstar register (S19 T19-017, design §3.6; S05 SubjectMappingView
+# without server IDs). SYNTHETIC — Northstar demo.
+# - STABLE_ID_EXACT: the POS field holds the canonical ID itself.
+# - One REVIEWED_MAPPING: the display text "Acme Site A" names SUP-ACME-SITE-01.
+# - No mapping for "Acme Industrial" (NCR-226): its identity stays unresolved on purpose.
+# A revision maps to "<component>/<revision>"; it resolves within the record's component.
+schemaVersion: 1
+dataOrigin: SYNTHETIC
+defaults:
+  externalSystem: JIRA
+  externalRefType: JIRA_FIELD_VALUE
+  validFrom: '2026-12-01T00:00:00Z'
+  validUntil: null
+  status: ACTIVE
+mappings:
+  - canonicalKind: SUPPLIER
+    canonicalId: SUP-ACME
+    externalFieldKey: supplierId
+    externalValue: SUP-ACME
+    mappingMethod: STABLE_ID_EXACT
+  - canonicalKind: SUPPLIER
+    canonicalId: SUP-ACMA
+    externalFieldKey: supplierId
+    externalValue: SUP-ACMA
+    mappingMethod: STABLE_ID_EXACT
+  - canonicalKind: SUPPLIER_SITE
+    canonicalId: SUP-ACME-SITE-01
+    externalFieldKey: supplierSiteId
+    externalValue: SUP-ACME-SITE-01
+    mappingMethod: STABLE_ID_EXACT
+  - canonicalKind: SUPPLIER_SITE
+    canonicalId: SUP-ACME-SITE-02
+    externalFieldKey: supplierSiteId
+    externalValue: SUP-ACME-SITE-02
+    mappingMethod: STABLE_ID_EXACT
+  - canonicalKind: SUPPLIER_SITE
+    canonicalId: SUP-ACMA-SITE-01
+    externalFieldKey: supplierSiteId
+    externalValue: SUP-ACMA-SITE-01
+    mappingMethod: STABLE_ID_EXACT
+  - canonicalKind: RECEIVING_PLANT
+    canonicalId: NS-PLANT-01
+    externalFieldKey: receivingPlantId
+    externalValue: NS-PLANT-01
+    mappingMethod: STABLE_ID_EXACT
+  - canonicalKind: RECEIVING_PLANT
+    canonicalId: NS-PLANT-02
+    externalFieldKey: receivingPlantId
+    externalValue: NS-PLANT-02
+    mappingMethod: STABLE_ID_EXACT
+  - canonicalKind: COMPONENT
+    canonicalId: BRK-17
+    externalFieldKey: componentId
+    externalValue: BRK-17
+    mappingMethod: STABLE_ID_EXACT
+  - canonicalKind: COMPONENT
+    canonicalId: BRK-22
+    externalFieldKey: componentId
+    externalValue: BRK-22
+    mappingMethod: STABLE_ID_EXACT
+  - canonicalKind: COMPONENT_REVISION
+    canonicalId: BRK-17/B
+    externalFieldKey: componentRevision
+    externalValue: B
+    mappingMethod: STABLE_ID_EXACT
+  - canonicalKind: COMPONENT_REVISION
+    canonicalId: BRK-17/C
+    externalFieldKey: componentRevision
+    externalValue: C
+    mappingMethod: STABLE_ID_EXACT
+  - canonicalKind: COMPONENT_REVISION
+    canonicalId: BRK-17/D
+    externalFieldKey: componentRevision
+    externalValue: D
+    mappingMethod: STABLE_ID_EXACT
+  - canonicalKind: COMPONENT_REVISION
+    canonicalId: BRK-22/A
+    externalFieldKey: componentRevision
+    externalValue: A
+    mappingMethod: STABLE_ID_EXACT
+  - canonicalKind: SUPPLIER_SITE
+    canonicalId: SUP-ACME-SITE-01
+    externalFieldKey: supplierDisplayText
+    externalValue: Acme Site A
+    mappingMethod: REVIEWED_MAPPING
+    reviewedBy: supplierQualityReviewer
+    reviewNote: Display name confirmed against the Acme site list (synthetic review).
+# Display texts that deliberately have no mapping.
+unmapped:
+  - externalFieldKey: supplierDisplayText
+    externalValue: Acme Industrial
+    record: NCR-226
+    reason: Names a supplier but no site; it could be Acme Site A or B, so applicability stays UNRESOLVED.

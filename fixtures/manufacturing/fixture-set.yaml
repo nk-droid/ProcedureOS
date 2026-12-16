@@ -34,3 +34,6 @@ files:
     jql: jira/jql.yaml
     applicability: jira/applicability-matrix.yaml
     csv: jira/import/nsq-records.csv
+  mappings:
+    subjectMappings: mappings/subject-mappings.yaml
+    roleProfiles: mappings/role-profiles.yaml

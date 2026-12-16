@@ -1,0 +1,72 @@
+# Persona role-assignment profiles and their separation-of-duties rules (S19 T19-017,
+# design §6.2, S19-DR-063). Users are synthetic personas; the PM binds them to accounts of the
+# demo site by hand in R1. SYNTHETIC — Northstar demo.
+schemaVersion: 1
+dataOrigin: SYNTHETIC
+personas:
+  procurementRequester: { label: Procurement Requester, roleMapping: procurement }
+  procedureAuthor: { label: Procedure Author, roleMapping: null }
+  supplierQualityReviewer: { label: Supplier Quality Reviewer, roleMapping: supplier-quality }
+  financeApprover: { label: Finance Approver, roleMapping: finance-approvers }
+  procedureReviewer: { label: Procedure Reviewer, roleMapping: null }
+  complianceReviewer: { label: Compliance Reviewer, roleMapping: compliance }
+  controlOwner: { label: Qualification Control Owner, roleMapping: qualification-control-owner }
+  publisher: { label: Publisher, roleMapping: null }
+# Pairs of personas that must not share a user. `source` names the policy each rule enforces.
+separationOfDuties:
+  - id: requesterNotQualityReviewer
+    personas: [procurementRequester, supplierQualityReviewer]
+    source: policies.approvalAuthority.requesterSelfApproval
+  - id: requesterNotComplianceReviewer
+    personas: [procurementRequester, complianceReviewer]
+    source: policies.approvalAuthority.requesterSelfApproval
+  - id: requesterNotFinanceApprover
+    personas: [procurementRequester, financeApprover]
+    source: policies.approvalAuthority.requesterSelfApproval
+  - id: requesterNotControlOwner
+    personas: [procurementRequester, controlOwner]
+    source: policies.approvalAuthority.requesterSelfApproval
+  - id: qualityReviewerNotControlOwner
+    personas: [supplierQualityReviewer, controlOwner]
+    source: policies.separationOfDuties.restrictedDispositionIndependentOfQualityReviewer
+  - id: authorNotPublisher
+    personas: [procedureAuthor, publisher]
+    source: policies.approvalAuthority.authorPublisherSeparation
+  - id: authorNotReviewer
+    personas: [procedureAuthor, procedureReviewer]
+    source: S09 procedure review (single reviewer, not the author)
+users:
+  U1: { label: Northstar Persona U1 (SYNTHETIC) }
+  U2: { label: Northstar Persona U2 (SYNTHETIC) }
+  U3: { label: Northstar Persona U3 (SYNTHETIC) }
+  U4: { label: Northstar Persona U4 (SYNTHETIC) }
+  U5: { label: Northstar Persona U5 (SYNTHETIC) }
+  U6: { label: Northstar Persona U6 (SYNTHETIC) }
+  U7: { label: Northstar Persona U7 (SYNTHETIC) }
+  U8: { label: Northstar Persona U8 (SYNTHETIC) }
+groups:
+  # A group assignment counts every member for the separation-of-duties checks.
+  G-SUPPLIER-QUALITY: { members: [U2] }
+profiles:
+  COMPACT_3:
+    users: [U1, U2, U3]
+    assignments:
+      procurementRequester: { user: U1 }
+      procedureAuthor: { user: U1 }
+      supplierQualityReviewer: { user: U2 }
+      financeApprover: { user: U2 }
+      procedureReviewer: { user: U2 }
+      complianceReviewer: { user: U3 }
+      controlOwner: { user: U3 }
+      publisher: { user: U3 }
+  FULL_8:
+    users: [U1, U2, U3, U4, U5, U6, U7, U8]
+    assignments:
+      procurementRequester: { user: U1 }
+      procedureAuthor: { user: U6 }
+      supplierQualityReviewer: { group: G-SUPPLIER-QUALITY }
+      financeApprover: { user: U5 }
+      procedureReviewer: { user: U7 }
+      complianceReviewer: { user: U3 }
+      controlOwner: { user: U4 }
+      publisher: { user: U8 }

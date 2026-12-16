@@ -2,6 +2,7 @@ import { parse } from 'yaml';
 import { z } from 'zod';
 import { FIXTURE_ROOT, FIXTURE_SET_PATH, REGISTRY_PATH } from '../paths.js';
 import { jiraCheck } from '../jira/check.js';
+import { mappingsCheck } from '../mappings/check.js';
 import { clauseMapCheck } from './clause-map.js';
 import {
   scanFiles,
@@ -43,7 +44,7 @@ function issue(
 }
 
 /** Structured checks beyond the identifier scan. */
-export const DEFAULT_CHECKS: readonly ContentCheck[] = [clauseMapCheck, jiraCheck];
+export const DEFAULT_CHECKS: readonly ContentCheck[] = [clauseMapCheck, jiraCheck, mappingsCheck];
 
 /** Validates the Northstar content (`pnpm seed validate`). Pure over the given files. */
 export function validateContent(
