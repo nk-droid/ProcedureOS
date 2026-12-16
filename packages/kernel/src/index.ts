@@ -299,6 +299,15 @@ export { AUDIT_FUTURE_MONTHS } from './maintenance/partitions.js';
 export type { PartitionsResult } from './maintenance/partitions.js';
 export { DEFAULT_USAGE_FLUSH_MS, USAGE_COUNTERS, UsageMeter } from './usage/meter.js';
 export type { TenantUsage, UsageCounter, UsageMeterOptions } from './usage/meter.js';
+export {
+  logTenantUsage,
+  meteredCommandHooks,
+  meteredJobHooks,
+  meteredOutboxHooks,
+  meteredQueryHooks,
+  tenantUsageFields,
+} from './telemetry/usage.js';
+export type { TenantUsageFields, UsageLogger, UsageRecorder } from './telemetry/usage.js';
 export { GracefulShutdown, SHUTDOWN_SIGNALS } from './lifecycle/shutdown.js';
 export type {
   GracefulShutdownOptions,
