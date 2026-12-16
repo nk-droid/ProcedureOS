@@ -49,3 +49,18 @@ export type { GuardFailure, GuardOutcome } from './machine/guards.js';
 export { deriveExecutionState } from './machine/derive.js';
 export { SUPPORTED_IR_MAJOR, adaptIr, nodeById } from './ir/adapter.js';
 export type { IrAdaptResult, IrAdapterIssue } from './ir/adapter.js';
+export { INPUTS_ROOT, bindingsOf, buildInputs, plainOf } from './decision/inputs.js';
+export type { DecisionSnapshot, RunInputValues } from './decision/inputs.js';
+export { DECISION_REASON_CODES, evaluateRules } from './decision/evaluate.js';
+export type { RuleEvaluation } from './decision/evaluate.js';
+export {
+  evaluationHash,
+  materialInputsHash,
+  supportingValuesHash,
+} from './decision/material-hash.js';
+export { decisionApplication, decisionRecord, evaluateDecision } from './decision/record.js';
+export type {
+  DecisionEvaluation,
+  DecisionRecordMeta,
+  EvaluateDecisionInput,
+} from './decision/record.js';
