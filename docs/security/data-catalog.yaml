@@ -1861,6 +1861,43 @@ tables:
         loggable: true
         aiAllowed: false
         exportable: true
+  - table: source_blobs # gzip snapshot bodies behind the source ObjectStore port
+    schema: public
+    owner: S04
+    classification: RESTRICTED
+    mutability: I
+    tenantScoped: true
+    columns:
+      - name: tenant_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: object_key
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: content_type
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: size_bytes
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: created_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
   - table: source_uploads # R2; uploaded bytes live in object storage until scanned
     schema: public
     owner: S04

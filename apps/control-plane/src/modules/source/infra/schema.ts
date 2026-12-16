@@ -166,9 +166,20 @@ export type SourceSyncStateTable = {
   revision: Revision;
 };
 
+/** Migration 0022: blob bytes behind the module's ObjectStore port (insert-only). */
+export type SourceBlobsTable = {
+  tenant_id: Fixed<string>;
+  object_key: Fixed<string>;
+  content_type: Fixed<string>;
+  size_bytes: Fixed<number>;
+  bytes: ColumnType<Buffer, Uint8Array, never>;
+  created_at: CreatedAt;
+};
+
 export type SourceDatabase = {
   sources: SourcesTable;
   source_snapshots: SourceSnapshotsTable;
   source_clauses: SourceClausesTable;
   source_sync_state: SourceSyncStateTable;
+  source_blobs: SourceBlobsTable;
 };

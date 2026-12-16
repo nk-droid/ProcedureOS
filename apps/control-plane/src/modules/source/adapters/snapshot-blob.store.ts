@@ -1,6 +1,6 @@
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { SHA256_PATTERN, sha256Of } from '@procedureos/contracts';
-import { KernelError } from '@procedureos/kernel';
+import { KernelError, KernelInvariantError } from '@procedureos/kernel';
 import type {
   ObjectStore,
   SnapshotBlobRef,
@@ -45,6 +45,7 @@ export class ContentAddressedSnapshotStore implements SnapshotBlobStore {
     try {
       return await run();
     } catch (error) {
+      if (error instanceof KernelError || error instanceof KernelInvariantError) throw error;
       throw new KernelError('DEPENDENCY_UNAVAILABLE', 'snapshot object store unavailable', {
         cause: error,
       });

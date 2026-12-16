@@ -615,6 +615,17 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
     },
   },
   {
+    // Insert-only; the key must carry the row's tenant.
+    table: 'public.source_blobs',
+    parents: tenantRow,
+    row: (n, tenant) => ({
+      object_key: `t/${tenant}/sources/blob-${String(n)}.raw.json.gz`,
+      content_type: 'application/gzip',
+      size_bytes: 3,
+      bytes: Buffer.from([1, 2, 3]),
+    }),
+  },
+  {
     table: 'public.kernel_test_rls_ref',
     row: (n) => ({ id: `ref_${String(n)}`, label: `row ${String(n)}` }),
     roles: ['pos_app', 'pos_analytics_ro'],
