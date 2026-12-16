@@ -1,7 +1,12 @@
-import type { TenantId } from '@procedureos/contracts';
+import { pathToFileURL } from 'node:url';
+import { compile } from '@procedureos/compiler';
+import type { CompilerOptions, ResolutionEnvironment } from '@procedureos/compiler';
+import { repoRoot } from '@procedureos/kernel/testing';
+import type { ProcedureVersionReader, TenantId } from '@procedureos/contracts';
 import { createTestDatabase } from '@procedureos/kernel/testing';
 import type { TestDatabase } from '@procedureos/kernel/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { diffStoredIRs } from '../../src/modules/compiler/services/diff-service.js';
 import { startAdministrationApi } from './support/administration-api.js';
 import type {
   AdministrationApi,
@@ -39,9 +44,61 @@ let tenantId: TenantId;
 let admin: Caller;
 const user = (accountId: string): Caller => ({ site, accountId });
 
+/**
+ * The S19 reference procedure, v1.0.0 and v1.1.0, compiled as publication compiles them. The
+ * package's own test support builds the compile environment; it sits outside this package's
+ * source root, so it is loaded at run time.
+ */
+type S19Support = {
+  readonly PUBLICATION_OPTIONS: CompilerOptions;
+  readonly procedureText: () => string;
+  readonly procedureTextV11: () => string;
+  readonly referenceEnvironment: (version: '1.0.0' | '1.1.0') => ResolutionEnvironment;
+};
+async function compileS19() {
+  const support = (await import(
+    pathToFileURL(
+      `${repoRoot()}/packages/industry-manufacturing/test/package/support/compile-env.ts`,
+    ).href
+  )) as S19Support;
+  const one = (text: string, version: '1.0.0' | '1.1.0') => {
+    const output = compile(
+      { text },
+      support.referenceEnvironment(version),
+      support.PUBLICATION_OPTIONS,
+    );
+    if (output.ir === null) throw new Error(`S19 ${version} does not compile`);
+    return { irHash: output.ir.hashes.irHash, ir: structuredClone(output.ir) as unknown };
+  };
+  return {
+    '1.0.0': one(support.procedureText(), '1.0.0'),
+    '1.1.0': one(support.procedureTextV11(), '1.1.0'),
+  };
+}
+let S19: Awaited<ReturnType<typeof compileS19>>;
+const storedIr = new Map<string, unknown>();
+// `getArtifact` is S09's (the binding work); this answers from the compiled fixtures meanwhile.
+const versions: Pick<ProcedureVersionReader, 'getArtifact'> = {
+  getArtifact: (_tx, _ctx, id) =>
+    Promise.resolve({
+      manifest: {} as never,
+      ir: storedIr.get(id),
+      artifactHash: HASH,
+      signatureStatus: 'UNSIGNED_NO_KEY',
+      integrityStatus: 'VERIFIED',
+    }),
+};
+
 beforeAll(async () => {
+  S19 = await compileS19();
   tdb = await createTestDatabase({ migrationsDir: migrationsThrough() });
-  api = await startAdministrationApi(tdb, { now: NOW });
+  api = await startAdministrationApi(tdb, {
+    now: NOW,
+    procedure: {
+      versions,
+      diff: { diff: (_ctx, left, right) => Promise.resolve(diffStoredIRs(left, right)) },
+    },
+  });
 });
 
 afterAll(async () => {
@@ -90,12 +147,18 @@ async function createProcedure(key: string): Promise<string> {
   return String(created['procedureId']);
 }
 
-async function seedVersion(procedureId: string, semver: string, publish: boolean) {
+async function seedVersion(
+  procedureId: string,
+  semver: string,
+  publish: boolean,
+  extra: Record<string, unknown> = {},
+) {
   const draft = draftRow(tenantId, procedureId, { status: 'CLOSED_PUBLISHED' });
   await insertInto(tdb.postgres, 'procedure_drafts', draft);
   const version = versionRow(tenantId, procedureId, draft.id, {
     semver,
     review_policy: JSON.stringify({ minApprovals: 2 }),
+    ...extra,
   });
   await insertInto(tdb.postgres, 'procedure_versions', version);
   if (publish) {
@@ -170,5 +233,79 @@ describe('listProcedureVersions', () => {
     expect(codeOf(await api.query(otherAdmin, 'listProcedureVersions', { procedureId: id }))).toBe(
       'NOT_FOUND',
     );
+  });
+});
+
+describe('getProcedureVersionDiff', () => {
+  async function seedS19(key: string) {
+    const id = await createProcedure(key);
+    const v10 = await seedVersion(id, '1.0.0', true, { ir_hash: S19['1.0.0'].irHash });
+    const v11 = await seedVersion(id, '1.1.0', true, { ir_hash: S19['1.1.0'].irHash });
+    storedIr.set(v10.version.id, S19['1.0.0'].ir);
+    storedIr.set(v11.version.id, S19['1.1.0'].ir);
+    return { id, from: v10.version.id, to: v11.version.id };
+  }
+  const diff = (caller: Caller, params: Record<string, unknown>) =>
+    api.query(caller, 'getProcedureVersionDiff', params);
+
+  it('diffs v1.0.0 to v1.1.0 of the reference procedure: material changes with provenance', async () => {
+    const { id, from, to } = await seedS19('qms.diff');
+    const result = ok(
+      await diff(user(READER), { procedureId: id, fromVersionId: from, toVersionId: to }),
+    );
+    expect(result).toMatchObject({
+      identical: false,
+      material: true,
+      from: { releaseVersion: '1.0.0', irHash: S19['1.0.0'].irHash },
+      to: { releaseVersion: '1.1.0', irHash: S19['1.1.0'].irHash },
+    });
+    const changes = result['changes'] as {
+      class: string;
+      material: boolean;
+      subject: { id: string };
+    }[];
+    expect(
+      changes.some((c) => c.class === 'NODE_ADDED' && c.subject.id === 'inspectFirstArticle'),
+    ).toBe(true);
+    expect(changes.every((c) => typeof c.material === 'boolean')).toBe(true);
+    // Same versions the other way round is the same call with the sides swapped.
+    const same = ok(
+      await diff(user(READER), { procedureId: id, fromVersionId: from, toVersionId: from }),
+    );
+    expect(same).toMatchObject({ identical: true, changes: [] });
+  });
+
+  it("refuses a version that is not published or not the procedure's", async () => {
+    const { id, from } = await seedS19('qms.diff-refuse');
+    const candidate = await seedVersion(id, '1.2.0', false, { ir_hash: S19['1.1.0'].irHash });
+    const unpublished = await diff(user(READER), {
+      procedureId: id,
+      fromVersionId: from,
+      toVersionId: candidate.version.id,
+    });
+    expect(codeOf(unpublished)).toBe('VALIDATION_FAILED');
+    const otherId = await createProcedure('qms.diff-other');
+    const foreign = await seedVersion(otherId, '1.0.0', true, { ir_hash: S19['1.0.0'].irHash });
+    expect(
+      codeOf(
+        await diff(user(READER), {
+          procedureId: id,
+          fromVersionId: from,
+          toVersionId: foreign.version.id,
+        }),
+      ),
+    ).toBe('NOT_FOUND');
+  });
+
+  it('says NOT_FOUND to a stranger and across tenants', async () => {
+    const { id, from, to } = await seedS19('qms.diff-hidden');
+    const params = { procedureId: id, fromVersionId: from, toVersionId: to };
+    expect(codeOf(await diff(user(STRANGER), params))).toBe('NOT_FOUND');
+    const other = api.site();
+    other.accounts.set(ADMIN, 'Ada');
+    other.admins.add(ADMIN);
+    const otherAdmin = { site: other, accountId: ADMIN, userToken: true };
+    ok(await api.command(otherAdmin, 'claimTenantAdministration', {}));
+    expect(codeOf(await diff(otherAdmin, params))).toBe('NOT_FOUND');
   });
 });

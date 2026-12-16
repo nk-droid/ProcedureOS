@@ -1,8 +1,9 @@
+import type { ProcedureVersionReader } from '@procedureos/contracts';
 import type { AggregateLockRegistry, CommandRegistry, QueryRegistry } from '@procedureos/kernel';
 import type { HoldQuery } from '../ports/hold-query.js';
 import type { ArtifactSigner } from '../ports/artifact-signer.js';
 import type { AuthorizationPort } from '../ports/authorization.js';
-import type { CompilerPort } from '../ports/compiler.js';
+import type { CompilerPort, SemanticDiffPort } from '../ports/compiler.js';
 import type { CoverageLedgerQuery } from '../ports/coverage-ledger.js';
 import type { TemplateCatalog } from '../ports/templates.js';
 import type { TenantPolicyDefaults } from '../ports/tenant-defaults.js';
@@ -21,6 +22,7 @@ import { createProcedureCommand } from './commands/create-procedure.js';
 import { updateProcedureMetadataCommand } from './commands/update-procedure-metadata.js';
 import { getEligibleVersionPreviewQuery } from './queries/get-eligible-version-preview.js';
 import { getProcedureQuery } from './queries/get-procedure.js';
+import { getProcedureVersionDiffQuery } from './queries/get-procedure-version-diff.js';
 import { listProcedureVersionsQuery } from './queries/list-procedure-versions.js';
 import { listProcedureTemplatesQuery } from './queries/list-procedure-templates.js';
 import { listProceduresQuery } from './queries/list-procedures.js';
@@ -38,6 +40,10 @@ export type ProcedureModuleDeps = {
   /** S14 (IF-30): operational holds at selection; none until delivered. */
   readonly holds?: HoldQuery;
   readonly templates?: TemplateCatalog;
+  /** IF-25: stored IRs of published versions, for `getProcedureVersionDiff`. */
+  readonly versions?: Pick<ProcedureVersionReader, 'getArtifact'>;
+  /** IF-22 (S06): the semantic diff for `getProcedureVersionDiff`. */
+  readonly diff?: SemanticDiffPort;
 };
 
 /** Registers the catalog commands and the `procedure` lock their `expected` names. */
@@ -85,6 +91,12 @@ export function registerProcedureQueries(
     .register(getProcedureQuery())
     .register(listProceduresQuery())
     .register(listProcedureVersionsQuery())
+    .register(
+      getProcedureVersionDiffQuery({
+        ...(deps.versions === undefined ? {} : { versions: deps.versions }),
+        ...(deps.diff === undefined ? {} : { diff: deps.diff }),
+      }),
+    )
     .register(getEligibleVersionPreviewQuery(deps.holds === undefined ? {} : { holds: deps.holds }))
     .register(
       listProcedureTemplatesQuery(
