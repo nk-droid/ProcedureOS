@@ -3,6 +3,7 @@
  * ESLint 9 flat config (S01-DR-006/007, design §2.3). Layers: base · pure · server · web · forge ·
  * tests · tools. Warnings fail CI (`--max-warnings 0`).
  */
+import { builtinModules } from 'node:module';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import react from 'eslint-plugin-react';
@@ -75,6 +76,36 @@ const PURE_GLOBALS = [
   'Buffer',
 ].map((name) => ({ name, message: `Pure package: \`${name}\` is banned (S01-DR-007).` }));
 
+/** S06-DR-034/073: pdl and compiler never evaluate code and build for browsers. */
+const PDL_COMPILER_SRC = ['packages/pdl/src/**', 'packages/compiler/src/**'];
+const PDL_COMPILER_ZOD = ['packages/pdl/src/common/zod.ts', 'packages/compiler/src/zod.ts'];
+const PDL_COMPILER_GLOBALS = [
+  ...PURE_GLOBALS,
+  ...['eval', 'Function', 'Intl'].map((name) => ({
+    name,
+    message: `pdl/compiler: \`${name}\` is banned (no code evaluation, deterministic output; S06-DR-034).`,
+  })),
+];
+const NODE_BUILTINS = {
+  paths: builtinModules
+    .filter((name) => !name.startsWith('_'))
+    .map((name) => ({
+      name,
+      message: 'pdl/compiler build for browsers: Node built-ins are banned (S06-DR-073).',
+    })),
+  patterns: [
+    {
+      group: ['node:*'],
+      message: 'pdl/compiler build for browsers: Node built-ins are banned (S06-DR-073).',
+    },
+  ],
+};
+const JITLESS_ZOD = {
+  name: 'zod',
+  allowTypeImports: true,
+  message: 'Import `z` from the package zod module, which configures jitless mode (S06-DR-034).',
+};
+
 export default tseslint.config(
   {
     ignores: [
@@ -146,6 +177,22 @@ export default tseslint.config(
       'no-restricted-syntax': ['error', ...PURE_SYNTAX],
       'no-restricted-globals': ['error', ...PURE_GLOBALS],
     },
+  },
+  // pdl and compiler: no code evaluation, browser-safe, jitless Zod (S06-DR-034, S06-DR-073)
+  {
+    files: PDL_COMPILER_SRC,
+    ignores: TESTS,
+    rules: {
+      'no-restricted-globals': ['error', ...PDL_COMPILER_GLOBALS],
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { paths: [...NODE_BUILTINS.paths, JITLESS_ZOD], patterns: NODE_BUILTINS.patterns },
+      ],
+    },
+  },
+  {
+    files: PDL_COMPILER_ZOD,
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', NODE_BUILTINS] },
   },
   // contract schemas (S02-DR-102, S02-DR-143)
   {

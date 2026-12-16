@@ -62,6 +62,46 @@ describe('pure-package layer (S01-DR-007)', { timeout: 60_000 }, () => {
   });
 });
 
+describe('pdl and compiler layer (S06-DR-034, S06-DR-073)', { timeout: 60_000 }, () => {
+  const banned: [string, string, string][] = [
+    ["eval('1')", "export const v: unknown = eval('1');", 'no-eval'],
+    ['aliased eval', 'const e = eval;\nexport const v: unknown = e;', 'no-restricted-globals'],
+    ['new Function', "export const f = new Function('return 1');", 'no-new-func'],
+    ['Function()', "export const f = Function('return 1');", 'no-new-func'],
+    ['aliased Function', 'const F = Function;\nexport const f = F;', 'no-restricted-globals'],
+    ['Intl', "export const c = new Intl.Collator('en');", 'no-restricted-globals'],
+    ['node:fs', "import { readFileSync } from 'node:fs';\nexport const r = readFileSync;", 'nri'],
+    ['bare fs', "import { readFileSync } from 'fs';\nexport const r = readFileSync;", 'nri'],
+    [
+      'node:vm',
+      "import { runInThisContext } from 'node:vm';\nexport const r = runInThisContext;",
+      'nri',
+    ],
+    ['zod value import', "import { z } from 'zod';\nexport const s = z.string();", 'nri'],
+  ];
+
+  for (const pkg of ['pdl', 'compiler']) {
+    it.each(banned)(`${pkg}: rejects %s`, async (_name, code, rule) => {
+      const ids = await ruleIds(code, `packages/${pkg}/src/fixture.ts`);
+      expect(ids).toContain(rule === 'nri' ? '@typescript-eslint/no-restricted-imports' : rule);
+    });
+  }
+
+  it('allows zod type imports, and zod values only in the jitless zod modules', async () => {
+    const typeOnly = "import type { ZodType } from 'zod';\nexport type T = ZodType;";
+    expect(await ruleIds(typeOnly, 'packages/pdl/src/fixture.ts')).toEqual([]);
+    const config = "import { z } from 'zod';\nz.config({ jitless: true });\nexport { z };";
+    expect(await ruleIds(config, 'packages/pdl/src/common/zod.ts')).toEqual([]);
+    expect(await ruleIds(config, 'packages/compiler/src/zod.ts')).toEqual([]);
+    expect(
+      await ruleIds(
+        "import { readFileSync } from 'node:fs';\nexport const r = readFileSync;",
+        'packages/pdl/src/common/zod.ts',
+      ),
+    ).toContain('@typescript-eslint/no-restricted-imports');
+  });
+});
+
 describe('layer rules', { timeout: 60_000 }, () => {
   it('forge: asApp() only inside src/lib/gateway', async () => {
     const code = 'declare const api: { asApp(): unknown };\nexport const a = api.asApp();';
