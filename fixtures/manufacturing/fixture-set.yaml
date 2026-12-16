@@ -25,3 +25,5 @@ files:
       v1.0:
         storage: sources/confluence/sop-sq-001/v1.0.storage.xml
         clauseMap: sources/confluence/sop-sq-001/clause-map.v1.0.yaml
+  jira:
+    project: jira/project.yaml

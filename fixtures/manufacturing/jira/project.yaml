@@ -1,0 +1,26 @@
+# Northstar Jira register project (S19 design §3.6, T19-015). SYNTHETIC.
+# R1 creates it by hand (docs/DEMO-FIXTURES.md); the seed job (T19-028) will create the same
+# shape once write scopes exist.
+schemaVersion: 1
+project:
+  key: NSQ
+  name: Northstar Supplier Quality (SYNTHETIC)
+  # Company-managed, so admin-created custom fields can be added to its screens. A team-managed
+  # project has project-scoped fields that the CSV importer and JQL address differently.
+  style: COMPANY_MANAGED
+  # Every register record is a Task; the `recordType` field, not the issue type, routes records.
+  issueType: Task
+mappingProfile: register-mapping:jira-quality-register@1.0.0
+fieldProvisioning: ADMIN_FIELDS
+labels:
+  namespace: pos-demo-northstar
+  fixturePrefix: pos-fx-
+registers:
+  qualityFindingRegister:
+    template: qualityFindingRegister
+    pageSize: 50
+    maxRecords: 200
+  correctiveActionRegister:
+    template: correctiveActionRegister
+    pageSize: 50
+    maxRecords: 200
