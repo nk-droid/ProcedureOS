@@ -1,0 +1,55 @@
+import { R1_EVIDENCE_TYPES } from '@procedureos/contracts';
+import type { EvidenceType, ExecutionView, RequiredEvidenceItem } from '@procedureos/contracts';
+
+/*
+ * Evidence submission helpers (T12-032 thin). R1 takes structured values and attestations only
+ * (PRG-DEC-02: no uploads), so other accepted types are not offered here.
+ */
+
+export type SubmittableType = (typeof R1_EVIDENCE_TYPES)[number];
+
+/** The accepted types this form can submit. */
+export function submittableTypes(item: RequiredEvidenceItem): readonly SubmittableType[] {
+  return R1_EVIDENCE_TYPES.filter((type) => item.contract.acceptedTypes.includes(type));
+}
+
+export const isSubmittable = (type: EvidenceType): type is SubmittableType =>
+  (R1_EVIDENCE_TYPES as readonly string[]).includes(type);
+
+export type FieldRow = { readonly id: number; readonly key: string; readonly value: string };
+
+type Json = string | number | boolean;
+
+/** A whole number or true/false is sent as that value; anything else (decimals included) as text. */
+export function parseFieldValue(raw: string): Json {
+  const text = raw.trim();
+  if (/^-?\d{1,15}$/.test(text)) return Number(text);
+  if (text === 'true') return true;
+  if (text === 'false') return false;
+  return text;
+}
+
+/** The structured fields to send: rows with a name and a value. */
+export function structuredFields(rows: readonly FieldRow[]): Record<string, Json> {
+  const fields: Record<string, Json> = {};
+  for (const row of rows) {
+    const key = row.key.trim();
+    if (key !== '' && row.value.trim() !== '') fields[key] = parseFieldValue(row.value);
+  }
+  return fields;
+}
+
+/** The steps that can collect evidence: evidence-collection steps first, then human tasks. */
+export function collectingSteps(run: ExecutionView): ExecutionView['activeSteps'] {
+  const evidence = run.activeSteps.filter((step) => step.nodeType === 'evidence_collection');
+  return evidence.length > 0
+    ? evidence
+    : run.activeSteps.filter((step) => step.nodeType === 'human_task');
+}
+
+export type GateState = 'SATISFIED' | 'EVIDENCE_MISSING' | 'EVIDENCE_NOT_ACCEPTED';
+
+export function gateState(item: RequiredEvidenceItem): GateState {
+  if (item.gate.satisfied) return 'SATISFIED';
+  return item.gate.blockReason ?? 'EVIDENCE_MISSING';
+}

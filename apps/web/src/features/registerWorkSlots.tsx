@@ -1,3 +1,4 @@
+import { registerEvidenceSlot } from './evidence/register.js';
 import { registerParticipantSlot } from './participant/register.js';
 
 /**
@@ -7,4 +8,5 @@ import { registerParticipantSlot } from './participant/register.js';
  */
 export function registerWorkSlots(): void {
   registerParticipantSlot();
+  registerEvidenceSlot();
 }
