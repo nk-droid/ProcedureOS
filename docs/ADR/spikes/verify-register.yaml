@@ -4159,6 +4159,30 @@ entries:
     spikes:
       - SPK-03
     status: OPEN
+  - id: vf_08d083009f14
+    spec: S02
+    file: apps/control-plane/src/modules/source/__tests__/fixtures/northstar-sop.ts
+    section: code
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_be6507c3dfa8
+    spec: S02
+    file: apps/control-plane/src/modules/source/domain/normalize/adf.ts
+    section: code
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_95b76c44238f
+    spec: S02
+    file: apps/control-plane/src/modules/source/domain/normalize/storage-xhtml.ts
+    section: code
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
   - id: vf_f448c9a8d2b1
     spec: S02
     file: apps/control-plane/src/modules/tenancy/app/commands/claim-tenant-administration.ts
