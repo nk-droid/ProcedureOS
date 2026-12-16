@@ -29,6 +29,7 @@
     "deps:check": "depcruise --config .dependency-cruiser.cjs --output-type err-long apps packages tools",
     "no-eval": "turbo run no-eval",
     "deps:graph": "depcruise --config .dependency-cruiser.cjs --output-type dot apps packages tools > deps-graph.dot",
+    "ui:smoke": "tsx apps/web/scripts/ui-smoke.ts",
     "dev:up": "tsx tools/dev/src/dev-stack.ts up",
     "dev:down": "tsx tools/dev/src/dev-stack.ts down",
     "dev:reset": "tsx tools/dev/src/dev-stack.ts reset",

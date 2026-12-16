@@ -16,3 +16,4 @@ tmp/
 
 # API Extractor scratch
 temp/
+apps/web/.ui-smoke/

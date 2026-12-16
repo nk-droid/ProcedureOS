@@ -10,5 +10,5 @@
     "jsx": "react-jsx",
     "types": ["vite/client"]
   },
-  "include": ["src", "vite-plugins", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src", "scripts/ui-smoke.ts", "vite-plugins", "vite.config.ts", "vitest.config.ts"]
 }
