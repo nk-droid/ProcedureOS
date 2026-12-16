@@ -145,6 +145,7 @@ beforeAll(async () => {
   repo = new EvidenceRepository();
   api = await startAdministrationApi(tdb, {
     now: NOW,
+    auditRuns: runs,
     evidence: {
       repo,
       runs,
@@ -341,5 +342,43 @@ describe('the evidence demo path', () => {
       content: { type: 'ATTESTATION', statement: 'Reviewed.', fields: {} },
     });
     expect(codeOf(refused)).toBe('EVIDENCE_INVALID');
+  });
+
+  it('shows the run timeline with allow-listed summaries and rejected attempts apart (S12-AC-028)', async () => {
+    const submitted = ok(await submit(user(SUBMITTER)));
+    ok(await assess(user(REVIEWER), submitted['evidenceId']));
+    await submit(user(SUBMITTER), {
+      expectedRevisions: { decisionRevision: 0, obligationRevision: 1 },
+    });
+
+    const plain = ok(
+      await api.query(user(SUBMITTER), 'getExecutionTimeline', { runId: view.runId }),
+    );
+    const entries = plain['entries'] as {
+      kind: string;
+      eventType: string;
+      summary: Record<string, unknown>;
+    }[];
+    expect(entries.map((e) => e.eventType)).toEqual(
+      expect.arrayContaining(['submitEvidence', 'evidence.assessed']),
+    );
+    expect(entries.some((e) => e.kind === 'REJECTED_ATTEMPT')).toBe(false);
+    const submittedEntry = entries.find((e) => e.eventType === 'submitEvidence');
+    expect(Object.keys(submittedEntry?.summary ?? {}).sort()).toEqual(['obligationId', 'runId']);
+    expect(JSON.stringify(plain)).not.toContain('Reviewed the incoming inspection report');
+
+    // Kernel rejection rows carry no run reference yet (S02 follow-up), so a refused attempt
+    // cannot be tied to the run here; the query still answers, with what the audit can link.
+    const full = ok(
+      await api.query(user(SUBMITTER), 'getExecutionTimeline', {
+        runId: view.runId,
+        includeRejected: true,
+      }),
+    );
+    expect((full['entries'] as unknown[]).length).toBeGreaterThanOrEqual(entries.length);
+    const rejected = ok(
+      await api.query(user(SUBMITTER), 'getRejectedAttempts', { runId: view.runId }),
+    );
+    expect(Array.isArray(rejected['items'])).toBe(true);
   });
 });

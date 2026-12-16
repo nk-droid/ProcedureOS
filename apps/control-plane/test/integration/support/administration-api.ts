@@ -27,6 +27,7 @@ import { FIT_TEST, FakeFlagReader, FitSigner, FixedClock } from '@procedureos/ke
 import type { TestDatabase } from '@procedureos/kernel/testing';
 import { Registry } from 'prom-client';
 import type { AdminOverviewDeps } from '../../../src/composition/admin-overview.js';
+import type { AuditQueryDeps } from '../../../src/modules/audit/index.js';
 import type { EvidenceModuleDeps } from '../../../src/modules/evidence/index.js';
 import type { ProcedureModuleDeps } from '../../../src/modules/procedure/index.js';
 import { registerProcessCommands } from '../../../src/composition/command-registry.js';
@@ -239,6 +240,8 @@ export async function startAdministrationApi(
     readonly factSchemas?: CompilerCompositionDeps['factSchemas'];
     /** The evidence module (S12), wired with its own run reader. */
     readonly evidence?: EvidenceModuleDeps;
+    /** The audit queries (S12); `reader` is built here from the harness's cursor keys. */
+    readonly auditRuns?: AuditQueryDeps['runs'];
   },
 ): Promise<AdministrationApi> {
   const clock = new FixedClock(options.now);
@@ -286,6 +289,14 @@ export async function startAdministrationApi(
     ...(options.procedure === undefined ? {} : { procedure: options.procedure }),
     compiler: compiler.module,
     ...(options.evidence === undefined ? {} : { evidence: options.evidence }),
+    ...(options.auditRuns === undefined
+      ? {}
+      : {
+          auditQueries: {
+            runs: options.auditRuns,
+            reader: new KernelAuditReader({ cursors: new CursorCodec(cursorKeys, clock) }),
+          },
+        }),
   });
   const flags = new FakeFlagReader();
   const commandBus = composeCommands({
@@ -322,6 +333,14 @@ export async function startAdministrationApi(
     ...(options.adminOverview === undefined ? {} : { adminOverview: options.adminOverview }),
     ...(options.procedure === undefined ? {} : { procedure: options.procedure }),
     ...(options.evidence === undefined ? {} : { evidence: options.evidence }),
+    ...(options.auditRuns === undefined
+      ? {}
+      : {
+          auditQueries: {
+            runs: options.auditRuns,
+            reader: new KernelAuditReader({ cursors: new CursorCodec(cursorKeys, clock) }),
+          },
+        }),
   });
   checkRegistrationConformance({ commands, queries: queries.registry });
 
