@@ -1,0 +1,52 @@
+# Supplier identity evidence (design §3.4.4, clauses SQ-3.1 and SQ-3.2).
+# Shape: S12 EvidenceContractDefinitionV1 (IF-32). SOURCE_CONFIRMED would need a registry adapter;
+# none is configured in R1, so only HUMAN_ATTESTED is accepted.
+schemaVersion: '1'
+ref: evidence:supplier-identity@1.0.0
+title: { en: Supplier identity documents }
+description:
+  en: Legal name, registration and the current registration, tax and bank documents of the supplier site.
+assurance: STANDARD
+acceptedTypes: [structured_value, document_reference]
+fields:
+  legalName: { type: string, required: true, minLength: 1, maxLength: 200 }
+  registrationId: { type: string, required: true, minLength: 1, maxLength: 64 }
+  appliesToSupplierId: { type: string, required: true }
+  appliesToSiteId: { type: string, required: true }
+  documents:
+    type: array
+    required: true
+    minItems: 3
+    maxItems: 20
+    items: { type: object, schemaRef: 'schema:supplier-document@1.0.0' }
+scopeBinding:
+  dimensions:
+    - { dimension: supplier, claimFrom: fields.appliesToSupplierId }
+    - { dimension: supplierSite, claimFrom: fields.appliesToSiteId }
+  match: EXACT
+verification:
+  acceptableMethods: [HUMAN_ATTESTED]
+  autoAcceptOnSourceConfirmed: false
+  reviewerAuthority:
+    roleBinding: role-mapping:compliance
+    permission: evidence.assess
+    independence: NOT_SUBMITTER_NOT_REQUESTER
+freshness:
+  expiresAtField: fields.documents[].expiryDate
+  reverifyAtCheckpoints: [qualification_decision]
+constraints:
+  - id: requiredDocumentTypes
+    kind: REQUIRES_ITEMS_WITH
+    field: fields.documents[].documentType
+    values: [REGISTRATION_CERTIFICATE, TAX_CERTIFICATE, BANK_VERIFICATION]
+    description: At least one registration certificate, tax certificate and bank verification.
+  - id: documentsIssued
+    kind: NOT_AFTER
+    field: fields.documents[].issueDate
+    ref: evaluationTime
+    description: Every document is issued on or before the evaluation time.
+  - id: documentsMatchSite
+    kind: EACH_EQUALS
+    field: fields.documents[].appliesToSiteId
+    ref: scope.supplierSite
+    description: Every document applies to the scope's supplier site.

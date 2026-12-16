@@ -1,0 +1,56 @@
+# Independent quality review (design §3.4.4, clause SQ-5.2). The approval record is the evidence.
+# Shape: S12 EvidenceContractDefinitionV1 (IF-32).
+schemaVersion: '1'
+ref: evidence:quality-review@1.0.0
+title: { en: Independent quality review }
+assurance: HIGH
+acceptedTypes: [approval_record, structured_value]
+fields:
+  supplierId: { type: string, required: true }
+  supplierSiteId: { type: string, required: true }
+  receivingPlantId: { type: string, required: true }
+  componentId: { type: string, required: true }
+  componentRevision: { type: string, required: true }
+  findingsReviewed:
+    { type: array, required: true, minItems: 1, maxItems: 100, items: { type: string } }
+  containmentEvidenceId:
+    { type: evidence_ref, required: true, pattern: '^evd_[0-9A-HJKMNP-TV-Z]{26}$' }
+  effectivenessStateAcknowledged:
+    type: enum
+    required: true
+    values: [NOT_REQUIRED, PENDING_VERIFICATION, VERIFIED_EFFECTIVE, VERIFIED_INEFFECTIVE]
+  recommendedRestrictions:
+    type: array
+    required: true
+    items:
+      type: enum
+      values: [PILOT_SUPPLY_ONLY, RECEIVING_INSPECTION, NAMED_QUALITY_OWNER, MAXIMUM_VALIDITY]
+  comments: { type: text, maxLength: 4000 }
+scopeBinding:
+  dimensions:
+    - { dimension: supplier, claimFrom: fields.supplierId }
+    - { dimension: supplierSite, claimFrom: fields.supplierSiteId }
+    - { dimension: receivingPlant, claimFrom: fields.receivingPlantId }
+    - { dimension: component, claimFrom: fields.componentId }
+    - { dimension: revision, claimFrom: fields.componentRevision }
+  match: EXACT
+verification:
+  acceptableMethods: [HUMAN_ATTESTED]
+  reviewerAuthority:
+    roleBinding: role-mapping:supplier-quality
+    permission: evidence.assess
+    independence: NOT_SUBMITTER_NOT_REQUESTER
+invalidation:
+  APPLICABILITY_CHANGED: REQUIRE_RENEWED_REVIEW
+  REPLACED: REQUIRE_RENEWED_REVIEW
+constraints:
+  - id: reviewsApplicableFindings
+    kind: SUPERSET_OF
+    field: fields.findingsReviewed
+    ref: qualityContext.sourceFindingIds
+    description: Reviews every applicable finding.
+  - id: containmentAccepted
+    kind: ACCEPTED_EVIDENCE
+    field: fields.containmentEvidenceId
+    ref: 'evidence:scoped-containment@1.0.0'
+    description: Refers to accepted containment evidence of the same run.

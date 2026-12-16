@@ -1,0 +1,48 @@
+# Verification of CAPA effectiveness (design §3.4.4, clause SQ-5.4). A Jira Done status is never
+# this evidence (SQ-4.6). Shape: S12 EvidenceContractDefinitionV1 (IF-32).
+schemaVersion: '1'
+ref: evidence:capa-effectiveness@1.0.0
+title: { en: CAPA effectiveness verification }
+assurance: HIGH
+acceptedTypes: [structured_value, document_reference]
+fields:
+  capaId: { type: string, required: true }
+  capaOwnerAccountId: { type: account_ref, required: true }
+  supplierSiteId: { type: string, required: true }
+  componentId: { type: string, required: true }
+  componentRevision: { type: string, required: true }
+  method: { type: enum, required: true, values: [DATA_REVIEW, REINSPECTION, PROCESS_AUDIT, OTHER] }
+  observationWindow:
+    type: object
+    required: true
+    fields:
+      from: { type: datetime, required: true }
+      until: { type: datetime, required: true }
+  sampleSize: { type: integer, required: true, min: 1 }
+  result: { type: enum, required: true, values: [EFFECTIVE, INEFFECTIVE] }
+  evidenceRefs: { type: array, required: true, minItems: 1, items: { type: document_ref } }
+scopeBinding:
+  dimensions:
+    - { dimension: supplierSite, claimFrom: fields.supplierSiteId }
+    - { dimension: component, claimFrom: fields.componentId }
+    - { dimension: revision, claimFrom: fields.componentRevision }
+  match: EXACT
+verification:
+  acceptableMethods: [HUMAN_ATTESTED]
+  reviewerAuthority:
+    roleBinding: role-mapping:supplier-quality
+    permission: evidence.assess
+    independence: NOT_SUBMITTER
+freshness:
+  observedAtField: fields.observationWindow.until
+constraints:
+  - id: windowClosed
+    kind: NOT_AFTER
+    field: fields.observationWindow.until
+    ref: evaluationTime
+    description: The observation window has ended by the evaluation time.
+  - id: reviewerIsNotCapaOwner
+    kind: DIFFERENT_FROM
+    field: fields.capaOwnerAccountId
+    ref: reviewer
+    description: The reviewer is not the CAPA owner.

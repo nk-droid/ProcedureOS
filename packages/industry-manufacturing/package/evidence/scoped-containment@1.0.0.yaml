@@ -1,0 +1,58 @@
+# Containment of the applicable findings (design §3.4.4, clause SQ-5.1).
+# Shape: S12 EvidenceContractDefinitionV1 (IF-32).
+schemaVersion: '1'
+ref: evidence:scoped-containment@1.0.0
+title: { en: Scoped containment }
+description:
+  en: Containment of every applicable finding for the exact supplier site, plant, component and revision.
+assurance: HIGH
+acceptedTypes: [structured_value, document_reference, jira_reference]
+fields:
+  supplierId: { type: string, required: true }
+  supplierSiteId: { type: string, required: true }
+  receivingPlantId: { type: string, required: true }
+  componentId: { type: string, required: true }
+  componentRevision: { type: string, required: true }
+  findingRefs: { type: array, required: true, minItems: 1, maxItems: 100, items: { type: string } }
+  containmentActions: { type: text, required: true, minLength: 10, maxLength: 4000 }
+  suspectBatchIds:
+    type: array
+    required: true
+    minItems: 1
+    maxItems: 20
+    items: { type: string, pattern: '^[A-Z0-9-]{3,40}$' }
+  quarantinedQuantity: { type: decimal, required: true, min: 0 }
+  sortInspectionReportRef: { type: document_ref, required: true }
+  containmentEffectiveAt: { type: datetime, required: true }
+  containmentStatus: { type: enum, required: true, values: [CONTAINED], const: CONTAINED }
+scopeBinding:
+  dimensions:
+    - { dimension: supplier, claimFrom: fields.supplierId }
+    - { dimension: supplierSite, claimFrom: fields.supplierSiteId }
+    - { dimension: receivingPlant, claimFrom: fields.receivingPlantId }
+    - { dimension: component, claimFrom: fields.componentId }
+    - { dimension: revision, claimFrom: fields.componentRevision }
+  match: EXACT
+verification:
+  acceptableMethods: [HUMAN_ATTESTED, SOURCE_CONFIRMED]
+  verifiers: ['adapter:jira-scoped-quality@1.0.0']
+  autoAcceptOnSourceConfirmed: false
+  reviewerAuthority:
+    roleBinding: role-mapping:supplier-quality
+    permission: evidence.assess
+    independence: NOT_SUBMITTER_NOT_REQUESTER
+freshness:
+  observedAtField: fields.containmentEffectiveAt
+  maxAgeSeconds: 2592000 # 30 days at qualification_decision
+  reverifyAtCheckpoints: [qualification_decision]
+constraints:
+  - id: coversApplicableFindings
+    kind: SUPERSET_OF
+    field: fields.findingRefs
+    ref: qualityContext.sourceFindingIds
+    description: Contains every applicable finding of the quality context.
+  - id: effectiveBeforeEvaluation
+    kind: NOT_AFTER
+    field: fields.containmentEffectiveAt
+    ref: evaluationTime
+    description: Containment is effective at or before the evaluation time.

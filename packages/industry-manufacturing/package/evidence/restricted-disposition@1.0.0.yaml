@@ -1,0 +1,60 @@
+# Restricted disposition (design §3.4.4, clauses SQ-5.3 and SQ-5.4). The approver must not be the
+# run's quality reviewer: the procedure enforces that with a separation-of-duties policy.
+# 7 days is a synthetic sample policy value. Shape: S12 EvidenceContractDefinitionV1 (IF-32).
+schemaVersion: '1'
+ref: evidence:restricted-disposition@1.0.0
+title: { en: Restricted disposition }
+assurance: HIGH
+acceptedTypes: [approval_record, structured_value]
+fields:
+  supplierId: { type: string, required: true }
+  supplierSiteId: { type: string, required: true }
+  receivingPlantId: { type: string, required: true }
+  componentId: { type: string, required: true }
+  componentRevision: { type: string, required: true }
+  permittedUse:
+    { type: enum, required: true, values: [PILOT_SUPPLY_ONLY], const: PILOT_SUPPLY_ONLY }
+  receivingInspectionRequired: { type: boolean, required: true, const: true }
+  namedQualityOwnerAccountId: { type: account_ref, required: true }
+  requestedValidityDays: { type: integer, required: true, min: 1, max: 7 }
+  openFindingRefs:
+    { type: array, required: true, minItems: 1, maxItems: 100, items: { type: string } }
+  followUpCaseRef: { type: issue_ref, required: true }
+  followUpOwnerAccountId: { type: account_ref, required: true }
+  followUpDueDate: { type: date, required: true }
+  breachPolicy:
+    { type: enum, required: true, values: [HOLD_AND_REQUALIFY], const: HOLD_AND_REQUALIFY }
+  rationale: { type: text, required: true, minLength: 20, maxLength: 4000 }
+scopeBinding:
+  dimensions:
+    - { dimension: supplier, claimFrom: fields.supplierId }
+    - { dimension: supplierSite, claimFrom: fields.supplierSiteId }
+    - { dimension: receivingPlant, claimFrom: fields.receivingPlantId }
+    - { dimension: component, claimFrom: fields.componentId }
+    - { dimension: revision, claimFrom: fields.componentRevision }
+  match: EXACT
+verification:
+  acceptableMethods: [HUMAN_ATTESTED]
+  reviewerAuthority:
+    roleBinding: role-mapping:qualification-control-owner
+    permission: evidence.assess
+    independence: NOT_SUBMITTER_NOT_REQUESTER
+invalidation:
+  APPLICABILITY_CHANGED: REQUIRE_RENEWED_REVIEW
+constraints:
+  - id: ownerIsSupplierQuality
+    kind: MEMBER_OF_ROLE
+    field: fields.namedQualityOwnerAccountId
+    ref: role-mapping:supplier-quality
+    description: The named quality owner belongs to the supplier-quality role mapping.
+  - id: listsOpenFindings
+    kind: SUPERSET_OF
+    field: fields.openFindingRefs
+    ref: qualityContext.sourceFindingIds
+    description: Lists every applicable open finding.
+  - id: followUpWithinValidity
+    kind: NOT_AFTER
+    field: fields.followUpDueDate
+    ref: effectiveFrom
+    plusDaysField: fields.requestedValidityDays
+    description: The follow-up is due no later than effectiveFrom plus the requested validity.

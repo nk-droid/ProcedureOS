@@ -1,0 +1,40 @@
+# Compliance review of the supplier site (design §3.4.4, clause SQ-5.2).
+# Shape: S12 EvidenceContractDefinitionV1 (IF-32).
+schemaVersion: '1'
+ref: evidence:compliance-review@1.0.0
+title: { en: Compliance review }
+assurance: STANDARD
+acceptedTypes: [approval_record, document_reference]
+fields:
+  qualificationRequestRef: { type: issue_ref, required: true }
+  qualityCertification:
+    type: object
+    required: true
+    schemaRef: 'schema:supplier-document@1.0.0'
+    fields:
+      documentType:
+        {
+          type: enum,
+          required: true,
+          values: [QUALITY_CERTIFICATION],
+          const: QUALITY_CERTIFICATION,
+        }
+      appliesToSupplierId: { type: string, required: true }
+      appliesToSiteId: { type: string, required: true }
+      expiryDate: { type: date, required: true }
+  regulatoryNotes: { type: text, maxLength: 4000 }
+  outcome: { type: enum, required: true, values: [COMPLIANT, NOT_COMPLIANT] }
+scopeBinding:
+  dimensions:
+    - { dimension: supplier, claimFrom: fields.qualityCertification.appliesToSupplierId }
+    - { dimension: supplierSite, claimFrom: fields.qualityCertification.appliesToSiteId }
+  match: EXACT
+verification:
+  acceptableMethods: [HUMAN_ATTESTED]
+  reviewerAuthority:
+    roleBinding: role-mapping:compliance
+    permission: evidence.assess
+    independence: NOT_SUBMITTER_NOT_REQUESTER
+freshness:
+  expiresAtField: fields.qualityCertification.expiryDate
+  reverifyAtCheckpoints: [qualification_decision]
