@@ -5,6 +5,7 @@ import type { Context, Link, Span, SpanContext } from '@opentelemetry/api';
 import type * as TraceSdk from '@opentelemetry/sdk-trace';
 import type { Sampler, SpanExporter } from '@opentelemetry/sdk-trace';
 import pg from 'pg';
+import { redactingExporter } from './span-redaction.js';
 
 /**
  * Kernel tracing (S02 design §8.3; T02-041). The kernel opens one span per command, query, job
@@ -297,7 +298,8 @@ async function settleWithin(work: Promise<unknown>, timeoutMs: number): Promise<
 /**
  * Starts the OpenTelemetry Node SDK for this process: the kernel spans, plus `pg` (no statement
  * values), incoming `http` (probes excepted) and outgoing `undici`/`http` spans inside a kernel
- * span. Outgoing requests carry no `traceparent` header and incoming ones are not trusted as a
+ * span. Every span is exported through an attribute allow-list, without status or exception
+ * messages (`span-redaction.ts`; S02-DR-121, S02-DR-123). Outgoing requests carry no `traceparent` header and incoming ones are not trusted as a
  * parent: no propagator is registered. Call it once, before serving; with neither `endpoint` nor
  * `exporter` it returns a disabled handle and loads nothing.
  *
@@ -346,7 +348,7 @@ export async function startTracing(options: TracingOptions): Promise<Tracing> {
   const instrumentations = [httpInstrumentation, pgInstrumentation, undiciInstrumentation];
 
   const processor = new traceSdk.BatchSpanProcessor({
-    exporter,
+    exporter: redactingExporter(exporter, TRACER_NAME, ALLOWED_ATTRIBUTES),
     maxQueueSize: MAX_QUEUED_SPANS,
     exportTimeoutMillis,
     ...(options.exportDelayMs === undefined ? {} : { scheduledDelayMillis: options.exportDelayMs }),
