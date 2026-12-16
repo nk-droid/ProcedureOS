@@ -21,6 +21,10 @@ export type WorkerOptions = {
   readonly instance: string;
   readonly graceMs: number;
   readonly maintenance?: boolean;
+  /** Another worker script than `fixtures/worker.ts`, reporting the same `ready` event. */
+  readonly script?: string;
+  /** More environment for the script. */
+  readonly env?: Readonly<Record<string, string>>;
 };
 
 export class WorkerProcess {
@@ -30,7 +34,7 @@ export class WorkerProcess {
   readonly #child: ChildProcess;
 
   constructor(tdb: TestDatabase, options: WorkerOptions) {
-    this.#child = spawn(process.execPath, ['--import', 'tsx', WORKER], {
+    this.#child = spawn(process.execPath, ['--import', 'tsx', options.script ?? WORKER], {
       cwd: KERNEL_DIR,
       env: {
         ...process.env,
@@ -39,6 +43,7 @@ export class WorkerProcess {
         POS_INSTANCE_ID: options.instance,
         GRACE_MS: String(options.graceMs),
         WITH_MAINTENANCE: options.maintenance === true ? '1' : '0',
+        ...options.env,
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
