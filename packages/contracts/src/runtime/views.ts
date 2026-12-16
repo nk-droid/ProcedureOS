@@ -394,6 +394,22 @@ export const ObligationCounts = z.strictObject({
 });
 export type ObligationCounts = z.output<typeof ObligationCounts>;
 
+const zScopeValue = z.string().min(1).max(128);
+
+/**
+ * The scope a run covers as its context snapshot records it (supplier, site, plant, component and
+ * revision), for the issue panel's scope chip. A dimension the snapshot does not carry is absent,
+ * never a wildcard.
+ */
+export const ExecutionScopeDimensions = z.strictObject({
+  supplierId: zScopeValue.optional(),
+  supplierSiteId: zScopeValue.optional(),
+  receivingPlantId: zScopeValue.optional(),
+  componentId: zScopeValue.optional(),
+  componentRevision: zScopeValue.optional(),
+});
+export type ExecutionScopeDimensions = z.output<typeof ExecutionScopeDimensions>;
+
 /** `getExecution` (S10-DR-101, design §4.2). */
 export const ExecutionView = z.strictObject({
   runId: zId('run'),
@@ -459,6 +475,7 @@ export const ExecutionView = z.strictObject({
   startedAt: zInstant.optional(),
   completedAt: zInstant.optional(),
   terminal: z.strictObject({ outcome: ExecutionTerminalOutcome, at: zInstant }).optional(),
+  scopeDimensions: ExecutionScopeDimensions.optional(),
 });
 export type ExecutionView = z.output<typeof ExecutionView>;
 

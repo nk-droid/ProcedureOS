@@ -40,7 +40,7 @@ import type { IssueLinkModuleDeps } from '../../../src/modules/integration/index
 import type { ProcedureModuleDeps } from '../../../src/modules/procedure/index.js';
 import { registerProcessCommands } from '../../../src/composition/command-registry.js';
 import { composeCompiler } from '../../../src/composition/compiler.js';
-import { executionFactsLoader } from '../../../src/composition/decision-records.js';
+import { executionFactsLoader, snapshotScopes } from '../../../src/composition/decision-records.js';
 import { composeExecution } from '../../../src/composition/execution.js';
 import { RuntimeQueryRepository } from '../../../src/modules/runtime/index.js';
 import { composeProcedurePorts } from '../../../src/composition/procedure.js';
@@ -440,7 +440,9 @@ export async function startAdministrationApi(
     onInvariant: () => undefined,
     onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
     ...(options.adminOverview === undefined ? {} : { adminOverview: options.adminOverview }),
-    ...(runtime === null ? {} : { runtime: { state: runtime.repo, reads: runtime.reads } }),
+    ...(runtime === null
+      ? {}
+      : { runtime: { state: runtime.repo, reads: runtime.reads, scopes: snapshotScopes() } }),
     ...(procedure === undefined ? {} : { procedure }),
     ...(contextQueries === undefined ? {} : { context: contextQueries }),
     ...(evidence === undefined ? {} : { evidence }),

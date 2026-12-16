@@ -104,7 +104,7 @@ export type QueryCompositionDeps = {
    */
   readonly work?: Pick<WorkQueryDeps, 'runtime' | 'ir' | 'evidence' | 'roles'>;
   /** The runtime read model (T10-025; `composeTasks`); left out when absent. */
-  readonly runtime?: Pick<RuntimeQueryDeps, 'state' | 'reads'>;
+  readonly runtime?: Pick<RuntimeQueryDeps, 'state' | 'reads' | 'scopes'>;
 };
 
 export type ComposedQueries = {

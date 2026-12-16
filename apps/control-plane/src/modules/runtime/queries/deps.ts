@@ -1,14 +1,31 @@
-import type { ExecutionFacts, Instant, Tx, TrustedContext } from '@procedureos/contracts';
+import type {
+  ExecutionFacts,
+  ExecutionScopeDimensions,
+  Instant,
+  TenantId,
+  Tx,
+  TrustedContext,
+} from '@procedureos/contracts';
 import { DomainRejection } from '@procedureos/kernel';
 import type { ResolvedResource } from '@procedureos/kernel';
 import type { RuntimeQueryRepository } from '../repo/query-repository.js';
 import type { RuntimeStateRepository } from '../repo/state-repository.js';
 import type { RuntimeQueryAuthz } from './read-model.js';
 
+/**
+ * The scope a context snapshot records, as the run view shows it (S05 owns the snapshot; the
+ * composition maps its dimensions). `null` when the snapshot is gone or carries no scope.
+ */
+export type RunScopeSource = {
+  scopeOf(tx: Tx, tenantId: TenantId, snapshotId: string): Promise<ExecutionScopeDimensions | null>;
+};
+
 export type RuntimeQueryDeps = {
   readonly state: RuntimeStateRepository;
   readonly reads: RuntimeQueryRepository;
   readonly authz: RuntimeQueryAuthz;
+  /** The run's scope for `getExecution`; without it the view carries no `scopeDimensions`. */
+  readonly scopes?: RunScopeSource;
 };
 
 /**

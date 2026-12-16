@@ -4,7 +4,7 @@ import { getExecutionQuery } from './get-execution.js';
 import { getStepDetailQuery } from './get-step-detail.js';
 import { listExecutionsQuery } from './list-executions.js';
 
-export type { RuntimeQueryDeps } from './deps.js';
+export type { RunScopeSource, RuntimeQueryDeps } from './deps.js';
 export type { RuntimeQueryAuthz } from './read-model.js';
 export { getExecutionObligationsQuery, getExecutionQuery, getStepDetailQuery, listExecutionsQuery };
 

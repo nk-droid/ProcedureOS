@@ -400,6 +400,15 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
         viewerAccess: 'VISIBLE',
       }),
     ]);
+    // The linked run's scope chip: what its context snapshot was resolved for.
+    const run = ok(await api.query(caller(U1), 'getExecution', { runId: story.runId }));
+    expect(run['scopeDimensions']).toEqual({
+      supplierId: QR_101.supplierId,
+      supplierSiteId: QR_101.supplierSiteId,
+      receivingPlantId: QR_101.receivingPlantId,
+      componentId: QR_101.componentId,
+      componentRevision: QR_101.componentRevision,
+    });
   });
 
   it('explains the ENHANCED decision: NCR-204 → applicableQualityRisk → containment (SEQ-05)', async () => {

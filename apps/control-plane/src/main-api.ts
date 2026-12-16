@@ -23,7 +23,11 @@ import {
 import { registerProcessCommands } from './composition/command-registry.js';
 import { composeCompiler } from './composition/compiler.js';
 import { composeContext } from './composition/context.js';
-import { executionAuthzFacts, executionFactsLoader } from './composition/decision-records.js';
+import {
+  executionAuthzFacts,
+  executionFactsLoader,
+  snapshotScopes,
+} from './composition/decision-records.js';
 import {
   ExecutionIssueLinkRepository,
   gatewayIssueVisibility,
@@ -364,7 +368,9 @@ async function main(): Promise<void> {
     hooks: meteredQueryHooks(queryTelemetry(late, logger), usage),
     adminOverview: { onProviderFailed: adminOverviewTelemetry(logger) },
     source: source.queries,
-    ...(runtime === null ? {} : { runtime: { state: runtime.repo, reads: runtime.reads } }),
+    ...(runtime === null
+      ? {}
+      : { runtime: { state: runtime.repo, reads: runtime.reads, scopes: snapshotScopes() } }),
     ...(bound === null ? {} : { evidence: bound.evidence, auditQueries: bound.auditQueries }),
     ...(bound?.context === undefined ? {} : { context: bound.context }),
     ...(bound?.workQueries === undefined ? {} : { work: bound.workQueries }),

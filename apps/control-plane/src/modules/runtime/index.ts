@@ -9,7 +9,7 @@ export { GraphileOrchestrator } from './orchestrator/graphile-orchestrator.js';
 export { RUNTIME_TASKS } from './orchestrator/orchestrator.port.js';
 export type { Orchestrator } from './orchestrator/orchestrator.port.js';
 export { runtimeQueries } from './queries/index.js';
-export type { RuntimeQueryAuthz, RuntimeQueryDeps } from './queries/index.js';
+export type { RunScopeSource, RuntimeQueryAuthz, RuntimeQueryDeps } from './queries/index.js';
 export { RuntimeQueryRepository } from './repo/query-repository.js';
 export { RuntimeStateRepository } from './repo/state-repository.js';
 export { RuntimeTimerRepository } from './repo/timer-repository.js';

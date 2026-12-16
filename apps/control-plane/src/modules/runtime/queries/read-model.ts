@@ -281,5 +281,6 @@ export function executionView(
       'terminal',
       run.terminal === null ? null : { outcome: run.terminal.outcome, at: run.terminal.at },
     ),
+    ...opt('scopeDimensions', extras.scopeDimensions ?? null),
   } as ExecutionView;
 }

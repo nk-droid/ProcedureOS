@@ -1,15 +1,19 @@
 import { EXECUTION_TERMINAL_STATES, contextResolutionFor } from '@procedureos/contracts';
 import type {
   AuthzFacts,
+  CanonicalKind,
   CheckpointKind,
+  ExecutionScopeDimensions,
   RuntimeObligationReader,
   TrustedContext,
   Tx,
 } from '@procedureos/contracts';
 import type { Database } from '@procedureos/kernel';
+import { readContextSnapshot } from '../modules/context/index.js';
 import type { DecisionRecordReader } from '../modules/context/index.js';
 import type { AuthzFactsLoader } from '../modules/iam/index.js';
 import type {
+  RunScopeSource,
   RuntimeDecisionRepository,
   RuntimeQueryRepository,
   RuntimeStateRepository,
@@ -139,6 +143,38 @@ export function executionAuthzFacts(reads: Pick<RuntimeQueryRepository, 'executi
       return execution === null
         ? null
         : { kind: 'EXECUTION', execution, loadedAt: ctx.receivedAt, loadedBy: 'runtime' };
+    },
+  };
+}
+
+const SCOPE_FIELDS: Partial<Record<CanonicalKind, keyof ExecutionScopeDimensions>> = {
+  SUPPLIER: 'supplierId',
+  SUPPLIER_SITE: 'supplierSiteId',
+  RECEIVING_PLANT: 'receivingPlantId',
+  COMPONENT: 'componentId',
+  COMPONENT_REVISION: 'componentRevision',
+};
+
+/**
+ * The run's scope for `getExecution` (the issue panel's scope chip): the dimensions the decision's
+ * context snapshot was resolved for (S05). A revision reads `<component>/<rev>` there; the view
+ * shows the revision alone. A dimension the snapshot does not carry stays absent.
+ */
+export function snapshotScopes(): RunScopeSource {
+  return {
+    async scopeOf(tx, tenantId, snapshotId) {
+      const stored = await readContextSnapshot(tx, tenantId, snapshotId);
+      if (stored === null) return null;
+      const out: Record<string, string> = {};
+      for (const { canonicalKind, canonicalId } of stored.snapshot.scope.ref.dimensions) {
+        const field = SCOPE_FIELDS[canonicalKind];
+        if (field === undefined || out[field] !== undefined) continue;
+        out[field] =
+          field === 'componentRevision'
+            ? canonicalId.slice(canonicalId.lastIndexOf('/') + 1)
+            : canonicalId;
+      }
+      return Object.keys(out).length === 0 ? null : out;
     },
   };
 }

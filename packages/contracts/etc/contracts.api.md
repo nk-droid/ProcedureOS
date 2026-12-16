@@ -8406,6 +8406,18 @@ export type ExecutionScopeDimension = {
 };
 
 // @public
+export const ExecutionScopeDimensions: z.ZodObject<{
+    supplierId: z.ZodOptional<z.ZodString>;
+    supplierSiteId: z.ZodOptional<z.ZodString>;
+    receivingPlantId: z.ZodOptional<z.ZodString>;
+    componentId: z.ZodOptional<z.ZodString>;
+    componentRevision: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ExecutionScopeDimensions = z.output<typeof ExecutionScopeDimensions>;
+
+// @public
 export const ExecutionStarted: EventDefinition<"ExecutionStarted", z.ZodObject<{
 runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
 procedureId: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
@@ -8896,6 +8908,13 @@ export const ExecutionView: z.ZodObject<{
             FAILURE: "FAILURE";
         }>;
         at: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    }, z.core.$strict>>;
+    scopeDimensions: z.ZodOptional<z.ZodObject<{
+        supplierId: z.ZodOptional<z.ZodString>;
+        supplierSiteId: z.ZodOptional<z.ZodString>;
+        receivingPlantId: z.ZodOptional<z.ZodString>;
+        componentId: z.ZodOptional<z.ZodString>;
+        componentRevision: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
 }, z.core.$strict>;
 
@@ -18402,6 +18421,13 @@ export const RUNTIME_QUERIES: {
                     FAILURE: "FAILURE";
                 }>;
                 at: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+            }, z.core.$strict>>;
+            scopeDimensions: z.ZodOptional<z.ZodObject<{
+                supplierId: z.ZodOptional<z.ZodString>;
+                supplierSiteId: z.ZodOptional<z.ZodString>;
+                receivingPlantId: z.ZodOptional<z.ZodString>;
+                componentId: z.ZodOptional<z.ZodString>;
+                componentRevision: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
         }, z.core.$strict>;
     };

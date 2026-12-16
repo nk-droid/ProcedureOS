@@ -25,7 +25,16 @@ export function getExecutionQuery(deps: RuntimeQueryDeps) {
         deps.reads.runExtras(tx, trusted.tenantId, runId, state.run.currentDecisionId),
         viewerOf(deps.authz, trusted, runId),
       ]);
-      return executionView(header, state, extras, viewer);
+      const scopeDimensions =
+        extras.snapshotId === undefined || deps.scopes === undefined
+          ? null
+          : await deps.scopes.scopeOf(tx, trusted.tenantId, extras.snapshotId);
+      return executionView(
+        header,
+        state,
+        scopeDimensions === null ? extras : { ...extras, scopeDimensions },
+        viewer,
+      );
     },
   });
 }

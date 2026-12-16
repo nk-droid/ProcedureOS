@@ -20,6 +20,9 @@ export type RunExtras = {
   readonly linkedIssueRef: ExecutionView['linkedIssueRef'];
   readonly currentDecision: ExecutionView['currentDecision'];
   readonly lastCheckpoint: ExecutionView['lastCheckpoint'];
+  /** The context snapshot the current decision was evaluated over (not part of the view). */
+  readonly snapshotId?: string;
+  readonly scopeDimensions?: ExecutionView['scopeDimensions'];
 };
 
 type Decision = NonNullable<ExecutionView['currentDecision']>;
@@ -102,6 +105,7 @@ export class RuntimeQueryRepository {
               'matched_rule_ids',
               'permitted_dispositions',
               'evaluation_time',
+              'snapshot_id',
             ])
             .where('tenant_id', '=', tenantId)
             .where('run_id', '=', runId)
@@ -126,6 +130,7 @@ export class RuntimeQueryRepository {
     const issue = run?.linked_issue_ref as { issueId?: unknown } | null | undefined;
     return {
       linkedIssueRef: typeof issue?.issueId === 'string' ? { issueId: issue.issueId } : undefined,
+      ...(decision?.snapshot_id ? { snapshotId: decision.snapshot_id } : {}),
       currentDecision:
         decision === undefined
           ? undefined
