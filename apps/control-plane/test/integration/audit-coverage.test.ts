@@ -335,6 +335,25 @@ const fixtures: Readonly<Record<string, Fixture>> = {
       };
     },
   },
+  refreshSource: {
+    // `source.refresh` comes with the author role; the source is the page the author imported.
+    async arrange(world) {
+      await claimed(world);
+      ok(
+        await api.command(world.admin, 'assignRole', {
+          roleKey: 'PROCEDURE_AUTHOR',
+          principal: { type: 'USER', id: ADMIN },
+        }),
+      );
+      api.expirePolicyCache();
+      const imported = ok(
+        await api.command(world.admin, 'importSource', {
+          source: { kind: 'CONFLUENCE_PAGE', pageId: confluenceFixtures.PAGE_ID },
+        }),
+      );
+      return { payload: { sourceId: String(imported['sourceId']), mode: 'CHECK_ONLY' } };
+    },
+  },
   proposeSubjectMapping: {
     // `source.import` comes with the author role.
     async arrange(world) {
