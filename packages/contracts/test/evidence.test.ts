@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildEventRegistry } from '../event-registry.js';
+import { buildEventRegistry } from '../src/event-registry.js';
 import {
   AUDIT_QUERIES,
   EVIDENCE_COMMANDS,
@@ -15,9 +15,9 @@ import {
   evidenceContractJsonSchema,
   isRe2SafePattern,
   parseEvidenceContractRef,
-} from './index.js';
+} from '../src/evidence/index.js';
 
-const DIR = join(import.meta.dirname, '../../test/fixtures/evidence-contracts');
+const DIR = join(import.meta.dirname, 'fixtures/evidence-contracts');
 const load = (file: string): Record<string, unknown> =>
   JSON.parse(readFileSync(join(DIR, file), 'utf8')) as Record<string, unknown>;
 const fixtures = readdirSync(DIR).filter((f) => f.endsWith('.json'));
@@ -115,6 +115,7 @@ describe('evidence commands, queries and events', () => {
     const ok = {
       runId: RUN,
       obligationId: OBL,
+      stepId: 'stp_01JF0000000000000000000000',
       expectedRevisions: { decisionRevision: 1, obligationRevision: 1 },
       contractRef: 'evidence:quality-review@1.0.0',
       content: { type: 'ATTESTATION', statement: 'Reviewed.' },

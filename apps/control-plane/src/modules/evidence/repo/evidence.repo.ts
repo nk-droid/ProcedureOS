@@ -72,11 +72,16 @@ export function toGateAssessment(row: AssessmentRow): GateAssessment {
 export class EvidenceRepository {
   // ---- contracts ----
 
-  async findContract(tx: Tx, tenantId: TenantId, ref: string): Promise<StoredContract | null> {
+  /** `tenantId: null` leaves the tenant to RLS: the gate port receives a bare transaction. */
+  async findContract(
+    tx: Tx,
+    tenantId: TenantId | null,
+    ref: string,
+  ): Promise<StoredContract | null> {
     const row = await db(tx)
       .selectFrom('evidence_contracts')
       .select(['id', 'contract_ref', 'definition', 'definition_hash'])
-      .where('tenant_id', '=', tenantId)
+      .$if(tenantId !== null, (qb) => qb.where('tenant_id', '=', tenantId ?? ''))
       .where('contract_ref', '=', ref)
       .executeTakeFirst();
     if (row === undefined) return null;
@@ -163,6 +168,25 @@ export class EvidenceRepository {
     return row ?? null;
   }
 
+  /** An earlier head on the same obligation with the same content hash (`duplicate_of`). */
+  async findByContentHash(
+    tx: Tx,
+    tenantId: TenantId,
+    obligationId: string,
+    contentHash: string,
+  ): Promise<string | null> {
+    const row = await db(tx)
+      .selectFrom('evidence_records')
+      .select('id')
+      .where('tenant_id', '=', tenantId)
+      .where('obligation_id', '=', obligationId)
+      .where('content_hash', '=', contentHash)
+      .orderBy('submitted_at')
+      .limit(1)
+      .executeTakeFirst();
+    return row?.id ?? null;
+  }
+
   /** The highest version number in a lineage; `0` when the lineage has no rows. */
   async latestVersionNo(tx: Tx, tenantId: TenantId, lineageId: string): Promise<number> {
     const row = await db(tx)
@@ -175,12 +199,16 @@ export class EvidenceRepository {
   }
 
   /** Query 1 of the gate: the latest version of every lineage on an obligation. */
-  async headsForObligation(tx: Tx, tenantId: TenantId, obligationId: string): Promise<RecordRow[]> {
+  async headsForObligation(
+    tx: Tx,
+    tenantId: TenantId | null,
+    obligationId: string,
+  ): Promise<RecordRow[]> {
     return db(tx)
       .selectFrom('evidence_records')
       .distinctOn('lineage_id')
       .selectAll()
-      .where('tenant_id', '=', tenantId)
+      .$if(tenantId !== null, (qb) => qb.where('tenant_id', '=', tenantId ?? ''))
       .where('obligation_id', '=', obligationId)
       .orderBy('lineage_id')
       .orderBy('version_no', 'desc')
@@ -215,6 +243,99 @@ export class EvidenceRepository {
     return query.orderBy('submitted_at').orderBy('id').execute();
   }
 
+  /**
+   * Evidence versions of a run with their latest assessment, oldest first, keyset-paged on
+   * `(submitted_at, id)`. Acceptance and method filter on that latest assessment.
+   */
+  async listViews(
+    tx: Tx,
+    tenantId: TenantId,
+    runId: string,
+    filter: {
+      readonly obligationKey?: string | undefined;
+      readonly type?: string | undefined;
+      readonly acceptance?: string | undefined;
+      readonly method?: string | undefined;
+    },
+    after: readonly [submittedAt: string, id: string] | null,
+    limit: number,
+  ): Promise<{ record: RecordRow; assessment: AssessmentRow }[]> {
+    const rows = await db(tx)
+      .selectFrom('evidence_records as r')
+      .innerJoin('evidence_assessments as a', (join) =>
+        join.onRef('a.tenant_id', '=', 'r.tenant_id').onRef('a.evidence_id', '=', 'r.id'),
+      )
+      .selectAll('r')
+      .select([
+        'a.id as a_id',
+        'a.evidence_id as a_evidence_id',
+        'a.contract_id as a_contract_id',
+        'a.run_id as a_run_id',
+        'a.obligation_id as a_obligation_id',
+        'a.decision_id as a_decision_id',
+        'a.decision_revision as a_decision_revision',
+        'a.obligation_revision as a_obligation_revision',
+        'a.scope_hash as a_scope_hash',
+        'a.assessment_kind as a_assessment_kind',
+        'a.schema_result as a_schema_result',
+        'a.applicability_result as a_applicability_result',
+        'a.freshness_result as a_freshness_result',
+        'a.integrity_result as a_integrity_result',
+        'a.verification_method as a_verification_method',
+        'a.acceptance as a_acceptance',
+        'a.verifier as a_verifier',
+        'a.reason_codes as a_reason_codes',
+        'a.freshness_valid_until as a_freshness_valid_until',
+        'a.assessed_at as a_assessed_at',
+      ])
+      .where('r.tenant_id', '=', tenantId)
+      .where('r.run_id', '=', runId)
+      .where('a.id', '=', (eb) =>
+        eb
+          .selectFrom('evidence_assessments as a2')
+          .select('a2.id')
+          .whereRef('a2.tenant_id', '=', 'r.tenant_id')
+          .whereRef('a2.evidence_id', '=', 'r.id')
+          .orderBy('a2.assessed_at', 'desc')
+          .orderBy('a2.id', 'desc')
+          .limit(1),
+      )
+      .$if(filter.obligationKey !== undefined, (qb) =>
+        qb.where('r.obligation_key', '=', filter.obligationKey ?? ''),
+      )
+      .$if(filter.type !== undefined, (qb) => qb.where('r.evidence_type', '=', filter.type ?? ''))
+      .$if(filter.acceptance !== undefined, (qb) =>
+        qb.where('a.acceptance', '=', filter.acceptance ?? ''),
+      )
+      .$if(filter.method !== undefined, (qb) =>
+        qb.where('a.verification_method', '=', filter.method ?? ''),
+      )
+      .$if(after !== null, (qb) =>
+        qb.where((eb) =>
+          eb.or([
+            eb('r.submitted_at', '>', new Date(after?.[0] ?? 0)),
+            eb.and([
+              eb('r.submitted_at', '=', new Date(after?.[0] ?? 0)),
+              eb('r.id', '>', after?.[1] ?? ''),
+            ]),
+          ]),
+        ),
+      )
+      .orderBy('r.submitted_at')
+      .orderBy('r.id')
+      .limit(limit)
+      .execute();
+    return rows.map((row) => {
+      const record = {} as Record<string, unknown>;
+      const assessment = {} as Record<string, unknown>;
+      for (const [key, value] of Object.entries(row)) {
+        if (key.startsWith('a_')) assessment[key.slice(2)] = value;
+        else record[key] = value;
+      }
+      return { record: record as RecordRow, assessment: assessment as AssessmentRow };
+    });
+  }
+
   // ---- assessments ----
 
   async insertAssessment(tx: Tx, row: NewAssessment): Promise<void> {
@@ -224,7 +345,7 @@ export class EvidenceRepository {
   /** Query 2 of the gate: the latest assessment of each evidence version (by time, then ULID). */
   async latestAssessments(
     tx: Tx,
-    tenantId: TenantId,
+    tenantId: TenantId | null,
     evidenceIds: readonly string[],
   ): Promise<Map<string, AssessmentRow>> {
     if (evidenceIds.length === 0) return new Map();
@@ -232,7 +353,7 @@ export class EvidenceRepository {
       .selectFrom('evidence_assessments')
       .distinctOn('evidence_id')
       .selectAll()
-      .where('tenant_id', '=', tenantId)
+      .$if(tenantId !== null, (qb) => qb.where('tenant_id', '=', tenantId ?? ''))
       .where('evidence_id', 'in', [...evidenceIds])
       .orderBy('evidence_id')
       .orderBy('assessed_at', 'desc')
@@ -257,7 +378,7 @@ export class EvidenceRepository {
   }
 
   /** Heads and their latest assessments, in the shape the pure gate takes. */
-  async gateHeads(tx: Tx, tenantId: TenantId, obligationId: string): Promise<GateHead[]> {
+  async gateHeads(tx: Tx, tenantId: TenantId | null, obligationId: string): Promise<GateHead[]> {
     const heads = await this.headsForObligation(tx, tenantId, obligationId);
     const latest = await this.latestAssessments(
       tx,

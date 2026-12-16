@@ -31,7 +31,8 @@ export type SubmitEvidenceContent = z.output<typeof SubmitEvidenceContent>;
 export const SubmitEvidencePayload = z.strictObject({
   runId: zId('run'),
   obligationId: zId('obl'),
-  stepId: zId('stp').optional(),
+  /** The step collecting the evidence: `evidence.submit` is authorized against it (S03). */
+  stepId: zId('stp'),
   expectedRevisions: ExpectedDecisionRevisions,
   /** Must equal the contract the obligation pinned. */
   contractRef: zEvidenceContractRef,

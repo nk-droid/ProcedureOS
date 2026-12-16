@@ -6190,7 +6190,7 @@ export const EVIDENCE_COMMANDS: {
         readonly payload: z.ZodObject<{
             runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
             obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
-            stepId: z.ZodOptional<z.ZodType<`stp_${string}`, string, z.core.$ZodTypeInternals<`stp_${string}`, string>>>;
+            stepId: z.ZodType<`stp_${string}`, string, z.core.$ZodTypeInternals<`stp_${string}`, string>>;
             expectedRevisions: z.ZodObject<{
                 decisionRevision: z.ZodNumber;
                 obligationRevision: z.ZodNumber;
@@ -6454,7 +6454,7 @@ affectedApprovalIds: z.ZodArray<z.ZodString>;
 export const EVIDENCE_FIELD_KEY_PATTERN: RegExp;
 
 // @public
-export const EVIDENCE_FIELD_TYPES: readonly ["string", "boolean", "integer", "decimal", "datetime_utc", "duration", "enum"];
+export const EVIDENCE_FIELD_TYPES: readonly ["string", "boolean", "integer", "decimal", "datetime_utc", "duration", "enum", "json"];
 
 // @public (undocumented)
 export const EVIDENCE_QUERIES: {
@@ -7005,6 +7005,7 @@ export const EvidenceContractDefinitionV1Schema: z.ZodObject<{
             duration: "duration";
             datetime_utc: "datetime_utc";
             decimal: "decimal";
+            json: "json";
         }>;
         required: z.ZodDefault<z.ZodBoolean>;
         nullable: z.ZodDefault<z.ZodBoolean>;
@@ -7162,6 +7163,7 @@ export const EvidenceFieldSpec: z.ZodObject<{
         duration: "duration";
         datetime_utc: "datetime_utc";
         decimal: "decimal";
+        json: "json";
     }>;
     required: z.ZodDefault<z.ZodBoolean>;
     nullable: z.ZodDefault<z.ZodBoolean>;
@@ -7183,6 +7185,7 @@ export const EvidenceFieldType: z.ZodEnum<{
     duration: "duration";
     datetime_utc: "datetime_utc";
     decimal: "decimal";
+    json: "json";
 }>;
 
 // @public (undocumented)
@@ -18813,7 +18816,7 @@ export type SubmitEvidenceContent = z.output<typeof SubmitEvidenceContent>;
 export const SubmitEvidencePayload: z.ZodObject<{
     runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
     obligationId: z.ZodType<`obl_${string}`, string, z.core.$ZodTypeInternals<`obl_${string}`, string>>;
-    stepId: z.ZodOptional<z.ZodType<`stp_${string}`, string, z.core.$ZodTypeInternals<`stp_${string}`, string>>>;
+    stepId: z.ZodType<`stp_${string}`, string, z.core.$ZodTypeInternals<`stp_${string}`, string>>;
     expectedRevisions: z.ZodObject<{
         decisionRevision: z.ZodNumber;
         obligationRevision: z.ZodNumber;
