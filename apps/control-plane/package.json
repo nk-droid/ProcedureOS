@@ -24,6 +24,7 @@
     "@procedureos/contracts": "workspace:*",
     "@procedureos/extension-sdk": "workspace:*",
     "@procedureos/kernel": "workspace:*",
+    "@procedureos/runtime-core": "workspace:*",
     "fastify": "5.12.8",
     "jose": "6.3.1",
     "kysely": "0.29.9",

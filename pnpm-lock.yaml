@@ -80,6 +80,9 @@ importers:
       '@procedureos/kernel':
         specifier: workspace:*
         version: link:../../packages/kernel
+      '@procedureos/runtime-core':
+        specifier: workspace:*
+        version: link:../../packages/runtime-core
       fastify:
         specifier: 5.12.8
         version: 5.12.8

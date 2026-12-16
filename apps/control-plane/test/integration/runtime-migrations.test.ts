@@ -1,15 +1,13 @@
-import { copyFileSync, mkdtempSync, readdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { TenantId } from '@procedureos/contracts';
 import { UlidGenerator } from '@procedureos/kernel';
-import { createTestDatabase, crossTenantHarness, repoRoot } from '@procedureos/kernel/testing';
+import { createTestDatabase, crossTenantHarness } from '@procedureos/kernel/testing';
 import type {
   CrossTenantParent,
   CrossTenantTable,
   TestDatabase,
 } from '@procedureos/kernel/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { contiguousMigrations } from './runtime-migrations-dir.js';
 
 /**
  * T10-016: the runtime tables (S10 design §3). Forced RLS and (tenant_id, run_id) references keep
@@ -28,25 +26,6 @@ const TABLES = [
 ] as const;
 const HASH = `sha256:${'0'.repeat(64)}`;
 const HASH_B = `sha256:${'b'.repeat(64)}`;
-
-/**
- * The migrations renumbered contiguously into a temporary directory: this file's number was
- * allotted ahead of migrations other tracks are still landing, and the runner rejects gaps.
- */
-function contiguousMigrations(): string {
-  const source = join(repoRoot(), 'apps/control-plane/migrations');
-  const dir = mkdtempSync(join(tmpdir(), 'pos-runtime-migrations-'));
-  const files = readdirSync(source)
-    .filter((f) => /^\d{4}_.+\.sql$/.test(f))
-    .sort();
-  files.forEach((file, i) => {
-    copyFileSync(
-      join(source, file),
-      join(dir, `${String(i + 1).padStart(4, '0')}${file.slice(4)}`),
-    );
-  });
-  return dir;
-}
 
 const ids = new UlidGenerator();
 let tdb: TestDatabase;
