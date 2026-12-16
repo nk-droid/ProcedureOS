@@ -10,6 +10,8 @@ import './common/zod.js';
 export const PDL_SCHEMA_VERSIONS = ['1.1'] as const;
 export type PdlSchemaVersion = (typeof PDL_SCHEMA_VERSIONS)[number];
 
+export * from './common/diagnostic.js';
+export * from './common/diagnostic-codes.js';
 export * from './common/hasher.js';
 export * from './common/ids.js';
 export * from './common/limits.js';
