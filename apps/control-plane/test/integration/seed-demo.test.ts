@@ -82,11 +82,10 @@ describe('seed:demo runner', () => {
     );
     // Execution roles: the requester performs and submits; the reviewers and the control owner
     // approve. The requester holds no APPROVER grant (self-approval stays refused at decision time).
-    // The quality reviewer also holds a read-only AUDITOR grant so the UI can read the run it approves.
+    // No tenant-wide read: the reviewers read the runs they take part in (assignments, reviews).
     expect(roles.map((r) => `${r.role_key}:${r.account}`)).toEqual([
       `APPROVER:${U2}`,
       `APPROVER:${U3}`,
-      `AUDITOR:${U2}`,
       `PARTICIPANT:${U1}`,
       `PROCEDURE_AUTHOR:${U1}`,
       `PROCEDURE_OWNER:${U1}`,

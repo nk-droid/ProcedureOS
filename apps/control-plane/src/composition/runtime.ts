@@ -47,6 +47,7 @@ import {
 import type {
   IrSource,
   RunContextRequest,
+  RunParticipation,
   RuntimeAdvancer,
   RuntimeContextPort,
   TenantLister,
@@ -68,6 +69,8 @@ export type RuntimePorts = {
   readonly evidence?: EvidenceGate;
   /** S13 IF-35. */
   readonly qualification?: QualificationGateway;
+  /** S11/S12 assignees, pool members and evidence reviewers, as run participants (S03 §4.4). */
+  readonly participation?: RunParticipation;
 };
 
 export type RuntimeCompositionDeps = {
@@ -148,7 +151,9 @@ export function composeRuntime(deps: RuntimeCompositionDeps): ComposedRuntime {
     tenants: deps.tenants ?? NO_TENANTS,
   });
 
-  const reads = new RuntimeQueryRepository();
+  const reads = new RuntimeQueryRepository(
+    ports.participation === undefined ? {} : { participation: ports.participation },
+  );
   const commands: AnyCommandDefinition[] = [];
   let control: RuntimeControl | null = null;
   if (irs !== null) {

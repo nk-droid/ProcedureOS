@@ -43,6 +43,7 @@ export const procedurePoliciesOf = (
 export function executionFactsOf(
   step: ExecutionView,
   policies: ProcedureAuthzPolicies,
+  participantAccountIds: readonly string[] = [],
 ): ExecutionFacts {
   const initiator = step.run.initiatedBy.accountId ?? '';
   return {
@@ -52,7 +53,7 @@ export function executionFactsOf(
     requesterAccountId: requesterOf(step) ?? '',
     initiatorAccountId: initiator,
     ownerAccountIds: [],
-    participantAccountIds: [],
+    participantAccountIds: [...participantAccountIds],
     procedureOwnerAccountIds: [],
     policies,
   };
@@ -127,6 +128,8 @@ export type ApprovalFactsInput = {
     readonly key: string;
     readonly compatibleSinceDecisionRevision: number;
   }[];
+  /** The run's participants as S10 counts them, for the read permission on the approval. */
+  readonly participantAccountIds?: readonly string[];
   readonly now: Instant;
 };
 
@@ -164,7 +167,7 @@ export function buildApprovalFacts(input: ApprovalFactsInput): ApprovalFacts {
     decisionRevision: step.run.decisionRevision,
   });
   const policies = procedurePoliciesOf(policy);
-  const execution = executionFactsOf(step, policies);
+  const execution = executionFactsOf(step, policies, input.participantAccountIds);
   const facts: AuthzFacts = {
     kind: 'APPROVAL',
     stepId: step.stepId,

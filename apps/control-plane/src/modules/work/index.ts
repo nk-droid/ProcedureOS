@@ -20,6 +20,7 @@ export type { WorkRepos } from './gateway/repos.js';
 export type {
   ApprovalRuntime,
   DecideApprovalDeps,
+  RunFactsReader,
   IrContextSource,
   RoleMappingLookup,
   WorkGatewayDeps,

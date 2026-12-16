@@ -43,8 +43,13 @@ import type { IssueLinkModuleDeps } from '../../../src/modules/integration/index
 import type { ProcedureModuleDeps } from '../../../src/modules/procedure/index.js';
 import { registerProcessCommands } from '../../../src/composition/command-registry.js';
 import { composeCompiler } from '../../../src/composition/compiler.js';
-import { executionFactsLoader, snapshotScopes } from '../../../src/composition/decision-records.js';
+import {
+  executionAuthzFacts,
+  executionFactsLoader,
+  snapshotScopes,
+} from '../../../src/composition/decision-records.js';
 import { composeExecution } from '../../../src/composition/execution.js';
+import { composeRunParticipation } from '../../../src/composition/run-participation.js';
 import { RuntimeQueryRepository } from '../../../src/modules/runtime/index.js';
 import { composeProcedurePorts } from '../../../src/composition/procedure.js';
 import type {
@@ -271,8 +276,12 @@ export async function startAdministrationApi(
     readonly context?: ContextQueryDeps;
     /** The evidence module (S12), wired with its own run reader. */
     readonly evidence?: EvidenceModuleDeps;
-    /** The execution to Jira issue links (S15). */
-    readonly integration?: Omit<IssueLinkModuleDeps, 'authz'>;
+    /**
+     * The execution to Jira issue links (S15). Without `runs`, the runtime's own run facts (with
+     * its participants) are used, as `main-api.ts` wires them.
+     */
+    readonly integration?: Omit<IssueLinkModuleDeps, 'authz' | 'runs'> &
+      Partial<Pick<IssueLinkModuleDeps, 'runs'>>;
     /** The audit queries (S12); `reader` is built here from the harness's cursor keys. */
     readonly auditRuns?: AuditQueryDeps['runs'];
     /**
@@ -311,13 +320,24 @@ export async function startAdministrationApi(
   const locks = new AggregateLockRegistry();
   const tasks = options.tasks ?? new TaskRegistry().seal();
   const flagDefinitions = options.flagDefinitions ?? new FlagRegistry().seal();
+  // As `main-api.ts`: the run's assignees and reviewers through S03's role mappings, once composed.
+  const participation = composeRunParticipation({
+    environment: 'development',
+    clock,
+    ids,
+    roleMappings: {
+      resolveRoleMapping: (...args) => authorization.roleMappings.resolveRoleMapping(...args),
+    },
+  });
   const authorization = composeAuthorization({
     db: tdb.db,
     clock,
     jira,
     ...(options.execution === undefined
       ? {}
-      : { factsLoaders: [executionFactsLoader(new RuntimeQueryRepository())] }),
+      : {
+          factsLoaders: [executionFactsLoader(new RuntimeQueryRepository({ participation }))],
+        }),
     continuations: {
       audit: new KernelAuditReader({ cursors: new CursorCodec(cursorKeys, clock) }),
       commands,
@@ -392,6 +412,13 @@ export async function startAdministrationApi(
             : { verifiers: options.execution.verifiers }),
         };
   const contextQueries = options.context ?? bound?.context;
+  const issueRuns =
+    options.integration?.runs ??
+    (runtime === null ? undefined : executionAuthzFacts(runtime.reads));
+  const integration =
+    options.integration === undefined || issueRuns === undefined
+      ? undefined
+      : { ...options.integration, runs: issueRuns, authz: authorization.authz };
   const auditQueries =
     bound?.auditQueries ??
     (options.auditRuns === undefined
@@ -417,9 +444,7 @@ export async function startAdministrationApi(
           work: bound.work,
           ...(bound.qualification === undefined ? {} : { qualification: bound.qualification }),
         }),
-    ...(options.integration === undefined
-      ? {}
-      : { integration: { ...options.integration, authz: authorization.authz } }),
+    ...(integration === undefined ? {} : { integration }),
     ...(auditQueries === undefined ? {} : { auditQueries }),
     ...(runtime === null ? {} : { runtime }),
   });
@@ -462,9 +487,7 @@ export async function startAdministrationApi(
     ...(procedure === undefined ? {} : { procedure }),
     ...(contextQueries === undefined ? {} : { context: contextQueries }),
     ...(evidence === undefined ? {} : { evidence }),
-    ...(options.integration === undefined
-      ? {}
-      : { integration: { ...options.integration, authz: authorization.authz } }),
+    ...(integration === undefined ? {} : { integration }),
     ...(auditQueries === undefined ? {} : { auditQueries }),
     ...(bound?.workQueries === undefined ? {} : { work: bound.workQueries }),
   });

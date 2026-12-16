@@ -9,6 +9,7 @@ import type { CompileCatalog } from '../modules/compiler/index.js';
 import type { CompilerPort } from '../modules/procedure/index.js';
 import { createVersionReader, createVersionSelector } from '../modules/procedure/index.js';
 import type { QualificationModuleDeps } from '../modules/qualification/index.js';
+import { RuntimeQueryRepository } from '../modules/runtime/index.js';
 import type { RuntimeControl } from '../modules/runtime/index.js';
 import { createWorkRepos } from '../modules/work/index.js';
 import type { ApprovalRuntime, RoleMappingResolverPort } from '../modules/work/index.js';
@@ -24,6 +25,7 @@ import { scopeDimensionsOf } from './industry.js';
 import { qualificationGateway, qualificationPorts } from './qualification.js';
 import { NO_RUNTIME_HOLDS, runtimeContextPort } from './runtime.js';
 import type { ComposedRuntime, RunScopeDimensions, RuntimePorts } from './runtime.js';
+import { composeRunParticipation } from './run-participation.js';
 import { composeWork } from './work.js';
 import type { ComposedWork } from './work.js';
 
@@ -135,6 +137,14 @@ const stringValues = (values: Readonly<Record<string, unknown>>): Record<string,
 export function composeExecution(deps: ExecutionCompositionDeps): ComposedExecution {
   const versions = createVersionReader({ compiler: deps.compiler });
   const evidenceRepo = new EvidenceRepository();
+  // Who takes part in a run (S03 PARTICIPATING): the runtime's reads judge every run read by it,
+  // and `decideApproval` judges its read permission on the same participants.
+  const participation = composeRunParticipation({
+    environment: deps.environment,
+    clock: deps.clock,
+    ids: deps.ids,
+    roleMappings: deps.authorization.roleMappings,
+  });
   let control: RuntimeControl | null = null;
   const bound = (): RuntimeControl => {
     if (control === null) throw new Error('runtime control service not composed');
@@ -156,6 +166,7 @@ export function composeExecution(deps: ExecutionCompositionDeps): ComposedExecut
     versions,
     runtime: approvalRuntime,
     evidence: evidenceLookup(evidenceRepo),
+    runs: new RuntimeQueryRepository({ participation }),
   });
   // A run's scope: its pinned version's bindings over its inputs, as manufacturing dimensions.
   const scopes: RunScopeDimensions = {
@@ -174,6 +185,7 @@ export function composeExecution(deps: ExecutionCompositionDeps): ComposedExecut
     holds: NO_RUNTIME_HOLDS,
     evidence: new EvidenceGateAdapter(evidenceRepo),
     qualification: qualificationGateway(),
+    participation,
   };
   const repos = createWorkRepos(deps.clock);
   const assignees: StepAssignees = {

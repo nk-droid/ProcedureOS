@@ -36,6 +36,8 @@ export type WorkCompositionDeps = {
   readonly runtime?: ApprovalRuntime | undefined;
   /** S12 IF-32: evidence refs and the submitters of covered evidence. */
   readonly evidence?: EvidenceLookup | undefined;
+  /** S10's run facts, so `decideApproval` judges its read permission on the run's participants. */
+  readonly runs?: WorkCommandDeps['runs'];
 };
 
 export type ComposedWork = {
@@ -85,6 +87,7 @@ export function composeWork(deps: WorkCompositionDeps): ComposedWork {
           runtime: deps.runtime,
           ir,
           evidence: deps.evidence,
+          runs: deps.runs,
         };
   const queries =
     deps.runtime === undefined

@@ -193,6 +193,83 @@ export class AssignmentsRepository {
     return row === undefined ? null : toRecord(row);
   }
 
+  /**
+   * Who an assignment makes a participant of a run (S03 `PARTICIPATING`, S11 §5.1): the holders
+   * of its held or completed rows, and the pools of its open pooled rows. A `REASSIGNED` or
+   * `CANCELLED` row counts for nobody: its holder was moved off the step or never acted.
+   */
+  async participationOfRun(
+    tx: Tx,
+    tenantId: TenantId,
+    runId: string,
+  ): Promise<{ readonly holders: string[]; readonly openPoolKeys: string[] }> {
+    const rows = await db(tx)
+      .selectFrom('assignments')
+      .select(['status', 'assignee_account_id', 'claimed_by_account_id', 'pool_mapping_key'])
+      .where('tenant_id', '=', tenantId)
+      .where('run_id', '=', runId)
+      .where('status', 'in', [...OPEN, 'COMPLETED'])
+      .execute();
+    const holders = new Set<string>();
+    const pools = new Set<string>();
+    for (const row of rows) {
+      const holder = row.claimed_by_account_id ?? row.assignee_account_id;
+      if (holder !== null) holders.add(holder);
+      else if (row.status === 'POOL_OPEN' && row.pool_mapping_key !== null) {
+        pools.add(row.pool_mapping_key);
+      }
+    }
+    return { holders: [...holders].sort(), openPoolKeys: [...pools].sort() };
+  }
+
+  /** The tenant's pools with an open pooled row: eligibility makes their members participants. */
+  async openPoolKeys(tx: Tx, tenantId: TenantId): Promise<string[]> {
+    const rows = await db(tx)
+      .selectFrom('assignments')
+      .select('pool_mapping_key')
+      .distinct()
+      .where('tenant_id', '=', tenantId)
+      .where('status', '=', 'POOL_OPEN')
+      .where('pool_mapping_key', 'is not', null)
+      .execute();
+    return rows.flatMap((r) => (r.pool_mapping_key === null ? [] : [r.pool_mapping_key])).sort();
+  }
+
+  /**
+   * The runs an account takes part in through assignments, as {@link participationOfRun} counts
+   * them: it holds or completed a row, or a row is open to one of `poolKeys` (its pools).
+   */
+  async runIdsOfParticipant(
+    tx: Tx,
+    tenantId: TenantId,
+    accountId: string,
+    poolKeys: readonly string[],
+  ): Promise<string[]> {
+    const rows = await db(tx)
+      .selectFrom('assignments')
+      .select('run_id')
+      .distinct()
+      .where('tenant_id', '=', tenantId)
+      .where((eb) =>
+        eb.or([
+          eb.and([
+            eb('status', 'in', ['ASSIGNED', 'CLAIMED', 'COMPLETED']),
+            eb(eb.fn.coalesce('claimed_by_account_id', 'assignee_account_id'), '=', accountId),
+          ]),
+          ...(poolKeys.length === 0
+            ? []
+            : [
+                eb.and([
+                  eb('status', '=', 'POOL_OPEN'),
+                  eb('pool_mapping_key', 'in', [...poolKeys]),
+                ]),
+              ]),
+        ]),
+      )
+      .execute();
+    return rows.map((r) => r.run_id).sort();
+  }
+
   async forStep(tx: Tx, tenantId: TenantId, stepId: string): Promise<AssignmentRecord[]> {
     const rows = await db(tx)
       .selectFrom('assignments')

@@ -10,6 +10,7 @@ import {
   PROCEDURE_KEY,
   QR_101,
   QR_101_ISSUE_ID,
+  STRANGER,
   U1,
   U2,
   U3,
@@ -88,6 +89,7 @@ const story: {
   candidateHash?: string;
   runId?: string;
   decisionId?: string | undefined;
+  panel?: Record<string, unknown>;
 } = {};
 
 describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
@@ -204,13 +206,15 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
       }),
     );
     expect(linked).toMatchObject({ replayed: false });
-    // The requester (participant-scoped `execution.read`) and the reviewer both read the panel.
+    // The requester reads the panel (participant-scoped `execution.read`). The reviewer takes no
+    // part in the run yet (no assignment, no evidence to review), so its panel lists nothing.
     const panel = ok(
       await api.query(caller(U1), 'getIssueLinks', { jiraIssueId: QR_101_ISSUE_ID }),
     );
+    story.panel = panel;
     expect(
       ok(await api.query(caller(U2), 'getIssueLinks', { jiraIssueId: QR_101_ISSUE_ID })),
-    ).toEqual(panel);
+    ).toEqual({ links: [] });
     expect(panel['links']).toEqual([
       expect.objectContaining({
         runId: story.runId,
@@ -301,7 +305,12 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
     obligationKey: string,
     contractRef: string,
     fields: Record<string, unknown>,
-    people: { readonly submitter: string; readonly reviewer: string },
+    people: {
+      readonly submitter: string;
+      readonly reviewer: string;
+      /** Runs once the evidence awaits review, before anyone assesses it. */
+      readonly awaitingReview?: (step: { readonly id: string }) => Promise<void>;
+    },
   ) => {
     const step = await stepOf(story.runId, nodeId);
     ok(
@@ -324,6 +333,7 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
       }),
     );
     expect(submitted).toMatchObject({ acceptance: 'PENDING' });
+    await people.awaitingReview?.(step);
     const assess = async (accountId: string) =>
       api.command(caller(accountId), 'recordEvidenceAssessment', {
         evidenceId: submitted['evidenceId'],
@@ -363,15 +373,17 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
     });
   };
 
-  it('lets the reviewer open the run and read the task detail of an approval step (UI reads)', async () => {
-    // The web opens the run, then each approval step's detail, as the signed-in reviewer.
-    expect(ok(await api.query(caller(U2), 'getExecution', { runId: story.runId }))).toMatchObject({
-      runId: story.runId,
-    });
+  it('hides the run from the reviewer until there is work for them (S03-AC-028)', async () => {
+    // No assignment and no evidence to review yet: the run reads as missing, as for a stranger.
     const step = await stepOf(story.runId, 'collectContainment');
-    expect(ok(await api.query(caller(U2), 'getTaskDetail', { stepId: step.id }))).toMatchObject({
-      stepId: step.id,
-    });
+    for (const who of [U2, STRANGER]) {
+      expect(errorOf(await api.query(caller(who), 'getExecution', { runId: story.runId }))).toEqual(
+        expect.objectContaining({ code: 'NOT_FOUND' }),
+      );
+      expect(
+        errorOf(await api.query(caller(who), 'getTaskDetail', { stepId: step.id }))?.code,
+      ).toBe('NOT_FOUND');
+    }
   });
 
   it('U1 submits the containment evidence and U2, not the submitter, accepts it (SEQ-08)', async () => {
@@ -393,7 +405,22 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
         containmentEffectiveAt: '2026-12-15T08:00:00.000Z',
         containmentStatus: 'CONTAINED',
       },
-      { submitter: U1, reviewer: U2 },
+      {
+        submitter: U1,
+        reviewer: U2,
+        // The evidence awaits U2's review: the web opens the run, the step and the issue panel.
+        awaitingReview: async (step) => {
+          expect(
+            ok(await api.query(caller(U2), 'getExecution', { runId: story.runId })),
+          ).toMatchObject({ runId: story.runId });
+          expect(
+            ok(await api.query(caller(U2), 'getTaskDetail', { stepId: step.id })),
+          ).toMatchObject({ stepId: step.id });
+          expect(
+            ok(await api.query(caller(U2), 'getIssueLinks', { jiraIssueId: QR_101_ISSUE_ID })),
+          ).toEqual(story.panel);
+        },
+      },
     );
     expect(containment.ownAssessment).toBe('NOT_FOUND');
     expect((await stepOf(story.runId, 'qualityReview')).state).toBe('WAITING_APPROVAL');
@@ -410,14 +437,16 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
         nodeType: 'approval',
       });
     }
-    // U1 requested the run and holds no quality-reviewer mapping: a safe denial.
-    expect(errorOf(await approve('qualityReview', U1))?.code).toBe('NOT_FOUND');
+    // U1 requested the run, so reads it, but holds no approval grant: refused, not hidden
+    // (S03-DR-050, S03-AC-023).
+    expect(errorOf(await approve('qualityReview', U1))?.code).toBe('FORBIDDEN');
     expect(ok(await approve('qualityReview', U2))).toMatchObject({ nodeResolved: true });
   });
 
   it('U3 approves the compliance review and the restricted disposition (SEQ-08)', async () => {
     expect(ok(await approve('complianceReview', U3))).toMatchObject({ nodeResolved: true });
-    // The quality reviewer reads the run (AUDITOR) but holds no control-owner mapping: refused.
+    // The quality reviewer takes part in the run (its review and assessment), so reads it, but
+    // holds no control-owner mapping: refused, not hidden (S03-DR-050).
     expect(errorOf(await approve('approveRestrictedDisposition', U2))?.code).toBe('FORBIDDEN');
     expect(ok(await approve('approveRestrictedDisposition', U3))).toMatchObject({
       nodeResolved: true,

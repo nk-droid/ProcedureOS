@@ -33,15 +33,36 @@ type Summary = ExecutionSummary;
 export type RunKeyset = readonly [updatedAt: string, runId: string];
 
 /**
+ * Who takes part in a run besides its initiator and requester (S03 design §4.4 `PARTICIPATING`):
+ * S11's assignment holders and the eligible members of its open pools, and S12's evidence
+ * reviewers. Composition binds it over the work, evidence and iam modules, so the runtime reads
+ * none of their tables (S00 architecture §6 rule 1).
+ */
+export type RunParticipation = {
+  /** The run's other participants. */
+  participantsOf(tx: Tx, tenantId: TenantId, runId: string): Promise<readonly string[]>;
+  /** The runs `accountId` takes part in as {@link participantsOf} counts it (initiator aside). */
+  runIdsOf(tx: Tx, tenantId: TenantId, accountId: string): Promise<readonly string[]>;
+};
+
+/**
  * Read models of the runtime queries (T10-025, S10 design §4.2). Reads run in the caller's
  * read-only tenant transaction, so RLS hides other tenants' rows (INV-01); every read also names
  * the tenant. Nothing here selects variable values or activating facts (no raw fact values).
  */
 export class RuntimeQueryRepository {
+  readonly #participation: RunParticipation | undefined;
+
+  /** Without `participation` a run's participants are its initiator and requester only. */
+  constructor(options: { readonly participation?: RunParticipation } = {}) {
+    this.#participation = options.participation;
+  }
+
   /**
-   * S9 facts of a run as an `EXECUTION` resource, or `null` when the tenant has no such run. The
-   * initiator and requester are its participants; procedure owners and per-procedure policies are
-   * S09's and stay empty until its facts loader joins them.
+   * S9 facts of a run as an `EXECUTION` resource, or `null` when the tenant has no such run. Its
+   * participants are its initiator and requester, then whoever `participation` adds: assignees,
+   * pool members and evidence reviewers. Procedure owners and per-procedure policies are S09's and
+   * stay empty until its facts loader joins them.
    */
   async executionFacts(tx: Tx, tenantId: TenantId, runId: string): Promise<ExecutionFacts | null> {
     const row = await db(tx)
@@ -59,6 +80,10 @@ export class RuntimeQueryRepository {
     if (row === undefined) return null;
     const initiator = (row.initiated_by as ExecutionPrincipalRef).accountId ?? '';
     const requester = row.requester_account_id ?? initiator;
+    const others =
+      this.#participation === undefined
+        ? []
+        : await this.#participation.participantsOf(tx, tenantId, row.id);
     return {
       runId: row.id,
       procedureId: row.procedure_id,
@@ -66,7 +91,9 @@ export class RuntimeQueryRepository {
       requesterAccountId: requester,
       initiatorAccountId: initiator,
       ownerAccountIds: [],
-      participantAccountIds: [...new Set([initiator, requester])].filter((id) => id !== ''),
+      participantAccountIds: [...new Set([initiator, requester, ...others])].filter(
+        (id) => id !== '',
+      ),
       procedureOwnerAccountIds: [],
       policies: {},
     };

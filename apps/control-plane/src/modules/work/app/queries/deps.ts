@@ -1,9 +1,7 @@
 import type {
   AuthorizationService,
   Clock,
-  ExecutionFacts,
   HumanStepView,
-  TenantId,
   TrustedContext,
   Tx,
 } from '@procedureos/contracts';
@@ -19,12 +17,6 @@ export type WorkQueryDeps = DecideApprovalDeps & {
   readonly clock: Clock;
   /** Pool eligibility for the "may complete" answer; without it a pooled task is not offered. */
   readonly roles?: RoleMappingLookup | undefined;
-  /** S10's run facts (owners, participants), so participant-scoped grants are judged on the run. */
-  readonly runs?:
-    | {
-        executionFacts(tx: Tx, tenantId: TenantId, runId: string): Promise<ExecutionFacts | null>;
-      }
-    | undefined;
 };
 
 export const unavailable = (reason: string) =>

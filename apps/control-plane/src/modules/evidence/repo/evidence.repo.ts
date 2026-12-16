@@ -38,6 +38,15 @@ export const assessorOf = (verifier: unknown): string | null => {
   return v?.kind === 'HUMAN' && typeof v.accountId === 'string' ? v.accountId : null;
 };
 
+/** `verification.reviewerAuthority.roleBinding` of a stored definition, if it names one. */
+const reviewerBindingOf = (definition: unknown): string | null => {
+  const d = definition as {
+    verification?: { reviewerAuthority?: { roleBinding?: unknown } };
+  } | null;
+  const binding = d?.verification?.reviewerAuthority?.roleBinding;
+  return typeof binding === 'string' ? binding : null;
+};
+
 export function toGateRecord(row: RecordRow): GateRecord {
   return {
     id: row.id,
@@ -91,6 +100,106 @@ export class EvidenceRepository {
       definition: EvidenceContractDefinitionV1Schema.parse(row.definition),
       definitionHash: row.definition_hash,
     };
+  }
+
+  /**
+   * The reviewer role binding (`role-mapping:<key>`, S12-DR-007) of each of the tenant's registered
+   * contracts that names one, with the contract's ID and ref.
+   */
+  async reviewerBindings(
+    tx: Tx,
+    tenantId: TenantId,
+  ): Promise<{ readonly id: string; readonly ref: string; readonly roleBinding: string }[]> {
+    const rows = await db(tx)
+      .selectFrom('evidence_contracts')
+      .select(['id', 'contract_ref', 'definition'])
+      .where('tenant_id', '=', tenantId)
+      .orderBy('contract_ref')
+      .execute();
+    return rows.flatMap((row) => {
+      const binding = reviewerBindingOf(row.definition);
+      return binding === null ? [] : [{ id: row.id, ref: row.contract_ref, roleBinding: binding }];
+    });
+  }
+
+  /**
+   * The contracts of the run's evidence awaiting review: versions whose latest assessment is still
+   * `PENDING` (S12 UC-12-01), by contract ID.
+   */
+  async contractsAwaitingReview(tx: Tx, tenantId: TenantId, runId: string): Promise<string[]> {
+    const records = await db(tx)
+      .selectFrom('evidence_records')
+      .select(['id', 'contract_id'])
+      .where('tenant_id', '=', tenantId)
+      .where('run_id', '=', runId)
+      .execute();
+    const latest = await this.latestAssessments(
+      tx,
+      tenantId,
+      records.map((r) => r.id),
+    );
+    const pending = records.filter((r) => latest.get(r.id)?.acceptance === 'PENDING');
+    return [...new Set(pending.map((r) => r.contract_id))].sort();
+  }
+
+  /** The runs with evidence awaiting review under one of `contractIds`, as above. */
+  async runIdsAwaitingReview(
+    tx: Tx,
+    tenantId: TenantId,
+    contractIds: readonly string[],
+  ): Promise<string[]> {
+    if (contractIds.length === 0) return [];
+    const rows = await db(tx)
+      .selectFrom('evidence_records as r')
+      .select('r.run_id')
+      .distinct()
+      .where('r.tenant_id', '=', tenantId)
+      .where('r.contract_id', 'in', [...contractIds])
+      .where((eb) =>
+        eb(
+          eb
+            .selectFrom('evidence_assessments as a')
+            .select('a.acceptance')
+            .whereRef('a.tenant_id', '=', 'r.tenant_id')
+            .whereRef('a.evidence_id', '=', 'r.id')
+            .orderBy('a.assessed_at', 'desc')
+            .orderBy('a.id', 'desc')
+            .limit(1),
+          '=',
+          'PENDING',
+        ),
+      )
+      .execute();
+    return rows.map((r) => r.run_id).sort();
+  }
+
+  /** Who recorded a reviewer assessment on the run's evidence (S12-DR-032). */
+  async assessorsOfRun(tx: Tx, tenantId: TenantId, runId: string): Promise<string[]> {
+    const rows = await db(tx)
+      .selectFrom('evidence_assessments')
+      .select('verifier')
+      .where('tenant_id', '=', tenantId)
+      .where('run_id', '=', runId)
+      .where('assessment_kind', '=', 'REVIEWER')
+      .execute();
+    const accounts = rows.flatMap((r) => {
+      const account = assessorOf(r.verifier);
+      return account === null ? [] : [account];
+    });
+    return [...new Set(accounts)].sort();
+  }
+
+  /** The runs whose evidence the account assessed as a reviewer. */
+  async runIdsAssessedBy(tx: Tx, tenantId: TenantId, accountId: string): Promise<string[]> {
+    const rows = await db(tx)
+      .selectFrom('evidence_assessments')
+      .select('run_id')
+      .distinct()
+      .where('tenant_id', '=', tenantId)
+      .where('assessment_kind', '=', 'REVIEWER')
+      .where('verifier', '@>', json({ kind: 'HUMAN', accountId }))
+      .execute();
+    return rows.map((r) => r.run_id).sort();
   }
 
   async findContractById(tx: Tx, tenantId: TenantId, id: string): Promise<StoredContract | null> {

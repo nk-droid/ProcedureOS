@@ -34,6 +34,7 @@ import {
   gatewayIssueVisibility,
 } from './modules/integration/index.js';
 import { composeExecution } from './composition/execution.js';
+import { composeRunParticipation } from './composition/run-participation.js';
 import { RuntimeQueryRepository } from './modules/runtime/index.js';
 import { composeProcedurePorts } from './composition/procedure.js';
 import { composeSource } from './composition/source.js';
@@ -244,13 +245,22 @@ async function main(): Promise<void> {
   const auditReader = new KernelAuditReader({
     cursors: new CursorCodec(config.CURSOR_HMAC_KEYS, clock),
   });
+  // S10's run facts, so PARTICIPATING `execution.*` grants are judged (IF-28): the run's
+  // assignees and evidence reviewers through S03's role mappings, read once S03 is composed.
+  const participation = composeRunParticipation({
+    environment: config.environment,
+    clock,
+    ids,
+    roleMappings: {
+      resolveRoleMapping: (...args) => authorization.roleMappings.resolveRoleMapping(...args),
+    },
+  });
   const authorization = composeAuthorization({
     db,
     clock,
     // The directory adds accounts and refreshes groups through the gateway (T03-015).
     jira,
-    // S10's run facts, so PARTICIPATING `execution.*` grants are judged (IF-28).
-    factsLoaders: [executionFactsLoader(new RuntimeQueryRepository())],
+    factsLoaders: [executionFactsLoader(new RuntimeQueryRepository({ participation }))],
     continuations: { audit: auditReader, commands },
     onDecision: authzTelemetry(metrics),
     onCapabilities: capabilitiesTelemetry(metrics),

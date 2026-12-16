@@ -13,7 +13,6 @@ import {
   manufacturingCompileCatalog,
 } from '../../../src/composition/industry.js';
 import { composeContext } from '../../../src/composition/context.js';
-import { executionAuthzFacts } from '../../../src/composition/decision-records.js';
 import type { ComposedContext } from '../../../src/composition/context.js';
 import { FakeJira } from '../../../src/modules/context/__tests__/fakes/fake-jira.js';
 import { scopedQualityContract } from '../../../src/modules/context/__tests__/fixtures/scoped-quality.js';
@@ -23,7 +22,6 @@ import type { JiraRegisterPort } from '../../../src/modules/context/index.js';
 import type { JiraIssue } from '../../../src/modules/context/ports/jira-register.port.js';
 import type { EvidenceVerifierRegistry } from '../../../src/modules/evidence/index.js';
 import { ExecutionIssueLinkRepository } from '../../../src/modules/integration/index.js';
-import { RuntimeQueryRepository } from '../../../src/modules/runtime/index.js';
 import { NORTHSTAR_SOP_ADF } from '../../../src/modules/source/__tests__/fixtures/northstar-sop.js';
 import { createSeedInvoker } from '../../../src/scripts/seed-demo.js';
 import { loadSeedTool } from '../../../src/scripts/seed-tool.js';
@@ -193,9 +191,9 @@ export async function startDemoWorld(
       viewer: new JiraViewerAccess(jira),
       ...(options.verifiers === undefined ? {} : { verifiers: options.verifiers }),
     },
+    // The issue links read the runtime's run facts (participants included), as `main-api.ts` does.
     integration: {
       links: new ExecutionIssueLinkRepository(clock),
-      runs: executionAuthzFacts(new RuntimeQueryRepository()),
       // The browse proof as the signed-in user: every persona can see the request issue.
       issues: {
         visibleIssueIds: (_ctx, issueIds) =>

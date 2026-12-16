@@ -128,6 +128,8 @@ export async function decisionFacts(
   if (slot === undefined) throw unavailable('HUMAN_POLICY_NO_SLOTS');
   const runRecords = await repos.approvals.forRun(tx, view.tenantId, view.runId);
   const records = runRecords.filter((r) => r.stepId === view.stepId);
+  // A participant who may not decide is refused, not hidden (S03-DR-050, S03-AC-023).
+  const run = await deps.runs?.executionFacts(tx, view.tenantId, view.runId);
   const facts = buildApprovalFacts({
     step: view,
     policy,
@@ -137,6 +139,9 @@ export async function decisionFacts(
     submitters: await submittersOf(deps, tx, loaded),
     approversOfRelatedNodes: approversByNode(runRecords, view.stepId),
     ...(obligations === undefined ? {} : { obligations }),
+    ...(run === null || run === undefined
+      ? {}
+      : { participantAccountIds: run.participantAccountIds }),
     now,
   });
   return { ...facts, records };

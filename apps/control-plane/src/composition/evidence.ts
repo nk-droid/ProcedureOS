@@ -2,7 +2,6 @@ import { sha256Canonical } from '@procedureos/contracts';
 import type {
   EvidenceAcceptance,
   EvidenceVerificationMethod,
-  ExecutionFacts,
   ExecutionObligationView,
   Instant,
   PrefixedId,
@@ -47,26 +46,6 @@ function scopeDimensions(loaded: LoadedRun): Record<string, string> {
     }
   }
   return out;
-}
-
-function executionFacts(loaded: LoadedRun): ExecutionFacts {
-  const { header, state } = loaded;
-  const initiator =
-    'accountId' in header.initiatedBy && header.initiatedBy.accountId !== undefined
-      ? header.initiatedBy.accountId
-      : '';
-  const requester = header.requesterAccountId ?? initiator;
-  return {
-    runId: state.run.runId,
-    procedureId: state.run.procedureId,
-    versionId: state.run.procedureVersionId,
-    requesterAccountId: requester,
-    initiatorAccountId: initiator,
-    ownerAccountIds: [],
-    participantAccountIds: [...new Set([requester, initiator].filter((id) => id !== ''))],
-    procedureOwnerAccountIds: [],
-    policies: {},
-  };
 }
 
 function view(
@@ -149,12 +128,13 @@ export function composeEvidenceRunReader(deps: {
     deps.runScope === undefined ? Promise.resolve({}) : deps.runScope(tx, loaded);
   return {
     async authzFacts(tx, ctx, target) {
-      if (!(await deps.reads.runExists(tx, ctx.tenantId, target.runId))) return null;
-      const loaded = await deps.state.findState(tx, target.runId);
-      if (loaded === null) return null;
-      const execution = executionFacts(loaded);
+      // S10's run facts: its participants are judged as for every other run read.
+      const execution = await deps.reads.executionFacts(tx, ctx.tenantId, target.runId);
+      if (execution === null) return null;
       const meta = { loadedAt: ctx.receivedAt, loadedBy: 'evidence' };
       if (target.kind === 'EXECUTION') return { ...meta, kind: 'EXECUTION', execution };
+      const loaded = await deps.state.findState(tx, target.runId);
+      if (loaded === null) return null;
       const step = loaded.state.steps.find((s) => s.stepId === target.stepId);
       if (step === undefined) return null;
       const performer = step.completedBy;

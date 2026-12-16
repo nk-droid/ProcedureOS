@@ -1,6 +1,7 @@
 import type {
   AuthorizationService,
   Clock,
+  ExecutionFacts,
   IdGenerator,
   Instant,
   OutboxWriter,
@@ -56,4 +57,14 @@ export type DecideApprovalDeps = {
   readonly ir?: IrContextSource | undefined;
   /** S12 (IF-32): evidence refs and the submitters of covered evidence. */
   readonly evidence?: EvidenceLookup | undefined;
+  /**
+   * S10's run facts (owners, participants), so participant-scoped grants are judged on the run.
+   * Without it a run's participants are unknown and only tenant-wide reads see the run.
+   */
+  readonly runs?: RunFactsReader | undefined;
+};
+
+/** S10's `EXECUTION` facts of a run (IF-28); `null` when the tenant has no such run. */
+export type RunFactsReader = {
+  executionFacts(tx: Tx, tenantId: TenantId, runId: string): Promise<ExecutionFacts | null>;
 };
