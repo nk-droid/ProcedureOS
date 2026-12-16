@@ -2269,24 +2269,52 @@ tables:
     classification: CONFIDENTIAL
     mutability: I
     tenantScoped: true
+    columns:
+      - name: principal_ref
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
   - table: context_snapshot_sources
     schema: public
     owner: S05
     classification: CONFIDENTIAL
     mutability: I
     tenantScoped: true
+    columns:
+      - name: principal_ref
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
   - table: context_refresh_jobs
     schema: public
     owner: S05
     classification: INTERNAL
     mutability: M
     tenantScoped: true
+    columns:
+      - name: requested_by
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
   - table: graph_query_registry
     schema: public
     owner: S05
     classification: INTERNAL
     mutability: M
     tenantScoped: true
+    columns:
+      - name: last_verified_by
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
   - table: context_source_bindings # R2
     schema: public
     owner: S05

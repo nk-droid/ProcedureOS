@@ -10,9 +10,10 @@ import type {
   SubjectMappingStatus,
 } from '@procedureos/contracts';
 import type { ColumnType } from 'kysely';
+import type { ContextStoreTables } from './store-schema.js';
 
 /**
- * Kysely types for the context tables (migrations 0018–0019, S05 design §3.2–3.4). `jsonb` columns are
+ * Kysely types for the context tables (migrations 0018–0019, S05 design §3.2–3.4; the store tables are in `store-schema.ts`). `jsonb` columns are
  * written as JSON text and read as `unknown`; the registry validates what it reads. Insert-only
  * tables type every column's update as `never`.
  */
@@ -95,4 +96,4 @@ export type ContextTables = {
   fact_schemas: FactSchemasTable;
   context_contracts: ContextContractsTable;
   subject_mappings: SubjectMappingsTable;
-};
+} & ContextStoreTables;

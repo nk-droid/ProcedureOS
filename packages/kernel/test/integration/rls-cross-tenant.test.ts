@@ -53,6 +53,80 @@ const roleRow = (tenant: TenantId): CrossTenantParent => ({
   },
 });
 
+/** A context contract, snapshot and two objects per tenant for the S05 store tables. */
+const SHA = `sha256:${'0'.repeat(64)}`;
+const T0 = new Date('2026-12-16T10:00:00.000Z');
+const contractIdOf = (tenant: TenantId) => `cct_${tenant.slice(4)}`;
+const snapshotIdOf = (tenant: TenantId) => `css_${tenant.slice(4)}`;
+const objectIdOf = (tenant: TenantId, suffix: string) =>
+  `cob_${tenant.slice(4, 14)}${suffix}${tenant.slice(15)}`;
+const contractRow = (tenant: TenantId): CrossTenantParent => ({
+  table: 'public.context_contracts',
+  row: {
+    id: contractIdOf(tenant),
+    tenant_id: tenant,
+    contract_key: 'probe',
+    contract_version: '1.0.0',
+    contract_ref: 'context-contract:probe@1.0.0',
+    contract_hash: SHA,
+    body: JSON.stringify({ key: 'probe', version: '1.0.0', noResultsMeansClear: false }),
+    fact_schema_refs: ['schema:scoped-quality-context@1.0.0'],
+    adapter_refs: [],
+    data_origin: 'LIVE',
+    created_by: 'user:557058:admin',
+  },
+});
+const snapshotValues = (tenant: TenantId) => ({
+  purpose: 'CHECKPOINT',
+  checkpoint: 'RUN_START',
+  run_id: ids.next('run'),
+  contract_id: contractIdOf(tenant),
+  contract_hash: SHA,
+  scope_kind: 'GENERIC',
+  scope_ref: '{}',
+  scope_hash: SHA,
+  scope_resolution: '{}',
+  access_context: 'INVOKING_USER',
+  principal_kind: 'USER',
+  principal_ref: '557058:user',
+  evaluation_time: T0,
+  checked_at: T0,
+  state: 'unknown',
+  policy: JSON.stringify({ onIncomplete: 'hold', onConflict: 'hold', onStale: 'hold' }),
+  versions: JSON.stringify({ deriverEngine: 'declarative@1.0.0' }),
+  discovery_summary: '{}',
+  consistency: JSON.stringify({
+    model: 'READ_AT_CHECKPOINT',
+    atomicExternalLock: false,
+    maxAgeSeconds: 120,
+  }),
+  live: true,
+  snapshot_hash: SHA,
+  correlation_id: 'corr',
+  created_at: T0,
+});
+const snapshotRow = (tenant: TenantId): CrossTenantParent => ({
+  table: 'public.context_snapshots',
+  row: { id: snapshotIdOf(tenant), tenant_id: tenant, ...snapshotValues(tenant) },
+});
+const contextObjectRow = (
+  tenant: TenantId,
+  suffix: string,
+  n: number,
+): Record<string, unknown> => ({
+  id: objectIdOf(tenant, suffix),
+  canonical_key: `jira:issue:${String(n)}`,
+  source_system: 'JIRA',
+  object_type: 'JIRA_ISSUE',
+  source_object_id: String(n),
+  last_access_context: 'INVOKING_USER',
+  last_retrieved_at: T0,
+});
+const objectParent = (tenant: TenantId, suffix: string, n: number): CrossTenantParent => ({
+  table: 'public.context_objects',
+  row: { ...contextObjectRow(tenant, suffix, n), tenant_id: tenant },
+});
+
 /** One integration connection per tenant, with an ID derived from the tenant's. */
 const connectionIdOf = (tenant: TenantId) => `ixn_${tenant.slice(4)}`;
 const connectionRow = (tenant: TenantId): CrossTenantParent => ({
@@ -615,6 +689,90 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
     },
   },
   {
+    table: 'public.context_objects',
+    parents: tenantRow,
+    row: (n, tenant) => ({ ...contextObjectRow(tenant, 'C', n), id: ids.next('cob') }),
+  },
+  {
+    table: 'public.context_edges',
+    parents: (tenant) => [
+      ...tenantRow(tenant),
+      objectParent(tenant, 'A', 1),
+      objectParent(tenant, 'B', 2),
+    ],
+    row: (n, tenant) => ({
+      id: ids.next('ced'),
+      from_object_id: objectIdOf(tenant, 'A'),
+      to_object_id: objectIdOf(tenant, 'B'),
+      relationship: 'RELATED_TO',
+      native_type: `relates-${String(n)}`,
+      native_source: 'JIRA_ISSUE_LINK',
+      relmap_version: 'relmap@1.0.0',
+      verification_status: 'VERIFIED_BY_AUTHORITATIVE_SOURCE',
+      discovered_via: 'DIRECT_SOURCE_API',
+      first_seen_at: T0,
+      last_seen_at: T0,
+    }),
+  },
+  {
+    table: 'public.context_snapshots',
+    parents: (tenant) => [...tenantRow(tenant), contractRow(tenant)],
+    row: (_n, tenant) => ({ id: ids.next('css'), ...snapshotValues(tenant) }),
+  },
+  {
+    table: 'public.context_snapshot_sources',
+    parents: (tenant) => [...tenantRow(tenant), contractRow(tenant), snapshotRow(tenant)],
+    row: (n, tenant) => ({
+      snapshot_id: snapshotIdOf(tenant),
+      source_key: `register${String(n)}`,
+      role: 'REQUIRED',
+      adapter_ref: 'adapter:jira-scoped-quality@1.0.0',
+      adapter_kind: 'AUTHORITATIVE',
+      coverage: 'UNKNOWN',
+      declared_scope: '{}',
+      access_context: 'INVOKING_USER',
+      principal_ref: '557058:user',
+      checked_at: T0,
+      duration_ms: 1,
+      outcome: 'NOT_QUERIED',
+      live: true,
+    }),
+  },
+  {
+    table: 'public.context_facts',
+    parents: (tenant) => [...tenantRow(tenant), contractRow(tenant), snapshotRow(tenant)],
+    row: (n, tenant) => ({
+      id: ids.next('cfa'),
+      snapshot_id: snapshotIdOf(tenant),
+      fact_name: 'qualityContext',
+      schema_ref: 'schema:scoped-quality-context@1.0.0',
+      field_name: `field${String(n)}`,
+      required: true,
+      value_state: 'NULL_UNKNOWN',
+      provenance_class: 'AUTHORITATIVE_SOURCE',
+      verification_status: 'NOT_VERIFIABLE',
+      created_at: T0,
+    }),
+  },
+  {
+    table: 'public.context_refresh_jobs',
+    parents: (tenant) => [...tenantRow(tenant), contractRow(tenant)],
+    row: (_n, tenant) => {
+      const runId = ids.next('run');
+      return {
+        id: ids.next('crj'),
+        job_key: `ctx-refresh:${tenant}:${runId}:${contractIdOf(tenant)}`,
+        run_id: runId,
+        contract_id: contractIdOf(tenant),
+        scope_ref: '{}',
+        scope_hash: SHA,
+        trigger: 'MANUAL',
+        principal_mode: 'NONE',
+        requested_by: '557058:user',
+      };
+    },
+  },
+  {
     // Insert-only; the key must carry the row's tenant.
     table: 'public.source_blobs',
     parents: tenantRow,
@@ -623,6 +781,24 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
       content_type: 'application/gzip',
       size_bytes: 3,
       bytes: Buffer.from([1, 2, 3]),
+    }),
+  },
+  {
+    table: 'public.graph_query_registry',
+    parents: tenantRow,
+    row: (n) => ({
+      query_key: `probe-${String(n)}`,
+      query_version: '1.0.0',
+      query_ref: `graph-query:probe-${String(n)}@1.0.0`,
+      query_kind: 'CURATED',
+      upstream_query_id: 'recorded',
+      description_key: 'pos.context.graph.probe',
+      object_scopes: [],
+      manifest_scopes: [],
+      variables_schema: '{}',
+      output_mapping: '{}',
+      max_results: 10,
+      call_paths: ['BACKEND_AS_USER'],
     }),
   },
   {
