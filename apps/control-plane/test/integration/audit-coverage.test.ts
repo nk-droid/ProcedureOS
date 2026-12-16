@@ -17,7 +17,24 @@ import {
 import type { TestDatabase } from '@procedureos/kernel/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import type { EvidenceVerifierRegistry } from '../../src/modules/evidence/index.js';
 import { startAdministrationApi } from './support/administration-api.js';
+import {
+  CAPA_88,
+  DEMO_ACCOUNTS,
+  EXTRA_SITES,
+  PROCEDURE_KEY,
+  QR_101,
+  QR_101_ISSUE_ID,
+  STRANGER,
+  U1,
+  U2,
+  U3,
+  publishReferenceProcedure,
+  resultOf,
+  startDemoWorld,
+} from './support/demo-world.js';
+import type { DemoWorld } from './support/demo-world.js';
 import { allowingAuthorization, emptyLedger, fakeCompiler } from './support/procedure-world.js';
 import type {
   AdministrationApi,
@@ -75,6 +92,7 @@ const tasks = new TaskRegistry()
 
 let tdb: TestDatabase;
 let api: AdministrationApi;
+let demo: DemoWorld;
 
 beforeAll(async () => {
   tdb = await createTestDatabase();
@@ -93,9 +111,18 @@ beforeAll(async () => {
     const flag = api.commands.get(name)?.flag;
     if (flag !== undefined) api.flags.set(flag, true);
   }
-});
+  // The run path needs the execution, runtime, evidence, qualification and integration modules,
+  // which the administration harness above leaves out.
+  demo = await startDemoWorld(tdb, { verifiers });
+  await publishReferenceProcedure(demo);
+  for (const name of demo.api.commands.names()) {
+    const flag = demo.api.commands.get(name)?.flag;
+    if (flag !== undefined) demo.api.flags.set(flag, true);
+  }
+}, 240_000);
 
 afterAll(async () => {
+  await demo.api.stop();
   await api.stop();
   await tdb.stop();
 });
@@ -109,6 +136,38 @@ type World = { readonly site: ScriptedSite; readonly admin: Caller; readonly mem
 type Arranged = {
   readonly payload: Record<string, unknown>;
   readonly expected?: readonly Expected[];
+  /** Who sends it; default: the world's administrator. */
+  readonly sender?: Caller;
+  /** The run the command targets, when it names one. */
+  readonly runId?: string;
+  /** Free text the payload carries: it must never reach an audit row. */
+  readonly privateText?: readonly string[];
+};
+
+/** A domain refusal the handler raises after S11: one `REJECTION` row at S12. */
+type Refusal = {
+  readonly title: string;
+  readonly code: string;
+  readonly stage?: PipelineStage;
+  /**
+   * Audit actions the refusal legitimately leaves behind: a checkpoint commits independently of
+   * the command it refuses (S10-DR-066).
+   */
+  readonly alsoWrites?: readonly string[];
+  /** A request that, sent as `sender`, is refused with `code`. */
+  arrange(world: World): Promise<Arranged>;
+};
+
+/** What a success writes for the actor and the target beyond one `COMMAND` row. */
+type AuditExpectation = {
+  /** At least this many `TRANSITION` rows. */
+  readonly transitions: number;
+  /**
+   * The `COMMAND` row's target: the arranged run, the run the result names, or (when the command
+   * names only a step or an evidence version) that one as the row's subject or aggregate, with
+   * the run on its `TRANSITION` row.
+   */
+  readonly run: 'ARRANGED' | 'RESULT' | 'STEP_SUBJECT' | 'EVIDENCE_AGGREGATE';
 };
 
 type Fixture = {
@@ -118,7 +177,26 @@ type Fixture = {
   readonly flag?: string;
   /** The world's member is refused at S9 with this code. Default `FORBIDDEN`. */
   readonly denied?: 'FORBIDDEN' | 'NOT_FOUND';
+  /** Cases the generic checks cannot provoke for this command, with the reason. */
+  readonly notApplicable?: { readonly s10?: string };
+  /** Run-path commands: the audit detail one success must show. */
+  readonly audit?: AuditExpectation;
+  readonly refusals?: readonly Refusal[];
   arrange(world: World): Promise<Arranged>;
+};
+
+/** A harness over one composed `api` process and how its fixtures open a world. */
+type Suite = {
+  readonly api: () => AdministrationApi;
+  open(): Promise<World>;
+  /** The tenant a world's rows belong to. */
+  tenantOf(world: World): Promise<TenantId>;
+};
+
+const administrationSuite: Suite = {
+  api: () => api,
+  open: () => Promise.resolve(freshWorld()),
+  tenantOf: (world) => api.tenantOf(world.site),
 };
 
 function freshWorld(): World {
@@ -601,6 +679,592 @@ const fixtures: Readonly<Record<string, Fixture>> = {
   },
 };
 
+// The run path (S10-S13, S15): composed as `main-api.ts` composes it, in the R1 demo world.
+// Each arrangement starts its own run and drives it, as real users, to the stage the command
+// acts on: the containment evidence, the approvals and the decision follow the demo story.
+
+const sqlOf = <T extends Record<string, unknown>>(text: string, params: readonly unknown[]) =>
+  tdb.postgres.sql<T>(text, params);
+
+let runCount = 0;
+let siteCount = 0;
+
+/** A supplier site no other run of this suite is scoped to (one current record per scope). */
+function nextSite(): string {
+  const site = EXTRA_SITES[siteCount];
+  siteCount += 1;
+  if (site === undefined) throw new Error('the demo world has no unused supplier site left');
+  return site;
+}
+
+/** A run of the demo story, driven stage by stage by its personas. */
+class DemoRun {
+  private constructor(
+    readonly id: string,
+    private readonly world: DemoWorld,
+    /** The supplier site the run is scoped to. */
+    readonly siteId: string,
+  ) {}
+
+  /** U1 starts a new run for a request key no other run of this suite used. */
+  static async start(world: DemoWorld, siteId: string = QR_101.supplierSiteId): Promise<DemoRun> {
+    runCount += 1;
+    const started = resultOf(
+      await world.api.command(world.caller(U1), 'startExecution', startPayload(runCount, siteId)),
+    );
+    return new DemoRun(String(started['runId']), world, siteId);
+  }
+
+  async step(nodeId: string) {
+    const [row] = await sqlOf<{ id: string; revision: string }>(
+      `SELECT id, revision FROM step_executions WHERE run_id = $1 AND node_id = $2`,
+      [this.id, nodeId],
+    );
+    if (row === undefined) throw new Error(`no step ${nodeId}`);
+    return { id: row.id, revision: Number(row.revision) };
+  }
+
+  async stepRevision(nodeId: string): Promise<{ step: { id: string }; expected: Expected[] }> {
+    const step = await this.step(nodeId);
+    return {
+      step,
+      expected: [{ aggregate: 'step_execution', id: step.id, revision: step.revision }],
+    };
+  }
+
+  async revisions() {
+    const [row] = await sqlOf<{ decision_revision: string; obligation_revision: string }>(
+      `SELECT decision_revision, obligation_revision FROM execution_runs WHERE id = $1`,
+      [this.id],
+    );
+    return {
+      decisionRevision: Number(row?.decision_revision),
+      obligationRevision: Number(row?.obligation_revision),
+    };
+  }
+
+  async obligation(key: string): Promise<string> {
+    const [row] = await sqlOf<{ id: string }>(
+      `SELECT id FROM execution_obligations WHERE run_id = $1 AND obligation_key = $2`,
+      [this.id, key],
+    );
+    if (row === undefined) throw new Error(`no obligation ${key}`);
+    return row.id;
+  }
+
+  private command(
+    who: string,
+    name: string,
+    payload: Record<string, unknown>,
+    expected?: Expected[],
+  ) {
+    return this.world.api.command(
+      this.world.caller(who),
+      name,
+      payload,
+      expected === undefined ? {} : { expected },
+    );
+  }
+
+  async startStep(nodeId: string, who: string): Promise<void> {
+    const { step, expected } = await this.stepRevision(nodeId);
+    resultOf(await this.command(who, 'startStep', { runId: this.id, stepId: step.id }, expected));
+  }
+
+  /** The evidence payload for `nodeId`'s obligation, at the run's current revisions. */
+  async evidencePayload(
+    nodeId: string,
+    obligationKey: string,
+    contractRef: string,
+    fields: object,
+  ) {
+    const step = await this.step(nodeId);
+    return {
+      runId: this.id,
+      obligationId: await this.obligation(obligationKey),
+      stepId: step.id,
+      expectedRevisions: await this.revisions(),
+      contractRef,
+      content: { type: 'STRUCTURED_VALUE', fields },
+    };
+  }
+
+  async submit(who: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return resultOf(await this.command(who, 'submitEvidence', payload));
+  }
+
+  async assessPayload(evidenceId: unknown, obligationId: unknown) {
+    return {
+      evidenceId,
+      obligationId,
+      expectedRevisions: await this.revisions(),
+      method: 'HUMAN_ATTESTED',
+      acceptance: 'ACCEPTED',
+      statement: ASSESSMENT_STATEMENT,
+    };
+  }
+
+  /** Starts the evidence step, submits and has the reviewer accept; the step is not completed. */
+  async collect(
+    nodeId: string,
+    obligationKey: string,
+    contractRef: string,
+    fields: object,
+    people: { submitter: string; reviewer?: string },
+  ) {
+    await this.startStep(nodeId, people.submitter);
+    const submitted = await this.submit(
+      people.submitter,
+      await this.evidencePayload(nodeId, obligationKey, contractRef, fields),
+    );
+    const obligationId = await this.obligation(obligationKey);
+    if (people.reviewer !== undefined) {
+      resultOf(
+        await this.command(
+          people.reviewer,
+          'recordEvidenceAssessment',
+          await this.assessPayload(submitted['evidenceId'], obligationId),
+        ),
+      );
+    }
+    return { evidenceId: String(submitted['evidenceId']), obligationId };
+  }
+
+  async complete(nodeId: string, who: string): Promise<void> {
+    const { step, expected } = await this.stepRevision(nodeId);
+    resultOf(
+      await this.command(who, 'completeStep', { runId: this.id, stepId: step.id }, expected),
+    );
+  }
+
+  async containment(people: { submitter: string; reviewer?: string }) {
+    return this.collect(
+      'collectContainment',
+      'containment',
+      'evidence:scoped-containment@1.0.0',
+      containmentFields(this.siteId),
+      people,
+    );
+  }
+
+  /** The containment step done: the quality review waits for its approver. */
+  async containmentDone() {
+    await this.containment({ submitter: U1, reviewer: U2 });
+    await this.complete('collectContainment', U1);
+  }
+
+  approvalPayload = async (nodeId: string) => {
+    const step = await this.step(nodeId);
+    return {
+      stepId: step.id,
+      outcome: 'APPROVE',
+      comment: APPROVAL_COMMENT,
+      expected: { stepRevision: step.revision, ...(await this.revisions()) },
+    };
+  };
+
+  async approve(nodeId: string, who: string): Promise<void> {
+    resultOf(await this.command(who, 'decideApproval', await this.approvalPayload(nodeId)));
+  }
+
+  /** Every approval and the identity evidence done: only the qualification decision is left. */
+  async readyToDecide() {
+    await this.containmentDone();
+    await this.approve('qualityReview', U2);
+    await this.approve('complianceReview', U3);
+    await this.approve('approveRestrictedDisposition', U3);
+    const document = (documentType: string) => ({
+      documentType,
+      issuer: 'Acme registry office',
+      issueDate: '2026-01-15',
+      expiryDate: '2027-12-31',
+      documentRef: 'confluence-page:163901',
+      appliesToSupplierId: QR_101.supplierId,
+      appliesToSiteId: this.siteId,
+    });
+    await this.collect(
+      'collectSupplierIdentity',
+      'supplierIdentity',
+      'evidence:supplier-identity@1.0.0',
+      {
+        legalName: 'Acme Components GmbH',
+        registrationId: 'HRB-204-ACME',
+        appliesToSupplierId: QR_101.supplierId,
+        appliesToSiteId: this.siteId,
+        documents: ['REGISTRATION_CERTIFICATE', 'TAX_CERTIFICATE', 'BANK_VERIFICATION'].map(
+          document,
+        ),
+      },
+      { submitter: U1, reviewer: U3 },
+    );
+    await this.complete('collectSupplierIdentity', U1);
+    await this.approve('financeApproval', U2);
+  }
+
+  async decisionPayload() {
+    const step = await this.step('recordQualificationDecision');
+    const revisions = await this.revisions();
+    return {
+      runId: this.id,
+      stepId: step.id,
+      expectedDecisionRevision: revisions.decisionRevision,
+      expectedObligationRevision: revisions.obligationRevision,
+      requestedDisposition: 'QUALIFIED_WITH_RESTRICTIONS',
+      restrictionInputs: {
+        namedQualityOwnerAccountId: U2,
+        receivingInspectionPlanRef: 'RIP-BRK-17-C',
+      },
+      conditionFollowUps: [{ obligationKey: 'effectivenessFollowUp', capaLinkId: CAPA_88 }],
+      rationale: DECISION_RATIONALE,
+    };
+  }
+}
+
+const startPayload = (n: number, siteId: string = QR_101.supplierSiteId) => ({
+  procedureKey: PROCEDURE_KEY,
+  inputs: {
+    ...QR_101,
+    qualificationRequestKey: `QR-9${String(n).padStart(3, '0')}`,
+    supplierSiteId: siteId,
+  },
+  linkedIssueRef: { issueId: QR_101_ISSUE_ID },
+});
+
+const containmentFields = (siteId: string = QR_101.supplierSiteId) => ({
+  supplierId: QR_101.supplierId,
+  supplierSiteId: siteId,
+  receivingPlantId: QR_101.receivingPlantId,
+  componentId: QR_101.componentId,
+  componentRevision: QR_101.componentRevision,
+  findingRefs: ['jira:issue:10204'],
+  containmentActions: 'Suspect lots quarantined; 100% sort at receiving for BRK-17 rev C.',
+  suspectBatchIds: ['LOT-2026-1201'],
+  quarantinedQuantity: '240',
+  sortInspectionReportRef: 'confluence-page:163900',
+  containmentEffectiveAt: '2026-12-15T08:00:00.000Z',
+  containmentStatus: 'CONTAINED',
+});
+const CONTAINMENT_ACTIONS = containmentFields().containmentActions;
+
+const ASSESSMENT_STATEMENT = 'Checked against the source records for the scope (coverage).';
+const APPROVAL_COMMENT = 'Reviewed for the exact supplier site, plant, component and revision.';
+const DECISION_RATIONALE = 'Pilot supply only while NCR-204 and CAPA-88 stay open.';
+const VERIFIER_KEY = 'adapter:jira-scoped-quality@1.0.0';
+
+/** The one verifier the run suite wires: it cannot confirm, so it answers `UNABLE`. */
+const verifiers: EvidenceVerifierRegistry = {
+  get: (key) =>
+    key === VERIFIER_KEY
+      ? {
+          key,
+          version: '1.0.0',
+          methods: ['SOURCE_CONFIRMED'],
+          verify: () =>
+            Promise.resolve({
+              method: 'SOURCE_CONFIRMED',
+              outcome: 'UNABLE',
+              checks: {},
+              reasonCodes: ['SOURCE_NOT_REACHABLE'],
+              authoritative: false,
+            }),
+        }
+      : undefined,
+};
+
+const asUser = (account: string): Caller => demo.caller(account);
+
+/** Every run-path command, arranged for one success by the persona the demo story uses. */
+const runFixtures: Readonly<Record<string, Fixture>> = {
+  startExecution: {
+    denied: 'FORBIDDEN',
+    audit: { transitions: 1, run: 'RESULT' },
+    arrange() {
+      runCount += 1;
+      return Promise.resolve({ sender: asUser(U1), payload: startPayload(runCount) });
+    },
+    refusals: [
+      {
+        title: 'a start for a procedure with no published version',
+        code: 'NO_ELIGIBLE_VERSION',
+        arrange() {
+          runCount += 1;
+          return Promise.resolve({
+            sender: asUser(U1),
+            payload: { ...startPayload(runCount), procedureKey: 'coverage.unpublished' },
+          });
+        },
+      },
+    ],
+  },
+  startStep: {
+    denied: 'FORBIDDEN',
+    audit: { transitions: 1, run: 'ARRANGED' },
+    async arrange() {
+      const run = await DemoRun.start(demo);
+      const { step, expected } = await run.stepRevision('collectContainment');
+      return {
+        sender: asUser(U1),
+        runId: run.id,
+        payload: { runId: run.id, stepId: step.id },
+        expected,
+      };
+    },
+    refusals: [
+      {
+        title: 'a start from a stale step revision',
+        code: 'CONFLICT_STALE_REVISION',
+        stage: 'S11',
+        async arrange() {
+          const run = await DemoRun.start(demo);
+          const { step, expected } = await run.stepRevision('collectContainment');
+          const [first] = expected;
+          return {
+            sender: asUser(U1),
+            runId: run.id,
+            payload: { runId: run.id, stepId: step.id },
+            expected: first === undefined ? [] : [{ ...first, revision: first.revision + 5 }],
+          };
+        },
+      },
+    ],
+  },
+  completeStep: {
+    denied: 'FORBIDDEN',
+    audit: { transitions: 1, run: 'ARRANGED' },
+    async arrange() {
+      const run = await DemoRun.start(demo);
+      await run.containment({ submitter: U1, reviewer: U2 });
+      const { step, expected } = await run.stepRevision('collectContainment');
+      return {
+        sender: asUser(U1),
+        runId: run.id,
+        payload: { runId: run.id, stepId: step.id },
+        expected,
+      };
+    },
+    refusals: [
+      {
+        title: 'a completion while the evidence is still pending review',
+        code: 'EVIDENCE_NOT_ACCEPTED',
+        async arrange() {
+          const run = await DemoRun.start(demo);
+          await run.containment({ submitter: U1 });
+          const { step, expected } = await run.stepRevision('collectContainment');
+          return {
+            sender: asUser(U1),
+            runId: run.id,
+            payload: { runId: run.id, stepId: step.id },
+            expected,
+          };
+        },
+      },
+    ],
+  },
+  decideApproval: {
+    denied: 'NOT_FOUND',
+    notApplicable: {
+      s10: 'the approver loses the grant on the step once it is decided, so S9 refuses the retry first',
+    },
+    audit: { transitions: 1, run: 'STEP_SUBJECT' },
+    async arrange() {
+      const run = await DemoRun.start(demo);
+      await run.containmentDone();
+      return {
+        sender: asUser(U2),
+        runId: run.id,
+        payload: await run.approvalPayload('qualityReview'),
+        privateText: [APPROVAL_COMMENT],
+      };
+    },
+    refusals: [
+      {
+        title: 'an approval decided against stale revisions',
+        code: 'DECISION_SUPERSEDED',
+        alsoWrites: ['context.snapshot.recorded'],
+        async arrange() {
+          const run = await DemoRun.start(demo);
+          await run.containmentDone();
+          const payload = await run.approvalPayload('qualityReview');
+          const stale = {
+            ...payload.expected,
+            decisionRevision: payload.expected.decisionRevision - 1,
+          };
+          return { sender: asUser(U2), runId: run.id, payload: { ...payload, expected: stale } };
+        },
+      },
+    ],
+  },
+  submitEvidence: {
+    denied: 'NOT_FOUND',
+    audit: { transitions: 1, run: 'ARRANGED' },
+    async arrange() {
+      const run = await DemoRun.start(demo);
+      await run.startStep('collectContainment', U1);
+      return {
+        sender: asUser(U1),
+        runId: run.id,
+        payload: await run.evidencePayload(
+          'collectContainment',
+          'containment',
+          'evidence:scoped-containment@1.0.0',
+          containmentFields(),
+        ),
+        privateText: [CONTAINMENT_ACTIONS],
+      };
+    },
+    refusals: [
+      {
+        title: 'a submission against a contract the obligation does not pin',
+        code: 'EVIDENCE_NOT_APPLICABLE',
+        async arrange() {
+          const run = await DemoRun.start(demo);
+          await run.startStep('collectContainment', U1);
+          return {
+            sender: asUser(U1),
+            runId: run.id,
+            payload: await run.evidencePayload(
+              'collectContainment',
+              'containment',
+              'evidence:compliance-review@1.0.0',
+              containmentFields(),
+            ),
+          };
+        },
+      },
+    ],
+  },
+  recordEvidenceAssessment: {
+    denied: 'NOT_FOUND',
+    audit: { transitions: 1, run: 'EVIDENCE_AGGREGATE' },
+    async arrange() {
+      const run = await DemoRun.start(demo);
+      const { evidenceId, obligationId } = await run.containment({ submitter: U1 });
+      return {
+        sender: asUser(U2),
+        runId: run.id,
+        payload: await run.assessPayload(evidenceId, obligationId),
+        privateText: [ASSESSMENT_STATEMENT],
+      };
+    },
+    refusals: [
+      {
+        title: 'an assessment against stale revisions',
+        code: 'DECISION_SUPERSEDED',
+        async arrange() {
+          const run = await DemoRun.start(demo);
+          const { evidenceId, obligationId } = await run.containment({ submitter: U1 });
+          const payload = await run.assessPayload(evidenceId, obligationId);
+          const stale = {
+            ...payload.expectedRevisions,
+            obligationRevision: payload.expectedRevisions.obligationRevision - 1,
+          };
+          return {
+            sender: asUser(U2),
+            runId: run.id,
+            payload: { ...payload, expectedRevisions: stale },
+          };
+        },
+      },
+    ],
+  },
+  requestEvidenceVerification: {
+    denied: 'NOT_FOUND',
+    audit: { transitions: 1, run: 'EVIDENCE_AGGREGATE' },
+    async arrange() {
+      const run = await DemoRun.start(demo);
+      const { evidenceId, obligationId } = await run.containment({ submitter: U1 });
+      return {
+        sender: asUser(U2),
+        runId: run.id,
+        payload: { evidenceId, obligationId, verifierKey: VERIFIER_KEY },
+      };
+    },
+    refusals: [
+      {
+        title: 'a verification by a verifier the contract does not list',
+        code: 'SOURCE_UNAVAILABLE',
+        async arrange() {
+          const run = await DemoRun.start(demo);
+          const { evidenceId, obligationId } = await run.containment({ submitter: U1 });
+          return {
+            sender: asUser(U2),
+            runId: run.id,
+            payload: { evidenceId, obligationId, verifierKey: 'adapter:unlisted@1.0.0' },
+          };
+        },
+      },
+    ],
+  },
+  recordQualificationDecision: {
+    denied: 'FORBIDDEN',
+    notApplicable: {
+      s10: 'the decision completes the run, so S9 refuses the retry on a finished run first',
+    },
+    audit: { transitions: 1, run: 'ARRANGED' },
+    async arrange() {
+      const run = await DemoRun.start(demo, nextSite());
+      await run.readyToDecide();
+      return {
+        sender: asUser(U3),
+        runId: run.id,
+        payload: await run.decisionPayload(),
+        privateText: [DECISION_RATIONALE],
+      };
+    },
+    refusals: [
+      {
+        title: 'a decision by the reviewer who gave the independent quality review',
+        code: 'SOD_VIOLATION',
+        async arrange() {
+          const run = await DemoRun.start(demo);
+          await run.readyToDecide();
+          return { sender: asUser(U2), runId: run.id, payload: await run.decisionPayload() };
+        },
+      },
+      {
+        title: 'a decision before the containment obligation is satisfied',
+        code: 'OBLIGATION_UNSATISFIED',
+        async arrange() {
+          const run = await DemoRun.start(demo);
+          return { sender: asUser(U3), runId: run.id, payload: await run.decisionPayload() };
+        },
+      },
+    ],
+  },
+  linkExecutionToIssue: {
+    denied: 'NOT_FOUND',
+    audit: { transitions: 0, run: 'ARRANGED' },
+    async arrange() {
+      const run = await DemoRun.start(demo);
+      return {
+        sender: asUser(U1),
+        runId: run.id,
+        payload: { runId: run.id, jiraIssueId: QR_101_ISSUE_ID, linkRole: 'ORIGIN_REQUEST' },
+      };
+    },
+    refusals: [
+      {
+        title: 'a link to an issue the user cannot browse',
+        code: 'SOURCE_ACCESS_DENIED',
+        async arrange() {
+          const run = await DemoRun.start(demo);
+          return {
+            sender: asUser(U1),
+            runId: run.id,
+            payload: { runId: run.id, jiraIssueId: '99999', linkRole: 'ORIGIN_REQUEST' },
+          };
+        },
+      },
+    ],
+  },
+};
+
+const runSuite: Suite = {
+  api: () => demo.api,
+  open: () => Promise.resolve({ site: demo.site, admin: asUser(U1), member: asUser(STRANGER) }),
+  tenantOf: () => Promise.resolve(demo.tenantId),
+};
+
 type AuditRow = {
   readonly kind: string;
   readonly action: string;
@@ -632,9 +1296,11 @@ async function refused(
   response: ApiResponse,
   stage: PipelineStage,
   code: string,
+  alsoWrites: readonly string[] = [],
 ): Promise<void> {
   expect(response.body.error?.code).toBe(code);
-  expect(await auditRowsOf(response)).toEqual([
+  const written = (await auditRowsOf(response)).filter((r) => !alsoWrites.includes(r.action));
+  expect(written).toEqual([
     {
       kind: 'REJECTION',
       action: name,
@@ -645,6 +1311,9 @@ async function refused(
   ]);
 }
 
+/** Every account the suites use: none may appear in an audit row. */
+const ACCOUNTS: readonly string[] = [ADMIN, MEMBER, ...DEMO_ACCOUNTS];
+
 type CoverageCase = {
   readonly title: string;
   readonly notApplicable: string | undefined;
@@ -652,23 +1321,120 @@ type CoverageCase = {
 };
 
 /** An `expected` entry naming a feature flag override no tenant has. */
-const absentAggregate = (): Expected => ({
+const absentAggregate = (suite: Suite): Expected => ({
   aggregate: 'feature_flag',
-  id: api.ids.next('ffl'),
+  id: suite.api().ids.next('ffl'),
   revision: 1,
 });
 
-function coverage(name: string, fixture: Fixture): CoverageCase[] {
+type DetailRow = {
+  readonly kind: string;
+  readonly action: string;
+  readonly result: string;
+  readonly tenant_id: string;
+  readonly principal_type: string;
+  readonly principal_ref: string;
+  readonly command: string | null;
+  readonly execution_id: string | null;
+  readonly aggregate_type: string | null;
+  readonly aggregate_id: string | null;
+  readonly request_hash: string | null;
+  readonly event_hash: string;
+  readonly payload: unknown;
+  readonly payload_schema: string | null;
+  readonly before_ref: unknown;
+  readonly after_ref: unknown;
+  readonly subject_refs: unknown;
+  readonly field_errors: unknown;
+};
+
+/**
+ * What one success's rows say (S02-DR-023, AUD-001): the `COMMAND` row names the tenant, the
+ * command, the signed-in user (pseudonymised: the Atlassian account ID never appears), the
+ * target run and the request hash, carries a payload under its registered schema, and the
+ * `TRANSITION` rows the command declared share its tenant and correlation. No row carries an
+ * account ID or any free text the request held.
+ */
+async function auditDetail(
+  name: string,
+  response: ApiResponse,
+  tenantId: TenantId,
+  arranged: Arranged,
+  expectation: AuditExpectation,
+  actor: string,
+  accountIds: readonly string[],
+): Promise<void> {
+  const rows = await tdb.postgres.sql<DetailRow>(
+    `SELECT kind, action, result, tenant_id, principal_type, principal_ref, command, execution_id,
+            aggregate_type, aggregate_id, request_hash, event_hash, payload, payload_schema,
+            before_ref, after_ref, subject_refs, field_errors
+       FROM kernel.audit_events WHERE correlation_id = $1 ORDER BY seq`,
+    [response.correlationId],
+  );
+  const commandRows = rows.filter((r) => r.kind === 'COMMAND');
+  expect(commandRows).toHaveLength(1);
+  const command = commandRows[0];
+  const byStep = expectation.run === 'STEP_SUBJECT';
+  const byEvidence = expectation.run === 'EVIDENCE_AGGREGATE';
+  const runId =
+    byStep || byEvidence
+      ? null
+      : expectation.run === 'ARRANGED'
+        ? arranged.runId
+        : String(response.body.result?.['runId']);
+  expect(command).toMatchObject({
+    action: name,
+    command: name,
+    result: 'SUCCEEDED',
+    tenant_id: tenantId,
+    principal_type: 'USER',
+    ...(runId === null ? {} : { execution_id: runId }),
+  });
+  if (byStep) {
+    expect(command?.subject_refs).toEqual([{ type: 'step', id: arranged.payload['stepId'] }]);
+    expect(rows.find((r) => r.action === 'approval.decided')?.execution_id).toBe(arranged.runId);
+  }
+  if (byEvidence) {
+    expect(command).toMatchObject({
+      aggregate_type: 'evidence',
+      aggregate_id: arranged.payload['evidenceId'],
+    });
+    expect(rows.find((r) => r.kind === 'TRANSITION')?.execution_id).toBe(arranged.runId);
+  }
+  expect(command?.request_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+  expect(rows.filter((r) => r.kind === 'TRANSITION').length).toBeGreaterThanOrEqual(
+    expectation.transitions,
+  );
+  for (const row of rows) {
+    expect(row.tenant_id).toBe(tenantId);
+    expect(row.principal_type).toBe('USER');
+    expect(row.event_hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(row.payload === null).toBe(row.payload_schema === null);
+  }
+  // The actor is the signed-in user, named by `principal_ref`. The COMMAND row's payload and
+  // refs carry ids and enum values only; a decision's TRANSITION row pins its basis, which names
+  // the decider (NFR-AUD-007), so the account check stops at the COMMAND row.
+  expect(command?.principal_ref).toBe(actor);
+  const named = JSON.stringify([command?.payload, command?.subject_refs, command?.field_errors]);
+  for (const account of accountIds) expect(named).not.toContain(account);
+  // No row, of any kind, holds free text the request carried.
+  const written = JSON.stringify(
+    rows.map((r) => [r.payload, r.before_ref, r.after_ref, r.subject_refs, r.field_errors]),
+  );
+  for (const text of arranged.privateText ?? []) expect(written).not.toContain(text);
+}
+
+function coverage(name: string, fixture: Fixture, suite: Suite): CoverageCase[] {
   const opened = async () => {
-    const world = freshWorld();
+    const world = await suite.open();
     return { world, arranged: await fixture.arrange(world) };
   };
   const send = (
-    caller: Caller,
+    world: World,
     arranged: Arranged,
     extra: Record<string, unknown> = {},
   ): Promise<ApiResponse> =>
-    api.command(caller, name, arranged.payload, {
+    suite.api().command(arranged.sender ?? world.admin, name, arranged.payload, {
       ...(arranged.expected === undefined ? {} : { expected: arranged.expected }),
       ...extra,
     });
@@ -678,25 +1444,20 @@ function coverage(name: string, fixture: Fixture): CoverageCase[] {
     run: () => Promise<void>,
   ): CoverageCase => ({ title, notApplicable, run });
 
-  return [
+  const cases = [
     check('a success writes exactly one COMMAND row', undefined, async () => {
       const { world, arranged } = await opened();
-      await succeeded(name, await send(world.admin, arranged));
+      await succeeded(name, await send(world, arranged));
     }),
     check('an S3 envelope refusal writes exactly one REJECTION row', undefined, async () => {
       const { world, arranged } = await opened();
-      const sent = await send(world.admin, arranged, { idempotencyKey: 'short' });
+      const sent = await send(world, arranged, { idempotencyKey: 'short' });
       await refused(name, sent, 'S3', 'VALIDATION_FAILED');
     }),
     check('an S4 payload refusal writes exactly one REJECTION row', undefined, async () => {
       const { world, arranged } = await opened();
       const payload = { ...arranged.payload, coverageProbe: 'unexpected' };
-      await refused(
-        name,
-        await send(world.admin, { ...arranged, payload }),
-        'S4',
-        'VALIDATION_FAILED',
-      );
+      await refused(name, await send(world, { ...arranged, payload }), 'S4', 'VALIDATION_FAILED');
     }),
     check(
       'an S6 flag refusal writes exactly one REJECTION row',
@@ -704,8 +1465,8 @@ function coverage(name: string, fixture: Fixture): CoverageCase[] {
       async () => {
         const { world, arranged } = await opened();
         const flag = fixture.flag ?? '';
-        api.flags.set(flag, false, await api.tenantOf(world.site));
-        await refused(name, await send(world.admin, arranged), 'S6', 'PRECONDITION_FAILED');
+        suite.api().flags.set(flag, false, await suite.tenantOf(world));
+        await refused(name, await send(world, arranged), 'S6', 'PRECONDITION_FAILED');
       },
     ),
     check(
@@ -715,46 +1476,86 @@ function coverage(name: string, fixture: Fixture): CoverageCase[] {
         : undefined,
       async () => {
         const { world, arranged } = await opened();
-        const sent = await send(world.member, arranged);
+        const sent = await send(world, { ...arranged, sender: world.member });
         await refused(name, sent, 'S9', fixture.denied ?? 'FORBIDDEN');
       },
     ),
-    check('an S10 key reuse writes exactly one REJECTION row', undefined, async () => {
-      const { world, arranged } = await opened();
-      const idempotencyKey = `coverage-reuse-${api.ids.next('cor').slice(4)}`;
-      await succeeded(name, await send(world.admin, arranged, { idempotencyKey }));
-      const expected = [...(arranged.expected ?? []), absentAggregate()];
-      const reused = await send(world.admin, arranged, { idempotencyKey, expected });
-      await refused(name, reused, 'S10', 'IDEMPOTENCY_KEY_REUSED');
-    }),
+    check(
+      'an S10 key reuse writes exactly one REJECTION row',
+      fixture.notApplicable?.s10,
+      async () => {
+        const { world, arranged } = await opened();
+        const idempotencyKey = `coverage-reuse-${suite.api().ids.next('cor').slice(4)}`;
+        await succeeded(name, await send(world, arranged, { idempotencyKey }));
+        const expected = [...(arranged.expected ?? []), absentAggregate(suite)];
+        const reused = await send(world, arranged, { idempotencyKey, expected });
+        await refused(name, reused, 'S10', 'IDEMPOTENCY_KEY_REUSED');
+      },
+    ),
     check(
       'an S11 refusal for a missing aggregate writes exactly one REJECTION row',
       undefined,
       async () => {
         const { world, arranged } = await opened();
-        const expected = [...(arranged.expected ?? []), absentAggregate()];
-        await refused(name, await send(world.admin, arranged, { expected }), 'S11', 'NOT_FOUND');
+        const expected = [...(arranged.expected ?? []), absentAggregate(suite)];
+        await refused(name, await send(world, arranged, { expected }), 'S11', 'NOT_FOUND');
       },
     ),
   ];
+  const { audit } = fixture;
+  if (audit !== undefined) {
+    cases.push(
+      check(
+        'a success names the tenant, the actor and the target, and leaks no private text',
+        undefined,
+        async () => {
+          const { world, arranged } = await opened();
+          const response = await send(world, arranged);
+          await succeeded(name, response);
+          await auditDetail(
+            name,
+            response,
+            await suite.tenantOf(world),
+            arranged,
+            audit,
+            (arranged.sender ?? world.admin).accountId,
+            ACCOUNTS,
+          );
+        },
+      ),
+    );
+  }
+  for (const refusal of fixture.refusals ?? []) {
+    cases.push(
+      check(`${refusal.title} writes exactly one REJECTION row`, undefined, async () => {
+        const world = await suite.open();
+        const arranged = await refusal.arrange(world);
+        const sent = await send(world, arranged);
+        await refused(name, sent, refusal.stage ?? 'S12', refusal.code, refusal.alsoWrites);
+      }),
+    );
+  }
+  return cases;
 }
 
 describe('registry-wide audit coverage (S02-AC-018, S02-AC-019 part)', () => {
   it('has a fixture for every command the api process registers, and no other', () => {
+    const named = [...Object.keys(fixtures), ...Object.keys(runFixtures)];
+    expect(uncoveredCommands(demo.api.commands, named)).toEqual([]);
+    expect(named.filter((name) => demo.api.commands.get(name) === undefined)).toEqual([]);
+    // The administration harness registers the same commands, less the run path.
     expect(uncoveredCommands(api.commands, Object.keys(fixtures))).toEqual([]);
-    expect(Object.keys(fixtures).filter((name) => api.commands.get(name) === undefined)).toEqual(
-      [],
-    );
   });
 
   it('declares each command’s AUTHENTICATED_ONLY permission and flag gate as registered', () => {
-    const declared = Object.entries(fixtures).map(([name, f]) => [
+    const all = { ...fixtures, ...runFixtures };
+    const declared = Object.entries(all).map(([name, f]) => [
       name,
       f.authenticatedOnly === true,
       f.flag,
     ]);
-    const registered = Object.keys(fixtures).map((name) => {
-      const definition = api.commands.get(name);
+    const registered = Object.keys(all).map((name) => {
+      const definition = demo.api.commands.get(name);
       return [
         name,
         definition !== undefined && isAuthenticatedOnly(definition.permission),
@@ -766,7 +1567,18 @@ describe('registry-wide audit coverage (S02-AC-018, S02-AC-019 part)', () => {
 
   for (const [name, fixture] of Object.entries(fixtures)) {
     describe(`command ${name}`, () => {
-      for (const c of coverage(name, fixture)) {
+      for (const c of coverage(name, fixture, administrationSuite)) {
+        const marker = c.notApplicable === undefined ? '' : ` [not applicable: ${c.notApplicable}]`;
+        it.skipIf(c.notApplicable !== undefined)(`${c.title}${marker}`, () => c.run());
+      }
+    });
+  }
+});
+
+describe('run-path audit coverage (S02-AC-018, S02-AC-019 part; S10-S13, S15 commands)', () => {
+  for (const [name, fixture] of Object.entries(runFixtures)) {
+    describe(`command ${name}`, () => {
+      for (const c of coverage(name, fixture, runSuite)) {
         const marker = c.notApplicable === undefined ? '' : ` [not applicable: ${c.notApplicable}]`;
         it.skipIf(c.notApplicable !== undefined)(`${c.title}${marker}`, () => c.run());
       }
@@ -776,8 +1588,8 @@ describe('registry-wide audit coverage (S02-AC-018, S02-AC-019 part)', () => {
 
 describe('audit payload catalog cross-check (S02-AC-019 part, S02-DR-077)', () => {
   it('registers a payload schema for every command declaring one', () => {
-    const keys = api.payloads.entries().map(([key]) => key);
-    const declaring = api.commands
+    const keys = demo.api.payloads.entries().map(([key]) => key);
+    const declaring = demo.api.commands
       .names()
       .filter((name) => api.commands.get(name)?.auditPayload !== undefined);
     expect(declaring.filter((name) => !keys.some((key) => key.startsWith(`${name}@`)))).toEqual([]);
@@ -785,6 +1597,6 @@ describe('audit payload catalog cross-check (S02-AC-019 part, S02-DR-077)', () =
   });
 
   it('finds no RESTRICTED field in any registered audit payload schema', () => {
-    expect(restrictedAuditPayloadFields(api.payloads, loadDataCatalog())).toEqual([]);
+    expect(restrictedAuditPayloadFields(demo.api.payloads, loadDataCatalog())).toEqual([]);
   });
 });
