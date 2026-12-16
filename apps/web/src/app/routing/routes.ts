@@ -14,9 +14,9 @@ export type RouteAvailability = 'READY' | 'COMING_SOON' | 'NOT_AVAILABLE';
 
 export const ROUTE_AVAILABILITY: Readonly<Record<DeepLinkRouteName, RouteAvailability>> = {
   overview: 'READY',
-  procedures: 'COMING_SOON',
-  procedure: 'COMING_SOON',
-  procedureVersion: 'COMING_SOON',
+  procedures: 'READY',
+  procedure: 'READY',
+  procedureVersion: 'READY',
   procedureCompare: 'COMING_SOON',
   designer: 'COMING_SOON',
   sources: 'READY',

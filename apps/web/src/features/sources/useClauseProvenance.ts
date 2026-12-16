@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ProcedureView } from '@procedureos/contracts';
+import type { PrefixedId, ProcedureView } from '@procedureos/contracts';
 import type { ProcedureVersionItem } from '../../app/bridge/proposedQueries.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { citationsByAnchor } from './provenance.js';
@@ -40,13 +40,13 @@ export function useClauseProvenance(): {
   const procedureId = chosen ?? procedures[0]?.id;
   const versions = usePosQuery(
     'listProcedureVersions',
-    { procedureId: procedureId ?? '' },
+    { procedureId: (procedureId ?? '') as PrefixedId<'prc'> },
     { enabled: procedureId !== undefined },
   );
   const version = versionToShow(versions.data?.result.items ?? []);
   const compilation = usePosQuery(
     'getCompilationResult',
-    { compilationId: (version?.compilationId ?? '') as never, include: ['ir'] },
+    { compilationId: (version?.compilationId ?? '') as PrefixedId<'cmp'>, include: ['ir'] },
     { enabled: version?.compilationId !== undefined },
   );
 

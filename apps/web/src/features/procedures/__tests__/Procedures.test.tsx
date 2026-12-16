@@ -1,0 +1,334 @@
+/** @vitest-environment jsdom */
+import { afterEach, describe, expect, it } from 'vitest';
+import { buttonNamed, click, find, findField, setFieldValue } from '../../../test/input.js';
+import { waitFor } from '../../../test/render.js';
+import { errResponse, okResponse } from '../../../test/transport.js';
+import {
+  HASH,
+  NOW,
+  baseRoutes,
+  bodyOf,
+  main,
+  mountShell,
+  named,
+  page,
+  uid,
+  unmountShell,
+} from '../../__tests__/harness.js';
+import {
+  DRAFT_ID,
+  PROCEDURE,
+  PROCEDURE_ID,
+  SUMMARY_BASE,
+  VERSION_DRAFT,
+  VERSION_ID,
+} from '../../__tests__/procedureData.js';
+
+afterEach(unmountShell);
+
+const FIXED_ID = uid('cmp', '01JCMP2');
+
+const ERROR_DIAGNOSTIC = {
+  code: 'UNREACHABLE_UNKNOWN_PATH',
+  severity: 'ERROR',
+  stage: 'ANALYSIS',
+  message: 'The unknown-context path has no outcome that ends the run safely.',
+  pointer: '/decisionRules/rules/3',
+  fixHint: 'Route the unknown outcome to CONTEXT_REVIEW.',
+  docsAnchor: 'unreachable-unknown-path',
+};
+
+const FAILED = okResponse({
+  ...SUMMARY_BASE,
+  status: 'FAILED',
+  counts: { error: 1, warning: 0, info: 0, hint: 0 },
+  diagnostics: [ERROR_DIAGNOSTIC],
+  diagnosticsTotal: 1,
+});
+
+const CLEAN = okResponse({ ...SUMMARY_BASE, compilationId: FIXED_ID, diagnostics: [] });
+
+const VALIDATE_RESULT = okResponse({
+  ...SUMMARY_BASE,
+  compilationId: FIXED_ID,
+  diagnostics: [],
+  diagnosticsTotal: 0,
+});
+
+const versionsOf = (...items: unknown[]) => okResponse({ items });
+const detailRoutes = (extra = {}) =>
+  baseRoutes({
+    getProcedure: okResponse(PROCEDURE),
+    listProcedureVersions: versionsOf(VERSION_DRAFT),
+    getCompilationResult: FAILED,
+    ...extra,
+  });
+const path = `/procedures/${PROCEDURE_ID}`;
+
+describe('Procedure library (T17-017)', () => {
+  it('lists procedures with the latest published version and a link to the detail', async () => {
+    const published = {
+      ...PROCEDURE,
+      latestPublishedVersionId: VERSION_ID,
+      latestPublishedSemver: '1.0.0',
+    };
+    const { container } = await mountShell(
+      '/procedures',
+      baseRoutes({ listProcedures: page([published]) }),
+    );
+    await waitFor(() => {
+      expect(main(container).textContent).toContain('Scoped supplier qualification');
+    });
+    expect(main(container).textContent).toContain('1.0.0');
+    const link = [...main(container).querySelectorAll('a')].find(
+      (a) => a.textContent === 'Scoped supplier qualification',
+    );
+    expect(link?.getAttribute('href')).toBe(path);
+  });
+
+  it('shows the empty and the error states', async () => {
+    const empty = await mountShell('/procedures', baseRoutes({ listProcedures: page([]) }));
+    await waitFor(() => {
+      expect(main(empty.container).textContent).toContain('No procedures');
+    });
+    unmountShell();
+    const failed = await mountShell(
+      '/procedures',
+      baseRoutes({ listProcedures: errResponse('INTERNAL_ERROR') }),
+    );
+    await waitFor(() => {
+      expect(main(failed.container).querySelector('[data-pos-region="ERROR"]')).not.toBeNull();
+    });
+  });
+
+  it('filters only from two characters', async () => {
+    const { container, requests } = await mountShell(
+      '/procedures',
+      baseRoutes({ listProcedures: page([PROCEDURE]) }),
+    );
+    await waitFor(() => {
+      expect(named(requests, 'listProcedures')).toHaveLength(1);
+    });
+    await setFieldValue(findField(main(container), 'input[name="search"]'), 's');
+    expect(named(requests, 'listProcedures')).toHaveLength(1);
+    await setFieldValue(findField(main(container), 'input[name="search"]'), 'su');
+    await waitFor(() => {
+      expect(named(requests, 'listProcedures')).toHaveLength(2);
+    });
+    expect(bodyOf(named(requests, 'listProcedures')[1])?.params).toEqual({ text: 'su' });
+  });
+});
+
+describe('Procedure detail (T17-017, SEQ-03)', () => {
+  it('shows a diagnostic with code, message, location and fix before the correction', async () => {
+    const { container } = await mountShell(path, detailRoutes());
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="diagnostics"] table')).not.toBeNull();
+    });
+    const row = main(container).querySelector('[data-severity="ERROR"]');
+    expect(row?.textContent).toContain('UNREACHABLE_UNKNOWN_PATH');
+    expect(row?.textContent).toContain('no outcome that ends the run safely');
+    expect(row?.textContent).toContain('/decisionRules/rules/3');
+    expect(row?.textContent).toContain('Route the unknown outcome to CONTEXT_REVIEW.');
+    expect(
+      main(container).querySelector('[data-testid="diagnostics-summary"]')?.textContent,
+    ).toContain('1 error');
+    expect(main(container).querySelector('[data-testid="diagnostics-clean"]')).toBeNull();
+    expect(main(container).textContent).toContain('does not decide whether the procedure is right');
+  });
+
+  it('shows zero errors after the check is run again', async () => {
+    const { container, requests } = await mountShell(
+      path,
+      detailRoutes({
+        validateProcedure: VALIDATE_RESULT,
+        getCompilationResult: (call: number) => (call === 1 ? FAILED : CLEAN),
+      }),
+    );
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-severity="ERROR"]')).not.toBeNull();
+    });
+    await click(buttonNamed(main(container), 'Check procedure'));
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="diagnostics-clean"]')).not.toBeNull();
+    });
+    expect(bodyOf(named(requests, 'validateProcedure')[0])?.payload).toEqual({
+      draftId: DRAFT_ID,
+      expectedDraftRevision: 4,
+    });
+    expect(main(container).querySelector('[data-severity="ERROR"]')).toBeNull();
+    expect(
+      main(container).querySelector('[data-testid="diagnostics-summary"]')?.textContent,
+    ).toContain('0 errors');
+  });
+
+  it('submits a draft for review with the release notes', async () => {
+    const { container, requests } = await mountShell(
+      path,
+      detailRoutes({
+        submitProcedureForReview: okResponse({
+          versionId: VERSION_ID,
+          candidateHash: HASH,
+          state: 'IN_REVIEW',
+          reviewPolicy: {
+            minApprovals: 1,
+            requireIndependentReviewer: true,
+            requiredReviewerRoleKeys: [],
+            publisherMayBeContributor: false,
+          },
+          gateResults: [],
+        }),
+      }),
+    );
+    await waitFor(() => {
+      expect(
+        main(container).querySelector('form[aria-label="Submit version 1.0.0 for review"]'),
+      ).not.toBeNull();
+    });
+    const submitButton = buttonNamed(main(container), 'Submit for review');
+    await click(submitButton);
+    expect(named(requests, 'submitProcedureForReview')).toHaveLength(0);
+    await setFieldValue(
+      findField(main(container), 'textarea[name="releaseNotes"]'),
+      'First release.',
+    );
+    await click(buttonNamed(main(container), 'Submit for review'));
+    await waitFor(() => {
+      expect(main(container).textContent).toContain('Submitted for review.');
+    });
+    expect(bodyOf(named(requests, 'submitProcedureForReview')[0])?.payload).toEqual({
+      draftId: DRAFT_ID,
+      semver: '1.0.0',
+      releaseNotes: 'First release.',
+      effectivity: { effectiveFrom: { mode: 'AT_PUBLICATION' } },
+      applicability: { kind: 'ALL_SCOPES' },
+    });
+  });
+
+  it('records a review decision against the candidate hash', async () => {
+    const inReview = {
+      ...VERSION_DRAFT,
+      state: 'IN_REVIEW',
+      draftId: undefined,
+      draftRevision: undefined,
+    };
+    const { container, requests } = await mountShell(
+      path,
+      detailRoutes({
+        listProcedureVersions: versionsOf(inReview),
+        recordProcedureReview: okResponse({
+          approvalId: uid('pap', '01JPAP1'),
+          counted: true,
+          independence: 'INDEPENDENT',
+          versionState: 'APPROVED',
+          policyProgress: { counted: 1, required: 1, missingRoleKeys: [] },
+        }),
+      }),
+    );
+    await waitFor(() => {
+      expect(buttonNamed(main(container), 'Record review')).toBeDefined();
+    });
+    await click(buttonNamed(main(container), 'Record review'));
+    await waitFor(() => {
+      expect(main(container).textContent).toContain('Review recorded.');
+    });
+    expect(bodyOf(named(requests, 'recordProcedureReview')[0])?.payload).toEqual({
+      versionId: VERSION_ID,
+      candidateHash: HASH,
+      outcome: 'APPROVE',
+    });
+  });
+
+  const approved = {
+    ...VERSION_DRAFT,
+    state: 'APPROVED',
+    draftId: undefined,
+    draftRevision: undefined,
+  };
+
+  it('refuses to publish for the author and shows the separation-of-duties reason', async () => {
+    const { container, requests } = await mountShell(
+      path,
+      detailRoutes({
+        listProcedureVersions: versionsOf(approved),
+        publishProcedureVersion: errResponse('SOD_VIOLATION', {
+          messageKey: 'pos.error.sodViolation',
+        }),
+      }),
+    );
+    await waitFor(() => {
+      expect(buttonNamed(main(container), 'Publish version')).toBeDefined();
+    });
+    expect(main(container).textContent).toContain(
+      'The person who authored a version cannot publish it.',
+    );
+    await click(buttonNamed(main(container), 'Publish version'));
+    // The confirm step sends nothing until the user confirms.
+    expect(named(requests, 'publishProcedureVersion')).toHaveLength(0);
+    await click(buttonNamed(main(container), 'Publish'));
+    await waitFor(() => {
+      expect(main(container).textContent).toContain(
+        'Separation-of-duties rules do not allow you to do this.',
+      );
+    });
+    expect(bodyOf(named(requests, 'publishProcedureVersion')[0])?.payload).toEqual({
+      versionId: VERSION_ID,
+      candidateHash: HASH,
+    });
+  });
+
+  it('publishes an approved version for a different person and shows the immutable hash', async () => {
+    const published = {
+      ...approved,
+      state: 'PUBLISHED',
+      artifactHash: `sha256:${'b'.repeat(64)}`,
+      publishedAt: NOW,
+    };
+    const { container } = await mountShell(
+      path,
+      detailRoutes({
+        listProcedureVersions: (call: number) => versionsOf(call === 1 ? approved : published),
+        publishProcedureVersion: okResponse({
+          versionId: VERSION_ID,
+          state: 'PUBLISHED',
+          artifactHash: published.artifactHash,
+          signatureStatus: 'UNSIGNED_NO_KEY',
+          effectiveFrom: NOW,
+          publishedAt: NOW,
+          gateResults: [],
+        }),
+      }),
+    );
+    await waitFor(() => {
+      expect(buttonNamed(main(container), 'Publish version')).toBeDefined();
+    });
+    await click(buttonNamed(main(container), 'Publish version'));
+    await click(buttonNamed(main(container), 'Publish'));
+    await waitFor(() => {
+      expect(find(main(container), '[data-testid="artifact-hash"]').textContent).toBe(
+        published.artifactHash,
+      );
+    });
+    expect(buttonNamed(main(container), 'Publish version')).toBeUndefined();
+  });
+
+  it('shows the error state when the procedure is not found', async () => {
+    const { container } = await mountShell(
+      path,
+      baseRoutes({ getProcedure: errResponse('NOT_FOUND') }),
+    );
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-pos-region="NOT_AVAILABLE"]')).not.toBeNull();
+    });
+  });
+
+  it('shows the empty versions state', async () => {
+    const { container } = await mountShell(
+      path,
+      detailRoutes({ listProcedureVersions: versionsOf() }),
+    );
+    await waitFor(() => {
+      expect(main(container).textContent).toContain('This procedure has no versions yet.');
+    });
+  });
+});

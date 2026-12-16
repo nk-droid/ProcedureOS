@@ -129,7 +129,7 @@ describe('workspace routing (S17-DR-013, S17-DR-017)', () => {
   });
 
   it('navigates through in-app links', async () => {
-    const { history, container } = await mountShell('/procedures');
+    const { history, container } = await mountShell('/tasks');
     const link = [...container.querySelectorAll('a')].find(
       (anchor) => anchor.textContent === 'Go to Overview',
     );

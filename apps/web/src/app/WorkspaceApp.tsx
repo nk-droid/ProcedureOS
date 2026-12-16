@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { LoadingState } from '@procedureos/ui-kit';
 import { AdminLandingScreen, AdminSectionScreen } from '../features/admin/AdminScreens.js';
+import { ProcedureDetailScreen } from '../features/procedures/ProcedureDetailScreen.js';
+import { ProceduresScreen } from '../features/procedures/ProceduresScreen.js';
 import { SourceDetailScreen } from '../features/sources/SourceDetailScreen.js';
 import { SourcesScreen } from '../features/sources/SourcesScreen.js';
 import { OverviewScreen } from '../features/overview/OverviewScreen.js';
@@ -21,6 +23,9 @@ import type { ScreenRegistry } from './routing/screens.js';
 /** Screens built so far; every other route of the release renders "not available yet". */
 export const WORKSPACE_SCREENS: ScreenRegistry = {
   overview: (props) => <OverviewScreen {...props} />,
+  procedures: (props) => <ProceduresScreen {...props} />,
+  procedure: (props) => <ProcedureDetailScreen {...props} />,
+  procedureVersion: (props) => <ProcedureDetailScreen {...props} />,
   sources: (props) => <SourcesScreen {...props} />,
   source: (props) => <SourceDetailScreen {...props} />,
   admin: (props) => <AdminLandingScreen {...props} />,

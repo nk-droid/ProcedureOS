@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import type { ClauseView, SourceView } from '@procedureos/contracts';
+import type { ClauseView, PrefixedId, SourceView } from '@procedureos/contracts';
 import { EmptyState, NotAvailableState } from '@procedureos/ui-kit';
 import { Msg, useT } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
@@ -239,25 +239,31 @@ function SourceBody({ source }: { source: SourceView }): React.JSX.Element {
   );
 }
 
+function SourceDetail({ sourceId }: { sourceId: PrefixedId<'src'> }): React.JSX.Element {
+  const source = usePosQuery('getSource', { sourceId });
+  return (
+    <DataBoundary query={source} target="resource" headingLevel={2}>
+      {(ok) =>
+        'restricted' in ok.result ? (
+          <NotAvailableState headingLevel={2} />
+        ) : (
+          <SourceBody source={ok.result} />
+        )
+      }
+    </DataBoundary>
+  );
+}
+
 export function SourceDetailScreen({ link, title }: ScreenProps): React.JSX.Element {
   const sourceId = link.route === 'source' ? link.params.sourceId : undefined;
-  const source = usePosQuery(
-    'getSource',
-    { sourceId: sourceId as never },
-    { enabled: sourceId !== undefined },
-  );
   return (
     <>
       <PageHeader title={title} />
-      <DataBoundary query={source} target="resource" headingLevel={2}>
-        {(ok) =>
-          'restricted' in ok.result ? (
-            <NotAvailableState headingLevel={2} />
-          ) : (
-            <SourceBody source={ok.result} />
-          )
-        }
-      </DataBoundary>
+      {sourceId === undefined ? (
+        <NotAvailableState headingLevel={2} />
+      ) : (
+        <SourceDetail sourceId={sourceId} />
+      )}
     </>
   );
 }
