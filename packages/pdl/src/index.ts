@@ -28,3 +28,12 @@ export {
   type PdlFormat,
 } from './parse/parse-pdl.js';
 export { LineIndex, SourceMap, type SourceSpan } from './parse/source-map.js';
+export * from './schema/document.js';
+export * from './schema/i18n.js';
+export * from './schema/imports.js';
+export * from './schema/io.js';
+export * from './schema/metadata.js';
+export * from './schema/policies.js';
+export * from './schema/refine.js';
+export * from './schema/roles.js';
+export * from './schema/types.js';

@@ -36,6 +36,12 @@ describe('jitless Zod (S06-DR-034)', () => {
       expect(schema.safeParse({ id: 'a', items: [1, 2] }).success).toBe(true);
       expect(schema.safeParse({ id: 1 }).success).toBe(false);
     }
+    for (let i = 0; i < 3; i++) {
+      expect(pdl.PdlFragmentSchema.safeParse({ schemaVersion: '1.1', key: 'a.b' }).success).toBe(
+        true,
+      );
+      expect(pdl.PdlDocumentSchema.safeParse({ schemaVersion: '1.0' }).success).toBe(false);
+    }
     expect(calls).toEqual([]);
     expect(z.config().jitless).toBe(true);
     expect(pdl.PDL_SCHEMA_VERSIONS).toEqual(['1.1']);
