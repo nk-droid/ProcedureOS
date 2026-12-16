@@ -4135,6 +4135,30 @@ entries:
     spikes:
       - SPK-04
     status: OPEN
+  - id: vf_5bad5d950d1e
+    spec: S02
+    file: apps/control-plane/src/modules/context/adapters/jira-register/adapter.test.ts
+    section: code
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_a9cbdfc2a7cc
+    spec: S02
+    file: apps/control-plane/src/modules/context/adapters/jira-register/adapter.ts
+    section: code
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_137b7acdfc74
+    spec: S02
+    file: apps/control-plane/src/modules/context/ports/jira-register.port.ts
+    section: code
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
   - id: vf_ffe530ad2a07
     spec: S02
     file: apps/control-plane/src/modules/iam/app/queries/search-principals.ts
