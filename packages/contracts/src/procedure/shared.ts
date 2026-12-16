@@ -10,7 +10,7 @@ export const PROCEDURE_KEY_PATTERN = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*){0,7}$/
 export const zProcedureKey = z.string().min(1).max(128).regex(PROCEDURE_KEY_PATTERN);
 
 /** Strict `MAJOR.MINOR.PATCH` (VER-001). */
-export const SEMVER_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const SEMVER_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 export const zSemver = z.string().min(5).max(32).regex(SEMVER_PATTERN);
 
 /** `[major, minor, patch]` as the selection index stores it. */
