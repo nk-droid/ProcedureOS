@@ -6,6 +6,7 @@ import type {
   EvidenceFieldSpec,
 } from '@procedureos/contracts';
 import { checkApplicability, extractScopeClaims } from './applicability.js';
+import { valuesAt } from './field-paths.js';
 import { checkFreshness } from './freshness.js';
 
 /**
@@ -94,9 +95,22 @@ const stringField = (fields: Readonly<Record<string, unknown>>, name: string | u
   const value = name === undefined ? undefined : fields[name];
   return typeof value === 'string' ? value : null;
 };
-const instantField = (fields: Readonly<Record<string, unknown>>, name: string | undefined) => {
-  const value = stringField(fields, name);
-  return value === null ? null : parseDateTimeUtc(value);
+const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** A date-time, or a date read as its first instant (00:00Z), so an expiry date never extends. */
+function instantOf(value: unknown): number | null {
+  if (typeof value !== 'string') return null;
+  return DATE_ONLY_PATTERN.test(value)
+    ? parseDateTimeUtc(`${value}T00:00:00Z`)
+    : parseDateTimeUtc(value);
+}
+
+/** The earliest instant at a freshness path; `null` when any value there is not an instant. */
+const instantField = (fields: Readonly<Record<string, unknown>>, path: string | undefined) => {
+  if (path === undefined) return null;
+  const instants = valuesAt(fields, path).map(instantOf);
+  if (instants.length === 0 || instants.some((ms) => ms === null)) return null;
+  return Math.min(...(instants as number[]));
 };
 
 /** Schema, issuer, document version and the presence of declared expiry/observation fields. */

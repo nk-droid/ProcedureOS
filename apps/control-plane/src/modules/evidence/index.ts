@@ -19,7 +19,8 @@ import type { HoldQuery } from '@procedureos/contracts';
 
 export { EvidenceGateAdapter } from './gate/evidence-gate.adapter.js';
 export { EvidenceRepository } from './repo/evidence.repo.js';
-export { fromPdlContract } from './domain/contract-model.js';
+export { fromPackageContract, fromPdlContract } from './domain/contract-model.js';
+export type { PackageEvidenceContract, PdlEvidenceContract } from './domain/contract-model.js';
 export type {
   EvidenceAuthorization,
   EvidenceContractSource,

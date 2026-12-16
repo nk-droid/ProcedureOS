@@ -7082,6 +7082,9 @@ affectedApprovalIds: z.ZodArray<z.ZodString>;
 export const EVIDENCE_FIELD_KEY_PATTERN: RegExp;
 
 // @public
+export const EVIDENCE_FIELD_PATH_PATTERN: RegExp;
+
+// @public
 export const EVIDENCE_FIELD_TYPES: readonly ["string", "boolean", "integer", "decimal", "datetime_utc", "duration", "enum", "json"];
 
 // @public (undocumented)
@@ -7661,7 +7664,7 @@ export const EvidenceContractDefinitionV1Schema: z.ZodObject<{
             SOURCE_CONFIRMED: "SOURCE_CONFIRMED";
             NOT_VERIFIABLE_BY_CONFIGURED_METHOD: "NOT_VERIFIABLE_BY_CONFIGURED_METHOD";
         }>>;
-        verifiers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        verifiers: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodString]>>>;
         autoAcceptOnSourceConfirmed: z.ZodOptional<z.ZodBoolean>;
         reviewerAuthority: z.ZodOptional<z.ZodObject<{
             roleBinding: z.ZodString;

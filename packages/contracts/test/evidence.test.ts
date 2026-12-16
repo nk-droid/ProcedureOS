@@ -98,6 +98,24 @@ describe('evidence contract definitions', () => {
     expect(r.success).toBe(false);
   });
 
+  it('accepts paths into json fields and versioned verifier refs, not into scalar fields', () => {
+    const nested = failing((d) => {
+      d['fields'] = {
+        ...(d['fields'] as object),
+        cert: { type: 'json', required: true },
+        docs: { type: 'json', required: true },
+      };
+      d['freshness'] = { expiresAtField: 'docs[].expiryDate', observedAtField: 'cert.issuedAt' };
+      (d['verification'] as Record<string, unknown>)['verifiers'] = ['adapter:jira-x@1.0.0'];
+    });
+    expect(nested.success).toBe(true);
+    const scalar = failing((d) => {
+      d['fields'] = { ...(d['fields'] as object), name: { type: 'string', required: true } };
+      d['freshness'] = { expiresAtField: 'name.inner' };
+    });
+    expect(scalar.success).toBe(false);
+  });
+
   it('parses contract refs', () => {
     expect(parseEvidenceContractRef('evidence:quality-review@1.0.0')).toEqual({
       key: 'quality-review',

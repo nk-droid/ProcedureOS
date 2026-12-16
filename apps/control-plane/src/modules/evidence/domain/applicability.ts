@@ -1,5 +1,6 @@
 import { SCOPE_MISMATCH_PREFIX } from '@procedureos/contracts';
 import type { EvidenceCheckResult, EvidenceContractDefinitionV1 } from '@procedureos/contracts';
+import { valuesAt } from './field-paths.js';
 
 /**
  * Exact scope applicability (S12-DR-010, T12-010): evidence applies to a run only when every
@@ -44,9 +45,9 @@ export function extractScopeClaims(
 ): Record<string, string | undefined> {
   const claims: Record<string, string | undefined> = {};
   for (const { dimension, claimFrom } of binding.dimensions) {
-    const value = claimFrom.startsWith('fields.')
-      ? fields[claimFrom.slice('fields.'.length)]
-      : undefined;
+    const [value] = claimFrom.startsWith('fields.')
+      ? valuesAt(fields, claimFrom.slice('fields.'.length))
+      : [];
     claims[dimension] = typeof value === 'string' ? value : undefined;
   }
   return claims;

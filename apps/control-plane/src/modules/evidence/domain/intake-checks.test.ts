@@ -212,6 +212,45 @@ describe('exact applicability', () => {
   });
 });
 
+describe('field paths into json fields', () => {
+  const nested = contract({
+    fields: {
+      cert: { type: 'json' },
+      docs: { type: 'json' },
+    },
+    scopeBinding: {
+      dimensions: [{ dimension: 'site', claimFrom: 'fields.cert.siteId' }],
+      match: 'EXACT',
+    },
+    freshness: { expiresAtField: 'docs[].expiryDate' },
+  });
+
+  it('claims scope from inside a json field', () => {
+    const fields = { cert: { siteId: 'PLANT-1' }, docs: [] };
+    expect(extractScopeClaims(nested.scopeBinding, fields)).toEqual({ site: 'PLANT-1' });
+  });
+
+  it('takes the earliest expiry across array items, a date as its first instant', () => {
+    const fields = {
+      cert: { siteId: 'PLANT-1' },
+      docs: [{ expiryDate: '2027-06-30' }, { expiryDate: '2027-01-15T08:00:00Z' }],
+    };
+    expect(checkSchema(nested, fields).expiresAtMs).toBe(Date.parse('2027-01-15T08:00:00Z'));
+    const dated = { ...fields, docs: [{ expiryDate: '2027-01-02' }] };
+    expect(checkSchema(nested, dated).expiresAtMs).toBe(Date.parse('2027-01-02T00:00:00Z'));
+  });
+
+  it('fails closed when an item has no expiry', () => {
+    const fields = { cert: {}, docs: [{ expiryDate: '2027-06-30' }, { issued: 'x' }] };
+    const outcome = checkSchema(nested, fields);
+    expect(outcome.expiresAtMs).toBeNull();
+    expect(outcome.issues).toContainEqual({
+      path: 'fields.docs[].expiryDate',
+      code: 'EXPIRY_MISSING',
+    });
+  });
+});
+
 describe('freshness', () => {
   const f = contract().freshness;
   const inputs = (expiresAtMs: number | null) => ({

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { EvidenceVerificationMethod } from '../enums.js';
 import { sha256Canonical } from '../hash.js';
 import type { Sha256 } from '../hash.js';
-import { zKey, zSafeText } from '../validation/index.js';
+import { VERSIONED_REF_PATTERN, zKey, zSafeText } from '../validation/index.js';
 import { EvidenceAssurance, EvidenceType } from './enums.js';
 
 /**
@@ -15,6 +15,13 @@ import { EvidenceAssurance, EvidenceType } from './enums.js';
 export const EVIDENCE_CONTRACT_MAX_FIELDS = 64;
 export const EVIDENCE_REF_PATTERN = /^evidence:([a-z][a-z0-9-]{1,62}[a-z0-9])@(\d+\.\d+\.\d+)$/;
 export const EVIDENCE_FIELD_KEY_PATTERN = /^[a-z][a-zA-Z0-9_]{0,63}$/;
+/**
+ * A path to a value in the submitted fields: a declared field, or a path into a `json` field
+ * (`documents[].expiryDate`, `window.until`); `[]` reads every item of an array.
+ */
+export const EVIDENCE_FIELD_PATH_PATTERN =
+  /^[a-z][a-zA-Z0-9_]{0,63}(?:\[\])?(?:\.[a-zA-Z][a-zA-Z0-9_]{0,63}(?:\[\])?){0,7}$/;
+const zFieldPath = z.string().max(256).regex(EVIDENCE_FIELD_PATH_PATTERN);
 
 export const zEvidenceContractRef = z.string().max(160).regex(EVIDENCE_REF_PATTERN);
 
@@ -88,8 +95,10 @@ export const EvidenceReviewerAuthority = z.strictObject({
 });
 
 export const EvidenceFreshness = z.strictObject({
-  expiresAtField: z.string().max(64).regex(EVIDENCE_FIELD_KEY_PATTERN).optional(),
-  observedAtField: z.string().max(64).regex(EVIDENCE_FIELD_KEY_PATTERN).optional(),
+  /** The earliest value at the path is the expiry (date-only values read as 00:00Z). */
+  expiresAtField: zFieldPath.optional(),
+  /** The earliest value at the path is the observation time. */
+  observedAtField: zFieldPath.optional(),
   maxAgeSeconds: z.number().int().min(1).max(315_360_000).optional(),
   minRemainingValiditySeconds: z.number().int().min(0).max(315_360_000).optional(),
   reverifyAtCheckpoints: z
@@ -139,7 +148,11 @@ export const EvidenceContractDefinitionV1Schema = z
     scopeBinding: EvidenceScopeBinding,
     verification: z.strictObject({
       acceptableMethods: z.array(EvidenceVerificationMethod).min(1).max(3),
-      verifiers: z.array(zKey).max(20).optional(),
+      /** Verifier keys, or versioned adapter refs (`adapter:<key>@<version>`). */
+      verifiers: z
+        .array(z.union([zKey, z.string().max(160).regex(VERSIONED_REF_PATTERN)]))
+        .max(20)
+        .optional(),
       autoAcceptOnSourceConfirmed: z.boolean().optional(),
       reviewerAuthority: EvidenceReviewerAuthority.optional(),
     }),
@@ -219,10 +232,24 @@ export const EvidenceContractDefinitionV1Schema = z
     ) {
       issue(['scopeBinding', 'applicabilityRule'], 'APPLICABILITY_RULE needs applicabilityRule');
     }
-    const known = new Set(fieldNames);
+    // A path into a field: the field must be declared, and only a `json` field has inner values.
+    const pathRef = (fieldPath: string, path: (string | number)[], type?: EvidenceFieldType) => {
+      const root = /^[a-zA-Z0-9_]+/.exec(fieldPath)?.[0] ?? '';
+      const spec = def.fields[root];
+      const nested = fieldPath !== root;
+      if (spec === undefined) issue(path, `Refers to undeclared field "${root}"`);
+      else if (nested && spec.type !== 'json') issue(path, `Field "${root}" has no inner values`);
+      else if (!nested && type !== undefined && spec.type !== type)
+        issue(path, `Field "${root}" must be ${type}`);
+    };
     def.scopeBinding.dimensions.forEach((d, i) => {
-      if (d.claimFrom.startsWith('fields.') && !known.has(d.claimFrom.slice('fields.'.length))) {
-        issue(['scopeBinding', 'dimensions', i, 'claimFrom'], 'Claims from an undeclared field');
+      if (d.claimFrom.startsWith('fields.')) {
+        pathRef(d.claimFrom.slice('fields.'.length), [
+          'scopeBinding',
+          'dimensions',
+          i,
+          'claimFrom',
+        ]);
       }
     });
     const fieldRef = (name: string | undefined, path: string[], type?: EvidenceFieldType) => {
@@ -232,8 +259,11 @@ export const EvidenceContractDefinitionV1Schema = z
       else if (type !== undefined && spec.type !== type)
         issue(path, `Field "${name}" must be ${type}`);
     };
-    fieldRef(def.freshness?.expiresAtField, ['freshness', 'expiresAtField'], 'datetime_utc');
-    fieldRef(def.freshness?.observedAtField, ['freshness', 'observedAtField'], 'datetime_utc');
+    const { expiresAtField, observedAtField } = def.freshness ?? {};
+    if (expiresAtField !== undefined)
+      pathRef(expiresAtField, ['freshness', 'expiresAtField'], 'datetime_utc');
+    if (observedAtField !== undefined)
+      pathRef(observedAtField, ['freshness', 'observedAtField'], 'datetime_utc');
     fieldRef(def.issuer?.issuerField, ['issuer', 'issuerField']);
     fieldRef(def.issuer?.documentVersionField, ['issuer', 'documentVersionField']);
     const versionPattern = def.issuer?.requiredDocumentVersionPattern;
