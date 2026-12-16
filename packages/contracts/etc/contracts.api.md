@@ -4,7 +4,31 @@
 
 ```ts
 
+import { $ZodTypeInternals } from 'zod/v4/core';
 import { z } from 'zod';
+import { ZodType } from 'zod';
+
+// @public (undocumented)
+export const AcceptCarriedForwardReviewsInput: z.ZodObject<{
+    procedureId: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
+    snapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+    reviewIds: z.ZodUnion<readonly [z.ZodArray<z.ZodType<`clr_${string}`, string, z.core.$ZodTypeInternals<`clr_${string}`, string>>>, z.ZodLiteral<"ALL_SUGGESTED">]>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type AcceptCarriedForwardReviewsInput = z.infer<typeof AcceptCarriedForwardReviewsInput>;
+
+// @public (undocumented)
+export const AcceptCarriedForwardReviewsResult: z.ZodObject<{
+    accepted: z.ZodNumber;
+    skipped: z.ZodArray<z.ZodObject<{
+        reviewId: z.ZodType<`clr_${string}`, string, z.core.$ZodTypeInternals<`clr_${string}`, string>>;
+        reason: z.ZodString;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type AcceptCarriedForwardReviewsResult = z.infer<typeof AcceptCarriedForwardReviewsResult>;
 
 // @public
 export const AccessContext: z.ZodEnum<{
@@ -1132,6 +1156,19 @@ export type CapabilityMap = {
 export type CapabilityState = (typeof CAPABILITY_STATES)[number];
 
 // @public (undocumented)
+export const CARRY_FORWARD_STATES: readonly ["NONE", "SUGGESTED", "ACCEPTED"];
+
+// @public (undocumented)
+export const CarryForwardState: z.ZodEnum<{
+    NONE: "NONE";
+    ACCEPTED: "ACCEPTED";
+    SUGGESTED: "SUGGESTED";
+}>;
+
+// @public (undocumented)
+export type CarryForwardState = z.infer<typeof CarryForwardState>;
+
+// @public (undocumented)
 export type CatalogedEventType = keyof typeof EVENT_CATALOG;
 
 // @public (undocumented)
@@ -1211,6 +1248,133 @@ export const ClaimTenantAdministrationResult: z.ZodObject<{
 export type ClaimTenantAdministrationResult = z.output<typeof ClaimTenantAdministrationResult>;
 
 // @public
+export const CLAUSE_ANCHOR_MAX_LENGTH = 512;
+
+// @public
+export const CLAUSE_DIFF_KINDS: readonly ["UNCHANGED", "EDITORIAL", "MODIFIED", "MOVED", "MODIFIED_MOVED", "ADDED", "REMOVED", "SPLIT", "MERGED"];
+
+// @public
+export const CLAUSE_ID_PATTERN_MAX_LENGTH = 200;
+
+// @public (undocumented)
+export const CLAUSE_RATIONALE_MAX_LENGTH = 2000;
+
+// @public (undocumented)
+export const CLAUSE_RATIONALE_MIN_LENGTH = 10;
+
+// @public
+export const CLAUSE_STRUCTURE_KINDS: readonly ["HEADING_SECTION", "PARAGRAPH", "LIST_ITEM", "TABLE_ROW", "CONTINUATION"];
+
+// @public (undocumented)
+export const CLAUSE_SUGGESTION_ORIGINS: readonly ["AI_SUGGESTION", "AUTHOR_DRAFT"];
+
+// @public (undocumented)
+export const CLAUSE_SUGGESTIONS_MAX = 2000;
+
+// @public (undocumented)
+export const CLAUSE_TARGET_KINDS: readonly ["RULE", "OBLIGATION", "INSTRUCTION", "NODE", "EVIDENCE_CONTRACT", "CONTEXT_FACT", "ROLE"];
+
+// @public
+export const CLAUSE_TARGETS_MAX = 20;
+
+// @public (undocumented)
+export const ClauseDiffKind: z.ZodEnum<{
+    EDITORIAL: "EDITORIAL";
+    UNCHANGED: "UNCHANGED";
+    ADDED: "ADDED";
+    REMOVED: "REMOVED";
+    MODIFIED: "MODIFIED";
+    SPLIT: "SPLIT";
+    MERGED: "MERGED";
+    MOVED: "MOVED";
+    MODIFIED_MOVED: "MODIFIED_MOVED";
+}>;
+
+// @public (undocumented)
+export type ClauseDiffKind = z.infer<typeof ClauseDiffKind>;
+
+// @public
+export const ClauseRef: z.ZodObject<{
+    clauseId: z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>;
+    snapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    seq: z.ZodNumber;
+    anchor: z.ZodString;
+    lineageKey: z.ZodString;
+    explicitClauseId: z.ZodNullable<z.ZodString>;
+    ordinal: z.ZodNumber;
+    structureKind: z.ZodEnum<{
+        CONTINUATION: "CONTINUATION";
+        PARAGRAPH: "PARAGRAPH";
+        LIST_ITEM: "LIST_ITEM";
+        TABLE_ROW: "TABLE_ROW";
+        HEADING_SECTION: "HEADING_SECTION";
+    }>;
+    blockIds: z.ZodArray<z.ZodString>;
+    spans: z.ZodArray<z.ZodObject<{
+        blockId: z.ZodString;
+        charStart: z.ZodNumber;
+        charEnd: z.ZodNumber;
+        clauseOffset: z.ZodNumber;
+    }, z.core.$strict>>;
+    textLength: z.ZodNumber;
+    contentHash: z.ZodString;
+    looseHash: z.ZodString;
+    operativeHint: z.ZodEnum<{
+        UNKNOWN: "UNKNOWN";
+        OPERATIVE: "OPERATIVE";
+        INFORMATIVE: "INFORMATIVE";
+    }>;
+    predecessorClauseId: z.ZodNullable<z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>>;
+    matchKind: z.ZodNullable<z.ZodEnum<{
+        EDITORIAL: "EDITORIAL";
+        UNCHANGED: "UNCHANGED";
+        ADDED: "ADDED";
+        REMOVED: "REMOVED";
+        MODIFIED: "MODIFIED";
+        SPLIT: "SPLIT";
+        MERGED: "MERGED";
+        MOVED: "MOVED";
+        MODIFIED_MOVED: "MODIFIED_MOVED";
+    }>>;
+    matchSimilarity: z.ZodNullable<z.ZodNumber>;
+    textChange: z.ZodNullable<z.ZodEnum<{
+        NONE: "NONE";
+        FORMAT_ONLY: "FORMAT_ONLY";
+        WORDING: "WORDING";
+    }>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ClauseRef = z.infer<typeof ClauseRef>;
+
+// @public (undocumented)
+export const ClauseReviewRecorded: EventDefinition<"ClauseReviewRecorded", z.ZodObject<{
+    reviewId: z.ZodType<`clr_${string}`, string, z.core.$ZodTypeInternals<`clr_${string}`, string>>;
+    clauseId: z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>;
+    procedureId: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
+    snapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+    status: z.ZodEnum<{
+        UNRESOLVED: "UNRESOLVED";
+        UNREVIEWED: "UNREVIEWED";
+        MAPPED_RULE: "MAPPED_RULE";
+        MAPPED_OBLIGATION: "MAPPED_OBLIGATION";
+        MAPPED_INSTRUCTION: "MAPPED_INSTRUCTION";
+        OUT_OF_SCOPE: "OUT_OF_SCOPE";
+    }>;
+    previousStatus: z.ZodEnum<{
+        UNRESOLVED: "UNRESOLVED";
+        UNREVIEWED: "UNREVIEWED";
+        MAPPED_RULE: "MAPPED_RULE";
+        MAPPED_OBLIGATION: "MAPPED_OBLIGATION";
+        MAPPED_INSTRUCTION: "MAPPED_INSTRUCTION";
+        OUT_OF_SCOPE: "OUT_OF_SCOPE";
+    }>;
+    material: z.ZodBoolean;
+    carryForward: z.ZodBoolean;
+}, z.core.$strict>>;
+
+// @public
 export const ClauseReviewStatus: z.ZodEnum<{
     UNRESOLVED: "UNRESOLVED";
     UNREVIEWED: "UNREVIEWED";
@@ -1224,6 +1388,159 @@ export const ClauseReviewStatus: z.ZodEnum<{
 export type ClauseReviewStatus = z.infer<typeof ClauseReviewStatus>;
 
 // @public
+export const ClauseSpan: z.ZodObject<{
+    blockId: z.ZodString;
+    charStart: z.ZodNumber;
+    charEnd: z.ZodNumber;
+    clauseOffset: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ClauseSpan = z.infer<typeof ClauseSpan>;
+
+// @public (undocumented)
+export const ClauseStructureKind: z.ZodEnum<{
+    CONTINUATION: "CONTINUATION";
+    PARAGRAPH: "PARAGRAPH";
+    LIST_ITEM: "LIST_ITEM";
+    TABLE_ROW: "TABLE_ROW";
+    HEADING_SECTION: "HEADING_SECTION";
+}>;
+
+// @public (undocumented)
+export type ClauseStructureKind = z.infer<typeof ClauseStructureKind>;
+
+// @public
+export const ClauseSuggestion: z.ZodObject<{
+    status: z.ZodEnum<{
+        UNRESOLVED: "UNRESOLVED";
+        MAPPED_RULE: "MAPPED_RULE";
+        MAPPED_OBLIGATION: "MAPPED_OBLIGATION";
+        MAPPED_INSTRUCTION: "MAPPED_INSTRUCTION";
+        OUT_OF_SCOPE: "OUT_OF_SCOPE";
+    }>;
+    targets: z.ZodArray<z.ZodObject<{
+        kind: z.ZodEnum<{
+            ROLE: "ROLE";
+            RULE: "RULE";
+            OBLIGATION: "OBLIGATION";
+            INSTRUCTION: "INSTRUCTION";
+            NODE: "NODE";
+            EVIDENCE_CONTRACT: "EVIDENCE_CONTRACT";
+            CONTEXT_FACT: "CONTEXT_FACT";
+        }>;
+        elementKey: z.ZodString;
+        pdlPath: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
+    origin: z.ZodEnum<{
+        AI_SUGGESTION: "AI_SUGGESTION";
+        AUTHOR_DRAFT: "AUTHOR_DRAFT";
+    }>;
+    extractionItemId: z.ZodOptional<z.ZodType<`exi_${string}`, string, z.core.$ZodTypeInternals<`exi_${string}`, string>>>;
+    groundingClass: z.ZodOptional<z.ZodEnum<{
+        EXPLICIT_SOURCE: "EXPLICIT_SOURCE";
+        INFERRED_INTERPRETATION: "INFERRED_INTERPRETATION";
+        UNGROUNDED_SUGGESTION: "UNGROUNDED_SUGGESTION";
+    }>>;
+    suggestedByAccountId: z.ZodOptional<z.ZodString>;
+    suggestedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    note: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ClauseSuggestion = z.infer<typeof ClauseSuggestion>;
+
+// @public
+export const ClauseTarget: z.ZodObject<{
+    kind: z.ZodEnum<{
+        ROLE: "ROLE";
+        RULE: "RULE";
+        OBLIGATION: "OBLIGATION";
+        INSTRUCTION: "INSTRUCTION";
+        NODE: "NODE";
+        EVIDENCE_CONTRACT: "EVIDENCE_CONTRACT";
+        CONTEXT_FACT: "CONTEXT_FACT";
+    }>;
+    elementKey: z.ZodString;
+    pdlPath: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ClauseTarget = z.infer<typeof ClauseTarget>;
+
+// @public (undocumented)
+export const ClauseTargetKind: z.ZodEnum<{
+    ROLE: "ROLE";
+    RULE: "RULE";
+    OBLIGATION: "OBLIGATION";
+    INSTRUCTION: "INSTRUCTION";
+    NODE: "NODE";
+    EVIDENCE_CONTRACT: "EVIDENCE_CONTRACT";
+    CONTEXT_FACT: "CONTEXT_FACT";
+}>;
+
+// @public (undocumented)
+export type ClauseTargetKind = z.infer<typeof ClauseTargetKind>;
+
+// @public
+export const ClauseView: z.ZodObject<{
+    clauseId: z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>;
+    snapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    seq: z.ZodNumber;
+    anchor: z.ZodString;
+    lineageKey: z.ZodString;
+    explicitClauseId: z.ZodNullable<z.ZodString>;
+    ordinal: z.ZodNumber;
+    structureKind: z.ZodEnum<{
+        CONTINUATION: "CONTINUATION";
+        PARAGRAPH: "PARAGRAPH";
+        LIST_ITEM: "LIST_ITEM";
+        TABLE_ROW: "TABLE_ROW";
+        HEADING_SECTION: "HEADING_SECTION";
+    }>;
+    blockIds: z.ZodArray<z.ZodString>;
+    spans: z.ZodArray<z.ZodObject<{
+        blockId: z.ZodString;
+        charStart: z.ZodNumber;
+        charEnd: z.ZodNumber;
+        clauseOffset: z.ZodNumber;
+    }, z.core.$strict>>;
+    textLength: z.ZodNumber;
+    contentHash: z.ZodString;
+    looseHash: z.ZodString;
+    operativeHint: z.ZodEnum<{
+        UNKNOWN: "UNKNOWN";
+        OPERATIVE: "OPERATIVE";
+        INFORMATIVE: "INFORMATIVE";
+    }>;
+    predecessorClauseId: z.ZodNullable<z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>>;
+    matchKind: z.ZodNullable<z.ZodEnum<{
+        EDITORIAL: "EDITORIAL";
+        UNCHANGED: "UNCHANGED";
+        ADDED: "ADDED";
+        REMOVED: "REMOVED";
+        MODIFIED: "MODIFIED";
+        SPLIT: "SPLIT";
+        MERGED: "MERGED";
+        MOVED: "MOVED";
+        MODIFIED_MOVED: "MODIFIED_MOVED";
+    }>>;
+    matchSimilarity: z.ZodNullable<z.ZodNumber>;
+    textChange: z.ZodNullable<z.ZodEnum<{
+        NONE: "NONE";
+        FORMAT_ONLY: "FORMAT_ONLY";
+        WORDING: "WORDING";
+    }>>;
+    origin: z.ZodLiteral<"SOURCE_VERBATIM">;
+    headingPath: z.ZodArray<z.ZodString>;
+    text: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ClauseView = z.infer<typeof ClauseView>;
+
+// @public
 export interface Clock {
     // (undocumented)
     now(): Instant;
@@ -1231,6 +1548,12 @@ export interface Clock {
 
 // @public
 export const CLOUD_ID_PATTERN: RegExp;
+
+// @public (undocumented)
+export type ClrId = PrefixedId<'clr'>;
+
+// @public (undocumented)
+export type ClsId = PrefixedId<'cls'>;
 
 // @public
 export const COMMAND_REJECTION_STAGES: readonly ["S2", "S3", "S4", "S5", "S6", "S8", "S9", "S10", "S11", "S12", "S13", "S14"];
@@ -1361,6 +1684,51 @@ export function commandRejectedAggregate(tenantId: TenantId, target?: {
 
 // @public (undocumented)
 export type CommandRejectionStage = (typeof COMMAND_REJECTION_STAGES)[number];
+
+// @public
+export const COMPONENT_VERSION_PATTERN: RegExp;
+
+// @public (undocumented)
+export const CONFLUENCE_CONTENT_EVENT_DISPOSITIONS: readonly ["SCHEDULED", "UNTRACKED", "INVALID"];
+
+// @public (undocumented)
+export const CONFLUENCE_CONTENT_EVENT_KINDS: readonly ["PAGE_CREATED", "PAGE_UPDATED", "PAGE_TRASHED", "PAGE_RESTORED", "PAGE_DELETED", "PAGE_MOVED"];
+
+// @public
+export const CONFLUENCE_PAGE_ID_PATTERN: RegExp;
+
+// @public (undocumented)
+export const ConfluenceContentEventKind: z.ZodEnum<{
+    PAGE_CREATED: "PAGE_CREATED";
+    PAGE_UPDATED: "PAGE_UPDATED";
+    PAGE_TRASHED: "PAGE_TRASHED";
+    PAGE_RESTORED: "PAGE_RESTORED";
+    PAGE_DELETED: "PAGE_DELETED";
+    PAGE_MOVED: "PAGE_MOVED";
+}>;
+
+// @public (undocumented)
+export type ConfluenceContentEventKind = z.infer<typeof ConfluenceContentEventKind>;
+
+// @public
+export const ConfluenceContentEventV1: z.ZodObject<{
+    kind: z.ZodEnum<{
+        PAGE_CREATED: "PAGE_CREATED";
+        PAGE_UPDATED: "PAGE_UPDATED";
+        PAGE_TRASHED: "PAGE_TRASHED";
+        PAGE_RESTORED: "PAGE_RESTORED";
+        PAGE_DELETED: "PAGE_DELETED";
+        PAGE_MOVED: "PAGE_MOVED";
+    }>;
+    pageId: z.ZodString;
+    spaceId: z.ZodOptional<z.ZodString>;
+    version: z.ZodOptional<z.ZodNumber>;
+    eventTime: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    deliveryId: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type ConfluenceContentEventV1 = z.infer<typeof ConfluenceContentEventV1>;
 
 // @public (undocumented)
 export type Continuation = {
@@ -1590,6 +1958,18 @@ export type DeadLetterSourceKind = (typeof DEAD_LETTER_SOURCE_KINDS)[number];
 export type DeadLetterStatus = (typeof DEAD_LETTER_STATUSES)[number];
 
 // @public
+export const DecidedClauseReviewStatus: z.ZodEnum<{
+    UNRESOLVED: "UNRESOLVED";
+    MAPPED_RULE: "MAPPED_RULE";
+    MAPPED_OBLIGATION: "MAPPED_OBLIGATION";
+    MAPPED_INSTRUCTION: "MAPPED_INSTRUCTION";
+    OUT_OF_SCOPE: "OUT_OF_SCOPE";
+}>;
+
+// @public (undocumented)
+export type DecidedClauseReviewStatus = z.infer<typeof DecidedClauseReviewStatus>;
+
+// @public
 export const DECIMAL_STRING_PATTERN: RegExp;
 
 // @public
@@ -1772,7 +2152,7 @@ export const DEEP_LINK_ROUTES: {
         readonly path: string;
         readonly params: Readonly<Record<string, never>>;
         readonly query: {
-            readonly view: DeepLinkEnumSpec<"timeline" | "table">;
+            readonly view: DeepLinkEnumSpec<"table" | "timeline">;
         };
     };
     readonly dossier: {
@@ -2694,6 +3074,9 @@ export const ExpectedRevision: z.ZodObject<{
 export type ExpectedRevision = z.infer<typeof ExpectedRevision>;
 
 // @public
+export const EXPLICIT_CLAUSE_ID_MAX_LENGTH = 64;
+
+// @public
 export const ExternalApplicationStatus: z.ZodEnum<{
     NOT_APPLICABLE: "NOT_APPLICABLE";
     FAILED: "FAILED";
@@ -3295,6 +3678,9 @@ export const GroundingClass: z.ZodEnum<{
 export type GroundingClass = z.infer<typeof GroundingClass>;
 
 // @public
+export const HEADING_SLUG_MAX_LENGTH = 40;
+
+// @public
 export type HealthStatus = {
     status: 'ok';
     service: 'procedureos-control-plane';
@@ -3395,6 +3781,93 @@ export const ImpactTargetKind: z.ZodEnum<{
 
 // @public (undocumented)
 export type ImpactTargetKind = z.infer<typeof ImpactTargetKind>;
+
+// @public (undocumented)
+export const ImportSourceInput: z.ZodObject<{
+    source: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        kind: z.ZodLiteral<"CONFLUENCE_PAGE">;
+        pageId: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"CONFLUENCE_URL">;
+        url: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"UPLOAD">;
+        uploadId: z.ZodType<`upl_${string}`, string, z.core.$ZodTypeInternals<`upl_${string}`, string>>;
+        sourceId: z.ZodOptional<z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>>;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"CONNECTOR">;
+        connectorKey: z.ZodString;
+        externalId: z.ZodString;
+        version: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>], "kind">;
+    expectedVersion: z.ZodOptional<z.ZodNumber>;
+    clauseIdPattern: z.ZodOptional<z.ZodString>;
+    procedureId: z.ZodOptional<z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ImportSourceInput = z.infer<typeof ImportSourceInput>;
+
+// @public (undocumented)
+export const ImportSourceResult: z.ZodObject<{
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    snapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+    sourceVersion: z.ZodNumber;
+    alreadyImported: z.ZodBoolean;
+    contentHash: z.ZodString;
+    clauseCount: z.ZodNumber;
+    warnings: z.ZodArray<z.ZodObject<{
+        code: z.ZodEnum<{
+            SOURCE_CONTENT_UNSUPPORTED: "SOURCE_CONTENT_UNSUPPORTED";
+            TRANSCLUSION_NOT_EXPANDED: "TRANSCLUSION_NOT_EXPANDED";
+            CLAUSE_ID_DUPLICATE: "CLAUSE_ID_DUPLICATE";
+            SOURCE_ARCHIVED: "SOURCE_ARCHIVED";
+            CLAUSE_SPLIT: "CLAUSE_SPLIT";
+            IMAGE_ALT_TEXT_ONLY: "IMAGE_ALT_TEXT_ONLY";
+        }>;
+        blockId: z.ZodOptional<z.ZodString>;
+        detail: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
+    matchSummary: z.ZodOptional<z.ZodRecord<z.ZodEnum<{
+        EDITORIAL: "EDITORIAL";
+        UNCHANGED: "UNCHANGED";
+        ADDED: "ADDED";
+        REMOVED: "REMOVED";
+        MODIFIED: "MODIFIED";
+        SPLIT: "SPLIT";
+        MERGED: "MERGED";
+        MOVED: "MOVED";
+        MODIFIED_MOVED: "MODIFIED_MOVED";
+    }>, z.ZodNumber>>;
+    ledger: z.ZodOptional<z.ZodObject<{
+        created: z.ZodNumber;
+        existing: z.ZodNumber;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ImportSourceResult = z.infer<typeof ImportSourceResult>;
+
+// @public
+export const ImportSourceSelector: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    kind: z.ZodLiteral<"CONFLUENCE_PAGE">;
+    pageId: z.ZodString;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"CONFLUENCE_URL">;
+    url: z.ZodString;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"UPLOAD">;
+    uploadId: z.ZodType<`upl_${string}`, string, z.core.$ZodTypeInternals<`upl_${string}`, string>>;
+    sourceId: z.ZodOptional<z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>>;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"CONNECTOR">;
+    connectorKey: z.ZodString;
+    externalId: z.ZodString;
+    version: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>], "kind">;
+
+// @public (undocumented)
+export type ImportSourceSelector = z.infer<typeof ImportSourceSelector>;
 
 // @public (undocumented)
 export const INSTALLATION_STATUSES: readonly ["ACTIVE", "UNINSTALLED"];
@@ -3591,6 +4064,9 @@ export const JoinPolicy: z.ZodEnum<{
 export type JoinPolicy = z.infer<typeof JoinPolicy>;
 
 // @public
+export type JsonSchemaDocument = Readonly<Record<string, unknown>>;
+
+// @public
 export type JsonValue = null | boolean | number | string | JsonValue[] | {
     [key: string]: JsonValue;
 };
@@ -3603,6 +4079,9 @@ export type JsonValueOptions = {
 
 // @public
 export const KEY_PATTERN: RegExp;
+
+// @public (undocumented)
+export const LEDGER_SNAPSHOT_IDS_MAX = 10;
 
 // @public
 export const LIFECYCLE_EVENT_KINDS: readonly ["installed", "upgraded", "uninstalled"];
@@ -3744,6 +4223,22 @@ export const MappingMethod: z.ZodEnum<{
 export type MappingMethod = z.infer<typeof MappingMethod>;
 
 // @public (undocumented)
+export const MatchSummary: z.ZodRecord<z.ZodEnum<{
+    EDITORIAL: "EDITORIAL";
+    UNCHANGED: "UNCHANGED";
+    ADDED: "ADDED";
+    REMOVED: "REMOVED";
+    MODIFIED: "MODIFIED";
+    SPLIT: "SPLIT";
+    MERGED: "MERGED";
+    MOVED: "MOVED";
+    MODIFIED_MOVED: "MODIFIED_MOVED";
+}>, z.ZodNumber>;
+
+// @public (undocumented)
+export type MatchSummary = z.infer<typeof MatchSummary>;
+
+// @public (undocumented)
 export const MAX_APP_CONTEXT_GRANTS = 100;
 
 // @public
@@ -3751,6 +4246,9 @@ export const MAX_CAPABILITY_RESOURCES = 100;
 
 // @public (undocumented)
 export const MAX_DEMO_NAMESPACES = 10;
+
+// @public
+export const MAX_EXPECTED_EVENT_DELAY_SECONDS = 180;
 
 // @public (undocumented)
 export const MAX_EXPECTED_REVISIONS = 16;
@@ -3996,8 +4494,40 @@ export function okEnvelope<R extends z.ZodType>(result: R): z.ZodObject<{
     revisions: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodNumber>>;
 }, z.core.$strict>;
 
+// @public (undocumented)
+export const OpenCoverageLedgerInput: z.ZodObject<{
+    procedureId: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
+    snapshotIds: z.ZodArray<z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type OpenCoverageLedgerInput = z.infer<typeof OpenCoverageLedgerInput>;
+
+// @public (undocumented)
+export const OpenCoverageLedgerResult: z.ZodObject<{
+    created: z.ZodNumber;
+    existing: z.ZodNumber;
+    ledgerRevision: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type OpenCoverageLedgerResult = z.infer<typeof OpenCoverageLedgerResult>;
+
 // @public
 export const OPERATION_NAME_PATTERN: RegExp;
+
+// @public
+export const OPERATIVE_HINTS: readonly ["OPERATIVE", "INFORMATIVE", "UNKNOWN"];
+
+// @public (undocumented)
+export const OperativeHint: z.ZodEnum<{
+    UNKNOWN: "UNKNOWN";
+    OPERATIVE: "OPERATIVE";
+    INFORMATIVE: "INFORMATIVE";
+}>;
+
+// @public (undocumented)
+export type OperativeHint = z.infer<typeof OperativeHint>;
 
 // @public (undocumented)
 export const ORG_NAME_MAX_LENGTH = 120;
@@ -5052,6 +5582,60 @@ export type ProcedureLifecycleState = z.infer<typeof ProcedureLifecycleState>;
 // @public
 export const PROJECT_KEY_PATTERN: RegExp;
 
+// @public (undocumented)
+export const ProposeClauseMappingsInput: z.ZodObject<{
+    procedureId: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
+    suggestions: z.ZodArray<z.ZodObject<{
+        clauseId: z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>;
+        suggestion: z.ZodObject<{
+            status: z.ZodEnum<{
+                UNRESOLVED: "UNRESOLVED";
+                MAPPED_RULE: "MAPPED_RULE";
+                MAPPED_OBLIGATION: "MAPPED_OBLIGATION";
+                MAPPED_INSTRUCTION: "MAPPED_INSTRUCTION";
+                OUT_OF_SCOPE: "OUT_OF_SCOPE";
+            }>;
+            targets: z.ZodArray<z.ZodObject<{
+                kind: z.ZodEnum<{
+                    ROLE: "ROLE";
+                    RULE: "RULE";
+                    OBLIGATION: "OBLIGATION";
+                    INSTRUCTION: "INSTRUCTION";
+                    NODE: "NODE";
+                    EVIDENCE_CONTRACT: "EVIDENCE_CONTRACT";
+                    CONTEXT_FACT: "CONTEXT_FACT";
+                }>;
+                elementKey: z.ZodString;
+                pdlPath: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>>;
+            origin: z.ZodEnum<{
+                AI_SUGGESTION: "AI_SUGGESTION";
+                AUTHOR_DRAFT: "AUTHOR_DRAFT";
+            }>;
+            extractionItemId: z.ZodOptional<z.ZodType<`exi_${string}`, string, z.core.$ZodTypeInternals<`exi_${string}`, string>>>;
+            groundingClass: z.ZodOptional<z.ZodEnum<{
+                EXPLICIT_SOURCE: "EXPLICIT_SOURCE";
+                INFERRED_INTERPRETATION: "INFERRED_INTERPRETATION";
+                UNGROUNDED_SUGGESTION: "UNGROUNDED_SUGGESTION";
+            }>>;
+            suggestedByAccountId: z.ZodOptional<z.ZodString>;
+            suggestedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+            note: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ProposeClauseMappingsInput = z.infer<typeof ProposeClauseMappingsInput>;
+
+// @public (undocumented)
+export const ProposeClauseMappingsResult: z.ZodObject<{
+    updated: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ProposeClauseMappingsResult = z.infer<typeof ProposeClauseMappingsResult>;
+
 // @public
 export const ProvenanceClass: z.ZodEnum<{
     AUTHORITATIVE_SOURCE: "AUTHORITATIVE_SOURCE";
@@ -5069,6 +5653,66 @@ export const PROVISIONING_SOURCES: readonly ["LIFECYCLE_EVENT", "FIRST_INVOCATIO
 
 // @public (undocumented)
 export type ProvisioningSource = (typeof PROVISIONING_SOURCES)[number];
+
+// @public (undocumented)
+export const PUBLICATION_BLOCKER_CODES: readonly ["CLAUSE_UNREVIEWED", "CLAUSE_UNRESOLVED", "CLAUSE_MAPPING_DANGLING", "LEDGER_NOT_OPENED"];
+
+// @public (undocumented)
+export const PUBLICATION_WARNING_CODES: readonly ["CLAUSE_NONMATERIAL_UNRESOLVED", "SOURCE_NEWER_VERSION_DETECTED", "SOURCE_SYNC_DEGRADED"];
+
+// @public (undocumented)
+export const PublicationBlockerQuery: z.ZodObject<{
+    procedureId: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
+    snapshotIds: z.ZodArray<z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>>;
+    draftElementKeys: z.ZodArray<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type PublicationBlockerQuery = z.infer<typeof PublicationBlockerQuery>;
+
+// @public (undocumented)
+export const PublicationBlockerResult: z.ZodObject<{
+    blocked: z.ZodBoolean;
+    blockers: z.ZodArray<z.ZodObject<{
+        code: z.ZodEnum<{
+            CLAUSE_UNREVIEWED: "CLAUSE_UNREVIEWED";
+            CLAUSE_UNRESOLVED: "CLAUSE_UNRESOLVED";
+            CLAUSE_MAPPING_DANGLING: "CLAUSE_MAPPING_DANGLING";
+            LEDGER_NOT_OPENED: "LEDGER_NOT_OPENED";
+        }>;
+        clauseId: z.ZodOptional<z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>>;
+        anchor: z.ZodOptional<z.ZodString>;
+        snapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+        reviewId: z.ZodOptional<z.ZodType<`clr_${string}`, string, z.core.$ZodTypeInternals<`clr_${string}`, string>>>;
+        elementKey: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
+    warnings: z.ZodArray<z.ZodObject<{
+        code: z.ZodEnum<{
+            CLAUSE_NONMATERIAL_UNRESOLVED: "CLAUSE_NONMATERIAL_UNRESOLVED";
+            SOURCE_NEWER_VERSION_DETECTED: "SOURCE_NEWER_VERSION_DETECTED";
+            SOURCE_SYNC_DEGRADED: "SOURCE_SYNC_DEGRADED";
+        }>;
+        clauseId: z.ZodOptional<z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>>;
+        sourceId: z.ZodOptional<z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>>;
+    }, z.core.$strict>>;
+    counts: z.ZodObject<{
+        UNREVIEWED: z.ZodNumber;
+        MAPPED_RULE: z.ZodNumber;
+        MAPPED_OBLIGATION: z.ZodNumber;
+        MAPPED_INSTRUCTION: z.ZodNumber;
+        UNRESOLVED: z.ZodNumber;
+        OUT_OF_SCOPE: z.ZodNumber;
+        material: z.ZodNumber;
+        total: z.ZodNumber;
+    }, z.core.$strict>;
+    ledgerRevision: z.ZodNumber;
+    ledgerHash: z.ZodString;
+    identifiedClausesOnly: z.ZodLiteral<true>;
+    coverageDisclaimerKey: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type PublicationBlockerResult = z.infer<typeof PublicationBlockerResult>;
 
 // @public
 export const PublicationPolicy: z.ZodObject<{
@@ -5144,6 +5788,54 @@ export type QueryMethod = z.infer<typeof QueryMethod>;
 // @public
 export const READ_PERMISSION_BY_RESOURCE_KIND: Readonly<Record<ResourceKind, PermissionKey | null>>;
 
+// @public
+export const RecordClauseReviewInput: z.ZodObject<{
+    reviewId: z.ZodType<`clr_${string}`, string, z.core.$ZodTypeInternals<`clr_${string}`, string>>;
+    status: z.ZodEnum<{
+        UNRESOLVED: "UNRESOLVED";
+        MAPPED_RULE: "MAPPED_RULE";
+        MAPPED_OBLIGATION: "MAPPED_OBLIGATION";
+        MAPPED_INSTRUCTION: "MAPPED_INSTRUCTION";
+        OUT_OF_SCOPE: "OUT_OF_SCOPE";
+    }>;
+    material: z.ZodBoolean;
+    targets: z.ZodArray<z.ZodObject<{
+        kind: z.ZodEnum<{
+            ROLE: "ROLE";
+            RULE: "RULE";
+            OBLIGATION: "OBLIGATION";
+            INSTRUCTION: "INSTRUCTION";
+            NODE: "NODE";
+            EVIDENCE_CONTRACT: "EVIDENCE_CONTRACT";
+            CONTEXT_FACT: "CONTEXT_FACT";
+        }>;
+        elementKey: z.ZodString;
+        pdlPath: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
+    rationale: z.ZodOptional<z.ZodString>;
+    reviewItemId: z.ZodOptional<z.ZodType<`rvi_${string}`, string, z.core.$ZodTypeInternals<`rvi_${string}`, string>>>;
+    draftId: z.ZodOptional<z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RecordClauseReviewInput = z.infer<typeof RecordClauseReviewInput>;
+
+// @public (undocumented)
+export const RecordClauseReviewResult: z.ZodObject<{
+    reviewId: z.ZodType<`clr_${string}`, string, z.core.$ZodTypeInternals<`clr_${string}`, string>>;
+    revision: z.ZodNumber;
+    status: z.ZodEnum<{
+        UNRESOLVED: "UNRESOLVED";
+        MAPPED_RULE: "MAPPED_RULE";
+        MAPPED_OBLIGATION: "MAPPED_OBLIGATION";
+        MAPPED_INSTRUCTION: "MAPPED_INSTRUCTION";
+        OUT_OF_SCOPE: "OUT_OF_SCOPE";
+    }>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RecordClauseReviewResult = z.infer<typeof RecordClauseReviewResult>;
+
 // @public (undocumented)
 export const RecordInstallationUninstalledResult: z.ZodObject<{
     tenantStatus: z.ZodEnum<{
@@ -5166,6 +5858,35 @@ export const RecordInstallationUpgradedResult: z.ZodObject<{
 
 // @public (undocumented)
 export type RecordInstallationUpgradedResult = z.output<typeof RecordInstallationUpgradedResult>;
+
+// @public (undocumented)
+export const REFRESH_SOURCE_MODES: readonly ["CHECK_ONLY", "CHECK_AND_IMPORT"];
+
+// @public (undocumented)
+export const RefreshSourceInput: z.ZodObject<{
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    mode: z.ZodEnum<{
+        CHECK_ONLY: "CHECK_ONLY";
+        CHECK_AND_IMPORT: "CHECK_AND_IMPORT";
+    }>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RefreshSourceInput = z.infer<typeof RefreshSourceInput>;
+
+// @public (undocumented)
+export const RefreshSourceResult: z.ZodObject<{
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    latestKnownVersion: z.ZodNumber;
+    lastImportedVersion: z.ZodNullable<z.ZodNumber>;
+    detected: z.ZodBoolean;
+    snapshotId: z.ZodOptional<z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>>;
+    lastSuccessfulCheckAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    detectionModel: z.ZodLiteral<"EVENTUAL">;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RefreshSourceResult = z.infer<typeof RefreshSourceResult>;
 
 // @public (undocumented)
 export const RegisterInstallationResult: z.ZodObject<{
@@ -5260,6 +5981,32 @@ export type ResolvedPrincipals = {
     }[];
 };
 
+// @public (undocumented)
+export const ResolvedSpan: z.ZodObject<{
+    origin: z.ZodLiteral<"SOURCE_VERBATIM">;
+    text: z.ZodString;
+    quoteHash: z.ZodString;
+    blockSpans: z.ZodArray<z.ZodObject<{
+        blockId: z.ZodString;
+        charStart: z.ZodNumber;
+        charEnd: z.ZodNumber;
+        clauseOffset: z.ZodNumber;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ResolvedSpan = z.infer<typeof ResolvedSpan>;
+
+// @public (undocumented)
+export const ResolveSpanInput: z.ZodObject<{
+    clauseId: z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>;
+    charStart: z.ZodNumber;
+    charEnd: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ResolveSpanInput = z.infer<typeof ResolveSpanInput>;
+
 // @public
 export const RESOURCE_KINDS: readonly ["TENANT", "PROCEDURE", "PROCEDURE_DRAFT", "PROCEDURE_VERSION", "SOURCE", "EXECUTION", "STEP", "APPROVAL", "EVIDENCE", "DEVIATION", "WAIVER", "QUALIFICATION_SCOPE", "QUALIFICATION_RECORD", "CHANGE_REVIEW", "CHANGE_IMPACT", "HOLD", "MIGRATION_PLAN", "DOSSIER", "ANALYTICS", "CLAIM", "INTEGRATION", "ROLE", "ROLE_MAPPING", "DELEGATION", "AGENT_DRAFT"];
 
@@ -5300,6 +6047,15 @@ export const ResourceRef: z.ZodObject<{
 
 // @public (undocumented)
 export type ResourceRef = z.infer<typeof ResourceRef>;
+
+// @public
+export const RestrictedItem: z.ZodObject<{
+    id: z.ZodString;
+    restricted: z.ZodLiteral<true>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RestrictedItem = z.infer<typeof RestrictedItem>;
 
 // @public (undocumented)
 export type Result<T> = Ok<T> | Err;
@@ -6014,6 +6770,23 @@ export const SetFeatureFlagResult: z.ZodObject<{
 // @public (undocumented)
 export type SetFeatureFlagResult = z.output<typeof SetFeatureFlagResult>;
 
+// @public (undocumented)
+export const SetSourceMonitoringInput: z.ZodObject<{
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    checkIntervalSeconds: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SetSourceMonitoringInput = z.infer<typeof SetSourceMonitoringInput>;
+
+// @public (undocumented)
+export const SetSourceMonitoringResult: z.ZodObject<{
+    nextCheckAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SetSourceMonitoringResult = z.infer<typeof SetSourceMonitoringResult>;
+
 // @public
 export const SetTenantStatusPayload: z.ZodObject<{
     status: z.ZodEnum<{
@@ -6052,6 +6825,69 @@ export function sha256Canonical(value: unknown): Sha256;
 // @public
 export function sha256Of(data: Uint8Array | string): Sha256;
 
+// @public
+export const SNAPSHOT_STORAGE_MODES: readonly ["FULL_SNAPSHOT", "REFERENCE_ONLY"];
+
+// @public (undocumented)
+export const SNAPSHOT_WARNING_CODES: readonly ["SOURCE_CONTENT_UNSUPPORTED", "TRANSCLUSION_NOT_EXPANDED", "CLAUSE_ID_DUPLICATE", "SOURCE_ARCHIVED", "CLAUSE_SPLIT", "IMAGE_ALT_TEXT_ONLY"];
+
+// @public
+export const SNAPSHOT_WARNINGS_MAX = 500;
+
+// @public
+export const SnapshotRef: z.ZodObject<{
+    snapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    sourceVersion: z.ZodNumber;
+    contentHash: z.ZodString;
+    url: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SnapshotRef = z.infer<typeof SnapshotRef>;
+
+// @public (undocumented)
+export const SnapshotStorageMode: z.ZodEnum<{
+    FULL_SNAPSHOT: "FULL_SNAPSHOT";
+    REFERENCE_ONLY: "REFERENCE_ONLY";
+}>;
+
+// @public (undocumented)
+export type SnapshotStorageMode = z.infer<typeof SnapshotStorageMode>;
+
+// @public (undocumented)
+export const SnapshotWarning: z.ZodObject<{
+    code: z.ZodEnum<{
+        SOURCE_CONTENT_UNSUPPORTED: "SOURCE_CONTENT_UNSUPPORTED";
+        TRANSCLUSION_NOT_EXPANDED: "TRANSCLUSION_NOT_EXPANDED";
+        CLAUSE_ID_DUPLICATE: "CLAUSE_ID_DUPLICATE";
+        SOURCE_ARCHIVED: "SOURCE_ARCHIVED";
+        CLAUSE_SPLIT: "CLAUSE_SPLIT";
+        IMAGE_ALT_TEXT_ONLY: "IMAGE_ALT_TEXT_ONLY";
+    }>;
+    blockId: z.ZodOptional<z.ZodString>;
+    detail: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SnapshotWarning = z.infer<typeof SnapshotWarning>;
+
+// @public (undocumented)
+export const SnapshotWarningCode: z.ZodEnum<{
+    SOURCE_CONTENT_UNSUPPORTED: "SOURCE_CONTENT_UNSUPPORTED";
+    TRANSCLUSION_NOT_EXPANDED: "TRANSCLUSION_NOT_EXPANDED";
+    CLAUSE_ID_DUPLICATE: "CLAUSE_ID_DUPLICATE";
+    SOURCE_ARCHIVED: "SOURCE_ARCHIVED";
+    CLAUSE_SPLIT: "CLAUSE_SPLIT";
+    IMAGE_ALT_TEXT_ONLY: "IMAGE_ALT_TEXT_ONLY";
+}>;
+
+// @public (undocumented)
+export type SnapshotWarningCode = z.infer<typeof SnapshotWarningCode>;
+
+// @public (undocumented)
+export type SnpId = PrefixedId<'snp'>;
+
 // @public (undocumented)
 export const SOD_MODES: readonly ["ENFORCE", "DISABLED"];
 
@@ -6067,11 +6903,664 @@ export type SodResult = 'PASS' | 'VIOLATION' | 'NOT_APPLICABLE';
 // @public (undocumented)
 export type SodRuleKey = (typeof SOD_RULE_KEYS)[number];
 
+// @public
+export const SOURCE_BLOCK_ID_PATTERN: RegExp;
+
+// @public
+export const SOURCE_BLOCK_KINDS: readonly ["HEADING", "PARAGRAPH", "LIST_ITEM", "TABLE_ROW", "TABLE_CELL", "PANEL", "EXPAND", "QUOTE", "CODE", "RULE", "TASK_ITEM", "DECISION_ITEM", "MACRO_PLACEHOLDER"];
+
+// @public (undocumented)
+export const SOURCE_BODY_FORMATS: readonly ["ADF", "STORAGE", "PDF", "DOCX", "CONNECTOR"];
+
+// @public
+export const SOURCE_CHECK_INTERVAL_SECONDS: {
+    readonly min: 300;
+    readonly max: 86400;
+    readonly default: 900;
+};
+
+// @public
+export const SOURCE_CHECK_VIAS: readonly ["PRODUCT_EVENT", "RECONCILIATION", "MANUAL_REFRESH", "IMPORT"];
+
+// @public (undocumented)
+export const SOURCE_EVENTS: readonly [EventDefinition<"SourceImported", z.ZodObject<{
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    snapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+    sourceVersion: z.ZodNumber;
+    sourceType: z.ZodEnum<{
+        CONNECTOR: "CONNECTOR";
+        CONFLUENCE_PAGE: "CONFLUENCE_PAGE";
+        UPLOAD_PDF: "UPLOAD_PDF";
+        UPLOAD_DOCX: "UPLOAD_DOCX";
+    }>;
+    contentHash: z.ZodString;
+    clauseCount: z.ZodNumber;
+    normalizerVersion: z.ZodString;
+    segmenterVersion: z.ZodString;
+    predecessorSnapshotId: z.ZodOptional<z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>>;
+    procedureId: z.ZodOptional<z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>>;
+}, z.core.$strict>>, EventDefinition<"SourceVersionDetected", z.ZodObject<{
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    sourceType: z.ZodEnum<{
+        CONNECTOR: "CONNECTOR";
+        CONFLUENCE_PAGE: "CONFLUENCE_PAGE";
+        UPLOAD_PDF: "UPLOAD_PDF";
+        UPLOAD_DOCX: "UPLOAD_DOCX";
+    }>;
+    externalId: z.ZodString;
+    priorVersion: z.ZodNumber;
+    newVersion: z.ZodNumber;
+    skippedVersions: z.ZodNumber;
+    lastImportedVersion: z.ZodNullable<z.ZodNumber>;
+    editedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    detectedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    observedVia: z.ZodEnum<{
+        PRODUCT_EVENT: "PRODUCT_EVENT";
+        RECONCILIATION: "RECONCILIATION";
+        MANUAL_REFRESH: "MANUAL_REFRESH";
+        IMPORT: "IMPORT";
+    }>;
+    eventReceivedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    minorEdit: z.ZodOptional<z.ZodBoolean>;
+}, z.core.$strict>>, EventDefinition<"SourceSyncFailed", z.ZodObject<{
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    reason: z.ZodEnum<{
+        SOURCE_UNAVAILABLE: "SOURCE_UNAVAILABLE";
+        DEPENDENCY_UNAVAILABLE: "DEPENDENCY_UNAVAILABLE";
+        RATE_LIMITED_PERSISTENT: "RATE_LIMITED_PERSISTENT";
+        APP_ACCESS_LOST: "APP_ACCESS_LOST";
+        SOURCE_TRASHED: "SOURCE_TRASHED";
+        SOURCE_DELETED: "SOURCE_DELETED";
+        INVALID_RESPONSE: "INVALID_RESPONSE";
+    }>;
+    status: z.ZodEnum<{
+        DISABLED: "DISABLED";
+        FAILED: "FAILED";
+        HEALTHY: "HEALTHY";
+        CHECK_PENDING: "CHECK_PENDING";
+        RETRYING: "RETRYING";
+        ACCESS_LOST: "ACCESS_LOST";
+        SOURCE_REMOVED: "SOURCE_REMOVED";
+    }>;
+    consecutiveFailures: z.ZodNumber;
+    lastSuccessfulCheckAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+}, z.core.$strict>>, EventDefinition<"SourceSyncRecovered", z.ZodObject<{
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    previousStatus: z.ZodEnum<{
+        DISABLED: "DISABLED";
+        FAILED: "FAILED";
+        HEALTHY: "HEALTHY";
+        CHECK_PENDING: "CHECK_PENDING";
+        RETRYING: "RETRYING";
+        ACCESS_LOST: "ACCESS_LOST";
+        SOURCE_REMOVED: "SOURCE_REMOVED";
+    }>;
+    lastSuccessfulCheckAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+}, z.core.$strict>>, EventDefinition<"ClauseReviewRecorded", z.ZodObject<{
+    reviewId: z.ZodType<`clr_${string}`, string, z.core.$ZodTypeInternals<`clr_${string}`, string>>;
+    clauseId: z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>;
+    procedureId: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
+    snapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+    status: z.ZodEnum<{
+        UNRESOLVED: "UNRESOLVED";
+        UNREVIEWED: "UNREVIEWED";
+        MAPPED_RULE: "MAPPED_RULE";
+        MAPPED_OBLIGATION: "MAPPED_OBLIGATION";
+        MAPPED_INSTRUCTION: "MAPPED_INSTRUCTION";
+        OUT_OF_SCOPE: "OUT_OF_SCOPE";
+    }>;
+    previousStatus: z.ZodEnum<{
+        UNRESOLVED: "UNRESOLVED";
+        UNREVIEWED: "UNREVIEWED";
+        MAPPED_RULE: "MAPPED_RULE";
+        MAPPED_OBLIGATION: "MAPPED_OBLIGATION";
+        MAPPED_INSTRUCTION: "MAPPED_INSTRUCTION";
+        OUT_OF_SCOPE: "OUT_OF_SCOPE";
+    }>;
+    material: z.ZodBoolean;
+    carryForward: z.ZodBoolean;
+}, z.core.$strict>>];
+
+// @public
+export const SOURCE_FIELD_ERROR_CODES: {
+    readonly SOURCE_TOO_LARGE: "CUSTOM:SOURCE_TOO_LARGE";
+    readonly CLAUSE_PATTERN_INVALID: "CUSTOM:CLAUSE_PATTERN_INVALID";
+    readonly SOURCE_URL_FOREIGN_SITE: "CUSTOM:SOURCE_URL_FOREIGN_SITE";
+    readonly SOURCE_URL_UNSUPPORTED: "CUSTOM:SOURCE_URL_UNSUPPORTED";
+    readonly SOURCE_NOT_PUBLISHED: "CUSTOM:SOURCE_NOT_PUBLISHED";
+    readonly SOURCE_VERSION_CHANGED: "CUSTOM:SOURCE_VERSION_CHANGED";
+    readonly SPAN_OUT_OF_RANGE: "CUSTOM:SPAN_OUT_OF_RANGE";
+    readonly TARGET_REQUIRED: "CUSTOM:TARGET_REQUIRED";
+    readonly RATIONALE_REQUIRED: "CUSTOM:RATIONALE_REQUIRED";
+    readonly ELEMENT_KEY_INVALID: "CUSTOM:ELEMENT_KEY_INVALID";
+    readonly TOO_MANY_TARGETS: "CUSTOM:TOO_MANY_TARGETS";
+};
+
+// @public (undocumented)
+export const SOURCE_FRESHNESS: readonly ["CURRENT", "OVERDUE", "NEVER_CHECKED"];
+
+// @public
+export const SOURCE_LIMITS: {
+    readonly rawBodyBytes: number;
+    readonly blocks: 5000;
+    readonly clauses: 2000;
+    readonly clauseTextUnits: 20000;
+};
+
+// @public
+export const SOURCE_LINK_SCHEMES: readonly ["http:", "https:", "mailto:"];
+
+// @public (undocumented)
+export const SOURCE_MARK_KINDS: readonly ["STRONG", "EM", "CODE", "LINK", "MENTION", "STATUS"];
+
+// @public
+export const SOURCE_PAGE_SIZE: {
+    readonly default: 50;
+    readonly max: 200;
+};
+
+// @public (undocumented)
+export const SOURCE_STATUSES: readonly ["ACTIVE", "ARCHIVED"];
+
+// @public (undocumented)
+export const SOURCE_SYNC_FAILURE_REASONS: readonly ["SOURCE_UNAVAILABLE", "RATE_LIMITED_PERSISTENT", "APP_ACCESS_LOST", "SOURCE_TRASHED", "SOURCE_DELETED", "INVALID_RESPONSE", "DEPENDENCY_UNAVAILABLE"];
+
+// @public
+export const SOURCE_SYNC_STATUSES: readonly ["HEALTHY", "CHECK_PENDING", "RETRYING", "FAILED", "ACCESS_LOST", "SOURCE_REMOVED", "DISABLED"];
+
+// @public
+export const SOURCE_TYPES: readonly ["CONFLUENCE_PAGE", "UPLOAD_PDF", "UPLOAD_DOCX", "CONNECTOR"];
+
+// @public (undocumented)
+export const SourceBlock: z.ZodObject<{
+    blockId: z.ZodString;
+    kind: z.ZodEnum<{
+        HEADING: "HEADING";
+        PARAGRAPH: "PARAGRAPH";
+        LIST_ITEM: "LIST_ITEM";
+        TABLE_ROW: "TABLE_ROW";
+        TABLE_CELL: "TABLE_CELL";
+        PANEL: "PANEL";
+        EXPAND: "EXPAND";
+        QUOTE: "QUOTE";
+        CODE: "CODE";
+        RULE: "RULE";
+        TASK_ITEM: "TASK_ITEM";
+        DECISION_ITEM: "DECISION_ITEM";
+        MACRO_PLACEHOLDER: "MACRO_PLACEHOLDER";
+    }>;
+    level: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>, z.ZodLiteral<5>, z.ZodLiteral<6>]>>;
+    headingPath: z.ZodArray<z.ZodString>;
+    listPath: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
+    table: z.ZodOptional<z.ZodObject<{
+        tableIndex: z.ZodNumber;
+        row: z.ZodNumber;
+        col: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>>;
+    text: z.ZodString;
+    marks: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        start: z.ZodNumber;
+        end: z.ZodNumber;
+        kind: z.ZodEnum<{
+            CODE: "CODE";
+            STRONG: "STRONG";
+            EM: "EM";
+            LINK: "LINK";
+            MENTION: "MENTION";
+            STATUS: "STATUS";
+        }>;
+        href: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>>;
+    sourcePath: z.ZodString;
+    unsupported: z.ZodOptional<z.ZodObject<{
+        nodeType: z.ZodString;
+        macroName: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SourceBlock = z.infer<typeof SourceBlock>;
+
+// @public (undocumented)
+export const SourceBlockKind: z.ZodEnum<{
+    HEADING: "HEADING";
+    PARAGRAPH: "PARAGRAPH";
+    LIST_ITEM: "LIST_ITEM";
+    TABLE_ROW: "TABLE_ROW";
+    TABLE_CELL: "TABLE_CELL";
+    PANEL: "PANEL";
+    EXPAND: "EXPAND";
+    QUOTE: "QUOTE";
+    CODE: "CODE";
+    RULE: "RULE";
+    TASK_ITEM: "TASK_ITEM";
+    DECISION_ITEM: "DECISION_ITEM";
+    MACRO_PLACEHOLDER: "MACRO_PLACEHOLDER";
+}>;
+
+// @public (undocumented)
+export type SourceBlockKind = z.infer<typeof SourceBlockKind>;
+
+// @public (undocumented)
+export const SourceBlockModel: z.ZodObject<{
+    normalizerVersion: z.ZodString;
+    bodyFormat: z.ZodEnum<{
+        ADF: "ADF";
+        STORAGE: "STORAGE";
+        PDF: "PDF";
+        DOCX: "DOCX";
+        CONNECTOR: "CONNECTOR";
+    }>;
+    blocks: z.ZodArray<z.ZodObject<{
+        blockId: z.ZodString;
+        kind: z.ZodEnum<{
+            HEADING: "HEADING";
+            PARAGRAPH: "PARAGRAPH";
+            LIST_ITEM: "LIST_ITEM";
+            TABLE_ROW: "TABLE_ROW";
+            TABLE_CELL: "TABLE_CELL";
+            PANEL: "PANEL";
+            EXPAND: "EXPAND";
+            QUOTE: "QUOTE";
+            CODE: "CODE";
+            RULE: "RULE";
+            TASK_ITEM: "TASK_ITEM";
+            DECISION_ITEM: "DECISION_ITEM";
+            MACRO_PLACEHOLDER: "MACRO_PLACEHOLDER";
+        }>;
+        level: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>, z.ZodLiteral<5>, z.ZodLiteral<6>]>>;
+        headingPath: z.ZodArray<z.ZodString>;
+        listPath: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
+        table: z.ZodOptional<z.ZodObject<{
+            tableIndex: z.ZodNumber;
+            row: z.ZodNumber;
+            col: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strict>>;
+        text: z.ZodString;
+        marks: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            start: z.ZodNumber;
+            end: z.ZodNumber;
+            kind: z.ZodEnum<{
+                CODE: "CODE";
+                STRONG: "STRONG";
+                EM: "EM";
+                LINK: "LINK";
+                MENTION: "MENTION";
+                STATUS: "STATUS";
+            }>;
+            href: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>>;
+        sourcePath: z.ZodString;
+        unsupported: z.ZodOptional<z.ZodObject<{
+            nodeType: z.ZodString;
+            macroName: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SourceBlockModel = z.infer<typeof SourceBlockModel>;
+
+// @public (undocumented)
+export const SourceBodyFormat: z.ZodEnum<{
+    ADF: "ADF";
+    STORAGE: "STORAGE";
+    PDF: "PDF";
+    DOCX: "DOCX";
+    CONNECTOR: "CONNECTOR";
+}>;
+
+// @public (undocumented)
+export type SourceBodyFormat = z.infer<typeof SourceBodyFormat>;
+
+// @public (undocumented)
+export const SourceCheckVia: z.ZodEnum<{
+    PRODUCT_EVENT: "PRODUCT_EVENT";
+    RECONCILIATION: "RECONCILIATION";
+    MANUAL_REFRESH: "MANUAL_REFRESH";
+    IMPORT: "IMPORT";
+}>;
+
+// @public (undocumented)
+export type SourceCheckVia = z.infer<typeof SourceCheckVia>;
+
+// @public
+export const SourceDiff: z.ZodObject<{
+    advisory: z.ZodLiteral<true>;
+    fromSnapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+    toSnapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+    fromVersion: z.ZodNumber;
+    toVersion: z.ZodNumber;
+    summary: z.ZodRecord<z.ZodEnum<{
+        EDITORIAL: "EDITORIAL";
+        UNCHANGED: "UNCHANGED";
+        ADDED: "ADDED";
+        REMOVED: "REMOVED";
+        MODIFIED: "MODIFIED";
+        SPLIT: "SPLIT";
+        MERGED: "MERGED";
+        MOVED: "MOVED";
+        MODIFIED_MOVED: "MODIFIED_MOVED";
+    }>, z.ZodNumber>;
+    entries: z.ZodArray<z.ZodObject<{
+        kind: z.ZodEnum<{
+            EDITORIAL: "EDITORIAL";
+            UNCHANGED: "UNCHANGED";
+            ADDED: "ADDED";
+            REMOVED: "REMOVED";
+            MODIFIED: "MODIFIED";
+            SPLIT: "SPLIT";
+            MERGED: "MERGED";
+            MOVED: "MOVED";
+            MODIFIED_MOVED: "MODIFIED_MOVED";
+        }>;
+        fromClauseId: z.ZodOptional<z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>>;
+        toClauseIds: z.ZodOptional<z.ZodArray<z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>>>;
+        fromAnchor: z.ZodOptional<z.ZodString>;
+        toAnchor: z.ZodOptional<z.ZodString>;
+        lineageKey: z.ZodString;
+        similarity: z.ZodOptional<z.ZodNumber>;
+        textChange: z.ZodOptional<z.ZodEnum<{
+            NONE: "NONE";
+            FORMAT_ONLY: "FORMAT_ONLY";
+            WORDING: "WORDING";
+        }>>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SourceDiff = z.infer<typeof SourceDiff>;
+
+// @public (undocumented)
+export const SourceDiffEntry: z.ZodObject<{
+    kind: z.ZodEnum<{
+        EDITORIAL: "EDITORIAL";
+        UNCHANGED: "UNCHANGED";
+        ADDED: "ADDED";
+        REMOVED: "REMOVED";
+        MODIFIED: "MODIFIED";
+        SPLIT: "SPLIT";
+        MERGED: "MERGED";
+        MOVED: "MOVED";
+        MODIFIED_MOVED: "MODIFIED_MOVED";
+    }>;
+    fromClauseId: z.ZodOptional<z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>>;
+    toClauseIds: z.ZodOptional<z.ZodArray<z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>>>;
+    fromAnchor: z.ZodOptional<z.ZodString>;
+    toAnchor: z.ZodOptional<z.ZodString>;
+    lineageKey: z.ZodString;
+    similarity: z.ZodOptional<z.ZodNumber>;
+    textChange: z.ZodOptional<z.ZodEnum<{
+        NONE: "NONE";
+        FORMAT_ONLY: "FORMAT_ONLY";
+        WORDING: "WORDING";
+    }>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SourceDiffEntry = z.infer<typeof SourceDiffEntry>;
+
+// @public
+export function sourceEventDataJsonSchemas(definitions?: readonly EventDefinition[]): Readonly<Record<string, JsonSchemaDocument>>;
+
+// @public (undocumented)
+export type SourceFieldErrorCode = (typeof SOURCE_FIELD_ERROR_CODES)[keyof typeof SOURCE_FIELD_ERROR_CODES];
+
+// @public (undocumented)
+export const SourceFreshness: z.ZodEnum<{
+    CURRENT: "CURRENT";
+    OVERDUE: "OVERDUE";
+    NEVER_CHECKED: "NEVER_CHECKED";
+}>;
+
+// @public (undocumented)
+export type SourceFreshness = z.infer<typeof SourceFreshness>;
+
+// @public (undocumented)
+export const SourceImported: EventDefinition<"SourceImported", z.ZodObject<{
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    snapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+    sourceVersion: z.ZodNumber;
+    sourceType: z.ZodEnum<{
+        CONNECTOR: "CONNECTOR";
+        CONFLUENCE_PAGE: "CONFLUENCE_PAGE";
+        UPLOAD_PDF: "UPLOAD_PDF";
+        UPLOAD_DOCX: "UPLOAD_DOCX";
+    }>;
+    contentHash: z.ZodString;
+    clauseCount: z.ZodNumber;
+    normalizerVersion: z.ZodString;
+    segmenterVersion: z.ZodString;
+    predecessorSnapshotId: z.ZodOptional<z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>>;
+    procedureId: z.ZodOptional<z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>>;
+}, z.core.$strict>>;
+
+// @public (undocumented)
+export type SourceLimitName = keyof typeof SOURCE_LIMITS;
+
+// @public (undocumented)
+export const SourceMark: z.ZodObject<{
+    start: z.ZodNumber;
+    end: z.ZodNumber;
+    kind: z.ZodEnum<{
+        CODE: "CODE";
+        STRONG: "STRONG";
+        EM: "EM";
+        LINK: "LINK";
+        MENTION: "MENTION";
+        STATUS: "STATUS";
+    }>;
+    href: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SourceMark = z.infer<typeof SourceMark>;
+
+// @public (undocumented)
+export const SourceMarkKind: z.ZodEnum<{
+    CODE: "CODE";
+    STRONG: "STRONG";
+    EM: "EM";
+    LINK: "LINK";
+    MENTION: "MENTION";
+    STATUS: "STATUS";
+}>;
+
+// @public (undocumented)
+export type SourceMarkKind = z.infer<typeof SourceMarkKind>;
+
+// @public
+export const SourceRefInput: z.ZodObject<{
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SourceRefInput = z.infer<typeof SourceRefInput>;
+
+// @public (undocumented)
+export const SourceStatus: z.ZodEnum<{
+    ACTIVE: "ACTIVE";
+    ARCHIVED: "ARCHIVED";
+}>;
+
+// @public (undocumented)
+export type SourceStatus = z.infer<typeof SourceStatus>;
+
+// @public (undocumented)
+export const SourceStatusResult: z.ZodObject<{
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    status: z.ZodEnum<{
+        ACTIVE: "ACTIVE";
+        ARCHIVED: "ARCHIVED";
+    }>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SourceStatusResult = z.infer<typeof SourceStatusResult>;
+
+// @public (undocumented)
+export const SourceSyncFailed: EventDefinition<"SourceSyncFailed", z.ZodObject<{
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    reason: z.ZodEnum<{
+        SOURCE_UNAVAILABLE: "SOURCE_UNAVAILABLE";
+        DEPENDENCY_UNAVAILABLE: "DEPENDENCY_UNAVAILABLE";
+        RATE_LIMITED_PERSISTENT: "RATE_LIMITED_PERSISTENT";
+        APP_ACCESS_LOST: "APP_ACCESS_LOST";
+        SOURCE_TRASHED: "SOURCE_TRASHED";
+        SOURCE_DELETED: "SOURCE_DELETED";
+        INVALID_RESPONSE: "INVALID_RESPONSE";
+    }>;
+    status: z.ZodEnum<{
+        DISABLED: "DISABLED";
+        FAILED: "FAILED";
+        HEALTHY: "HEALTHY";
+        CHECK_PENDING: "CHECK_PENDING";
+        RETRYING: "RETRYING";
+        ACCESS_LOST: "ACCESS_LOST";
+        SOURCE_REMOVED: "SOURCE_REMOVED";
+    }>;
+    consecutiveFailures: z.ZodNumber;
+    lastSuccessfulCheckAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+}, z.core.$strict>>;
+
+// @public (undocumented)
+export const SourceSyncFailureReason: z.ZodEnum<{
+    SOURCE_UNAVAILABLE: "SOURCE_UNAVAILABLE";
+    DEPENDENCY_UNAVAILABLE: "DEPENDENCY_UNAVAILABLE";
+    RATE_LIMITED_PERSISTENT: "RATE_LIMITED_PERSISTENT";
+    APP_ACCESS_LOST: "APP_ACCESS_LOST";
+    SOURCE_TRASHED: "SOURCE_TRASHED";
+    SOURCE_DELETED: "SOURCE_DELETED";
+    INVALID_RESPONSE: "INVALID_RESPONSE";
+}>;
+
+// @public (undocumented)
+export type SourceSyncFailureReason = z.infer<typeof SourceSyncFailureReason>;
+
+// @public (undocumented)
+export const SourceSyncRecovered: EventDefinition<"SourceSyncRecovered", z.ZodObject<{
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    previousStatus: z.ZodEnum<{
+        DISABLED: "DISABLED";
+        FAILED: "FAILED";
+        HEALTHY: "HEALTHY";
+        CHECK_PENDING: "CHECK_PENDING";
+        RETRYING: "RETRYING";
+        ACCESS_LOST: "ACCESS_LOST";
+        SOURCE_REMOVED: "SOURCE_REMOVED";
+    }>;
+    lastSuccessfulCheckAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+}, z.core.$strict>>;
+
+// @public (undocumented)
+export const SourceSyncStatus: z.ZodEnum<{
+    DISABLED: "DISABLED";
+    FAILED: "FAILED";
+    HEALTHY: "HEALTHY";
+    CHECK_PENDING: "CHECK_PENDING";
+    RETRYING: "RETRYING";
+    ACCESS_LOST: "ACCESS_LOST";
+    SOURCE_REMOVED: "SOURCE_REMOVED";
+}>;
+
+// @public (undocumented)
+export type SourceSyncStatus = z.infer<typeof SourceSyncStatus>;
+
+// @public (undocumented)
+export const SourceSyncView: z.ZodObject<{
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    status: z.ZodEnum<{
+        DISABLED: "DISABLED";
+        FAILED: "FAILED";
+        HEALTHY: "HEALTHY";
+        CHECK_PENDING: "CHECK_PENDING";
+        RETRYING: "RETRYING";
+        ACCESS_LOST: "ACCESS_LOST";
+        SOURCE_REMOVED: "SOURCE_REMOVED";
+    }>;
+    freshness: z.ZodEnum<{
+        CURRENT: "CURRENT";
+        OVERDUE: "OVERDUE";
+        NEVER_CHECKED: "NEVER_CHECKED";
+    }>;
+    latestKnownVersion: z.ZodNumber;
+    latestKnownEditedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    latestKnownDetectedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    lastImportedVersion: z.ZodNullable<z.ZodNumber>;
+    lastCheckAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    lastSuccessfulCheckAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    lastCheckVia: z.ZodOptional<z.ZodEnum<{
+        PRODUCT_EVENT: "PRODUCT_EVENT";
+        RECONCILIATION: "RECONCILIATION";
+        MANUAL_REFRESH: "MANUAL_REFRESH";
+        IMPORT: "IMPORT";
+    }>>;
+    lastFailure: z.ZodOptional<z.ZodObject<{
+        reason: z.ZodEnum<{
+            SOURCE_UNAVAILABLE: "SOURCE_UNAVAILABLE";
+            DEPENDENCY_UNAVAILABLE: "DEPENDENCY_UNAVAILABLE";
+            RATE_LIMITED_PERSISTENT: "RATE_LIMITED_PERSISTENT";
+            APP_ACCESS_LOST: "APP_ACCESS_LOST";
+            SOURCE_TRASHED: "SOURCE_TRASHED";
+            SOURCE_DELETED: "SOURCE_DELETED";
+            INVALID_RESPONSE: "INVALID_RESPONSE";
+        }>;
+        at: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    }, z.core.$strict>>;
+    nextCheckAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    checkIntervalSeconds: z.ZodNumber;
+    detectionModel: z.ZodLiteral<"EVENTUAL">;
+    maxExpectedEventDelaySeconds: z.ZodLiteral<180>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SourceSyncView = z.infer<typeof SourceSyncView>;
+
+// @public (undocumented)
+export const SourceType: z.ZodEnum<{
+    CONNECTOR: "CONNECTOR";
+    CONFLUENCE_PAGE: "CONFLUENCE_PAGE";
+    UPLOAD_PDF: "UPLOAD_PDF";
+    UPLOAD_DOCX: "UPLOAD_DOCX";
+}>;
+
+// @public (undocumented)
+export type SourceType = z.infer<typeof SourceType>;
+
+// @public
+export const SourceVersionDetected: EventDefinition<"SourceVersionDetected", z.ZodObject<{
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    sourceType: z.ZodEnum<{
+        CONNECTOR: "CONNECTOR";
+        CONFLUENCE_PAGE: "CONFLUENCE_PAGE";
+        UPLOAD_PDF: "UPLOAD_PDF";
+        UPLOAD_DOCX: "UPLOAD_DOCX";
+    }>;
+    externalId: z.ZodString;
+    priorVersion: z.ZodNumber;
+    newVersion: z.ZodNumber;
+    skippedVersions: z.ZodNumber;
+    lastImportedVersion: z.ZodNullable<z.ZodNumber>;
+    editedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    detectedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    observedVia: z.ZodEnum<{
+        PRODUCT_EVENT: "PRODUCT_EVENT";
+        RECONCILIATION: "RECONCILIATION";
+        MANUAL_REFRESH: "MANUAL_REFRESH";
+        IMPORT: "IMPORT";
+    }>;
+    eventReceivedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    minorEdit: z.ZodOptional<z.ZodBoolean>;
+}, z.core.$strict>>;
+
 // @public (undocumented)
 export const SPEC_ID_PATTERN: RegExp;
 
 // @public (undocumented)
 export type SpecId = `S${number}`;
+
+// @public
+export type SrcId = PrefixedId<'src'>;
 
 // @public (undocumented)
 export type StandardFieldErrorCode = (typeof FIELD_ERROR_CODES)[number];
@@ -6708,6 +8197,32 @@ export const TenantUserView: z.ZodObject<{
 // @public (undocumented)
 export type TenantUserView = z.output<typeof TenantUserView>;
 
+// @public
+export const TEXT_CHANGES: readonly ["NONE", "FORMAT_ONLY", "WORDING"];
+
+// @public
+export const TEXT_ORIGINS: readonly ["SOURCE_VERBATIM", "REVIEWER", "AI_SUGGESTION"];
+
+// @public (undocumented)
+export const TextChange: z.ZodEnum<{
+    NONE: "NONE";
+    FORMAT_ONLY: "FORMAT_ONLY";
+    WORDING: "WORDING";
+}>;
+
+// @public (undocumented)
+export type TextChange = z.infer<typeof TextChange>;
+
+// @public (undocumented)
+export const TextOrigin: z.ZodEnum<{
+    AI_SUGGESTION: "AI_SUGGESTION";
+    SOURCE_VERBATIM: "SOURCE_VERBATIM";
+    REVIEWER: "REVIEWER";
+}>;
+
+// @public (undocumented)
+export type TextOrigin = z.infer<typeof TextOrigin>;
+
 // @public (undocumented)
 export const TIME_FORMATS: readonly ["H24", "H12"];
 
@@ -6957,6 +8472,24 @@ export const zAppVersion: z.ZodString;
 // @public (undocumented)
 export const zAtlassianAccountId: z.ZodString;
 
+// @public
+export const zClauseAnchor: z.ZodString;
+
+// @public
+export const zClauseIdPattern: z.ZodString;
+
+// @public (undocumented)
+export const zClrId: ZodType<`clr_${string}`, string, $ZodTypeInternals<`clr_${string}`, string>>;
+
+// @public (undocumented)
+export const zClsId: ZodType<`cls_${string}`, string, $ZodTypeInternals<`cls_${string}`, string>>;
+
+// @public (undocumented)
+export const zComponentVersion: z.ZodString;
+
+// @public (undocumented)
+export const zConfluencePageId: z.ZodString;
+
 // @public (undocumented)
 export function zDecimalString(options?: {
     maxScale?: number;
@@ -6996,6 +8529,9 @@ export function zJsonValue(options?: JsonValueOptions): z.ZodType<JsonValue, Jso
 export const zKey: z.ZodString;
 
 // @public
+export const zLineageKey: z.ZodString;
+
+// @public
 export const zOrgName: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>;
 
 // @public
@@ -7011,6 +8547,18 @@ export const zRoleMappingKey: z.ZodString;
 export function zSafeText(max: number, options?: {
     min?: number;
 }): z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+
+// @public (undocumented)
+export const zSha256: z.ZodString;
+
+// @public (undocumented)
+export const zSnpId: ZodType<`snp_${string}`, string, $ZodTypeInternals<`snp_${string}`, string>>;
+
+// @public (undocumented)
+export const zSourceBlockId: z.ZodString;
+
+// @public (undocumented)
+export const zSrcId: ZodType<`src_${string}`, string, $ZodTypeInternals<`src_${string}`, string>>;
 
 // @public (undocumented)
 export const zTimeZone: z.ZodString;

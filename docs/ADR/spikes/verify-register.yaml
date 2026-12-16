@@ -4847,6 +4847,14 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
+  - id: vf_abb7d81d735d
+    spec: S02
+    file: packages/contracts/src/source/sync.ts
+    section: code
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
   - id: vf_628eedb70ca7
     spec: S02
     file: packages/contracts/src/tenancy/events.test.ts
