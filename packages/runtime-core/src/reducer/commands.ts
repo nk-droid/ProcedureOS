@@ -10,6 +10,7 @@ import type {
   StepState,
 } from '@procedureos/contracts';
 import { blockReason, mergeBlockReasons, withoutCodes } from '../blocks/reasons.js';
+import { missingPrerequisites } from '../completion/prerequisites.js';
 import { EXCEPTION_TOKENS, defaultOutcome } from '../graph/traverse.js';
 import { resolveStepTransition } from '../machine/step.js';
 import type { EvidenceGateSummary } from '../machine/step.js';
@@ -47,6 +48,22 @@ function locate(w: Work, stepId: StepId): Located | RuntimeRejection {
   const node = step === undefined ? undefined : w.node(step.nodeId);
   if (step === undefined || node === undefined) return reject('NOT_FOUND');
   return { step, node };
+}
+
+/**
+ * The step an actor acts on, once its prerequisite obligations are met: open gates activated
+ * elsewhere are `OBLIGATION_UNSATISFIED` with their keys (SEQ-07), before the step's own state.
+ */
+function locateActionable(w: Work, stepId: StepId): Located | RuntimeRejection {
+  const found = locate(w, stepId);
+  if (isRejection(found)) return found;
+  const missing = missingPrerequisites(w.ir, w.obligations, found.node);
+  if (missing.length === 0) return found;
+  return {
+    code: 'OBLIGATION_UNSATISFIED',
+    detail: 'CUSTOM:PREREQUISITE_OBLIGATIONS_OPEN',
+    obligationKeys: [...new Set(missing.map((o) => o.key))],
+  };
 }
 
 const isRejection = (value: Located | RuntimeRejection): value is RuntimeRejection =>
@@ -129,7 +146,7 @@ export function humanActivation(w: Work, input: Input<'HUMAN_ACTIVATION'>) {
 }
 
 export function startStep(w: Work, input: Input<'START_STEP'>): RuntimeRejection | null {
-  const found = locate(w, input.stepId);
+  const found = locateActionable(w, input.stepId);
   if (isRejection(found)) return found;
   const { step } = found;
   const t = resolveStepTransition(step.state, 'START_STEP', {
@@ -168,7 +185,7 @@ const CONTROLLED_ELSEWHERE = [
 ];
 
 export function completeStep(w: Work, input: Input<'COMPLETE_STEP'>): RuntimeRejection | null {
-  const found = locate(w, input.stepId);
+  const found = locateActionable(w, input.stepId);
   if (isRejection(found)) return found;
   const { step, node } = found;
   const guards = input.guards;
@@ -260,7 +277,7 @@ export function approvalOutcome(
   w: Work,
   input: Input<'APPROVAL_OUTCOME'>,
 ): RuntimeRejection | null {
-  const found = locate(w, input.stepId);
+  const found = locateActionable(w, input.stepId);
   if (isRejection(found)) return found;
   const { step } = found;
   const t = resolveStepTransition(step.state, 'APPROVAL_OUTCOME', {
@@ -300,7 +317,7 @@ export function controlledStepCompleted(
   w: Work,
   input: Input<'CONTROLLED_STEP_COMPLETED'>,
 ): RuntimeRejection | null {
-  const found = locate(w, input.stepId);
+  const found = locateActionable(w, input.stepId);
   if (isRejection(found)) return found;
   const { step, node } = found;
   if (w.run.state === 'PAUSED') {

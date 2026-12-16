@@ -93,14 +93,33 @@ describe('reference procedure v1.0.0 in memory (T10-008, IF-43)', () => {
       'supplierIdentity',
     ]);
 
-    // Qualifying ahead of containment: the decision step is not reachable yet.
+    // SEQ-07: qualifying ahead of containment names every gate still open.
     expect(recordDecision(h, 'QUALIFIED_WITH_RESTRICTIONS', [])).toMatchObject({
       ok: false,
-      rejection: { code: 'STEP_NOT_ACTIONABLE' },
+      rejection: {
+        code: 'OBLIGATION_UNSATISFIED',
+        obligationKeys: [
+          'complianceReview',
+          'containment',
+          'financeApproval',
+          'independentQuality',
+          'restrictedDisposition',
+          'supplierIdentity',
+        ],
+      },
+    });
+    // Approving the quality review ahead of containment names containment only.
+    expect(h.approve('qualityReview')).toMatchObject({
+      ok: false,
+      rejection: { code: 'OBLIGATION_UNSATISFIED', obligationKeys: ['containment'] },
     });
 
     h.activate('collectContainment');
-    expect(h.complete('collectContainment').ok).toBe(false); // containment evidence missing
+    // Its own evidence missing stays an evidence rejection.
+    expect(h.complete('collectContainment')).toMatchObject({
+      ok: false,
+      rejection: { code: 'EVIDENCE_NOT_ACCEPTED' },
+    });
     expect(h.complete('collectContainment', [h.evidenceFor('containment')]).ok).toBe(true);
     for (const node of ['qualityReview', 'complianceReview', 'approveRestrictedDisposition']) {
       expect(h.activate(node).ok).toBe(true);

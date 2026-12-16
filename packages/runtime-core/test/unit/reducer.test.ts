@@ -56,6 +56,11 @@ describe('reducer flows in memory (T10-014)', () => {
     });
     expect(h.states()).toMatchObject({ standard: 'SKIPPED', review: 'SKIPPED', held: 'LOCKED' });
 
+    // Approving ahead of containment: the open gate upstream is named (SEQ-07).
+    expect(h.approve('qualityApproval')).toMatchObject({
+      ok: false,
+      rejection: { code: 'OBLIGATION_UNSATISFIED', obligationKeys: ['containment'] },
+    });
     h.activate('collectContainment');
     expect(h.step('collectContainment')).toMatchObject({ state: 'ASSIGNED', revision: 3 });
     const noEvidence = h.complete('collectContainment');

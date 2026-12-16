@@ -55,6 +55,8 @@ export type RuntimeRejection = {
   /** A `RUNTIME_DETAIL_CODES` value or another `CUSTOM:` detail. */
   readonly detail?: string;
   readonly blockReasons?: readonly BlockReason[];
+  /** `OBLIGATION_UNSATISFIED`: the keys of the prerequisite obligations still open (SEQ-07). */
+  readonly obligationKeys?: readonly string[];
 };
 
 export type ReduceOk = {
