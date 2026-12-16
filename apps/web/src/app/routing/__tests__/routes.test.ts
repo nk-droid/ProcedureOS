@@ -46,7 +46,7 @@ describe('route resolution (S17-DR-013)', () => {
   it('opens the issue-panel deep link on the evidence tab (S17-AC-005)', () => {
     expect(resolveLocation(`/executions/${RUN}?tab=evidence`)).toEqual({
       kind: 'route',
-      availability: 'COMING_SOON',
+      availability: 'READY',
       link: { route: 'execution', params: { runId: RUN }, query: { tab: 'evidence' } },
     });
   });
