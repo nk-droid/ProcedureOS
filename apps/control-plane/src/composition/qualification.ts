@@ -1,4 +1,8 @@
-import type { DecisionRecordReader, QualificationGateway } from '@procedureos/contracts';
+import type {
+  DecisionRecordReader,
+  QualificationGateway,
+  QualificationPublicationDiagnostic,
+} from '@procedureos/contracts';
 import { QualificationGatewayService } from '../modules/qualification/index.js';
 import type { QualificationDecisionSource } from '../modules/qualification/index.js';
 import { manufacturingQualificationEngine } from './industry.js';
@@ -35,4 +39,17 @@ export function qualificationDecisionSource(
       };
     },
   };
+}
+
+/**
+ * BND-001 publication check (T13-023, S13-AC-034) for S06/S09 publication validation: a
+ * qualification procedure without `decisionAuthority`, or with external authority while it is
+ * disabled, is an `ERROR` that blocks publishing. S09's publish flow has no extension point for it
+ * yet; its composition calls this once one lands.
+ */
+export function qualificationPublicationCheck(
+  ir: unknown,
+  options: { readonly externalAuthorityEnabled: boolean },
+): readonly QualificationPublicationDiagnostic[] {
+  return manufacturingQualificationEngine.publicationCheck(ir, options);
 }
