@@ -1,0 +1,59 @@
+<ac:structured-macro ac:name="info" ac:schema-version="1"><ac:parameter ac:name="title">SYNTHETIC — Northstar demo</ac:parameter><ac:rich-text-body><p>SYNTHETIC — Northstar demo. Northstar Industrial Systems is a fictional company. Every supplier, part, person and number on this page is invented for the ProcedureOS demonstration. The time limits on this page (120 seconds and 7 days) are synthetic sample policy values, not recommendations or regulatory rules.</p></ac:rich-text-body></ac:structured-macro>
+<p>Owner: Supplier Quality, Northstar Industrial Systems (fictional). Scope of use: supplier qualification for Northstar Plant 01 and Northstar Plant 02. The page version history is the revision history of this SOP.</p>
+<h2>Section 1 — Scope</h2>
+<h3>SQ-1.1 Qualification scope</h3>
+<p>A qualification shall apply only to the scope recorded on the request: the supplier, the Supplier site, the component revision and the receiving plant.. It does not extend to other sites, revisions or plants.</p>
+<h3>SQ-1.2 Supplier-level status</h3>
+<p>Supplier-level status in the supplier profile is a summary only. It shall not be used as evidence that any scope is qualified.</p>
+<h2>Section 2 — Roles and independence</h2>
+<h3>SQ-2.1 Roles</h3>
+<p>The following roles take part in a supplier qualification.</p>
+<table><tbody><tr><th>Role</th><th>Responsibility</th></tr><tr><td>Procurement Requester</td><td>Raises the qualification request and collects the supplier evidence.</td></tr><tr><td>Supplier Quality Reviewer</td><td>Reviews containment and quality evidence and approves the quality review.</td></tr><tr><td>Compliance Reviewer</td><td>Reviews certification and regulatory evidence.</td></tr><tr><td>Qualification Control Owner</td><td>Authorizes restricted dispositions and records the qualification decision.</td></tr><tr><td>Finance Approver</td><td>Gives the final finance approval.</td></tr></tbody></table>
+<h3>SQ-2.2 Independence of approvals</h3>
+<p>The requester of a qualification must not approve their own request. A person who performed or submitted evidence must not be its sole approver. The Qualification Control Owner who approves a restricted disposition must be a different person from the Supplier Quality Reviewer of the same qualification.</p>
+<h2>Section 3 — Supplier identity</h2>
+<h3>SQ-3.1 Identity documents</h3>
+<p>Before review, collect for the supplier site a registration certificate, a tax certificate and a bank verification letter. An insurance certificate may be added.</p>
+<h3>SQ-3.2 Current documents that match the site</h3>
+<p>Each identity document must be issued before the decision, must not be expired at the decision, and must name the supplier and the supplier site under qualification.</p>
+<h2>Section 4 — Quality context</h2>
+<h3>SQ-4.1 Registers to check</h3>
+<p>Before the route is decided, check the quality-finding register (non-conformance and incoming-inspection records) and the corrective-action register (CAPA records) for the qualification scope.</p>
+<h3>SQ-4.2 Unknown or stale quality context</h3>
+<p>If either register cannot be checked completely, or the last check is older than 120 seconds when a decision is taken, the quality context must be treated as unknown and the qualification held for context review. Unknown context is never treated as low risk. The 120-second limit is a synthetic sample value.</p>
+<h3>SQ-4.3 Findings to consider</h3>
+<p>Findings for the supplier must be considered before qualification.</p>
+<h4>SQ-4.3.1 Applicability of findings</h4>
+<p>Only findings recorded for the same supplier, supplier site, component and component revision as the qualification scope apply. A finding whose supplier site or part identity is unclear must be reviewed before it is counted or excluded; until then the quality context is unknown. The receiving plant and batch of a finding are recorded for reference only.</p>
+<h3>SQ-4.4 Critical non-waivable findings</h3>
+<p>An applicable finding classified as critical and non-waivable, or a corrective action verified as ineffective, holds the qualification. The hold cannot be waived.</p>
+<h3>SQ-4.5 Open findings or unverified effectiveness require enhanced review</h3>
+<p>If an applicable finding is not closed, or the effectiveness of a corrective action linked to an applicable finding is not verified, the qualification must follow enhanced review: verified containment evidence (SQ-5.1), independent quality and compliance reviews (SQ-5.2) and an authorized restricted disposition (SQ-5.3). Only a restricted qualification may then be granted.</p>
+<h3>SQ-4.6 Jira status is not effectiveness</h3>
+<p>Moving a non-conformance or corrective-action issue to Done in Jira does not show that the corrective action was effective. Effectiveness counts as verified only when the effectiveness verification result is recorded as effective.</p>
+<h2>Section 5 — Enhanced review</h2>
+<h3>SQ-5.1 Containment evidence</h3>
+<p>Containment evidence must cover every applicable open finding: the containment actions taken, the suspect batches, the quantity quarantined, a sort or inspection report and the date containment took effect. Evidence older than 30 days at the decision is not accepted (synthetic sample value).</p>
+<h3>SQ-5.2 Independent quality and compliance reviews</h3>
+<p>The Supplier Quality Reviewer and the Compliance Reviewer review the qualification in parallel and independently. Both must approve before a restricted disposition is considered. A rejection by either reviewer ends the qualification as not qualified.</p>
+<h3>SQ-5.3 Restricted disposition</h3>
+<p>A restricted qualification permits pilot supply only, requires receiving inspection of every lot, names a quality owner and is valid for at most 7 days from the decision. The 7-day limit is a synthetic sample value. Renewal requires a new authorized disposition.</p>
+<h3>SQ-5.4 Follow-up of open findings</h3>
+<p>While a finding or its corrective action stays open, the qualification record must carry a follow-up item linked to the corrective-action case, with an owner and a due date no later than the end of the restricted validity.</p>
+<h2>Section 6 — Decision</h2>
+<h3>SQ-6.1 Finance approval</h3>
+<p>Finance approval is given last, after every applicable review and approval is complete.</p>
+<h3>SQ-6.2 Re-check before the decision</h3>
+<p>The quality context must be checked again at each controlled approval and immediately before the final decision. If it changed, the decision is re-evaluated before it can be recorded.</p>
+<h3>SQ-6.3 Where the decision is recorded</h3>
+<p>The qualification decision is recorded in ProcedureOS as the internal qualification record. This procedure changes no ERP or purchasing system.</p>
+<h3>SQ-6.4 Full qualification</h3>
+<p>Full, unrestricted qualification may be granted only when no applicable finding is open and the effectiveness of every linked corrective action is verified.</p>
+<h2>Section 7 — Changes to this SOP</h2>
+<h3>SQ-7.1 Material changes</h3>
+<p>When a material change to this SOP is published, final decisions on qualifications affected by the change are held until the change is assessed.</p>
+<h3>SQ-7.2 History and current qualifications</h3>
+<p>Completed qualifications keep the version of this SOP they were decided under. Current qualifications affected by a change are reviewed separately and are not changed automatically.</p>
+<h2>Section 8 — Records</h2>
+<h3>SQ-8.1 Record retention</h3>
+<p>Qualification records are retained according to the Northstar records retention schedule.</p>
