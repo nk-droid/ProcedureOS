@@ -110,6 +110,18 @@ export type ProcedureVersionsTable = {
   submitted_at: Timestamp;
   returned_reason: string | null;
   approved_at: Timestamp | null;
+  effective_from: Timestamp | null;
+  published_at: Timestamp | null;
+  published_by: string | null;
+  approvals_digest: string | null;
+  test_evidence: JsonColumn<unknown> | null;
+  coverage_ledger_digest: string | null;
+  gate_results: JsonColumn<unknown> | null;
+  artifact_manifest: JsonColumn<unknown> | null;
+  artifact_hash: string | null;
+  signature: string | null;
+  signing_key_id: string | null;
+  signature_status: string | null;
   updated_at: Timestamp;
   revision: ColumnType<string, number | string | undefined, number | string>;
 };

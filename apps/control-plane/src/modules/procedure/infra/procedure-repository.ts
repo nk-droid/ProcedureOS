@@ -304,3 +304,27 @@ export async function abandonOpenDrafts(
   }
   return open.length;
 }
+
+/** Moves the denormalized latest-published pointer (never used for selection, S09-DR-006). */
+export async function writeLatestPublished(
+  tx: Tx,
+  tenantId: TenantId,
+  id: string,
+  revision: number,
+  latest: { readonly versionId: string; readonly semver: string },
+  now: Instant,
+): Promise<boolean> {
+  const result = await db(tx)
+    .updateTable('procedures')
+    .set({
+      latest_published_version_id: latest.versionId,
+      latest_published_semver: latest.semver,
+      updated_at: now,
+      revision: String(revision + 1),
+    })
+    .where('tenant_id', '=', tenantId)
+    .where('id', '=', id)
+    .where('revision', '=', String(revision))
+    .executeTakeFirst();
+  return result.numUpdatedRows === 1n;
+}

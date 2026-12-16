@@ -1,4 +1,4 @@
-import type { Instant, TenantId, Tx } from '@procedureos/contracts';
+import type { ApplicabilityCondition, Instant, TenantId, Tx } from '@procedureos/contracts';
 import { moduleDb } from '@procedureos/kernel';
 import type { ProcedureTables } from './schema.js';
 import { guardVersionWrite } from './version-errors.js';
@@ -293,6 +293,7 @@ export type StoredApproval = {
   readonly independence: 'INDEPENDENT' | 'CONTRIBUTOR';
   readonly counted: boolean;
   readonly reviewerRoleKeys: readonly string[];
+  readonly decidedAt: Date;
 };
 
 export async function readApprovals(
@@ -309,6 +310,7 @@ export async function readApprovals(
       'independence',
       'counted',
       'reviewer_role_keys',
+      'decided_at',
     ])
     .where('tenant_id', '=', tenantId)
     .where('version_id', '=', versionId)
@@ -320,6 +322,7 @@ export async function readApprovals(
     independence: r.independence,
     counted: r.counted,
     reviewerRoleKeys: r.reviewer_role_keys,
+    decidedAt: r.decided_at,
   }));
 }
 
@@ -392,4 +395,199 @@ export async function writeReviewStatus(
     .where('revision', '=', String(revision))
     .executeTakeFirst();
   return result.numUpdatedRows === 1n;
+}
+
+/** What publication builds the manifest from: the candidate as stored at submission. */
+export type CandidateContent = {
+  readonly pdlSchemaVersion: string;
+  readonly compilationId: string;
+  readonly irSchemaVersion: string;
+  readonly compilerVersion: string;
+  readonly compilerOptionsHash: string;
+  readonly applicability: ApplicabilityCondition;
+  readonly applicabilityHash: string;
+  readonly releaseNotes: string;
+  readonly effectiveFromMode: 'AT_PUBLICATION' | 'FIXED';
+  readonly requestedEffectiveFrom: Date | null;
+  readonly effectiveUntil: Date | null;
+  readonly changeReviewId: string | null;
+  readonly gatePolicy: { readonly tests?: unknown };
+};
+
+export async function readCandidateContent(
+  tx: Tx,
+  tenantId: TenantId,
+  id: string,
+): Promise<CandidateContent | null> {
+  const r = await db(tx)
+    .selectFrom('procedure_versions')
+    .select([
+      'pdl_schema_version',
+      'compilation_id',
+      'ir_schema_version',
+      'compiler_version',
+      'compiler_options_hash',
+      'applicability',
+      'applicability_hash',
+      'release_notes',
+      'effective_from_mode',
+      'requested_effective_from',
+      'effective_until',
+      'change_review_id',
+      'gate_policy',
+    ])
+    .where('tenant_id', '=', tenantId)
+    .where('id', '=', id)
+    .executeTakeFirst();
+  if (r === undefined) return null;
+  return {
+    pdlSchemaVersion: r.pdl_schema_version,
+    compilationId: r.compilation_id,
+    irSchemaVersion: r.ir_schema_version,
+    compilerVersion: r.compiler_version,
+    compilerOptionsHash: r.compiler_options_hash,
+    applicability: r.applicability as ApplicabilityCondition,
+    applicabilityHash: r.applicability_hash,
+    releaseNotes: r.release_notes,
+    effectiveFromMode: r.effective_from_mode,
+    requestedEffectiveFrom: r.requested_effective_from,
+    effectiveUntil: r.effective_until,
+    changeReviewId: r.change_review_id,
+    gatePolicy: r.gate_policy as { tests?: unknown },
+  };
+}
+
+export type PublishedRow = {
+  readonly id: string;
+  readonly semver: string;
+  readonly state: string;
+  readonly semverSort: readonly [number, number, number];
+  readonly effectiveFrom: Date;
+  readonly effectiveUntil: Date | null;
+  readonly applicability: ApplicabilityCondition;
+  readonly applicabilityHash: string;
+  readonly artifactHash: string;
+  readonly irHash: string;
+};
+
+/** Versions with a publication record, in any later state; the selection index serves this. */
+export async function listPublishedVersions(
+  tx: Tx,
+  tenantId: TenantId,
+  procedureId: string,
+): Promise<PublishedRow[]> {
+  const rows = await db(tx)
+    .selectFrom('procedure_versions')
+    .select([
+      'id',
+      'semver',
+      'state',
+      'semver_sort',
+      'effective_from',
+      'effective_until',
+      'applicability',
+      'applicability_hash',
+      'artifact_hash',
+      'ir_hash',
+    ])
+    .where('tenant_id', '=', tenantId)
+    .where('procedure_id', '=', procedureId)
+    .where('effective_from', 'is not', null)
+    .where('state', 'in', ['PUBLISHED', 'SUPERSEDED', 'SUSPENDED', 'RETIRED'])
+    .execute();
+  return rows.map((r) => ({
+    id: r.id,
+    semver: r.semver,
+    state: r.state,
+    semverSort: parseSort(r.semver_sort),
+    effectiveFrom: r.effective_from as unknown as Date,
+    effectiveUntil: r.effective_until,
+    applicability: r.applicability as ApplicabilityCondition,
+    applicabilityHash: r.applicability_hash,
+    artifactHash: r.artifact_hash ?? '',
+    irHash: r.ir_hash,
+  }));
+}
+
+/** node-postgres returns `integer[]` as an array; tolerate its text form too. */
+function parseSort(value: unknown): [number, number, number] {
+  const parts = Array.isArray(value)
+    ? value.map(Number)
+    : String(value).replace(/[{}]/g, '').split(',').map(Number);
+  return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0];
+}
+
+export type Publication = {
+  readonly effectiveFrom: Instant;
+  readonly publishedBy: string;
+  readonly approvalsDigest: string;
+  readonly testEvidence: unknown;
+  readonly coverageLedgerDigest: string;
+  readonly gateResults: unknown;
+  readonly manifest: unknown;
+  readonly artifactHash: string;
+  readonly signature: { readonly value: string; readonly keyId: string } | null;
+};
+
+/** `APPROVED → PUBLISHED` with every publication column in one statement; `false` if stale. */
+export async function writePublication(
+  tx: Tx,
+  tenantId: TenantId,
+  id: string,
+  revision: number,
+  p: Publication,
+  now: Instant,
+): Promise<boolean> {
+  const result = await guardVersionWrite(() =>
+    db(tx)
+      .updateTable('procedure_versions')
+      .set({
+        state: 'PUBLISHED',
+        effective_from: p.effectiveFrom,
+        published_at: now,
+        published_by: p.publishedBy,
+        approvals_digest: p.approvalsDigest,
+        test_evidence: JSON.stringify(p.testEvidence),
+        coverage_ledger_digest: p.coverageLedgerDigest,
+        gate_results: JSON.stringify(p.gateResults),
+        artifact_manifest: JSON.stringify(p.manifest),
+        artifact_hash: p.artifactHash,
+        signature_status: p.signature === null ? 'UNSIGNED_NO_KEY' : 'SIGNED',
+        ...(p.signature === null
+          ? {}
+          : { signature: p.signature.value, signing_key_id: p.signature.keyId }),
+        updated_at: now,
+        revision: String(revision + 1),
+      })
+      .where('tenant_id', '=', tenantId)
+      .where('id', '=', id)
+      .where('revision', '=', String(revision))
+      .executeTakeFirst(),
+  );
+  return result.numUpdatedRows === 1n;
+}
+
+export async function readPublication(
+  tx: Tx,
+  tenantId: TenantId,
+  id: string,
+): Promise<{
+  artifactHash: string;
+  manifest: unknown;
+  signatureStatus: string;
+  irHash: string;
+} | null> {
+  const r = await db(tx)
+    .selectFrom('procedure_versions')
+    .select(['artifact_hash', 'artifact_manifest', 'signature_status', 'ir_hash'])
+    .where('tenant_id', '=', tenantId)
+    .where('id', '=', id)
+    .executeTakeFirst();
+  if (r === undefined || r.artifact_hash === null) return null;
+  return {
+    artifactHash: r.artifact_hash,
+    manifest: r.artifact_manifest,
+    signatureStatus: r.signature_status ?? 'UNSIGNED_NO_KEY',
+    irHash: r.ir_hash,
+  };
 }

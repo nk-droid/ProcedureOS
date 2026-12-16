@@ -1,4 +1,5 @@
 import type { AggregateLockRegistry, CommandRegistry, QueryRegistry } from '@procedureos/kernel';
+import type { ArtifactSigner } from '../ports/artifact-signer.js';
 import type { AuthorizationPort } from '../ports/authorization.js';
 import type { CompilerPort } from '../ports/compiler.js';
 import type { CoverageLedgerQuery } from '../ports/coverage-ledger.js';
@@ -7,6 +8,7 @@ import type { TenantPolicyDefaults } from '../ports/tenant-defaults.js';
 import { PROCEDURE_LOCK } from './catalog.js';
 import { DRAFT_LOCK } from './draft-support.js';
 import { VERSION_LOCK } from './version-support.js';
+import { publishProcedureVersionCommand } from './commands/publish-procedure-version.js';
 import { recordProcedureReviewCommand } from './commands/record-procedure-review.js';
 import { withdrawProcedureSubmissionCommand } from './commands/withdraw-procedure-submission.js';
 import { submitProcedureForReviewCommand } from './commands/submit-procedure-for-review.js';
@@ -28,6 +30,8 @@ export type ProcedureModuleDeps = {
   readonly ledger?: CoverageLedgerQuery;
   /** S03 (IF-09): role lookups for `requiredReviewerRoleKeys`. */
   readonly authorization?: AuthorizationPort;
+  /** S22 signer; none in R1, so versions are `UNSIGNED_NO_KEY` in development. */
+  readonly signer?: ArtifactSigner;
   readonly templates?: TemplateCatalog;
 };
 
@@ -56,7 +60,15 @@ export function registerProcedureCommands(
       }),
     )
     .register(recordProcedureReviewCommand({ authorization: deps.authorization }))
-    .register(withdrawProcedureSubmissionCommand());
+    .register(withdrawProcedureSubmissionCommand())
+    .register(
+      publishProcedureVersionCommand({
+        compiler: deps.compiler,
+        ledger: deps.ledger,
+        signer: deps.signer,
+        authorization: deps.authorization,
+      }),
+    );
 }
 
 /** Registers the catalog queries. */

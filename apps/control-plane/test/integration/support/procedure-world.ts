@@ -2,6 +2,7 @@ import type { TenantId } from '@procedureos/contracts';
 import { createTestDatabase } from '@procedureos/kernel/testing';
 import type { TestDatabase } from '@procedureos/kernel/testing';
 import type {
+  AuthorizationPort,
   CompileResult,
   CompilerPort,
   CoverageLedgerQuery,
@@ -70,10 +71,32 @@ export const emptyLedger: CoverageLedgerQuery = {
     Promise.resolve({ unresolvedMaterial: [], digest: hex(5), counts: {}, mappings: [] }),
 };
 
+/** IF-09 as a fake: the command pipeline already enforced the tenant's SoD rules. */
+export const allowingAuthorization: AuthorizationPort = {
+  evaluateSod: () => Promise.resolve({ allowed: true }),
+  hasRoleMapping: () => Promise.resolve(true),
+};
+
+/** A ledger whose unresolved material clauses a test sets. */
+export function scriptedLedger() {
+  const state: { unresolved: { clauseId: string; anchor: string }[] } = { unresolved: [] };
+  const ledger: CoverageLedgerQuery = {
+    publicationBlockers: () =>
+      Promise.resolve({
+        unresolvedMaterial: state.unresolved,
+        digest: hex(5),
+        counts: { COVERED: 2 },
+        mappings: [],
+      }),
+  };
+  return { state, ledger };
+}
+
 export type World = {
   readonly tdb: TestDatabase;
   readonly api: AdministrationApi;
   readonly compiler: FakeCompiler;
+  readonly ledger: ReturnType<typeof scriptedLedger>['state'];
   site(): ScriptedSite;
   tenantId(): TenantId;
   user(accountId: string): Caller;
@@ -85,9 +108,15 @@ export type World = {
 export async function startWorld(extra: Partial<ProcedureModuleDeps> = {}): Promise<World> {
   const tdb = await createTestDatabase({ migrationsDir: migrationsThrough() });
   const compiler = fakeCompiler();
+  const scripted = scriptedLedger();
   const api = await startAdministrationApi(tdb, {
     now: NOW,
-    procedure: { compiler, ledger: emptyLedger, ...extra },
+    procedure: {
+      compiler,
+      ledger: scripted.ledger,
+      authorization: allowingAuthorization,
+      ...extra,
+    },
   });
   let site: ScriptedSite;
   let tenantId: TenantId;
@@ -95,12 +124,14 @@ export async function startWorld(extra: Partial<ProcedureModuleDeps> = {}): Prom
     tdb,
     api,
     compiler,
+    ledger: scripted.state,
     site: () => site,
     tenantId: () => tenantId,
     user: (accountId) => ({ site, accountId }),
     async reset() {
       compiler.errorCount = 0;
       compiler.unavailable = false;
+      scripted.state.unresolved = [];
       compiler.compiled.length = 0;
       site = api.site();
       for (const [accountId, name] of [
@@ -204,4 +235,25 @@ export async function submittedVersion(
     versionId: result['versionId'] as string,
     candidateHash: result['candidateHash'] as string,
   };
+}
+
+export const review = (world: World, who: string, versionId: string, candidateHash: string) =>
+  world.api.command(world.user(who), 'recordProcedureReview', {
+    versionId,
+    candidateHash,
+    outcome: 'APPROVE',
+  });
+
+export const publish = (world: World, who: string, versionId: string, candidateHash: string) =>
+  world.api.command(world.user(who), 'publishProcedureVersion', { versionId, candidateHash });
+
+/** A candidate approved by an independent reviewer, ready to publish. */
+export async function approvedVersion(
+  world: World,
+  key = 'supplier.qualification',
+  extra: Record<string, unknown> = {},
+) {
+  const v = await submittedVersion(world, key, extra);
+  ok(await review(world, REVIEWER, v.versionId, v.candidateHash));
+  return v;
 }

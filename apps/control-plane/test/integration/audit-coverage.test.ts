@@ -18,7 +18,7 @@ import type { TestDatabase } from '@procedureos/kernel/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { startAdministrationApi } from './support/administration-api.js';
-import { emptyLedger, fakeCompiler } from './support/procedure-world.js';
+import { allowingAuthorization, emptyLedger, fakeCompiler } from './support/procedure-world.js';
 import type {
   AdministrationApi,
   ApiResponse,
@@ -82,7 +82,11 @@ beforeAll(async () => {
     now: NOW,
     tasks,
     flagDefinitions,
-    procedure: { compiler: fakeCompiler(), ledger: emptyLedger },
+    procedure: {
+      compiler: fakeCompiler(),
+      ledger: emptyLedger,
+      authorization: allowingAuthorization,
+    },
   });
   // Gated commands run with their flag on; their S6 check turns it off for one tenant.
   for (const name of api.commands.names()) {
@@ -476,6 +480,58 @@ const fixtures: Readonly<Record<string, Fixture>> = {
           outcome: 'APPROVE',
         },
       };
+    },
+  },
+  publishProcedureVersion: {
+    // As for the review: the member submits; the administrator reviews, then publishes.
+    async arrange(world) {
+      await claimed(world);
+      for (const [roleKey, id] of [
+        ['PROCEDURE_OWNER', MEMBER],
+        ['PROCEDURE_AUTHOR', MEMBER],
+        ['PROCEDURE_REVIEWER', ADMIN],
+        ['PUBLISHER_CONTROL_OWNER', ADMIN],
+      ] as const) {
+        ok(
+          await api.command(world.admin, 'assignRole', {
+            roleKey,
+            principal: { type: 'USER', id },
+          }),
+        );
+      }
+      api.expirePolicyCache();
+      const created = ok(
+        await api.command(world.member, 'createProcedure', {
+          key: 'coverage.published',
+          name: 'Coverage published',
+        }),
+      );
+      const draft = ok(
+        await api.command(world.member, 'createProcedureDraft', {
+          procedureId: created['procedureId'],
+          origin: 'MANUAL',
+        }),
+      );
+      const draftId = String(draft['draftId']);
+      const submitted = ok(
+        await api.command(
+          world.member,
+          'submitProcedureForReview',
+          { draftId, ...SUBMISSION },
+          { expected: [{ aggregate: 'procedure_draft', id: draftId, revision: 1 }] },
+        ),
+      );
+      const reviewed = {
+        versionId: submitted['versionId'],
+        candidateHash: submitted['candidateHash'],
+      };
+      ok(
+        await api.command(world.admin, 'recordProcedureReview', {
+          ...reviewed,
+          outcome: 'APPROVE',
+        }),
+      );
+      return { payload: reviewed };
     },
   },
   claimTenantAdministration: {
