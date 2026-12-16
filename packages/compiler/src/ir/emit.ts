@@ -17,7 +17,7 @@ import { nodeBindings, type CompiledExpressions } from '../pipeline/expressions.
 import type { Resolution } from '../resolve/resolve.js';
 import { COMPILER_VERSION, IR_VERSION } from '../version.js';
 import { sealIR, type ArtifactHashes, type UnhashedIR } from './hashes.js';
-import type { IRNode, IROutcome, IRType, ProcedureIR } from './ir.schema.js';
+import type { IRNode, IROutcome, IRProvenanceEntry, IRType, ProcedureIR } from './ir.schema.js';
 
 /**
  * IR emitter (design §4.7, S06-DR-054/055, T06-030): builds `ProcedureIR` from the normalized
@@ -35,6 +35,7 @@ export type EmitInput = {
   readonly sourceHash: Sha256;
   readonly optionsHash: Sha256;
   readonly features: readonly string[];
+  readonly provenance: readonly IRProvenanceEntry[];
 };
 
 const byKey = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -628,7 +629,7 @@ export function emitIR(input: EmitInput): { ir: ProcedureIR; hashes: ArtifactHas
       defaults: Object.fromEntries(entries(labels)),
       bundles: {},
     },
-    provenance: [],
+    provenance: [...input.provenance],
     dependencies: {
       imports: [...(document.imports ?? [])]
         .map((entry) => ({

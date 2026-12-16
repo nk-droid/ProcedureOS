@@ -133,8 +133,8 @@ describe('resolution diagnostics (T06-018)', () => {
     ]);
   });
 
-  it('does not check tenant inputs (role keys, clause anchors) at compile time', () => {
-    const output = compileDoc(procedure(), env({ roleMappingKeys: [], anchors: new Map() }));
+  it('does not check role-mapping keys at compile time (anchors: see provenance)', () => {
+    const output = compileDoc(procedure(), env({ roleMappingKeys: [] }));
     expect(output.diagnostics).toEqual([]);
   });
 });

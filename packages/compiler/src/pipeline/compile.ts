@@ -20,7 +20,8 @@ import { analyzeStructure } from '../analyses/structural.js';
 import { buildCfg, type Cfg } from '../cfg/graph.js';
 import { compilerDiagnostic, SEMANTIC_BOUNDARY_NOTICE } from '../diagnostics.js';
 import { emitIR } from '../ir/emit.js';
-import type { ProcedureIR } from '../ir/ir.schema.js';
+import type { IRProvenanceEntry, ProcedureIR } from '../ir/ir.schema.js';
+import { analyzeProvenance } from '../ir/provenance.js';
 import { normalize, qualifyFacts, type NormalizedProcedure } from '../normalize/normalize.js';
 import { collectReferences, type ReferenceRequest } from '../resolve/collect-references.js';
 import type { ResolutionEnvironment } from '../resolve/environment.js';
@@ -68,6 +69,7 @@ export type CompileState = {
   readonly model?: NormalizedProcedure;
   readonly references?: ReferenceRequest;
   readonly resolution?: Resolution;
+  readonly provenance?: readonly IRProvenanceEntry[];
   readonly scope?: TypeScope;
   /** Type-checked expressions; null entries have errors. */
   readonly expressions: CompiledExpressions;
@@ -164,7 +166,7 @@ const normalizeStage: Stage = (state) =>
     ? { state, diagnostics: [] }
     : { state: { ...state, model: normalize(state.partial) }, diagnostics: [] };
 
-const resolveStage: Stage = (state, env) => {
+const resolveStage: Stage = (state, env, options) => {
   if (state.model === undefined) return { state, diagnostics: [] };
   const references = collectReferences(state.model.document);
   const resolution = resolveReferences(state.model.document, references, env, state.sourceMap);
@@ -175,9 +177,10 @@ const resolveStage: Stage = (state, env) => {
     const requiredFacts = qualifyFacts(model.document, model.factRoots, view.requiredFacts);
     model = { ...model, requiredFacts };
   }
+  const provenance = analyzeProvenance(model, env, options.purpose, state.sourceMap);
   return {
-    state: { ...state, model, references, resolution },
-    diagnostics: resolution.diagnostics,
+    state: { ...state, model, references, resolution, provenance: provenance.entries },
+    diagnostics: [...resolution.diagnostics, ...provenance.diagnostics],
   };
 };
 
@@ -323,6 +326,7 @@ export function compile(
       sourceHash,
       optionsHash: optionsHash(options),
       features: options.features,
+      provenance: state.provenance ?? [],
     });
     hooks.onStage?.('ir', 'end');
   }

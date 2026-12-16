@@ -447,6 +447,24 @@ const rows = [
     fix: 'Add "provenance" or "rationale" to rule "{rule}".',
     suppressible: false,
   },
+  {
+    code: 'PROVENANCE_ANCHOR_UNKNOWN',
+    severity: 'WARNING',
+    stage: 'RESOLVE',
+    requirementRefs: ['CMP-012', 'S06-DR-062'],
+    message: 'Clause anchor "{anchor}" is not in the source anchor index.',
+    fix: 'Re-map the provenance to a current clause anchor.',
+    suppressible: false,
+  },
+  {
+    code: 'PROVENANCE_SPAN_INVALID',
+    severity: 'ERROR',
+    stage: 'RESOLVE',
+    requirementRefs: ['CMP-012', 'S06-DR-062'],
+    message: 'Span {start}..{end} lies outside clause "{anchor}" ({length} characters).',
+    fix: 'Choose a span within the clause.',
+    suppressible: false,
+  },
 ] as const satisfies readonly DiagnosticDefinition[];
 
 export type CompilerDiagnosticCode = (typeof rows)[number]['code'];

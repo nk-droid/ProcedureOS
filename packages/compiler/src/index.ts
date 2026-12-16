@@ -27,3 +27,4 @@ export * from './analyses/context.js';
 export * from './ir/ir.schema.js';
 export * from './ir/hashes.js';
 export * from './ir/emit.js';
+export * from './ir/provenance.js';
