@@ -150,27 +150,70 @@ export type RuntimeTimersTable = {
   revision: Big;
 };
 
-/** The `decision_evaluations` columns the queries read (T10-025); the evaluator owns the rest. */
+/** `decision_evaluations` (design §3.4): written once by the checkpoint service, never updated. */
 export type DecisionEvaluationsTable = {
   id: Fixed<string>;
   tenant_id: Fixed<string>;
   run_id: Fixed<string>;
-  route: Fixed<string>;
-  matched_rule_ids: Fixed<string[]>;
-  permitted_dispositions: Fixed<string[]>;
+  evaluation_kind: Fixed<string>;
+  checkpoint_id: Fixed<string | null>;
+  checkpoint_attempt_key: Fixed<string>;
+  node_id: Fixed<string | null>;
+  execution_revision: Fixed<number>;
+  decision_revision: Fixed<number>;
+  obligation_revision: Fixed<number>;
+  supersedes_decision_id: Fixed<string | null>;
+  procedure_version_id: Fixed<string>;
+  artifact_hash: Fixed<string>;
+  rules_hash: Fixed<string>;
+  rule_set_provenance: Json;
+  context_contract_ref: Fixed<string | null>;
+  snapshot_id: Fixed<string | null>;
+  snapshot_hash: Fixed<string | null>;
+  inputs: Json;
+  material_inputs_hash: Fixed<string>;
   evaluation_time: Fixed<Date>;
+  principal: Json;
+  rule_results: Json;
+  matched_rule_ids: Fixed<string[]>;
+  route: Fixed<string>;
+  reason_codes: Fixed<string[]>;
+  permitted_dispositions: Fixed<string[]>;
+  activated_obligations: Json;
+  runtime_core_version: Fixed<string>;
+  evaluation_hash: Fixed<string>;
+  data_origin: Fixed<string>;
 };
 
-/** The `execution_checkpoints` columns the queries read (T10-025). */
+/** `execution_checkpoints` (design §3.6): written once per checkpoint attempt. */
 export type ExecutionCheckpointsTable = {
   id: Fixed<string>;
   tenant_id: Fixed<string>;
   run_id: Fixed<string>;
   kind: Fixed<string>;
+  step_id: Fixed<string | null>;
+  controlled_action: Fixed<string | null>;
+  causation_id: Fixed<string>;
+  snapshot_id: Fixed<string | null>;
+  snapshot_hash: Fixed<string | null>;
+  contract_ref: Fixed<string | null>;
+  sources: Json;
   checked_at: Fixed<Date>;
+  freshness_tolerance_seconds: Fixed<number | null>;
+  oldest_source_checked_at: Fixed<Date | null>;
   freshness_ok: Fixed<boolean>;
   coverage_ok: Fixed<boolean>;
-  freshness_tolerance_seconds: Fixed<number | null>;
+  block_codes: Fixed<string[]>;
+  outcome: Fixed<string>;
+  prior_decision_id: Fixed<string | null>;
+  resulting_decision_id: Fixed<string | null>;
+  resulting_decision_revision: Fixed<number | null>;
+  resulting_obligation_revision: Fixed<number | null>;
+  holds_evaluated: Json;
+  principal: Json;
+  consistency: Json;
+  data_origin: Fixed<string>;
+  created_at: Stamp;
 };
 
 export type RuntimeTables = {

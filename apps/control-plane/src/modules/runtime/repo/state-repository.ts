@@ -47,6 +47,8 @@ export type RunHeader = {
   readonly authorityMode: 'INTERNAL_RECORD' | 'EXTERNAL_SYSTEM' | null;
   readonly qualificationScopeVersionId: string | null;
   readonly scopeHash: Sha256 | null;
+  /** The Jira issue the run was started from (`linked_issue_ref.issueId`), if any. */
+  readonly linkedIssueId?: string;
 };
 
 export type LoadedRun = { readonly header: RunHeader; readonly state: ExecState };
@@ -63,6 +65,7 @@ const RUN_COLUMNS = [
   'authority_mode',
   'qualification_scope_version_id',
   'scope_hash',
+  'linked_issue_ref',
   'state',
   'block_reasons',
   'pause',
@@ -182,6 +185,16 @@ export class RuntimeStateRepository {
     };
   }
 
+  /** The run a step belongs to (RLS scopes it to the tenant); `null` when there is none. */
+  async runOfStep(tx: Tx, stepId: string): Promise<RunId | null> {
+    const row = await db(tx)
+      .selectFrom('step_executions')
+      .select('run_id')
+      .where('id', '=', stepId)
+      .executeTakeFirst();
+    return row === undefined ? null : (row.run_id as RunId);
+  }
+
   /**
    * Runs flagged `needs_advance` that an advance can move (not paused, terminal or draft), oldest
    * update first; the recovery sweep re-enqueues them (S10-DR-083).
@@ -213,6 +226,8 @@ export class RuntimeStateRepository {
       authority_mode: header.authorityMode,
       qualification_scope_version_id: header.qualificationScopeVersionId,
       scope_hash: header.scopeHash,
+      linked_issue_ref:
+        header.linkedIssueId === undefined ? null : json({ issueId: header.linkedIssueId }),
       initiated_by: json(header.initiatedBy),
       requester_account_id: header.requesterAccountId,
       initiating_surface: header.initiatingSurface,
@@ -444,6 +459,7 @@ function toHeader(row: RunRow): RunHeader {
     authorityMode: row.authority_mode as RunHeader['authorityMode'],
     qualificationScopeVersionId: row.qualification_scope_version_id,
     scopeHash: row.scope_hash as Sha256 | null,
+    ...issueOf(row.linked_issue_ref),
   };
 }
 
@@ -544,4 +560,10 @@ function toVariable(row: VariableRow): ExecVariable {
     writtenByStepId: row.written_by_step_id as ExecVariable['writtenByStepId'],
     decisionId: row.decision_id as ExecVariable['decisionId'],
   };
+}
+
+function issueOf(ref: unknown): { linkedIssueId?: string } {
+  const issueId =
+    typeof ref === 'object' && ref !== null ? (ref as { issueId?: unknown }).issueId : undefined;
+  return typeof issueId === 'string' ? { linkedIssueId: issueId } : {};
 }
