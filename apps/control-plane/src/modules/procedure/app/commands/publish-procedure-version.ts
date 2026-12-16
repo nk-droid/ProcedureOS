@@ -148,6 +148,10 @@ export function publishProcedureVersionCommand(deps: PublishDeps = {}) {
         publisherAccountId: publisher,
         contributors: version.contributors.map((c) => c.accountId),
         publisherMayBeContributor: policy.publisherMayBeContributor,
+        reviews: approvals.map((a) => ({
+          reviewerAccountId: a.reviewerAccountId,
+          outcome: a.outcome,
+        })),
       });
       const gates: GateResult[] = [
         gate(
@@ -222,7 +226,13 @@ export function publishProcedureVersionCommand(deps: PublishDeps = {}) {
           optionsHash: content.compilerOptionsHash,
         },
         dependencies: [],
-        sources: [],
+        sources: (blockers.sources ?? []).map((source) => ({
+          sourceId: source.sourceId as ReleaseManifest['sources'][number]['sourceId'],
+          snapshotId: source.snapshotId as ReleaseManifest['sources'][number]['snapshotId'],
+          ...(source.versionLabel === undefined ? {} : { versionLabel: source.versionLabel }),
+          // R1 has one ledger over every source, so the sources share its mapping hash.
+          mappingHash: sha256Canonical(blockers.mappings),
+        })),
         coverageLedger: {
           digest: blockers.digest,
           unresolvedMaterial: 0,

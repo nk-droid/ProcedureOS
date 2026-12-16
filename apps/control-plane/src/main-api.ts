@@ -21,6 +21,9 @@ import {
   composeJiraClients,
 } from './composition/atlassian.js';
 import { registerProcessCommands } from './composition/command-registry.js';
+import { composeCompiler } from './composition/compiler.js';
+import { composeContext } from './composition/context.js';
+import { composeProcedurePorts } from './composition/procedure.js';
 import { composeSource } from './composition/source.js';
 import { COMMAND_EVENTS, commandTelemetry, composeCommands } from './composition/commands.js';
 import { composeForgeEvents } from './composition/events.js';
@@ -255,6 +258,12 @@ async function main(): Promise<void> {
     onRoleMappingResolution: roleMappingTelemetry(metrics),
     onPolicyListener: policyListenerTelemetry(metrics, logger),
   });
+  // Import -> compile -> publish path (S05, S06, S09): the context registry feeds the compiler its
+  // fact schemas, and the procedure module takes the compiler, a snapshot ledger (IF-13), IAM (IF-09)
+  // and a no-holds query. No signer: signing is cut for R1.
+  const context = composeContext({ db, clock, ids, audit });
+  const compiler = composeCompiler({ db, clock, ids, factSchemas: context.registry });
+  const procedure = composeProcedurePorts({ compiler: compiler.service, authorization });
   // `setFeatureFlag` (T02-021), the dead-letter commands (T02-035), and the role-assignment,
   // bootstrap-claim and tenant-settings commands (T03-008, T03-013, T03-016), which share the
   // directory `authorize` reads. Continuations read the registry only once it is sealed here.
@@ -267,6 +276,8 @@ async function main(): Promise<void> {
     payloads: auditPayloads,
     source: source.commands,
     ...(runtime === null ? {} : { runtime }),
+    procedure,
+    compiler: compiler.module,
   });
   // Kinds without a facts loader are omitted from capabilities until their modules register one.
   const { loaded, missing } = authorization.factsLoaders;
@@ -307,6 +318,7 @@ async function main(): Promise<void> {
     adminOverview: { onProviderFailed: adminOverviewTelemetry(logger) },
     source: source.queries,
     ...(runtime === null ? {} : { runtime: { state: runtime.repo, reads: runtime.reads } }),
+    procedure,
   });
   const commandBus = composeCommands({
     registry: commands,

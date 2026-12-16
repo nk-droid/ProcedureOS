@@ -18,6 +18,8 @@ export type SodGateInput = {
   readonly publisherAccountId: string;
   /** Every contributor to the candidate: authors, editors and the submitter. */
   readonly contributors: readonly string[];
+  /** The recorded review decisions, for IF-09's independent-approval count. */
+  readonly reviews?: readonly { readonly reviewerAccountId: string; readonly outcome: string }[];
   readonly publisherMayBeContributor: boolean;
 };
 
@@ -43,6 +45,7 @@ export async function evaluateSodGate(input: SodGateInput): Promise<SodGateOutco
         versionId: input.versionId,
         permission: 'procedure.publish',
         draftAuthorAccountIds: input.contributors,
+        reviews: input.reviews ?? [],
       },
     });
     remote = !decision.allowed;

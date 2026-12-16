@@ -11,5 +11,14 @@ export type CoverageLedgerQuery = {
     readonly digest: string;
     readonly counts: Readonly<Record<string, number>>;
     readonly mappings: readonly ClauseMapping[];
+    /**
+     * The imported source snapshots the draft rests on (IF-13), for the release manifest. Absent
+     * when the ledger does not know them: the manifest then lists no sources.
+     */
+    readonly sources?: readonly {
+      readonly sourceId: string;
+      readonly snapshotId: string;
+      readonly versionLabel?: string;
+    }[];
   }>;
 };
