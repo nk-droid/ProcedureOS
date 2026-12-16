@@ -6,7 +6,7 @@ import { Msg } from '../../app/i18n/Msg.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { PosTime } from '../../app/ui/PosTime.js';
-import { DecisionDialog } from './DecisionDialog.js';
+import { DecisionDialog, OUTCOME_LABELS } from './DecisionDialog.js';
 
 /*
  * The approvals tab (T17-024 thin): the run's approval requests with the decide action, and the
@@ -166,7 +166,7 @@ function History({ runId }: { runId: PrefixedId<'run'> }): React.JSX.Element {
                 <p>
                   <strong>{record.actorDisplay}</strong>{' '}
                   {record.outcome === undefined ? null : (
-                    <Msg id={`pos.approvals.outcome.${record.outcome}`} />
+                    <Msg id={OUTCOME_LABELS[record.outcome]} />
                   )}{' '}
                   <PosTime instant={record.decidedAt} showZone />{' '}
                   <code className="pos-code">{record.countState}</code>

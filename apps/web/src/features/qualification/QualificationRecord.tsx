@@ -17,13 +17,13 @@ import { PosTime } from '../../app/ui/PosTime.js';
  */
 
 const KIND_LABELS: Readonly<Record<string, MessageId>> = {
-  PERMITTED_USE: 'pos.qualdecision.kind.PERMITTED_USE',
-  RECEIVING_INSPECTION_REQUIRED: 'pos.qualdecision.kind.RECEIVING_INSPECTION_REQUIRED',
-  NAMED_QUALITY_OWNER: 'pos.qualdecision.kind.NAMED_QUALITY_OWNER',
-  QUANTITY_LIMIT: 'pos.qualdecision.kind.QUANTITY_LIMIT',
-  LOT_LIMIT: 'pos.qualdecision.kind.LOT_LIMIT',
-  EFFECTIVENESS_FOLLOW_UP: 'pos.qualdecision.kind.EFFECTIVENESS_FOLLOW_UP',
-  CUSTOM_TYPED: 'pos.qualdecision.kind.CUSTOM_TYPED',
+  PERMITTED_USE: 'pos.qualdecision.kind.permittedUse',
+  RECEIVING_INSPECTION_REQUIRED: 'pos.qualdecision.kind.receivingInspectionRequired',
+  NAMED_QUALITY_OWNER: 'pos.qualdecision.kind.namedQualityOwner',
+  QUANTITY_LIMIT: 'pos.qualdecision.kind.quantityLimit',
+  LOT_LIMIT: 'pos.qualdecision.kind.lotLimit',
+  EFFECTIVENESS_FOLLOW_UP: 'pos.qualdecision.kind.effectivenessFollowUp',
+  CUSTOM_TYPED: 'pos.qualdecision.kind.customTyped',
 };
 
 function Owner({ owner }: { owner: QualificationPrincipalRef }): React.JSX.Element {
@@ -46,7 +46,7 @@ function Restrictions({
       {items.map((item) => (
         <li key={item.id} className="pos-card" data-kind={item.kind}>
           <strong>
-            <Msg id={KIND_LABELS[item.kind] ?? 'pos.qualdecision.kind.CUSTOM_TYPED'} />
+            <Msg id={KIND_LABELS[item.kind] ?? 'pos.qualdecision.kind.customTyped'} />
           </strong>
           <dl className="pos-dl">
             <dt>

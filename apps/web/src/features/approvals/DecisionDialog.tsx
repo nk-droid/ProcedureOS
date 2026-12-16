@@ -18,10 +18,10 @@ import { reasonMessageId, refusalOf } from './reasons.js';
  * with its reason. The comment stays in the form after every refusal.
  */
 
-const OUTCOME_LABELS: Readonly<Record<ApprovalOutcome, MessageId>> = {
-  APPROVE: 'pos.approvals.outcome.APPROVE',
-  REJECT: 'pos.approvals.outcome.REJECT',
-  REQUEST_CHANGES: 'pos.approvals.outcome.REQUEST_CHANGES',
+export const OUTCOME_LABELS: Readonly<Record<ApprovalOutcome, MessageId>> = {
+  APPROVE: 'pos.approvals.outcome.approve',
+  REJECT: 'pos.approvals.outcome.reject',
+  REQUEST_CHANGES: 'pos.approvals.outcome.requestChanges',
 };
 
 export function DecisionDialog({

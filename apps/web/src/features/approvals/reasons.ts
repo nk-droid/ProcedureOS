@@ -23,11 +23,11 @@ export function refusalOf(error: PosError): Refusal {
 }
 
 const KNOWN: Readonly<Record<string, MessageId>> = {
-  ALREADY_DECIDED: 'pos.approvals.reason.ALREADY_DECIDED',
-  NOT_AN_APPROVER: 'pos.approvals.reason.NOT_AN_APPROVER',
-  COMMENT_REQUIRED: 'pos.approvals.reason.COMMENT_REQUIRED',
-  OUTCOME_NOT_PERMITTED: 'pos.approvals.reason.OUTCOME_NOT_PERMITTED',
-  NOT_A_USER: 'pos.approvals.reason.NOT_A_USER',
+  ALREADY_DECIDED: 'pos.approvals.reason.alreadyDecided',
+  NOT_AN_APPROVER: 'pos.approvals.reason.notAnApprover',
+  COMMENT_REQUIRED: 'pos.approvals.reason.commentRequired',
+  OUTCOME_NOT_PERMITTED: 'pos.approvals.reason.outcomeNotPermitted',
+  NOT_A_USER: 'pos.approvals.reason.notAUser',
 };
 
 /** A worded reason, or `undefined` for one the UI has no wording for (shown as its code). */

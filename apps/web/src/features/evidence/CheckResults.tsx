@@ -22,10 +22,10 @@ const CHECK_LABELS: Readonly<Record<(typeof CHECKS)[number], MessageId>> = {
 };
 
 const RESULT_LABELS: Readonly<Record<EvidenceCheckResult, MessageId>> = {
-  PASS: 'pos.evidence.check.result.PASS',
-  FAIL: 'pos.evidence.check.result.FAIL',
-  NOT_EVALUATED: 'pos.evidence.check.result.NOT_EVALUATED',
-  NOT_APPLICABLE: 'pos.evidence.check.result.NOT_APPLICABLE',
+  PASS: 'pos.evidence.check.result.pass',
+  FAIL: 'pos.evidence.check.result.fail',
+  NOT_EVALUATED: 'pos.evidence.check.result.notEvaluated',
+  NOT_APPLICABLE: 'pos.evidence.check.result.notApplicable',
 };
 
 export function CheckResults({

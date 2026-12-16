@@ -134,8 +134,8 @@ export function DecisionForm({
             <Msg
               id={
                 value === 'QUALIFIED'
-                  ? 'pos.qualdecision.disposition.QUALIFIED'
-                  : 'pos.qualdecision.disposition.QUALIFIED_WITH_RESTRICTIONS'
+                  ? 'pos.qualdecision.disposition.qualified'
+                  : 'pos.qualdecision.disposition.qualifiedWithRestrictions'
               }
             />
           </label>
