@@ -1,5 +1,11 @@
 import { parse } from 'yaml';
-import { CreateRoleMappingPayload, AddRoleMappingMemberPayload } from '@procedureos/contracts';
+import type { ReviewSubjectMappingPayload } from '@procedureos/contracts';
+import {
+  AddRoleMappingMemberPayload,
+  AssignRolePayload,
+  CreateRoleMappingPayload,
+  ProposeSubjectMappingPayload,
+} from '@procedureos/contracts';
 import {
   ROLE_PROFILES_PATH,
   RoleProfilesFile,
@@ -14,8 +20,13 @@ import type { ContentFiles } from '../validate/cross-refs.js';
  * touches Atlassian. It only contains setup commands: it never publishes, starts a run or
  * approves anything (S19-DR-064), so a seeded tenant has zero procedure versions and zero runs.
  *
- * Commands that exist on main run through the injected invoker. Steps whose command is still
- * being built carry a `guard` and are reported as BLOCKED until the command is registered.
+ * Every step names the `actor` (an Atlassian account ID) that sends it, so the invoker runs it
+ * through the real command pipeline as that person: the tenant administrator for roles and role
+ * mappings, the procedure author for a subject-mapping proposal and the control owner for its
+ * review (the reviewer must not be the proposer). Stable-ID mappings have no step: a stable-ID
+ * value is its own canonical ID (S05-DR-052), so no mapping row is needed. There is no
+ * `enableIndustryPackage` step: nothing in the control plane checks package installation (T19-010
+ * does not exist), so enabling a package would change nothing.
  */
 
 export const PROFILES = ['COMPACT_3', 'FULL_8'] as const;
@@ -27,24 +38,33 @@ export const SEED_COMMANDS = [
   'addRoleMappingMember',
   'proposeSubjectMapping',
   'reviewSubjectMapping',
-  'enableIndustryPackage',
+  'assignRole',
 ] as const;
 export type SeedCommand = (typeof SEED_COMMANDS)[number];
 
 /**
- * Commands the spec defines that are not on main yet. Remove an entry when its command lands and
- * check the payload shape of its step builder against the real contract.
+ * Commands the spec defines that are not on main yet, by task. Empty: every seed command exists.
+ * Add an entry (and a step `guard`) when a step needs a command that is still being built.
  */
-export const SPEC_ONLY_COMMANDS: Readonly<Record<string, string>> = {
-  proposeSubjectMapping: 'T05-009 (S05 mapping commands)',
-  reviewSubjectMapping: 'T05-009 (S05 mapping commands)',
-  enableIndustryPackage: 'T19-010 (package enablement)',
+export const SPEC_ONLY_COMMANDS: Readonly<Record<string, string>> = {};
+
+/** The key of the tenant administrator in the accounts file; it sends the role steps. */
+export const ADMIN_KEY = 'admin';
+
+/** Platform roles the demo personas need, so no administration screen is required. */
+const PLATFORM_ROLES: Readonly<Record<string, readonly string[]>> = {
+  procedureAuthor: ['PROCEDURE_AUTHOR', 'PROCEDURE_OWNER'],
+  procedureReviewer: ['PROCEDURE_REVIEWER'],
+  publisher: ['PUBLISHER_CONTROL_OWNER'],
+  controlOwner: ['PUBLISHER_CONTROL_OWNER'],
 };
 
 export type SeedStep = {
   id: string;
   command: SeedCommand;
   payload: Record<string, unknown>;
+  /** The Atlassian account ID that sends the command. */
+  actor: string;
   /** Deterministic, so that running the plan twice is a no-op. */
   idempotencyKey: string;
   /** Set when the command is not on main yet. */
@@ -112,22 +132,46 @@ export function buildPlan(files: ContentFiles, options: PlanOptions): Plan {
   const profile = profiles.profiles[options.profile];
   const steps: SeedStep[] = [];
   const unbound: string[] = [];
+  /** The account of a persona's user assignment, or `undefined` (and recorded unbound). */
+  const accountOfPersona = (persona: string): string | undefined => {
+    const assignment = profile.assignments[persona];
+    if (assignment === undefined) return undefined;
+    const external = 'user' in assignment ? assignment.user : assignment.group;
+    const id = options.accounts[external];
+    if (id === undefined) unbound.push(external);
+    return 'user' in assignment ? id : undefined;
+  };
+  const admin = options.accounts[ADMIN_KEY];
+  if (admin === undefined) unbound.push(ADMIN_KEY);
   const add = (
     id: string,
     command: SeedCommand,
+    actor: string,
     payload: Record<string, unknown>,
     idempotencyKey: string,
   ): void => {
-    steps.push({ id, command, payload, idempotencyKey, guard: guardFor(command) });
+    steps.push({ id, command, payload, actor, idempotencyKey, guard: guardFor(command) });
   };
 
-  for (const version of ['1.0.0', '1.1.0']) {
-    add(
-      `package-${version}`,
-      'enableIndustryPackage',
-      { packageKey: 'procedureos.manufacturing.supplier-quality', version },
-      key('package', version),
-    );
+  const granted = new Set<string>();
+  for (const [persona, roleKeys] of Object.entries(PLATFORM_ROLES)) {
+    const account = accountOfPersona(persona);
+    if (account === undefined || admin === undefined) continue;
+    for (const roleKey of roleKeys) {
+      if (granted.has(`${roleKey}:${account}`)) continue;
+      granted.add(`${roleKey}:${account}`);
+      const payload: AssignRolePayload = AssignRolePayload.parse({
+        roleKey,
+        principal: { type: 'USER', id: account },
+      });
+      add(
+        `role-${roleKey}-${account}`,
+        'assignRole',
+        admin,
+        payload,
+        key('role', roleKey, account),
+      );
+    }
   }
 
   const personaOf = new Map(
@@ -140,7 +184,14 @@ export function buildPlan(files: ContentFiles, options: PlanOptions): Plan {
       key: mappingKey,
       ...def,
     });
-    add(`mapping-${mappingKey}`, 'createRoleMapping', payload, key('role-mapping', mappingKey));
+    if (admin === undefined) continue;
+    add(
+      `mapping-${mappingKey}`,
+      'createRoleMapping',
+      admin,
+      payload,
+      key('role-mapping', mappingKey),
+    );
   }
   for (const [mappingKey, persona] of personaOf) {
     const assignment = profile.assignments[persona];
@@ -155,41 +206,53 @@ export function buildPlan(files: ContentFiles, options: PlanOptions): Plan {
       mappingKey,
       principal: { type: 'user' in assignment ? 'USER' : 'GROUP', id },
     });
+    if (admin === undefined) continue;
     add(
       `member-${mappingKey}-${external}`,
       'addRoleMappingMember',
+      admin,
       payload,
       key('member', mappingKey, external),
     );
   }
 
   for (const m of subjects.mappings) {
+    // Stable-ID values are their own canonical ID: nothing to propose or review.
+    if (m.mappingMethod !== 'REVIEWED_MAPPING') continue;
     const base = key('subject-mapping', m.canonicalKind, m.canonicalId, m.externalFieldKey);
-    // Provisional payload shape: the S05 contract (T05-009) is not on main yet.
-    const proposal = {
+    const proposer = accountOfPersona('procedureAuthor');
+    const reviewer = accountOfPersona(m.reviewedBy ?? 'controlOwner');
+    if (proposer === undefined || reviewer === undefined) continue;
+    const proposal: ProposeSubjectMappingPayload = ProposeSubjectMappingPayload.parse({
+      canonicalKind: m.canonicalKind,
+      canonicalId: m.canonicalId,
       externalSystem: subjects.defaults.externalSystem,
       externalRefType: subjects.defaults.externalRefType,
       externalFieldKey: m.externalFieldKey,
       externalValue: m.externalValue,
-      canonicalKind: m.canonicalKind,
-      canonicalId: m.canonicalId,
       mappingMethod: m.mappingMethod,
-      validFrom: subjects.defaults.validFrom,
-    };
+      rationale: m.reviewNote ?? 'Proposed from the Northstar demo fixtures (SYNTHETIC).',
+      validFrom: new Date(subjects.defaults.validFrom).toISOString(),
+    });
     add(
       `subject-${m.canonicalId}-${m.externalValue}`,
       'proposeSubjectMapping',
+      proposer,
       proposal,
       `${base}:propose`,
     );
-    if (m.mappingMethod === 'REVIEWED_MAPPING') {
-      add(
-        `subject-review-${m.canonicalId}`,
-        'reviewSubjectMapping',
-        { proposalRef: `${base}:propose`, reviewNote: m.reviewNote ?? '' },
-        `${base}:review`,
-      );
-    }
+    // `proposalRef` is the proposal step's idempotency key; the invoker swaps in its mapping ID.
+    const review: Omit<ReviewSubjectMappingPayload, 'mappingId'> = {
+      decision: 'APPROVE',
+      rationale: m.reviewNote ?? 'Reviewed against the Northstar demo fixtures (SYNTHETIC).',
+    };
+    add(
+      `subject-review-${m.canonicalId}`,
+      'reviewSubjectMapping',
+      reviewer,
+      { proposalRef: `${base}:propose`, ...review },
+      `${base}:review`,
+    );
   }
   return { steps, unbound: [...new Set(unbound)] };
 }

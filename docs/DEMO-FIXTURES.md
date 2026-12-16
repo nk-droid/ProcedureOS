@@ -147,7 +147,7 @@ Supplier profile records (SUP-ACME, SUP-ACMA), QR-106 and NCR-228 (issue securit
 
 # Part B. Seed the ProcedureOS side
 
-The ProcedureOS side of the demo is the role mappings that the procedure binds (`role-mapping:<key>`), the subject mappings of the Jira register and, once built, the enabled industry package. Everything else is done live in the demo: the procedure is authored, compiled, reviewed and published in the product, and no run, approval or publication is ever seeded.
+The ProcedureOS side of the demo is the platform roles of the personas, the role mappings that the procedure binds (`role-mapping:<key>`) and the one reviewed subject mapping of the Jira register. Everything else is done live in the demo: the procedure is authored, compiled, reviewed and published in the product, and no run, approval or publication is ever seeded.
 
 ## Reference procedure and package
 
@@ -170,30 +170,38 @@ The ProcedureOS side of the demo is the role mappings that the procedure binds (
 
 `pnpm seed validate` checks that no separation-of-duties pair shares a user. Two consequences matter on camera: the author (U1) cannot publish (U3 does), and the quality reviewer (U2) cannot approve the restricted disposition (U3 does).
 
-Bind U1–U3 to three real accounts of your demo site (use accounts you control; never commit their IDs). Assign the platform roles for author, reviewer and publisher in the product's administration screen.
+Bind U1–U3 to three real accounts of your demo site (use accounts you control; never commit their IDs). The seed command below assigns their platform roles: U1 author and owner, U2 procedure reviewer, U3 publisher and control owner.
 
 ## Seed steps
 
-`pnpm seed procedureos-plan` prints the setup commands as JSON. It is a dry run: it calls nothing, and no Atlassian API. Put the Atlassian account IDs of the personas in a local file outside the repository:
+`pnpm seed procedureos-plan` prints the setup commands as JSON. It is a dry run: it calls nothing, and no Atlassian API. Put the tenant, the tenant administrator and the persona accounts in a local file outside the repository. `tenantId` is the demo tenant's ID (`tenants.id`, after the app's first request or install), `admin` is the Atlassian account that claimed administration, and every person must have opened ProcedureOS once so that the tenant's directory knows the account:
 
 ```sh
-echo '{"U1": "<account-id-1>", "U2": "<account-id-2>", "U3": "<account-id-3>"}' > ~/northstar-accounts.json
+echo '{"tenantId": "<tnt_...>", "admin": "<account-id-0>", "U1": "<account-id-1>", "U2": "<account-id-2>", "U3": "<account-id-3>"}' > ~/northstar-accounts.json
 pnpm seed procedureos-plan --profile COMPACT_3 --accounts ~/northstar-accounts.json
 ```
 
-The plan has these steps, in order. The command names are those of the spec; the first two exist on main, the others are guarded until they land:
+To apply the plan, run it against the control plane's database (`DATABASE_URL_APP` and `DATABASE_URL_KERNEL` from `.env.local` or the shell; the migrations must be applied):
 
-| Steps | Command                                       | On main?              |
-| ----- | --------------------------------------------- | --------------------- |
-| 5     | `createRoleMapping` (one per mapping)         | yes                   |
-| 5     | `addRoleMappingMember` (per persona account)  | yes                   |
-| 2     | `enableIndustryPackage` (1.0.0, 1.1.0)        | no (T19-010), guarded |
-| 14    | `proposeSubjectMapping` (one per mapping)     | no (T05-009), guarded |
-| 1     | `reviewSubjectMapping` (the reviewed mapping) | no (T05-009), guarded |
+```sh
+pnpm --filter @procedureos/control-plane seed:demo --accounts ~/northstar-accounts.json
+```
 
-Each step has a fixed idempotency key (`seed:northstar:…`), so running a plan twice changes nothing. The plan never publishes, starts a run or approves anything, so after seeding the tenant has no procedure version and no execution. `runPlan` in `tools/seed/src/procedureos/plan.ts` runs a plan through an invoker and reports guarded steps as BLOCKED; in R1 the commands are sent from the product's administration screen or an authenticated client, and the plan is the checklist. Until the guarded commands exist, create the package enablement and the subject mappings from the screens that the product offers, using the plan's payloads as the values.
+Add `--dry-run` to print the plan instead and `--profile FULL_8` for the full cast. The command sends each step through the real command pipeline in its own process (authorization, separation of duties, audit and outbox), as the person the step names. It makes no HTTP, Forge or Atlassian call. It prints one line per step (`DONE`, `FAILED` with the code, or `BLOCKED`) and stops at the first failure; exit code 0 means every step is done.
 
-The reviewed mapping maps the display text "Acme Site A" to SUP-ACME-SITE-01. Its reviewer must not be the proposer (the user who proposed it), so propose it as U1 and review it as U2.
+The plan has these steps, in order (COMPACT_3):
+
+| Steps | Command                                       | Sent by            |
+| ----- | --------------------------------------------- | ------------------ |
+| 4     | `assignRole` (platform roles of U1, U2, U3)   | administrator      |
+| 5     | `createRoleMapping` (one per mapping)         | administrator      |
+| 5     | `addRoleMappingMember` (per persona account)  | administrator      |
+| 1     | `proposeSubjectMapping` ("Acme Site A")       | U1 (author)        |
+| 1     | `reviewSubjectMapping` (the reviewed mapping) | U3 (control owner) |
+
+Each step has a fixed idempotency key (`seed:northstar:…`), so running the command twice changes nothing. The plan never publishes, starts a run or approves anything, so after seeding the tenant has no procedure version and no execution. Two things are left out on purpose. The 13 stable-ID mappings of the fixture need no step: a stable-ID value is its own canonical ID (S05-DR-052), so no mapping row is created for it. There is no `enableIndustryPackage` step: that command (T19-010) does not exist and nothing in the control plane checks package installation, so it would change nothing.
+
+The reviewed mapping maps the display text "Acme Site A" to SUP-ACME-SITE-01. Its reviewer must not be the proposer (separation of duties, enforced by the command), so U1 proposes it and U3 reviews it.
 
 # Part C. Run the demo story
 

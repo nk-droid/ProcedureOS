@@ -83,7 +83,7 @@ mappings:
     externalFieldKey: supplierDisplayText
     externalValue: Acme Site A
     mappingMethod: REVIEWED_MAPPING
-    reviewedBy: supplierQualityReviewer
+    reviewedBy: controlOwner
     reviewNote: Display name confirmed against the Acme site list (synthetic review).
 # Display texts that deliberately have no mapping.
 unmapped:

@@ -16,6 +16,7 @@
     "start:migrate": "node dist/migrate.js",
     "start:ops": "node dist/ops-cli.js",
     "dev": "tsx watch --env-file-if-exists=../../.env.local src/main-api.ts",
+    "seed:demo": "tsx --env-file-if-exists=../../.env.local src/scripts/seed-demo-main.ts",
     "migrate": "tsx --env-file-if-exists=../../.env.local src/migrate.ts",
     "ops": "tsx --env-file-if-exists=../../.env.local src/ops-cli.ts"
   },

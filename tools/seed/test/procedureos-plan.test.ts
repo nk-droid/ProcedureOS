@@ -11,7 +11,7 @@ import {
 } from '../src/procedureos/plan.js';
 
 const files = loadContentFiles(repoRoot);
-const ACCOUNTS = { U1: 'acct-u1', U2: 'acct-u2', U3: 'acct-u3' };
+const ACCOUNTS = { admin: 'acct-admin', U1: 'acct-u1', U2: 'acct-u2', U3: 'acct-u3' };
 const plan = buildPlan(files, { profile: 'COMPACT_3', accounts: ACCOUNTS });
 
 describe('ProcedureOS seed plan (T19-029)', () => {
@@ -45,7 +45,7 @@ describe('ProcedureOS seed plan (T19-029)', () => {
 
   it('reports the personas that have no account yet', () => {
     expect(buildPlan(files, { profile: 'COMPACT_3', accounts: { U1: 'acct-u1' } }).unbound).toEqual(
-      ['U2', 'U3'],
+      expect.arrayContaining(['admin', 'U2', 'U3']),
     );
   });
 
@@ -53,6 +53,7 @@ describe('ProcedureOS seed plan (T19-029)', () => {
     const full = buildPlan(files, {
       profile: 'FULL_8',
       accounts: {
+        admin: 'acct-admin',
         ...Object.fromEntries(
           [1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`U${String(n)}`, `acct-u${String(n)}`]),
         ),
@@ -71,12 +72,37 @@ describe('ProcedureOS seed plan (T19-029)', () => {
     expect(buildPlan(files, { profile: 'COMPACT_3', accounts: ACCOUNTS })).toEqual(plan);
   });
 
-  it('guards exactly the steps whose command is not on main', () => {
-    const guarded = new Set(plan.steps.filter((s) => s.guard !== null).map((s) => s.command));
-    expect(guarded).toEqual(new Set(Object.keys(SPEC_ONLY_COMMANDS)));
-    // One propose per mapping of the fixture, one review for the reviewed mapping.
-    expect(plan.steps.filter((s) => s.command === 'reviewSubjectMapping')).toHaveLength(1);
-    expect(plan.steps.filter((s) => s.command === 'enableIndustryPackage')).toHaveLength(2);
+  it('plans the platform roles, one reviewed mapping and no package enablement', () => {
+    const roles = plan.steps
+      .filter((s) => s.command === 'assignRole')
+      .map(
+        (s) =>
+          `${String(s.payload['roleKey'])}=${s.actor}:${JSON.stringify(s.payload['principal'])}`,
+      );
+    expect(roles).toEqual([
+      'PROCEDURE_AUTHOR=acct-admin:{"type":"USER","id":"acct-u1"}',
+      'PROCEDURE_OWNER=acct-admin:{"type":"USER","id":"acct-u1"}',
+      'PROCEDURE_REVIEWER=acct-admin:{"type":"USER","id":"acct-u2"}',
+      'PUBLISHER_CONTROL_OWNER=acct-admin:{"type":"USER","id":"acct-u3"}',
+    ]);
+    expect(plan.steps.filter((s) => s.guard !== null)).toEqual([]);
+    expect(Object.keys(SPEC_ONLY_COMMANDS)).toEqual([]);
+    expect(plan.steps.map((s) => s.command)).not.toContain('enableIndustryPackage');
+  });
+
+  it('proposes as the author and reviews as a different person (the control owner)', () => {
+    const [propose] = plan.steps.filter((s) => s.command === 'proposeSubjectMapping');
+    const [review] = plan.steps.filter((s) => s.command === 'reviewSubjectMapping');
+    expect(plan.steps.filter((s) => s.command === 'proposeSubjectMapping')).toHaveLength(1);
+    expect(propose?.payload).toMatchObject({
+      canonicalKind: 'SUPPLIER_SITE',
+      canonicalId: 'SUP-ACME-SITE-01',
+      externalValue: 'Acme Site A',
+      mappingMethod: 'REVIEWED_MAPPING',
+    });
+    expect(propose?.actor).toBe('acct-u1');
+    expect(review?.actor).toBe('acct-u3');
+    expect(review?.payload['proposalRef']).toBe(propose?.idempotencyKey);
   });
 
   describe('runPlan', () => {
@@ -94,18 +120,14 @@ describe('ProcedureOS seed plan (T19-029)', () => {
       };
     };
 
-    it('blocks guarded steps and runs the others in order', async () => {
-      const invoker = fake(['createRoleMapping', 'addRoleMappingMember']);
+    it('blocks a step whose command the target does not register', async () => {
+      const invoker = fake(['createRoleMapping', 'addRoleMappingMember', 'assignRole']);
       const results = await runPlan(plan, invoker);
-      expect(
-        invoker.sent
-          .map((s) => s.command)
-          .every((c) => c.endsWith('RoleMapping') || c === 'addRoleMappingMember'),
-      ).toBe(true);
-      expect(results.filter((r) => r.status === 'DONE')).toHaveLength(10);
-      const blocked = results.filter((r) => r.status === 'BLOCKED');
-      expect(blocked.length).toBe(plan.steps.length - 10);
-      expect(blocked[0]?.detail).toBe('waiting for T19-010 (package enablement)');
+      expect(results.filter((r) => r.status === 'DONE')).toHaveLength(plan.steps.length - 2);
+      expect(results.filter((r) => r.status === 'BLOCKED').map((r) => r.detail)).toEqual([
+        'command not registered',
+        'command not registered',
+      ]);
     });
 
     it('stops at the first failed step', async () => {
