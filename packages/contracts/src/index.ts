@@ -28,3 +28,5 @@ export * from './kernel/ingress.js';
 export * from './validation/index.js';
 export * from './experience/index.js';
 export * from './context/index.js';
+// Both modules declare these; the root exposes the source ones. Each module keeps its own on its subpath.
+export { zSha256, type JsonSchemaDocument } from './source/index.js';
