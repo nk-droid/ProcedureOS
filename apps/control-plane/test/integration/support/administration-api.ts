@@ -29,7 +29,10 @@ import type { TestDatabase } from '@procedureos/kernel/testing';
 import { Registry } from 'prom-client';
 import type { AdminOverviewDeps } from '../../../src/composition/admin-overview.js';
 import type { AuditQueryDeps } from '../../../src/modules/audit/index.js';
-import type { EvidenceModuleDeps } from '../../../src/modules/evidence/index.js';
+import type {
+  EvidenceModuleDeps,
+  EvidenceVerifierRegistry,
+} from '../../../src/modules/evidence/index.js';
 import type {
   ContextQueryDeps,
   ContextResolver,
@@ -284,6 +287,8 @@ export async function startAdministrationApi(
       readonly context?: Pick<ContextResolver, 'resolve'>;
       /** The viewer's Jira access for decision explanations; default: unavailable. */
       readonly viewer?: ViewerAccess;
+      /** Evidence verifiers `requestEvidenceVerification` may run; none are wired in production. */
+      readonly verifiers?: EvidenceVerifierRegistry;
     };
   },
 ): Promise<AdministrationApi> {
@@ -377,7 +382,15 @@ export async function startAdministrationApi(
       : execution.bind(runtime, {
           reader: new KernelAuditReader({ cursors: new CursorCodec(cursorKeys, clock) }),
         });
-  const evidence = bound?.evidence ?? options.evidence;
+  const evidence =
+    bound?.evidence === undefined
+      ? options.evidence
+      : {
+          ...bound.evidence,
+          ...(options.execution?.verifiers === undefined
+            ? {}
+            : { verifiers: options.execution.verifiers }),
+        };
   const contextQueries = options.context ?? bound?.context;
   const auditQueries =
     bound?.auditQueries ??
