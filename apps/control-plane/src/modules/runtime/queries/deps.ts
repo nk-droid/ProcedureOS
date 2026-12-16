@@ -55,11 +55,15 @@ export const executionResource = (
 
 /**
  * The tenant's run register as one `EXECUTION` resource, for `listExecutions` (as S09's catalog
- * is for `listProcedures`): `ANY` grants read it; owner- and participant-scoped grants see no
- * runs through it until per-row filtering lands.
+ * is for `listProcedures`). Without a viewer only `ANY` grants read it. With the viewer listed as
+ * its owner and participant, owner- and participant-scoped grants pass it too (as for
+ * `getIssueLinks`), and `listExecutions` keeps only the runs that viewer takes part in.
  */
 export const EXECUTION_REGISTER_ID = 'register';
-export const executionRegister = (loadedAt: Instant): ResolvedResource =>
+export const executionRegister = (
+  loadedAt: Instant,
+  viewer: readonly string[] = [],
+): ResolvedResource =>
   executionResource(
     {
       runId: EXECUTION_REGISTER_ID,
@@ -67,8 +71,8 @@ export const executionRegister = (loadedAt: Instant): ResolvedResource =>
       versionId: EXECUTION_REGISTER_ID,
       requesterAccountId: '',
       initiatorAccountId: '',
-      ownerAccountIds: [],
-      participantAccountIds: [],
+      ownerAccountIds: viewer,
+      participantAccountIds: viewer,
       procedureOwnerAccountIds: [],
       policies: {},
     },

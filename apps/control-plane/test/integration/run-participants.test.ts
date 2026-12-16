@@ -10,6 +10,7 @@ import {
   STRANGER,
   U1,
   U2,
+  U3,
   publishReferenceProcedure,
   resultOf as ok,
   startDemoWorld,
@@ -28,6 +29,8 @@ import { contiguousMigrations } from './runtime-migrations-dir.js';
 
 /** Holds APPROVER, like the reviewers, but sits in no role mapping of the procedure. */
 const OTHER = '557058:persona-other-approver';
+/** Holds APPROVER and never takes part in a run. */
+const IDLE = '557058:persona-idle-approver';
 
 let tdb: TestDatabase;
 let world: DemoWorld;
@@ -71,6 +74,33 @@ const revisionsOf = async (runId: string) => {
 const stepRevision = (step: { id: string; revision: number }) => ({
   expected: [{ aggregate: 'step_execution', id: step.id, revision: step.revision }],
 });
+
+/**
+ * Every run `who` lists, `limit` at a time. A page with a next cursor is full: the filter is in the
+ * statement, so readable runs further on are never cut short by hidden ones in between.
+ */
+async function listed(who: string, limit: number): Promise<string[]> {
+  const seen: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = ok(
+      await world.api.query(
+        world.caller(who),
+        'listExecutions',
+        {},
+        {
+          limit,
+          ...(cursor === undefined ? {} : { cursor }),
+        },
+      ),
+    );
+    const items = (page['items'] as { runId: string }[]).map((item) => item.runId);
+    cursor = page['nextCursor'] as string | undefined;
+    if (cursor !== undefined) expect(items).toHaveLength(limit);
+    seen.push(...items);
+  } while (cursor !== undefined);
+  return seen;
+}
 
 async function startRun(): Promise<string> {
   const started = ok(
@@ -190,14 +220,19 @@ beforeAll(async () => {
   tdb = await createTestDatabase({ migrationsDir: contiguousMigrations() });
   world = await startDemoWorld(tdb);
   await publishReferenceProcedure(world);
-  world.site.accounts.set(OTHER, 'Olive Other');
-  await query(OTHER, 'getMyCapabilities', { resources: [] });
-  ok(
-    await command(ADMIN, 'assignRole', {
-      roleKey: 'APPROVER',
-      principal: { type: 'USER', id: OTHER },
-    }),
-  );
+  for (const [who, name] of [
+    [OTHER, 'Olive Other'],
+    [IDLE, 'Ida Idle'],
+  ] as const) {
+    world.site.accounts.set(who, name);
+    await query(who, 'getMyCapabilities', { resources: [] });
+    ok(
+      await command(ADMIN, 'assignRole', {
+        roleKey: 'APPROVER',
+        principal: { type: 'USER', id: who },
+      }),
+    );
+  }
   world.api.expirePolicyCache();
 }, 240_000);
 
@@ -309,5 +344,41 @@ describe('run participants (S03 PARTICIPATING)', () => {
     expect(errorOf(await decide(U1))?.code).toBe('FORBIDDEN');
     expect(errorOf(await decide(OTHER))?.code).toBe('NOT_FOUND');
     expect(errorOf(await decide(STRANGER))?.code).toBe('NOT_FOUND');
+  });
+
+  it('lists every run for a register-wide reader, the runs they take part in for a participant, none for anyone else', async () => {
+    // Six new runs; U2 takes part in the second and fifth only (evidence awaiting U2's review).
+    const runs: string[] = [];
+    for (let i = 0; i < 6; i += 1) runs.push(await startRun());
+    for (const runId of [runs[1], runs[4]]) await submitContainment(String(runId));
+    const all = (
+      await sql<{ id: string }>(`SELECT id FROM public.execution_runs WHERE tenant_id = $1`, [
+        world.tenantId,
+      ])
+    ).map((row) => row.id);
+    expect(all).toEqual(expect.arrayContaining(runs));
+    const readable = async (who: string) => {
+      const read: string[] = [];
+      for (const runId of all) if ((await reads(who, runId)) === 'READ') read.push(runId);
+      return read.toSorted();
+    };
+
+    // U3 (PUBLISHER_CONTROL_OWNER) reads the whole register (`execution.read` ANY).
+    expect((await listed(U3, 4)).toSorted()).toEqual(all.toSorted());
+    // A participant lists exactly the runs `getExecution` lets them read, page after full page.
+    for (const who of [U1, U2, OTHER]) {
+      const list = await listed(who, 2);
+      expect(new Set(list).size).toBe(list.length);
+      expect(list.toSorted()).toEqual(await readable(who));
+    }
+    const u2 = await listed(U2, 1);
+    expect(u2).toEqual(expect.arrayContaining([runs[1], runs[4]]));
+    for (const runId of [runs[0], runs[2], runs[3], runs[5]]) expect(u2).not.toContain(runId);
+    const other = await listed(OTHER, 1);
+    for (const runId of runs) expect(other).not.toContain(runId);
+    // An APPROVER that takes part in nothing lists nothing; no `execution.read` at all is refused.
+    expect(await listed(IDLE, 3)).toEqual([]);
+    const refused = await world.api.query(world.caller(STRANGER), 'listExecutions', {});
+    expect(errorOf(refused)?.code).toBe('FORBIDDEN');
   });
 });

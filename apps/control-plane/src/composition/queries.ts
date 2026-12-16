@@ -171,7 +171,15 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
     for (const query of sourceQueries(deps.source)) registry.register(query);
   }
   if (deps.runtime !== undefined) {
-    const runtime = { ...deps.runtime, authz: deps.capabilities };
+    const runtime = {
+      ...deps.runtime,
+      authz: {
+        getMyCapabilities: (...args: Parameters<CapabilitiesService['getMyCapabilities']>) =>
+          deps.capabilities.getMyCapabilities(...args),
+        authorize: (...args: Parameters<AuthorizationService['authorize']>) =>
+          deps.authz.authorize(...args),
+      },
+    };
     for (const query of runtimeQueries(runtime)) registry.register(query);
   }
   registry.seal();

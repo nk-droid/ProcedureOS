@@ -18,8 +18,11 @@ import type { ExecObligation, ExecRun, ExecStep } from '@procedureos/runtime-cor
 import type { RunExtras } from '../repo/query-repository.js';
 import type { RunHeader } from '../repo/state-repository.js';
 
-/** What the runtime queries need from S03: capabilities for next actions and hold visibility. */
-export type RuntimeQueryAuthz = Pick<AuthorizationService, 'getMyCapabilities'>;
+/**
+ * What the runtime queries need from S03: capabilities for next actions and hold visibility, and
+ * `authorize` for whether a viewer reads the whole run register.
+ */
+export type RuntimeQueryAuthz = Pick<AuthorizationService, 'getMyCapabilities' | 'authorize'>;
 
 /** The viewer's capabilities on one run, read once per query. */
 export type Viewer = {
@@ -36,7 +39,7 @@ const HOLD_READ = READ_PERMISSION_BY_RESOURCE_KIND.HOLD;
  * offered and hold IDs stay hidden (fail closed).
  */
 export async function viewerOf(
-  authz: RuntimeQueryAuthz,
+  authz: Pick<RuntimeQueryAuthz, 'getMyCapabilities'>,
   trusted: TrustedContext,
   runId: string,
 ): Promise<Viewer> {

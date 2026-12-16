@@ -13,7 +13,10 @@ const reason: BlockReason = {
   refs: { holdIds: ['hld_01JF0000000000000000000001'], obligationIds: [] },
 };
 type Actions = CapabilityMap['resources'][number]['actions'];
-const caps = (tenant: CapabilityMap['tenant'], actions: Actions = {}): RuntimeQueryAuthz => ({
+const caps = (
+  tenant: CapabilityMap['tenant'],
+  actions: Actions = {},
+): Pick<RuntimeQueryAuthz, 'getMyCapabilities'> => ({
   getMyCapabilities: () =>
     Promise.resolve({
       policyVersionId: 'pol-1',

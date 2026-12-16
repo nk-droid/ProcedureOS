@@ -45,6 +45,10 @@ export type RunParticipation = {
   runIdsOf(tx: Tx, tenantId: TenantId, accountId: string): Promise<readonly string[]>;
 };
 
+/** Which runs `listRuns` returns: the whole register, or the runs one account takes part in. */
+export type RunVisibility =
+  { readonly kind: 'ALL' } | { readonly kind: 'PARTICIPANT'; readonly accountId: string };
+
 /**
  * Read models of the runtime queries (T10-025, S10 design §4.2). Reads run in the caller's
  * read-only tenant transaction, so RLS hides other tenants' rows (INV-01); every read also names
@@ -187,7 +191,9 @@ export class RuntimeQueryRepository {
 
   /**
    * Runs by `(updatedAt DESC, runId DESC)` after `after`, at most `limit`. `updated_at` compares at
-   * millisecond precision, the precision of the cursor's instant.
+   * millisecond precision, the precision of the cursor's instant. A `PARTICIPANT` visibility keeps
+   * only the runs the account takes part in, as {@link executionFacts} counts participants; the
+   * filter is part of the statement, ahead of the keyset and the limit, so pages stay full.
    */
   async listRuns(
     tx: Tx,
@@ -195,7 +201,12 @@ export class RuntimeQueryRepository {
     params: ListExecutionsParams,
     after: RunKeyset | null,
     limit: number,
+    visibility: RunVisibility = { kind: 'ALL' },
   ): Promise<ExecutionSummary[]> {
+    const runIds =
+      visibility.kind === 'ALL' || this.#participation === undefined
+        ? []
+        : [...(await this.#participation.runIdsOf(tx, tenantId, visibility.accountId))];
     let query = db(tx)
       .selectFrom('execution_runs as r')
       .leftJoin('decision_evaluations as d', (join) =>
@@ -218,6 +229,16 @@ export class RuntimeQueryRepository {
         eb.fn<Date>('date_trunc', [eb.val('milliseconds'), eb.ref('r.updated_at')]).as('updated'),
       ])
       .where('r.tenant_id', '=', tenantId);
+    if (visibility.kind === 'PARTICIPANT') {
+      const { accountId } = visibility;
+      query = query.where((eb) =>
+        eb.or([
+          eb('r.requester_account_id', '=', accountId),
+          eb('r.initiated_by', '@>', JSON.stringify({ accountId })),
+          ...(runIds.length === 0 ? [] : [eb('r.id', 'in', runIds)]),
+        ]),
+      );
+    }
     if (params.state !== undefined) query = query.where('r.state', 'in', params.state);
     if (params.procedureKey !== undefined) {
       query = query.where('r.procedure_key', '=', params.procedureKey);

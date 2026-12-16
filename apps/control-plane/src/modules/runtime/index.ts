@@ -11,7 +11,7 @@ export type { Orchestrator } from './orchestrator/orchestrator.port.js';
 export { runtimeQueries } from './queries/index.js';
 export type { RunScopeSource, RuntimeQueryAuthz, RuntimeQueryDeps } from './queries/index.js';
 export { RuntimeQueryRepository } from './repo/query-repository.js';
-export type { RunParticipation } from './repo/query-repository.js';
+export type { RunParticipation, RunVisibility } from './repo/query-repository.js';
 export { RuntimeStateRepository } from './repo/state-repository.js';
 export { RuntimeTimerRepository } from './repo/timer-repository.js';
 export { RuntimeDecisionRepository } from './repo/decision-repository.js';
