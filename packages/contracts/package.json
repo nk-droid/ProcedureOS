@@ -26,6 +26,11 @@
       "types": "./dist/source/index.d.ts",
       "import": "./dist/source/index.js"
     },
+    "./context": {
+      "@procedureos/source": "./src/context/index.ts",
+      "types": "./dist/context/index.d.ts",
+      "import": "./dist/context/index.js"
+    },
     "./validation": {
       "@procedureos/source": "./src/validation/index.ts",
       "types": "./dist/validation/index.d.ts",
