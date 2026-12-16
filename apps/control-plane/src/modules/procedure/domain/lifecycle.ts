@@ -46,7 +46,7 @@ export const HAS_BEEN_PUBLISHED: readonly VersionState[] = [
 export function assertTransition(from: VersionState, to: VersionState): void {
   if (canTransition(from, to)) return;
   throw new DomainRejection('PRECONDITION_FAILED', {
-    fieldErrors: [fieldError('state', 'CUSTOM:INVALID_TRANSITION')],
+    fieldErrors: [fieldError(['state'], 'CUSTOM:INVALID_TRANSITION')],
     reason: `INVALID_TRANSITION:${from}->${to}`,
   });
 }
