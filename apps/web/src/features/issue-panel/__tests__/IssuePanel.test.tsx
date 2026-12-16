@@ -237,4 +237,50 @@ describe('Jira issue panel (T17-030)', () => {
     expect(findField(container, 'input[name="supplierId"]').value).toBe('SUP-ACME');
     expect(named(requests, 'linkExecutionToIssue')).toHaveLength(0);
   });
+
+  it('sends the declared criticality the procedure requires', async () => {
+    const { container, requests } = await mount({
+      getIssueLinks: okResponse({ links: [] }),
+      startExecution: errResponse('NO_ELIGIBLE_VERSION'),
+    });
+    await waitFor(() => {
+      expect(container.textContent).toContain('No runs for this issue');
+    });
+    await setFieldValue(findField(container, 'select[name="declaredCriticality"]'), 'high');
+    await click(container.querySelector<HTMLButtonElement>('button[type="submit"]') ?? undefined);
+    await waitFor(() => {
+      expect(named(requests, 'startExecution')).toHaveLength(1);
+    });
+    expect(bodyOf(named(requests, 'startExecution')[0])?.payload).toMatchObject({
+      inputs: { qualificationRequestKey: 'QR-101', declaredCriticality: 'high' },
+    });
+  });
+
+  it('names the start input the server found missing instead of a generic message', async () => {
+    const { container } = await mount({
+      getIssueLinks: okResponse({ links: [] }),
+      startExecution: errResponse('VALIDATION_FAILED', {
+        messageKey: 'pos.error.validationFailed',
+        fieldErrors: [
+          { path: 'payload.inputs.supplierSiteId', code: 'CUSTOM:INPUT_REQUIRED', message: 'x' },
+          {
+            path: 'payload.inputs.declaredCriticality',
+            code: 'CUSTOM:INPUT_REQUIRED',
+            message: 'x',
+          },
+        ],
+      }),
+    });
+    await waitFor(() => {
+      expect(container.textContent).toContain('No runs for this issue');
+    });
+    await click(container.querySelector<HTMLButtonElement>('button[type="submit"]') ?? undefined);
+    await waitFor(() => {
+      expect(container.querySelector('[data-testid="start-input-problems"]')).not.toBeNull();
+    });
+    const problems = text(container, '[data-testid="start-input-problems"]');
+    expect(problems).toContain('Supplier site: This field is required.');
+    expect(problems).toContain('Declared criticality: This field is required.');
+    expect(problems).not.toContain('CUSTOM');
+  });
 });

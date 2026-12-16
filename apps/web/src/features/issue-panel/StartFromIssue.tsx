@@ -4,10 +4,14 @@ import { Msg, useT } from '../../app/i18n/Msg.js';
 import { CommandFeedback } from '../../app/state/OutcomeUnknown.js';
 import { useCommand } from '../../app/state/useCommand.js';
 import { Field } from '../../app/ui/Field.js';
+import { StartInputProblems } from '../executions/StartInputProblems.js';
 import { SCOPE_DIMENSIONS } from './scope.js';
 
 /** The procedure the demo qualification runs; the user can name another. */
 export const DEFAULT_PROCEDURE_KEY = 'manufacturing.scoped-supplier-qualification';
+
+/** The values of the procedure's declared criticality input. */
+const CRITICALITIES = ['low', 'medium', 'high', 'critical'] as const;
 
 /**
  * "Start qualification" from the issue (T17-030, S10 `startExecution`): the same command the
@@ -25,6 +29,8 @@ export function StartFromIssue({
 }): React.JSX.Element {
   const t = useT();
   const headingId = useId();
+  const criticalityId = useId();
+  const [criticality, setCriticality] = useState('');
   const [procedureKey, setProcedureKey] = useState(DEFAULT_PROCEDURE_KEY);
   const [inputs, setInputs] = useState<Readonly<Record<string, string>>>({});
   const link = useCommand('linkExecutionToIssue');
@@ -48,7 +54,11 @@ export function StartFromIssue({
     start.submit({
       payload: {
         procedureKey: procedureKey.trim(),
-        inputs: { qualificationRequestKey: issueKey, ...filled },
+        inputs: {
+          qualificationRequestKey: issueKey,
+          ...filled,
+          ...(criticality === '' ? {} : { declaredCriticality: criticality }),
+        },
         linkedIssueRef: { issueId },
       },
     });
@@ -99,7 +109,29 @@ export function StartFromIssue({
               )}
             </Field>
           ))}
+          <div className="pos-field">
+            <label className="pos-field__label" htmlFor={criticalityId}>
+              <Msg id="pos.execution.start.criticality" />
+            </label>
+            <select
+              id={criticalityId}
+              className="pos-input"
+              name="declaredCriticality"
+              value={criticality}
+              onChange={(event) => {
+                setCriticality(event.target.value);
+              }}
+            >
+              <option value="">{t('pos.execution.start.criticality.none')}</option>
+              {CRITICALITIES.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </div>
         </fieldset>
+        <StartInputProblems command={start} />
         <CommandFeedback command={start} headingLevel={3} />
         <CommandFeedback command={link} headingLevel={3} />
         <div className="pos-form__actions">

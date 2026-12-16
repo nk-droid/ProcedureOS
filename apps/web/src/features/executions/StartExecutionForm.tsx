@@ -7,6 +7,7 @@ import { useRouter } from '../../app/routing/Router.js';
 import { CommandFeedback } from '../../app/state/OutcomeUnknown.js';
 import { useCommand } from '../../app/state/useCommand.js';
 import { Field } from '../../app/ui/Field.js';
+import { StartInputProblems } from './StartInputProblems.js';
 
 /*
  * Starts a run of a procedure for a Jira issue (T17-021, S10 `startExecution`). The server picks
@@ -139,6 +140,7 @@ export function StartExecutionForm(): React.JSX.Element {
             </select>
           </div>
         </fieldset>
+        <StartInputProblems command={start} />
         <CommandFeedback command={start} headingLevel={3} />
         <div className="pos-form__actions">
           <button
