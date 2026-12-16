@@ -13,8 +13,9 @@ export type AdminSection = (typeof ADMIN_SECTIONS)[number];
 const INTEGRATIONS: readonly PermissionKey[] = ['tenant.admin', 'integrations.manage'];
 
 export const ADMIN_SECTION_RULES: Readonly<Record<AdminSection, readonly PermissionKey[]>> = {
-  // Reads S03 settings in full, which needs `tenant.settings.manage` (or `tenant.admin`).
-  installation: ['tenant.admin', 'tenant.settings.manage'],
+  // Reads S03 settings in full (`tenant.settings.manage`) and S03 installation details
+  // (`integrations.manage`); each panel shows its own denied state.
+  installation: ['tenant.admin', 'tenant.settings.manage', 'integrations.manage'],
   scopes: INTEGRATIONS,
   products: INTEGRATIONS,
   graph: INTEGRATIONS,
