@@ -199,6 +199,17 @@ export async function findSubjectMapping(
   return row === undefined ? null : mappingOf(row);
 }
 
+/** Whether a later version of the lineage supersedes `id` (a reviewed proposal has one). */
+export async function hasSuccessor(tx: Tx, tenantId: TenantId, id: string): Promise<boolean> {
+  const row = await db(tx)
+    .selectFrom('subject_mappings')
+    .select('id')
+    .where('tenant_id', '=', tenantId)
+    .where('supersedes_id', '=', id)
+    .executeTakeFirst();
+  return row !== undefined;
+}
+
 /**
  * Closes an open interval at `validUntil`, optionally moving the row to `SUPERSEDED` or
  * `RETIRED`. Null when the row is missing or already closed.
@@ -317,4 +328,34 @@ export async function listByCanonical(
   }
   const rows = await query.orderBy('id').execute();
   return rows.map(mappingOf);
+}
+
+/** A time after every interval: lists the rows of a value whatever their validity. */
+const END_OF_TIME = '9999-12-31T00:00:00.000Z' as Instant;
+
+/** Every `ACTIVE` row of an external value, valid, expired or not yet begun. */
+export function listActiveForValue(
+  tx: Tx,
+  tenantId: TenantId,
+  lookup: ExternalValueLookup,
+): Promise<readonly StoredSubjectMapping[]> {
+  return lookupByExternalValue(tx, tenantId, lookup, END_OF_TIME);
+}
+
+/**
+ * Serializes the writers of a tenant's mappings for the rest of the transaction (T05-009): the
+ * tenant row is locked `FOR NO KEY UPDATE`, as the policy writers do, so two concurrent approvals
+ * of one external value read each other's rows and both get flagged. Mapping writes are rare
+ * administrative acts, so the tenant-wide scope costs nothing.
+ */
+export async function lockMappingWrites(tx: Tx, tenantId: TenantId): Promise<void> {
+  const row = await db(tx)
+    .selectFrom('tenants')
+    .select('id')
+    .where('id', '=', tenantId)
+    .forNoKeyUpdate()
+    .executeTakeFirst();
+  if (row === undefined) {
+    throw new KernelInvariantError('context.tenant_missing', 'the tenant row is missing');
+  }
 }

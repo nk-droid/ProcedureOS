@@ -3,6 +3,7 @@ import type { AggregateLockRegistry, CommandRegistry, FlagRegistry } from '@proc
 import type { ComposedRuntime } from './runtime.js';
 import { registerAdministrationCommands } from './administration.js';
 import type { AdministrationCommandDeps } from './administration.js';
+import { registerContextCommands } from '../modules/context/index.js';
 import { registerCompilerCommands } from '../modules/compiler/index.js';
 import type { CompilerModuleDeps } from '../modules/compiler/index.js';
 import { registerProcedureCommands } from '../modules/procedure/index.js';
@@ -51,6 +52,7 @@ export function registerProcessCommands(
   registerProcedureCommands(registry, locks, deps.procedure);
   registerCompilerCommands(registry, deps.compiler);
   if (deps.evidence !== undefined) registerEvidenceCommands(registry, deps.evidence);
+  registerContextCommands(registry);
   locks.register(sourceLock);
   registry.register(importSourceCommand({ ...deps.source, payloads: deps.payloads }));
   for (const lock of deps.runtime?.locks ?? []) locks.register(lock);

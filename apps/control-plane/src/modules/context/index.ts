@@ -54,3 +54,7 @@ export type {
 } from './ports/decision-record-reader.port.js';
 export type { ViewerAccess, ViewerObject, ViewerVisibility } from './ports/viewer-access.port.js';
 export { JiraViewerAccess } from './adapters/jira-register/viewer-access.js';
+export { proposeSubjectMappingCommand } from './app/commands/propose-subject-mapping.js';
+export { reviewSubjectMappingCommand } from './app/commands/review-subject-mapping.js';
+export { conflictingRows, duplicateRow, intervalsOverlap } from './domain/mapping-conflicts.js';
+export { registerContextCommands } from './app/register.js';

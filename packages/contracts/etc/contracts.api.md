@@ -13356,6 +13356,64 @@ export const ProposeClauseMappingsResult: z.ZodObject<{
 export type ProposeClauseMappingsResult = z.infer<typeof ProposeClauseMappingsResult>;
 
 // @public
+export const ProposeSubjectMappingPayload: z.ZodObject<{
+    canonicalKind: z.ZodEnum<{
+        COMPONENT_REVISION: "COMPONENT_REVISION";
+        COMPONENT_FAMILY: "COMPONENT_FAMILY";
+        MANUFACTURING_PROCESS: "MANUFACTURING_PROCESS";
+        SUPPLIER: "SUPPLIER";
+        SUPPLIER_SITE: "SUPPLIER_SITE";
+        RECEIVING_PLANT: "RECEIVING_PLANT";
+        COMPONENT: "COMPONENT";
+        SUBJECT: "SUBJECT";
+    }>;
+    canonicalId: z.ZodString;
+    externalSystem: z.ZodEnum<{
+        TEAMWORK_GRAPH: "TEAMWORK_GRAPH";
+        JIRA: "JIRA";
+        CONFLUENCE: "CONFLUENCE";
+        EXTERNAL: "EXTERNAL";
+    }>;
+    externalRefType: z.ZodEnum<{
+        CONFLUENCE_PAGE: "CONFLUENCE_PAGE";
+        JIRA_ISSUE: "JIRA_ISSUE";
+        JIRA_FIELD_VALUE: "JIRA_FIELD_VALUE";
+        JIRA_COMPONENT: "JIRA_COMPONENT";
+        GRAPH_ARI: "GRAPH_ARI";
+        EXTERNAL_ID: "EXTERNAL_ID";
+    }>;
+    externalFieldKey: z.ZodOptional<z.ZodString>;
+    externalValue: z.ZodString;
+    mappingMethod: z.ZodDefault<z.ZodEnum<{
+        REVIEWED_MAPPING: "REVIEWED_MAPPING";
+        UNREVIEWED_CANDIDATE: "UNREVIEWED_CANDIDATE";
+    }>>;
+    rationale: z.ZodString;
+    validFrom: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    validUntil: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ProposeSubjectMappingPayload = z.output<typeof ProposeSubjectMappingPayload>;
+
+// @public (undocumented)
+export const ProposeSubjectMappingResult: z.ZodObject<{
+    mappingId: z.ZodType<`smp_${string}`, string, z.core.$ZodTypeInternals<`smp_${string}`, string>>;
+    lineageId: z.ZodType<`smp_${string}`, string, z.core.$ZodTypeInternals<`smp_${string}`, string>>;
+    status: z.ZodEnum<{
+        SUPERSEDED: "SUPERSEDED";
+        RETIRED: "RETIRED";
+        ACTIVE: "ACTIVE";
+        REJECTED: "REJECTED";
+        PENDING_REVIEW: "PENDING_REVIEW";
+    }>;
+    conflictsWith: z.ZodArray<z.ZodType<`smp_${string}`, string, z.core.$ZodTypeInternals<`smp_${string}`, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ProposeSubjectMappingResult = z.output<typeof ProposeSubjectMappingResult>;
+
+// @public
 export const ProvenanceClass: z.ZodEnum<{
     AUTHORITATIVE_SOURCE: "AUTHORITATIVE_SOURCE";
     USER_PROVIDED: "USER_PROVIDED";
@@ -14785,6 +14843,42 @@ export const ReviewStatus: z.ZodEnum<{
 
 // @public (undocumented)
 export type ReviewStatus = z.infer<typeof ReviewStatus>;
+
+// @public
+export const ReviewSubjectMappingPayload: z.ZodObject<{
+    mappingId: z.ZodType<`smp_${string}`, string, z.core.$ZodTypeInternals<`smp_${string}`, string>>;
+    decision: z.ZodEnum<{
+        APPROVE: "APPROVE";
+        REJECT: "REJECT";
+    }>;
+    rationale: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ReviewSubjectMappingPayload = z.output<typeof ReviewSubjectMappingPayload>;
+
+// @public (undocumented)
+export const ReviewSubjectMappingResult: z.ZodObject<{
+    mappingId: z.ZodType<`smp_${string}`, string, z.core.$ZodTypeInternals<`smp_${string}`, string>>;
+    lineageId: z.ZodType<`smp_${string}`, string, z.core.$ZodTypeInternals<`smp_${string}`, string>>;
+    version: z.ZodNumber;
+    status: z.ZodEnum<{
+        SUPERSEDED: "SUPERSEDED";
+        RETIRED: "RETIRED";
+        ACTIVE: "ACTIVE";
+        REJECTED: "REJECTED";
+        PENDING_REVIEW: "PENDING_REVIEW";
+    }>;
+    conflictStatus: z.ZodEnum<{
+        NONE: "NONE";
+        CONFLICT_DETECTED: "CONFLICT_DETECTED";
+        CONFLICT_RESOLVED: "CONFLICT_RESOLVED";
+    }>;
+    conflictingMappingIds: z.ZodArray<z.ZodType<`smp_${string}`, string, z.core.$ZodTypeInternals<`smp_${string}`, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ReviewSubjectMappingResult = z.output<typeof ReviewSubjectMappingResult>;
 
 // @public
 export const RevokeAppContextGrantPayload: z.ZodObject<{
@@ -18689,6 +18783,9 @@ export const StepView: z.ZodObject<{
 // @public (undocumented)
 export type StepView = z.output<typeof StepView>;
 
+// @public
+export const SUBJECT_MAPPING_AGGREGATE = "subject_mapping";
+
 // @public (undocumented)
 export const SUBJECT_MAPPING_CHANGES: readonly ["PROPOSED", "REVIEWED", "RETIRED", "CONFLICT_DETECTED", "CONFLICT_RESOLVED"];
 
@@ -20244,6 +20341,9 @@ export const zKey: z.ZodString;
 
 // @public
 export const zLineageKey: z.ZodString;
+
+// @public
+export const zMappingRationale: z.ZodString;
 
 // @public (undocumented)
 export const zMaxAgeSeconds: z.ZodNumber;

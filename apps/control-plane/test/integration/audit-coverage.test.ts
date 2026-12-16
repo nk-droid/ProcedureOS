@@ -203,6 +203,16 @@ async function createdDraft(world: World): Promise<{ procedureId: string; draftI
   return { procedureId, draftId: String(draft['draftId']) };
 }
 
+const MAPPING_PROPOSAL = {
+  canonicalKind: 'SUPPLIER_SITE',
+  canonicalId: 'SUP-ACME-SITE-01',
+  externalSystem: 'JIRA',
+  externalRefType: 'JIRA_FIELD_VALUE',
+  externalFieldKey: 'supplierDisplayText',
+  externalValue: 'Acme Site A',
+  rationale: 'Display name confirmed against the Acme site list.',
+};
+
 const SUBMISSION = {
   semver: '1.0.0',
   releaseNotes: 'First release',
@@ -244,6 +254,48 @@ const fixtures: Readonly<Record<string, Fixture>> = {
       api.expirePolicyCache();
       return {
         payload: { source: { kind: 'CONFLUENCE_PAGE', pageId: confluenceFixtures.PAGE_ID } },
+      };
+    },
+  },
+  proposeSubjectMapping: {
+    // `source.import` comes with the author role.
+    async arrange(world) {
+      await claimed(world);
+      ok(
+        await api.command(world.admin, 'assignRole', {
+          roleKey: 'PROCEDURE_AUTHOR',
+          principal: { type: 'USER', id: ADMIN },
+        }),
+      );
+      api.expirePolicyCache();
+      return { payload: MAPPING_PROPOSAL };
+    },
+  },
+  reviewSubjectMapping: {
+    // The member proposes; the administrator, a control owner, reviews.
+    async arrange(world) {
+      await claimed(world);
+      for (const [roleKey, id] of [
+        ['PROCEDURE_AUTHOR', MEMBER],
+        ['PUBLISHER_CONTROL_OWNER', ADMIN],
+      ] as const) {
+        ok(
+          await api.command(world.admin, 'assignRole', {
+            roleKey,
+            principal: { type: 'USER', id },
+          }),
+        );
+      }
+      api.expirePolicyCache();
+      const proposed = ok(
+        await api.command(world.member, 'proposeSubjectMapping', MAPPING_PROPOSAL),
+      );
+      return {
+        payload: {
+          mappingId: proposed['mappingId'],
+          decision: 'APPROVE',
+          rationale: 'Checked against the site list.',
+        },
       };
     },
   },

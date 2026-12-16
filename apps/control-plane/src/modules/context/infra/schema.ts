@@ -92,7 +92,11 @@ export type SubjectMappingsTable = {
   updated_at: ColumnType<Date, Date, Date>;
 };
 
+/** The tenant row, locked to serialize mapping writers; the row belongs to tenancy. */
+export type TenantLockTable = { id: string };
+
 export type ContextTables = {
+  tenants: TenantLockTable;
   fact_schemas: FactSchemasTable;
   context_contracts: ContextContractsTable;
   subject_mappings: SubjectMappingsTable;

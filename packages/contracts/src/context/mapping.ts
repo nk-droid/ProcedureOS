@@ -150,3 +150,57 @@ export const SubjectMappingView = z.strictObject({
   conflictStatus: MappingConflictStatus,
 });
 export type SubjectMappingView = z.output<typeof SubjectMappingView>;
+
+/** Rationale length bounds of a mapping proposal or review (design §4.3). */
+export const zMappingRationale = z.string().min(10).max(2000);
+
+/** Aggregate type of the mapping events and audit rows. */
+export const SUBJECT_MAPPING_AGGREGATE = 'subject_mapping';
+
+/**
+ * `proposeSubjectMapping` (T05-009, thin): an establishing proposal (`REVIEWED_MAPPING`, waits for
+ * a reviewer who is not the proposer) or a candidate (`UNREVIEWED_CANDIDATE`, never establishes).
+ * Stable-ID values need no mapping: they are their own canonical ID (S05-DR-052).
+ */
+export const ProposeSubjectMappingPayload = z.strictObject({
+  canonicalKind: CanonicalKind,
+  canonicalId: zCanonicalId,
+  externalSystem: MappingExternalSystem,
+  externalRefType: ExternalRefType,
+  externalFieldKey: zJiraFieldId.optional(),
+  externalValue: zExternalValue,
+  mappingMethod: z.enum(['REVIEWED_MAPPING', 'UNREVIEWED_CANDIDATE']).default('REVIEWED_MAPPING'),
+  rationale: zMappingRationale,
+  validFrom: zInstant.optional(),
+  validUntil: zInstant.optional(),
+});
+export type ProposeSubjectMappingPayload = z.output<typeof ProposeSubjectMappingPayload>;
+
+export const ProposeSubjectMappingResult = z.strictObject({
+  mappingId: zSmpId,
+  lineageId: zSmpId,
+  status: SubjectMappingStatus,
+  /** Establishing mappings in force for the same value that name another canonical ID. */
+  conflictsWith: z.array(zSmpId).max(100),
+});
+export type ProposeSubjectMappingResult = z.output<typeof ProposeSubjectMappingResult>;
+
+/** `reviewSubjectMapping`: reviewer ≠ proposer (S05-DR-053; IF-09 `REQUESTER_SELF_APPROVAL`). */
+export const ReviewSubjectMappingPayload = z.strictObject({
+  mappingId: zSmpId,
+  decision: z.enum(['APPROVE', 'REJECT']),
+  rationale: zMappingRationale,
+});
+export type ReviewSubjectMappingPayload = z.output<typeof ReviewSubjectMappingPayload>;
+
+export const ReviewSubjectMappingResult = z.strictObject({
+  /** The `REVIEWED_MAPPING` version on approval; the rejected proposal otherwise. */
+  mappingId: zSmpId,
+  lineageId: zSmpId,
+  version: zVersion,
+  status: SubjectMappingStatus,
+  conflictStatus: MappingConflictStatus,
+  /** Every row flagged `CONFLICT_DETECTED` by this approval (S05-DR-054), the new one included. */
+  conflictingMappingIds: z.array(zSmpId).max(100),
+});
+export type ReviewSubjectMappingResult = z.output<typeof ReviewSubjectMappingResult>;
