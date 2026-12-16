@@ -3934,6 +3934,38 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
+  - id: vf_07db1c6cedbd
+    spec: S01
+    file: docs/DEMO-FIXTURES.md
+    section: 1. Confluence page
+    text: "[VERIFY: SPK-03 Q10]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_218adb65d05a
+    spec: S01
+    file: docs/DEMO-FIXTURES.md
+    section: 2. Jira project and fields
+    text: "[VERIFY: SPK-03 Q02]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_bbfb42b26731
+    spec: S01
+    file: docs/DEMO-FIXTURES.md
+    section: 3. Import the records
+    text: "[VERIFY: SPK-03 Q02]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_f49f1aa5e5ae
+    spec: S01
+    file: docs/DEMO-FIXTURES.md
+    section: 4. Create the links
+    text: "[VERIFY: SPK-03 Q02]"
+    spikes:
+      - SPK-03
+    status: OPEN
   - id: vf_e7774285c065
     spec: S22
     file: docs/security/THREAT-MODEL.md
