@@ -3,7 +3,12 @@ import { z } from 'zod';
 import { FIXTURE_ROOT, FIXTURE_SET_PATH, REGISTRY_PATH } from '../paths.js';
 import { jiraCheck } from '../jira/check.js';
 import { clauseMapCheck } from './clause-map.js';
-import { scanFiles, type ContentFiles, type ValidationIssue } from './cross-refs.js';
+import {
+  scanFiles,
+  type ContentCheck,
+  type ContentFiles,
+  type ValidationIssue,
+} from './cross-refs.js';
 import {
   buildIndex,
   checkRegistry,
@@ -11,7 +16,12 @@ import {
   type IdentifierRegistry,
 } from './identifiers.js';
 
-export type { ContentFiles, ValidationIssue } from './cross-refs.js';
+export type {
+  ContentCheck,
+  ContentFiles,
+  ValidationContext,
+  ValidationIssue,
+} from './cross-refs.js';
 
 type FileTree = string | FileTree[] | { [key: string]: FileTree };
 const FileTree: z.ZodType<FileTree> = z.lazy(() =>
@@ -23,11 +33,6 @@ function leaves(tree: FileTree): string[] {
   if (typeof tree === 'string') return [tree];
   return (Array.isArray(tree) ? tree : Object.values(tree)).flatMap(leaves);
 }
-
-export type ValidationContext = { files: ContentFiles; registry: IdentifierRegistry };
-
-/** A content check that runs after the registry parsed. */
-export type ContentCheck = (ctx: ValidationContext) => ValidationIssue[];
 
 function issue(
   file: string,

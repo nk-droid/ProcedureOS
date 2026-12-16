@@ -1,4 +1,4 @@
-import type { IdentifierIndex } from './identifiers.js';
+import type { IdentifierIndex, IdentifierRegistry } from './identifiers.js';
 
 /**
  * Cross-reference scan (S19-DR-051): every identifier-shaped token in the demo content must be
@@ -22,6 +22,11 @@ export type ValidationIssue = {
 
 /** Content files keyed by repo-relative path. */
 export type ContentFiles = ReadonlyMap<string, string>;
+
+export type ValidationContext = { files: ContentFiles; registry: IdentifierRegistry };
+
+/** A content check that runs after the registry parsed. */
+export type ContentCheck = (ctx: ValidationContext) => ValidationIssue[];
 
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

@@ -2,7 +2,7 @@ import { ClauseReviewStatus } from '@procedureos/contracts';
 import { parse } from 'yaml';
 import { z } from 'zod';
 import type { ValidationIssue } from './cross-refs.js';
-import type { ContentCheck } from './index.js';
+import type { ContentCheck } from './cross-refs.js';
 import {
   operativeKeywords,
   storageBlocks,

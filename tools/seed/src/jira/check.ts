@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { ValidationIssue } from '../validate/cross-refs.js';
 import type { IdentifierRegistry, ScopeDimension } from '../validate/identifiers.js';
-import type { ContentCheck } from '../validate/index.js';
+import type { ContentCheck } from '../validate/cross-refs.js';
 import { buildJiraCsv } from './csv.js';
 import {
   CSV_PATH,
