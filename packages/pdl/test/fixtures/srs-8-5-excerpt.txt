@@ -1,0 +1,195 @@
+schemaVersion: "1.1"
+key: "manufacturing.scoped-supplier-qualification"
+releaseVersion: "1.0.0"
+name: "Scoped Supplier Qualification"
+domain: "manufacturing"
+
+imports:
+  - package: "procedureos.manufacturing.supplier-quality"
+    version: "1.0.0"
+    integrity: "resolved-and-recorded-at-publication"
+
+inputs:
+  supplierId: {type: string, required: true}
+  supplierSiteId: {type: string, required: true}
+  receivingPlantId: {type: string, required: true}
+  componentId: {type: string, required: true}
+  componentRevision: {type: string, required: true}
+  declaredCriticality:
+    type: enum
+    values: [low, medium, high, critical]
+    required: true
+
+evaluationContext:
+  evaluationTime: {type: datetime_utc, source: trusted_runtime_per_evaluation}
+  retryAndReplay: reuse_recorded_evaluation_time
+
+qualificationScope:
+  kind: component_revision
+  bindings:
+    supplier: inputs.supplierId
+    supplierSite: inputs.supplierSiteId
+    receivingPlant: inputs.receivingPlantId
+    component: inputs.componentId
+    revision: inputs.componentRevision
+  missingDimension: require_identity_review
+  broadening: explicit_reviewed_scope_version_only
+
+roles:
+  procurementOwner: {binding: "role-mapping:procurement"}
+  qualityReviewer: {binding: "role-mapping:supplier-quality"}
+  complianceReviewer: {binding: "role-mapping:compliance"}
+  financeApprover: {binding: "role-mapping:finance-approvers"}
+  controlOwner: {binding: "role-mapping:qualification-control-owner"}
+
+policies:
+  approvalAuthority:
+    requesterSelfApproval: forbidden
+    evidencePerformerSoleApproval: forbidden
+  activatedObligations:
+    retirement: explicit_authorized_disposition
+    preserveOriginalDecision: true
+    defaultLifecycle: execution_gate
+
+contextContract:
+  version: "1.0.0"
+  discovery: "adapter:teamwork-graph-supported-relations@1.0.0"
+  authoritativeRecords: "adapter:jira-scoped-quality@1.0.0"
+  identityMapping: reviewed_stable_ids
+  requiredSources: [qualityFindingRegister, correctiveActionRegister]
+  requiredFacts:
+    - scopeResolved
+    - applicableUnresolvedFinding
+    - requiredEffectivenessUnverified
+    - nonWaivableBlocker
+  requiredCoverage: COMPLETE_WITHIN_DECLARED_SCOPE
+  maxAgeSeconds: 120
+  onIncomplete: context_review_and_hold
+  onConflict: context_review_and_hold
+  noResultsMeansClear: false
+  negativeFactRule: approved_coverage_and_source_verification
+
+contextFacts:
+  qualityContext:
+    type: "schema:scoped-quality-context@1.0.0"
+    fields:
+      state: {type: enum, values: [known, unknown, stale, conflict]}
+      scopeResolved: {type: nullable_boolean}
+      applicableUnresolvedFinding: {type: nullable_boolean}
+      requiredEffectivenessUnverified: {type: nullable_boolean}
+      nonWaivableBlocker: {type: nullable_boolean}
+      sourceFindingIds: {type: array_of_string}
+      snapshotId: {type: string}
+      scopeVersion: {type: string}
+
+decisionRules:
+  evaluation: first_match_in_declared_order
+  provenance: "source-clause:quality-context-and-qualification"
+  rules:
+    - id: unresolvedContext
+      when: "qualityContext.state != 'known' or qualityContext.scopeResolved != true"
+      route: CONTEXT_REVIEW
+      permittedDispositions: []
+    - id: nonWaivableQualityBlock
+      when: "qualityContext.nonWaivableBlocker == true"
+      route: HOLD
+      permittedDispositions: []
+    - id: applicableQualityRisk
+      when: "qualityContext.applicableUnresolvedFinding == true or qualityContext.requiredEffectivenessUnverified == true"
+      route: ENHANCED
+      permittedDispositions: [QUALIFIED_WITH_RESTRICTIONS]
+      activate: [containment, independentQuality, complianceReview, restrictedDisposition]
+    - id: verifiedOrdinaryContext
+      when: "qualityContext.applicableUnresolvedFinding == false and qualityContext.requiredEffectivenessUnverified == false and qualityContext.nonWaivableBlocker == false"
+      route: STANDARD
+      permittedDispositions: [QUALIFIED]
+  otherwise:
+    route: CONTEXT_REVIEW
+    permittedDispositions: []
+  output:
+    name: qualityDecision
+    type: "schema:qualification-route@1.0.0"
+    fields: [route, reasonCodes, matchedRuleIds, permittedDispositions, obligationRevision, decisionId]
+
+obligations:
+  supplierIdentity:
+    applicability: always
+    evidenceContract: "evidence:supplier-identity@1.0.0"
+    node: collectSupplierIdentity
+  financeApproval:
+    applicability: always_before_qualification
+    approvalRole: financeApprover
+    node: financeApproval
+  containment:
+    applicability: activated_by_rule
+    evidenceContract: "evidence:scoped-containment@1.0.0"
+    node: collectContainment
+  independentQuality:
+    applicability: activated_by_rule
+    approvalRole: qualityReviewer
+    evidenceContract: "evidence:quality-review@1.0.0"
+    node: qualityReview
+  complianceReview:
+    applicability: activated_by_rule
+    approvalRole: complianceReviewer
+    evidenceContract: "evidence:compliance-review@1.0.0"
+    node: complianceReview
+  restrictedDisposition:
+    applicability: activated_by_rule
+    approvalRole: controlOwner
+    evidenceContract: "evidence:restricted-disposition@1.0.0"
+    node: approveRestrictedDisposition
+
+restrictionPolicy:
+  version: "1.0.0"
+  permittedUse: pilot_supply_only
+  requireReceivingInspection: true
+  requireNamedQualityOwner: true
+  maximumValidityDays: 7
+  timeBasis: authorized_disposition_effective_from
+  sampleEffectiveFrom: trusted_final_decision_time
+  renewal: explicit_authorized_new_disposition_only
+  unresolvedFindingsRemainVisible: true
+  effectivenessFollowUp:
+    lifecycle: qualification_condition
+    attachedTo: current_qualification_and_linked_capa_case
+    owner: controlOwner
+    linkedCaseRequiredBeforeCompletion: true
+    verificationRequiredForUnrestrictedUpgrade: true
+
+revalidationCheckpoints:
+  - run_start
+  - controlled_approval
+  - qualification_decision
+  - external_application_if_configured
+onMaterialContextChange:
+  action: hold_affected_controlled_transition
+  retainPriorEvidenceAndDecisions: true
+  replan: authorized_policy_disposition
+
+decisionAuthority:
+  mode: INTERNAL_RECORD
+  action: "action:qualification.recordScopedDecision@1.0.0"
+  requires:
+    - current_scope_and_decision_revision
+    - all_applicable_execution_gate_obligations_satisfied
+    - no_effective_blocking_hold
+    - disposition_permitted_by_approved_policy
+  externalEffectClaim: none
+
+completion:
+  requireAllApplicableExecutionGateObligations: true
+  requireFinalDecisionAcknowledgment: true
+  requireLinkedOngoingConditionsWithOwnerAndDueDate: true
+  fullQualificationOutcome: QUALIFIED
+  restrictedQualificationOutcome: QUALIFIED_WITH_RESTRICTIONS
+  exceptionGrantsQualification: false
+  retainOpenFindingAndFollowUp: true
+
+changeResponsePolicy:
+  version: "1.0.0"
+  unassessedMaterialDrift: hold_affected_final_decision
+  continuation: explicit_authorized_disposition
+  completedHistory: preserve
+  currentQualification: separate_impact_review
+  migration: approved_plan_bound_to_exact_revisions

@@ -52,3 +52,5 @@ export * from './schema/obligations.js';
 export * from './schema/qualification.js';
 export * from './schema/suggest.js';
 export * from './schema/transitions.js';
+export * from './schema/issues-to-diagnostics.js';
+export * from './schema/validate.js';
