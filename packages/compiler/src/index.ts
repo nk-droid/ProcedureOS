@@ -23,3 +23,4 @@ export * from './analyses/structural.js';
 export * from './analyses/dataflow.js';
 export * from './analyses/evidence.js';
 export * from './analyses/obligations.js';
+export * from './analyses/context.js';

@@ -56,7 +56,9 @@ describe('structural analyses (T06-020, S06-AC-012)', () => {
         ],
       }),
     );
-    expect(output.diagnostics.map((d) => [d.code, d.params['id'] ?? d.params['outcome']])).toEqual([
+    // The controlled approval also needs a revalidation checkpoint (context analysis).
+    const graph = output.diagnostics.filter((d) => d.stage !== 'CONTEXT');
+    expect(graph.map((d) => [d.code, d.params['id'] ?? d.params['outcome']])).toEqual([
       ['APPROVAL_OUTCOME_UNHANDLED', 'REJECT'],
       ['APPROVAL_OUTCOME_UNHANDLED', 'REQUEST_CHANGES'],
       ['INVALID_TRANSITION', 't09'],

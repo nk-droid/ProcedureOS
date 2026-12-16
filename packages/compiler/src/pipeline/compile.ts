@@ -10,6 +10,7 @@ import {
   type SourceMap,
   type TypeScope,
 } from '@procedureos/pdl';
+import { analyzeContext, contractView } from '../analyses/context.js';
 import { analyzeDataflow } from '../analyses/dataflow.js';
 import { analyzeDecisions, type DecisionSummary } from '../analyses/decisions.js';
 import { analyzeEvidence } from '../analyses/evidence.js';
@@ -18,7 +19,7 @@ import { analyzeRuleSet } from '../analyses/rule-sets.js';
 import { analyzeStructure } from '../analyses/structural.js';
 import { buildCfg, type Cfg } from '../cfg/graph.js';
 import { compilerDiagnostic } from '../diagnostics.js';
-import { normalize, type NormalizedProcedure } from '../normalize/normalize.js';
+import { normalize, qualifyFacts, type NormalizedProcedure } from '../normalize/normalize.js';
 import { collectReferences, type ReferenceRequest } from '../resolve/collect-references.js';
 import type { ResolutionEnvironment } from '../resolve/environment.js';
 import { resolveReferences, type Resolution } from '../resolve/resolve.js';
@@ -44,7 +45,8 @@ export type StageName =
   | 'structure'
   | 'dataflow'
   | 'decisions'
-  | 'policy';
+  | 'policy'
+  | 'context';
 
 /** Optional observer, e.g. for stage timings; the pure pipeline reads no clock itself. */
 export type CompileHooks = {
@@ -154,7 +156,17 @@ const resolveStage: Stage = (state, env) => {
   if (state.model === undefined) return { state, diagnostics: [] };
   const references = collectReferences(state.model.document);
   const resolution = resolveReferences(state.model.document, references, env, state.sourceMap);
-  return { state: { ...state, references, resolution }, diagnostics: resolution.diagnostics };
+  let model = state.model;
+  const view = contractView(model, resolution);
+  if (model.requiredFacts === null && view !== null) {
+    // A referenced contract lists its required facts in the resolved content.
+    const requiredFacts = qualifyFacts(model.document, model.factRoots, view.requiredFacts);
+    model = { ...model, requiredFacts };
+  }
+  return {
+    state: { ...state, model, references, resolution },
+    diagnostics: resolution.diagnostics,
+  };
 };
 
 const typecheckStage: Stage = (state) => {
@@ -202,6 +214,15 @@ const policyStage: Stage = (state) => {
   return { state, diagnostics };
 };
 
+const contextStage: Stage = (state) => {
+  const { model, resolution } = state;
+  if (model === undefined || resolution === undefined) return { state, diagnostics: [] };
+  return {
+    state,
+    diagnostics: analyzeContext(model, resolution, state.expressions, state.sourceMap),
+  };
+};
+
 const decisionsStage: Stage = (state) => {
   const { model, cfg, scope, resolution } = state;
   if (model === undefined || cfg === undefined || scope === undefined || resolution === undefined) {
@@ -236,6 +257,7 @@ const STAGES: readonly (readonly [StageName, Stage])[] = [
   ['dataflow', dataflowStage],
   ['decisions', decisionsStage],
   ['policy', policyStage],
+  ['context', contextStage],
 ];
 
 /** Hash of the options that change semantics (S06-DR-056); the message locale does not. */

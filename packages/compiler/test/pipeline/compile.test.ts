@@ -27,6 +27,7 @@ describe('compile pipeline (T06-017)', () => {
       'dataflow',
       'decisions',
       'policy',
+      'context',
     ]);
     expect(output.analysisSummary.decisions).toEqual([
       { nodeId: 'triage', valuations: 4, exhaustive: true, opaque: false },

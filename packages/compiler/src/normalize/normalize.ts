@@ -121,10 +121,18 @@ function normalizeEdge(edge: Transition, index: number): NormalizedEdge {
   };
 }
 
-function qualifyFacts(document: PdlDocument, roots: readonly string[]): string[] | null {
+/** Qualifies required fact paths as `<root>.<field>` (design §4.1.20). */
+export function qualifyFacts(
+  document: PdlDocument,
+  roots: readonly string[],
+  paths?: readonly string[],
+): string[] | null {
   const contract = document.contextContract;
-  if (contract === undefined || !('requiredFacts' in contract)) return null;
-  return contract.requiredFacts.map((fact) => {
+  const listed =
+    paths ??
+    (contract !== undefined && 'requiredFacts' in contract ? contract.requiredFacts : null);
+  if (listed === null) return null;
+  return listed.map((fact) => {
     if (fact.includes('.')) return fact;
     const owner = roots.find((root) => document.contextFacts?.[root]?.fields[fact] !== undefined);
     return `${owner ?? roots[0] ?? 'context'}.${fact}`;

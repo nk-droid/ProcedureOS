@@ -391,6 +391,62 @@ const rows = [
     fix: 'Remove "{obligation}" from the waiver of "{exception}".',
     suppressible: false,
   },
+  {
+    code: 'CONTEXT_CONTRACT_UNUSED',
+    severity: 'WARNING',
+    stage: 'CONTEXT',
+    requirementRefs: ['CDR-001'],
+    message: 'The context contract is pinned, but no expression reads a context fact.',
+    fix: 'Read the declared facts in a rule or guard, or remove the contract.',
+    suppressible: true,
+  },
+  {
+    code: 'CONTEXT_SOURCE_UNSUPPORTED',
+    severity: 'ERROR',
+    stage: 'CONTEXT',
+    requirementRefs: ['CDR-019'],
+    message:
+      'Fact {fact} relies on source "{source}", which the context contract does not permit (permitted: {permitted}).',
+    fix: 'Use a source the contract permits, or add "{source}" to the contract.',
+    suppressible: false,
+  },
+  {
+    code: 'CONTEXT_FRESHNESS_UNSPECIFIED',
+    severity: 'ERROR',
+    stage: 'CONTEXT',
+    requirementRefs: ['CDR-019', 'CDR-021'],
+    message: 'Neither the context contract nor fact {fact} sets maxAgeSeconds for a required fact.',
+    fix: 'Set "maxAgeSeconds" on the contract or on fact {fact}.',
+    suppressible: false,
+  },
+  {
+    code: 'NEGATIVE_FACT_RULE_MISSING',
+    severity: 'ERROR',
+    stage: 'CONTEXT',
+    requirementRefs: ['CDR-005'],
+    message:
+      'The context contract lets an empty result count as clear or lacks the negative-fact rule.',
+    fix: 'Set "noResultsMeansClear: false" and "negativeFactRule: approved_coverage_and_source_verification".',
+    suppressible: false,
+  },
+  {
+    code: 'REVALIDATION_CHECKPOINT_MISSING',
+    severity: 'ERROR',
+    stage: 'CONTEXT',
+    requirementRefs: ['CDR-011'],
+    message: 'Context is not revalidated at checkpoint {checkpoint}.',
+    fix: 'Add {checkpoint} to revalidationCheckpoints.',
+    suppressible: false,
+  },
+  {
+    code: 'RULE_PROVENANCE_MISSING',
+    severity: 'ERROR',
+    stage: 'CONTEXT',
+    requirementRefs: ['CDR-007'],
+    message: 'Rule "{rule}" has neither provenance nor a rationale.',
+    fix: 'Add "provenance" or "rationale" to rule "{rule}".',
+    suppressible: false,
+  },
 ] as const satisfies readonly DiagnosticDefinition[];
 
 export type CompilerDiagnosticCode = (typeof rows)[number]['code'];

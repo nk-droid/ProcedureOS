@@ -40,6 +40,7 @@ export function procedure(overrides: Record<string, unknown> = {}): Record<strin
       noResultsMeansClear: false,
       negativeFactRule: 'approved_coverage_and_source_verification',
     },
+    revalidationCheckpoints: ['run_start'],
     onMaterialContextChange: {
       action: 'hold_affected_controlled_transition',
       retainPriorEvidenceAndDecisions: true,
