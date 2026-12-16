@@ -155,5 +155,5 @@ describe('evidence commands, queries and events', () => {
 
 it('publishes a JSON Schema for contract definitions', () => {
   const schema = evidenceContractJsonSchema();
-  expect(schema.type).toBe('object');
+  expect(schema['type']).toBe('object');
 });

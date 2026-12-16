@@ -265,7 +265,7 @@ export function parseEvidenceContractRef(
 }
 
 /** JSON Schema (draft 2020-12) of a contract definition, for authors and the PDL editor. */
-export function evidenceContractJsonSchema(): { type?: string; [key: string]: unknown } {
+export function evidenceContractJsonSchema(): Record<string, unknown> {
   return z.toJSONSchema(EvidenceContractDefinitionV1Schema, {
     io: 'input',
     unrepresentable: 'any',
