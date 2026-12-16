@@ -7,5 +7,5 @@
     "rootDir": ".",
     "types": ["node"]
   },
-  "include": ["src", "test", "../../types/pure-lib.d.ts"]
+  "include": ["src", "test", "vitest.config.ts", "../../types/pure-lib.d.ts"]
 }

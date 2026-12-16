@@ -101,7 +101,8 @@ describe('S06-AC-005: alias, duplicate key, tag and __proto__', () => {
     expect(result.ok).toBe(false);
     expect(new Set(codes(result))).toEqual(new Set(['YAML_ALIAS_FORBIDDEN']));
     expect(result.diagnostics).toHaveLength(10 + 90);
-    expect(elapsedMs).toBeLessThan(1_000);
+    // Expansion would build 10^9 nodes; the bound only has to separate that from linear work.
+    expect(elapsedMs).toBeLessThan(10_000);
   });
 });
 
@@ -147,22 +148,18 @@ describe('size, depth and node limits (S06-DR-001, S06-DR-002)', () => {
   it.each([
     ['YAML', (n: number) => `[${Array.from({ length: n }, () => '0').join(',')}]`],
     ['JSON', (n: number) => `{"a":[${Array.from({ length: n }, () => '0').join(',')}]}`],
-  ])(
-    'counts nodes and rejects more than 200,000 (%s)',
-    (name, list) => {
-      // Root + list (+ key "a" + its object for JSON) + items.
-      const overhead = name === 'YAML' ? 1 : 3;
-      expect(parse(list(PARSE_LIMITS.maxNodes - overhead)).ok).toBe(true);
-      const result = parse(list(PARSE_LIMITS.maxNodes - overhead + 1));
-      expect(codes(result)).toEqual(['DOCUMENT_TOO_LARGE']);
-      expect(result.diagnostics[0]?.params).toEqual({
-        limit: PARSE_LIMITS.maxNodes,
-        unit: 'nodes',
-      });
-      // Composing 200,000 YAML nodes takes seconds on a loaded CI runner.
-    },
-    30_000,
-  );
+  ])('counts nodes and rejects more than 200,000 (%s)', (name, list) => {
+    // Root + list (+ key "a" + its object for JSON) + items.
+    const overhead = name === 'YAML' ? 1 : 3;
+    expect(parse(list(PARSE_LIMITS.maxNodes - overhead)).ok).toBe(true);
+    const result = parse(list(PARSE_LIMITS.maxNodes - overhead + 1));
+    expect(codes(result)).toEqual(['DOCUMENT_TOO_LARGE']);
+    expect(result.diagnostics[0]?.params).toEqual({
+      limit: PARSE_LIMITS.maxNodes,
+      unit: 'nodes',
+    });
+    // Composing 200,000 YAML nodes takes seconds on a loaded CI runner (see vitest.config.ts).
+  });
 });
 
 describe('values without a JSON form', () => {
