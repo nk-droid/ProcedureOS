@@ -18,6 +18,8 @@ r1:
   # R1 adds no Jira or Confluence write scopes: the PM creates the Atlassian objects by hand from
   # docs/DEMO-FIXTURES.md, using the files below (S19 T19-028 thin).
   atlassianSeeding: MANUAL
+# Compile-failure fixtures: compile-failures/<key>.yaml for each declared compileFailures key that
+# the demo uses (two in R1). They are checked by the industry-manufacturing compile tests.
 files:
   identifiers: identifiers.yaml
   sources:
@@ -34,9 +36,6 @@ files:
     jql: jira/jql.yaml
     applicability: jira/applicability-matrix.yaml
     csv: jira/import/nsq-records.csv
-  compileFailures:
-    - compile-failures/CF-UNAUTHORIZED-SUCCESS-PATH.yaml
-    - compile-failures/CF-UNREACHABLE-UNKNOWN.yaml
   mappings:
     subjectMappings: mappings/subject-mappings.yaml
     roleProfiles: mappings/role-profiles.yaml
