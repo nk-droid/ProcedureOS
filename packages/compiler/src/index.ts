@@ -7,3 +7,10 @@
 import './zod.js';
 
 export { COMPILER_VERSION, IR_VERSION } from './version.js';
+export * from './diagnostics.js';
+export * from './pipeline/compile.js';
+export * from './pipeline/partial.js';
+export * from './normalize/normalize.js';
+export * from './resolve/collect-references.js';
+export * from './resolve/environment.js';
+export * from './resolve/resolve.js';

@@ -1,0 +1,226 @@
+import {
+  buildDiagnostic,
+  type Diagnostic,
+  type DiagnosticDefinition,
+  type DiagnosticInput,
+} from '@procedureos/pdl';
+
+/** Codes emitted by compiler stages after schema validation (design §4.8). */
+const rows = [
+  {
+    code: 'ANALYSIS_SKIPPED',
+    severity: 'INFO',
+    stage: 'GRAPH',
+    requirementRefs: ['S06-DR-050'],
+    message: 'The {analysis} analysis was skipped: {reason}.',
+    fix: null,
+    suppressible: false,
+  },
+  {
+    code: 'IMPORT_UNRESOLVED',
+    severity: 'ERROR',
+    stage: 'RESOLVE',
+    requirementRefs: ['S06-DR-025'],
+    message: 'Package {package}@{version} could not be resolved.',
+    fix: 'Register the package or fix the version.',
+    suppressible: false,
+  },
+  {
+    code: 'IMPORT_INTEGRITY_MISMATCH',
+    severity: 'ERROR',
+    stage: 'RESOLVE',
+    requirementRefs: ['S06-DR-025'],
+    message:
+      'Package {package}@{version} declares integrity {declared} but resolves to {resolved}.',
+    fix: 'Update the integrity or the package.',
+    suppressible: false,
+  },
+  {
+    code: 'IMPORT_INTEGRITY_DEFERRED',
+    severity: 'INFO',
+    stage: 'RESOLVE',
+    requirementRefs: ['S06-DR-025'],
+    message: 'Package {package}@{version} resolved to {resolved}; it is recorded at publication.',
+    fix: null,
+    suppressible: false,
+  },
+  {
+    code: 'REFERENCE_UNRESOLVED',
+    severity: 'ERROR',
+    stage: 'RESOLVE',
+    requirementRefs: ['CMP-002'],
+    message: '"{ref}" could not be resolved.',
+    fix: 'Fix the reference or import the package that defines it.',
+    suppressible: false,
+  },
+  {
+    code: 'REFERENCE_AMBIGUOUS',
+    severity: 'ERROR',
+    stage: 'RESOLVE',
+    requirementRefs: ['S06-DR-061'],
+    message: '"{ref}" resolves to different content from {origins}.',
+    fix: 'Remove one of the definitions of "{ref}".',
+    suppressible: false,
+  },
+  {
+    code: 'ACTION_UNRESOLVED',
+    severity: 'ERROR',
+    stage: 'RESOLVE',
+    requirementRefs: ['CMP-002'],
+    message: 'Action "{ref}" is not in the action catalog.',
+    fix: 'Choose a registered action.',
+    suppressible: false,
+  },
+  {
+    code: 'ENTRY_MISSING',
+    severity: 'ERROR',
+    stage: 'GRAPH',
+    requirementRefs: ['CMP-004'],
+    message: 'The procedure has no start node.',
+    fix: 'Add exactly one start node.',
+    suppressible: false,
+  },
+  {
+    code: 'ENTRY_MULTIPLE',
+    severity: 'ERROR',
+    stage: 'GRAPH',
+    requirementRefs: ['CMP-004'],
+    message: 'Start node "{id}" is one of {count} start nodes.',
+    fix: 'Keep exactly one start node.',
+    suppressible: false,
+  },
+  {
+    code: 'ENTRY_HAS_INCOMING',
+    severity: 'ERROR',
+    stage: 'GRAPH',
+    requirementRefs: ['CMP-004'],
+    message: 'Start node "{id}" has an incoming transition "{edge}".',
+    fix: 'Remove the transitions into "{id}".',
+    suppressible: false,
+  },
+  {
+    code: 'DANGLING_EDGE',
+    severity: 'ERROR',
+    stage: 'GRAPH',
+    requirementRefs: ['CMP-004'],
+    message: 'Transition "{edge}" refers to unknown node "{node}".',
+    fix: 'Fix "from" or "to" of "{edge}".',
+    suppressible: false,
+  },
+  {
+    code: 'CYCLE_WITHOUT_LOOP_POLICY',
+    severity: 'ERROR',
+    stage: 'GRAPH',
+    requirementRefs: ['CMP-009', 'S06-DR-020'],
+    message: 'Transition "{edge}" closes a cycle through {nodes}.',
+    fix: 'Remove the back-edge "{edge}"; loop policies are not available in this release.',
+    suppressible: false,
+  },
+  {
+    code: 'DECISION_OVERLAP',
+    severity: 'ERROR',
+    stage: 'GRAPH',
+    requirementRefs: ['CMP-006', 'S06-DR-039'],
+    message: 'Exclusive decision "{node}" matches {branches} at once when {counterExample}.',
+    fix: 'Tighten a guard or use evaluation: first_match.',
+    suppressible: false,
+  },
+  {
+    code: 'DECISION_INCOMPLETE',
+    severity: 'ERROR',
+    stage: 'GRAPH',
+    requirementRefs: ['CMP-006', 'S06-DR-039'],
+    message: 'No branch of decision "{node}" matches when {counterExample}.',
+    fix: 'Add a default branch.',
+    suppressible: false,
+  },
+  {
+    code: 'DECISION_BRANCH_SHADOWED',
+    severity: 'WARNING',
+    stage: 'GRAPH',
+    requirementRefs: ['CMP-006', 'S06-DR-039'],
+    message: 'Branch "{edge}" of decision "{node}" is never the first to match.',
+    fix: 'Reorder or remove the branch.',
+    suppressible: true,
+  },
+  {
+    code: 'DECISION_ANALYSIS_INCONCLUSIVE',
+    severity: 'WARNING',
+    stage: 'GRAPH',
+    requirementRefs: ['CMP-006', 'S06-DR-039'],
+    message: 'Decision "{node}" could not be checked exhaustively ({analysis}).',
+    fix: 'Keep a default branch so every case is handled.',
+    suppressible: true,
+  },
+  {
+    code: 'ROUTE_UNHANDLED',
+    severity: 'ERROR',
+    stage: 'GRAPH',
+    requirementRefs: ['CDR-007'],
+    message: 'The rules can produce route {route}, but "{node}" has no ROUTE:{route} transition.',
+    fix: 'Add a ROUTE:{route} transition from "{node}".',
+    suppressible: false,
+  },
+  {
+    code: 'ROUTE_NEVER_PRODUCED',
+    severity: 'WARNING',
+    stage: 'GRAPH',
+    requirementRefs: ['CDR-007'],
+    message: 'Transition "{edge}" handles route {route}, which no valuation produces.',
+    fix: 'Remove the transition or add a rule that produces {route}.',
+    suppressible: true,
+  },
+  {
+    code: 'ROUTE_CLASS_UNDECLARED',
+    severity: 'ERROR',
+    stage: 'POLICY',
+    requirementRefs: ['CDR-007', 'S06-DR-044'],
+    message: 'Route {route} has no route class.',
+    fix: 'Declare {route} as proceed, review or hold in decisionRules.routeClasses.',
+    suppressible: false,
+  },
+  {
+    code: 'ROUTE_CLASS_VIOLATION',
+    severity: 'ERROR',
+    stage: 'POLICY',
+    requirementRefs: ['CDR-005', 'S06-DR-044'],
+    message: 'Route {route} is a {routeClass} route, so it cannot permit dispositions.',
+    fix: 'Empty permittedDispositions where the route is {route}.',
+    suppressible: false,
+  },
+  {
+    code: 'UNKNOWN_OUTCOME_UNHANDLED',
+    severity: 'ERROR',
+    stage: 'CONTEXT',
+    requirementRefs: ['CDR-007', 'S06-DR-045'],
+    message:
+      'When {counterExample}, the rules select {route} although required context is unknown.',
+    fix: 'Route unknown context to a review or hold outcome without dispositions.',
+    suppressible: false,
+  },
+  {
+    code: 'UNREACHABLE_UNKNOWN_PATH',
+    severity: 'ERROR',
+    stage: 'CONTEXT',
+    requirementRefs: ['CDR-019', 'S06-DR-045'],
+    message: 'Route {route} handles unknown context, but its path from "{node}" never ends.',
+    fix: 'Connect the ROUTE:{route} transition to a path that reaches an end node.',
+    suppressible: false,
+  },
+] as const satisfies readonly DiagnosticDefinition[];
+
+export type CompilerDiagnosticCode = (typeof rows)[number]['code'];
+
+const byCode = {} as Record<CompilerDiagnosticCode, DiagnosticDefinition>;
+for (const row of rows) byCode[row.code] = row;
+
+/** The compiler's catalogue rows; the PDL package owns parse, schema and typecheck codes. */
+export const COMPILER_DIAGNOSTICS: Readonly<Record<CompilerDiagnosticCode, DiagnosticDefinition>> =
+  byCode;
+
+export function compilerDiagnostic(
+  code: CompilerDiagnosticCode,
+  input: DiagnosticInput,
+): Diagnostic {
+  return buildDiagnostic(COMPILER_DIAGNOSTICS[code], input);
+}
