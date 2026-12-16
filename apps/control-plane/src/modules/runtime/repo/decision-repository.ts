@@ -50,6 +50,9 @@ export type DecisionSummary = {
   readonly permittedDispositions: readonly QualificationDisposition[];
   readonly evaluationHash: string;
   readonly materialInputsHash: string;
+  /** With the material hash, what a checkpoint compares to reaffirm (S10-DR-025). */
+  readonly rulesHash: string;
+  readonly artifactHash: string;
 };
 
 /** What a qualification decision records of the runtime decision it rests on (IF-18, S13). */
@@ -178,7 +181,15 @@ export class RuntimeDecisionRepository {
   ): Promise<DecisionSummary | null> {
     const row = await db(tx)
       .selectFrom('decision_evaluations')
-      .select(['id', 'route', 'permitted_dispositions', 'evaluation_hash', 'material_inputs_hash'])
+      .select([
+        'id',
+        'route',
+        'permitted_dispositions',
+        'evaluation_hash',
+        'material_inputs_hash',
+        'rules_hash',
+        'artifact_hash',
+      ])
       .where('tenant_id', '=', tenantId)
       .where('id', '=', decisionId)
       .executeTakeFirst();
@@ -189,6 +200,8 @@ export class RuntimeDecisionRepository {
       permittedDispositions: row.permitted_dispositions as QualificationDisposition[],
       evaluationHash: row.evaluation_hash,
       materialInputsHash: row.material_inputs_hash,
+      rulesHash: row.rules_hash,
+      artifactHash: row.artifact_hash,
     };
   }
 

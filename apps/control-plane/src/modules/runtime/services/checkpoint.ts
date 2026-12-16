@@ -264,9 +264,13 @@ export class CheckpointService {
       run.currentDecisionId === null
         ? null
         : await decisions.findDecision(tx, header.tenantId, run.currentDecisionId);
+    // S10-DR-025: a new decision only when the material inputs, the rules or the artifact differ.
     const reaffirmed =
       evaluation === null ||
-      (current !== null && current.materialInputsHash === evaluation.materialInputsHash);
+      (current !== null &&
+        current.materialInputsHash === evaluation.materialInputsHash &&
+        current.rulesHash === evaluation.rulesHash &&
+        current.artifactHash === run.artifactHash);
     const row = {
       ...base,
       snapshotId: resolution.snapshot?.id ?? null,

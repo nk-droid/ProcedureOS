@@ -47,7 +47,14 @@ const IR = JSON.parse(
   ),
 ) as unknown;
 
-type Facts = { scopeResolved?: boolean | null; finding?: boolean; state?: string };
+type Facts = {
+  scopeResolved?: boolean | null;
+  finding?: boolean;
+  effectiveness?: boolean;
+  state?: string;
+};
+/** Every resolution is a new snapshot: S05 never returns the same ID twice. */
+let resolutions = 0;
 
 /** An S05 snapshot of `qualityContext` read at NOW from both required registers. */
 function snapshot(runId: string, facts: Facts): ContextSnapshot {
@@ -72,8 +79,10 @@ function snapshot(runId: string, facts: Facts): ContextSnapshot {
     accessContext: 'INVOKING_USER',
     truncated: false,
   });
+  resolutions += 1;
+  const id = `css_01JF${'0'.repeat(15)}${String(resolutions).padStart(4, '0')}${runId.slice(-3)}`;
   return {
-    id: `css_01JF0000000000000000000${runId.slice(-3)}`,
+    id,
     hash: `sha256:${'c'.repeat(64)}`,
     runId,
     evaluation: { accessContext: 'INVOKING_USER', evaluationTime: NOW, checkedAt: NOW },
@@ -86,8 +95,11 @@ function snapshot(runId: string, facts: Facts): ContextSnapshot {
           state: field(facts.state ?? 'known', 'SYSTEM'),
           scopeResolved: field(facts.scopeResolved === undefined ? true : facts.scopeResolved),
           applicableUnresolvedFinding: field(facts.finding ?? false),
-          requiredEffectivenessUnverified: field(false),
+          requiredEffectivenessUnverified: field(facts.effectiveness ?? false),
           nonWaivableBlocker: field(false),
+          // Identity and provenance no rule reads: they change with every read.
+          snapshotId: field(id, 'SYSTEM'),
+          sourceFindingIds: field(facts.finding === true ? ['jira:issue:10204'] : []),
         },
       },
     },
@@ -229,6 +241,30 @@ async function start(facts: Facts | 'FAIL') {
     linkedIssueRef: { issueId: '10101' },
   });
 }
+
+const revisionsOf = async (runId: unknown) => {
+  const [row] = await sql<{ decision_revision: string; obligation_revision: string }>(
+    `SELECT decision_revision, obligation_revision FROM execution_runs WHERE id = $1`,
+    [runId],
+  );
+  return {
+    decisionRevision: Number(row?.decision_revision),
+    obligationRevision: Number(row?.obligation_revision),
+  };
+};
+
+/** S10's clearance of the run's qualification decision against `expected` revisions. */
+const assertDecision = (
+  runId: PrefixedId<'run'>,
+  expected: { decisionRevision: number; obligationRevision: number },
+) =>
+  tdb.db.withTenantTx(asOperator(), {}, (tx) =>
+    control().assertControlledAction(tx, asOperator(), {
+      runId,
+      action: 'QUALIFICATION_DECISION',
+      expected,
+    }),
+  );
 
 const stepRow = async (runId: unknown, nodeId: string) => {
   const [row] = await sql<{ id: string; state: string; revision: string }>(
@@ -387,6 +423,68 @@ describe('runtime commands over Postgres (T10-018–021)', () => {
     ]);
     expect(run?.state).toBe('RUNNING');
     expect((await stepRow(runId, 'collectSupplierIdentity')).state).toBe('ASSIGNED');
+  });
+
+  it('reaffirms a re-read of unchanged facts under a new snapshot ID (S10-DR-025)', async () => {
+    const runId = ok(await start({ finding: true }))['runId'] as PrefixedId<'run'>;
+    const before = await revisionsOf(runId);
+    const reread = await control().runCheckpoint(asOperator(), {
+      runId,
+      kind: 'CONTROLLED_APPROVAL',
+      causationId: 'test-approval-checkpoint',
+    });
+    expect(reread).toMatchObject({ outcome: 'REAFFIRMED' });
+    expect(await revisionsOf(runId)).toEqual(before);
+    const checkpoints = await sql<{ snapshot_id: string }>(
+      `SELECT snapshot_id FROM execution_checkpoints WHERE run_id = $1 ORDER BY checked_at, id`,
+      [runId],
+    );
+    expect(new Set(checkpoints.map((c) => c.snapshot_id)).size).toBe(2);
+    // The revisions read before the re-read still clear a controlled action.
+    await expect(assertDecision(runId, before)).rejects.toMatchObject({
+      code: 'OBLIGATION_UNSATISFIED',
+    });
+  });
+
+  it('supersedes on a changed material fact: old revisions are DECISION_SUPERSEDED', async () => {
+    const runId = ok(await start({ finding: true }))['runId'] as PrefixedId<'run'>;
+    const before = await revisionsOf(runId);
+    context.facts = { finding: true, effectiveness: true };
+    const changed = await control().runCheckpoint(asOperator(), {
+      runId,
+      kind: 'CONTROLLED_APPROVAL',
+      causationId: 'test-approval-checkpoint',
+    });
+    expect(changed).toMatchObject({ outcome: 'NEW_DECISION' });
+    const after = await revisionsOf(runId);
+    expect(after.decisionRevision).toBe(before.decisionRevision + 1);
+    await expect(assertDecision(runId, before)).rejects.toMatchObject({
+      code: 'DECISION_SUPERSEDED',
+    });
+  });
+
+  it('answers a replayed start with the stored run and decision after a re-read', async () => {
+    context.facts = { finding: true };
+    const payload = {
+      procedureKey: 'manufacturing.scoped-supplier-qualification',
+      inputs: QR_101,
+      linkedIssueRef: { issueId: '10101' },
+    };
+    const key = { idempotencyKey: 'runtime-start-replay-0001' };
+    const first = ok(await api.command(operator(), 'startExecution', payload, key));
+    const runId = first['runId'] as PrefixedId<'run'>;
+    await control().runCheckpoint(asOperator(), {
+      runId,
+      kind: 'MANUAL_REFRESH',
+      causationId: 'test-refresh',
+    });
+    // The stored response: the same run, no second start, no new decision.
+    expect(ok(await api.command(operator(), 'startExecution', payload, key))).toEqual(first);
+    const decisions = await sql<{ id: string }>(
+      `SELECT id FROM decision_evaluations WHERE run_id = $1`,
+      [runId],
+    );
+    expect(decisions).toHaveLength(1);
   });
 
   it('refuses a procedure with no eligible version', async () => {
