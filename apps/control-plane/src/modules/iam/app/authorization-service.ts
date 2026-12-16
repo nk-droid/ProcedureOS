@@ -64,7 +64,9 @@ export class IamAuthorizationService implements Pick<AuthorizationService, 'auth
   ): Promise<AuthzDecision> {
     const started = performance.now();
     const known = isPermissionKey(action);
-    const controlled = scope?.controlled === true || (known && permissionMeta(action).controlled);
+    const controlled =
+      scope?.advisory !== true &&
+      (scope?.controlled === true || (known && permissionMeta(action).controlled));
     let groupRefresh = false;
     let decision: AuthzDecision | undefined;
 

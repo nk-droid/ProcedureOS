@@ -111,7 +111,8 @@ async function canDecide(
     'approval.decide',
     { kind: 'APPROVAL', id: step.stepId },
     facts,
-    { tx, controlled: false },
+    // A hint for the screen in a read-only transaction; `decideApproval` re-checks under the lock.
+    { tx, controlled: false, advisory: true },
   );
   return { ...base, action: decision.allowed ? yes : no(decision.code ?? 'FORBIDDEN') };
 }

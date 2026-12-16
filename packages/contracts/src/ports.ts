@@ -186,6 +186,12 @@ export type AuthorizationScope = {
   readonly tx: Tx;
   /** The command is a controlled decision even when its permission is not. */
   readonly controlled: boolean;
+  /**
+   * The answer is only a hint for a read (a "can I decide this now?" affordance in a read-only
+   * transaction): a controlled permission is evaluated from the cached policy, with no `FOR SHARE`
+   * lock. The command that acts still authorizes as a controlled decision.
+   */
+  readonly advisory?: true;
 };
 
 /**

@@ -1441,6 +1441,7 @@ PUBLICATION_POLICY_CHANGED: "PUBLICATION_POLICY_CHANGED";
 export type AuthorizationScope = {
     readonly tx: Tx;
     readonly controlled: boolean;
+    readonly advisory?: true;
 };
 
 // @public
