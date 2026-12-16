@@ -4,7 +4,7 @@ import type { ColumnType } from 'kysely';
  * Kysely shapes of the runtime tables the state repository reads and writes (migration
  * `0022_runtime_tables`, S10 design §3). JSON columns are written as JSON text: `pg` would send a
  * JavaScript array as a Postgres array. Decisions and checkpoints get their repositories with the
- * units that write them (T10-006 onwards).
+ * units that write them (T10-006 onwards); until then the queries read the columns declared here.
  */
 type Json = ColumnType<unknown, string, string>;
 type JsonNullable = ColumnType<unknown, string | null, string | null>;
@@ -39,6 +39,7 @@ export type ExecutionRunsTable = {
   current_snapshot_id: string | null;
   taken_routes: Json;
   final_decision_ack: JsonNullable;
+  linked_issue_ref: ColumnType<unknown, string | null | undefined, string | null>;
   needs_advance: boolean;
   initiated_by: ColumnType<unknown, string, never>;
   requester_account_id: Fixed<string | null>;
@@ -149,8 +150,33 @@ export type RuntimeTimersTable = {
   revision: Big;
 };
 
+/** The `decision_evaluations` columns the queries read (T10-025); the evaluator owns the rest. */
+export type DecisionEvaluationsTable = {
+  id: Fixed<string>;
+  tenant_id: Fixed<string>;
+  run_id: Fixed<string>;
+  route: Fixed<string>;
+  matched_rule_ids: Fixed<string[]>;
+  permitted_dispositions: Fixed<string[]>;
+  evaluation_time: Fixed<Date>;
+};
+
+/** The `execution_checkpoints` columns the queries read (T10-025). */
+export type ExecutionCheckpointsTable = {
+  id: Fixed<string>;
+  tenant_id: Fixed<string>;
+  run_id: Fixed<string>;
+  kind: Fixed<string>;
+  checked_at: Fixed<Date>;
+  freshness_ok: Fixed<boolean>;
+  coverage_ok: Fixed<boolean>;
+  freshness_tolerance_seconds: Fixed<number | null>;
+};
+
 export type RuntimeTables = {
   runtime_timers: RuntimeTimersTable;
+  decision_evaluations: DecisionEvaluationsTable;
+  execution_checkpoints: ExecutionCheckpointsTable;
   execution_runs: ExecutionRunsTable;
   execution_variables: ExecutionVariablesTable;
   step_executions: StepExecutionsTable;

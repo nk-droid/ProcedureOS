@@ -7,6 +7,7 @@ import type {
   TestDatabase,
 } from '@procedureos/kernel/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { checkpoint, decision } from './runtime-fixtures.js';
 import { contiguousMigrations } from './runtime-migrations-dir.js';
 
 /**
@@ -91,32 +92,6 @@ const step = (runId: string, overrides: Record<string, unknown> = {}) => ({
   data_origin: 'SYNTHETIC',
   ...overrides,
 });
-const decision = (runId: string, n: number) => ({
-  id: ids.next('dec'),
-  run_id: runId,
-  evaluation_kind: 'CONTEXT_RULES',
-  checkpoint_attempt_key: `attempt-${String(n)}`,
-  execution_revision: 1,
-  decision_revision: n,
-  obligation_revision: n,
-  procedure_version_id: 'pv_01JF0000000000000000000001',
-  artifact_hash: HASH,
-  rules_hash: HASH,
-  rule_set_provenance: JSON.stringify({ provenance: 'source-clause:qa-7.1', ruleVersions: {} }),
-  inputs: '[]',
-  material_inputs_hash: HASH,
-  evaluation_time: '2026-12-10T12:00:00.000Z',
-  principal: JSON.stringify({ type: 'SYSTEM_JOB', policyVersionId: 'pol-1' }),
-  rule_results: '[]',
-  matched_rule_ids: [],
-  route: 'STANDARD',
-  reason_codes: [],
-  permitted_dispositions: [],
-  activated_obligations: '[]',
-  runtime_core_version: '0.1.0',
-  evaluation_hash: HASH,
-  data_origin: 'SYNTHETIC',
-});
 const obligation = (runId: string, n: number, overrides: Record<string, unknown> = {}) => ({
   id: ids.next('obl'),
   run_id: runId,
@@ -134,22 +109,6 @@ const obligation = (runId: string, n: number, overrides: Record<string, unknown>
   current_decision_id: 'dec_01JF0000000000000000000001',
   status_changed_at: '2026-12-10T12:00:00.000Z',
   ...overrides,
-});
-const checkpoint = (runId: string) => ({
-  id: ids.next('chk'),
-  run_id: runId,
-  kind: 'RUN_START',
-  causation_id: ids.next('cor'),
-  sources: '[]',
-  checked_at: '2026-12-10T12:00:00.000Z',
-  freshness_ok: true,
-  coverage_ok: true,
-  block_codes: [],
-  outcome: 'NEW_DECISION',
-  holds_evaluated: '[]',
-  principal: JSON.stringify({ type: 'SYSTEM_JOB' }),
-  consistency: JSON.stringify({ externalLock: 'NONE', adapterLimits: [] }),
-  data_origin: 'SYNTHETIC',
 });
 const variable = (runId: string, n: number) => ({
   run_id: runId,
