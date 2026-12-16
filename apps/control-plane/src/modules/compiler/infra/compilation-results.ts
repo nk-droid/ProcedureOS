@@ -9,7 +9,7 @@ import { moduleDb } from '@procedureos/kernel';
 import type { ColumnType } from 'kysely';
 
 /*
- * `compilation_results` (migration 0028, S06 design §3.1; T06-033 folded into T06-036). Insert-
+ * `compilation_results` (migration 0025, S06 design §3.1; T06-033 folded into T06-036). Insert-
  * only: a compilation is a fact. Every statement names the tenant (S02-DR-054).
  */
 
