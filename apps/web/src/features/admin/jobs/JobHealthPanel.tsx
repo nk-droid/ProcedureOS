@@ -79,7 +79,12 @@ function Figure({
   );
 }
 
-function HealthFigures({ health }: { health: BackgroundJobHealth }): React.JSX.Element {
+/** The counts of `getBackgroundJobHealth`; the health overview shows the same figures. */
+export function HealthFigures({
+  health,
+}: {
+  health: Pick<BackgroundJobHealth, 'jobs' | 'outbox' | 'deadLetters'>;
+}): React.JSX.Element {
   const { jobs, outbox, deadLetters } = health;
   return (
     <dl className="pos-dl" data-testid="pos-job-health">
