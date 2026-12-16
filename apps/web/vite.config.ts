@@ -25,7 +25,11 @@ const entry: Entry = requested;
 const here = (p: string): string => fileURLToPath(new URL(p, import.meta.url));
 
 export default defineConfig(({ command }) => ({
-  root: here(`./entries/${entry}`),
+  // The entry page loads `../../src/entries/<entry>.tsx`: in dev that path must be inside the root,
+  // so the dev server roots at `apps/web` (open `/entries/<entry>/`); builds keep the entry folder
+  // as root so the output stays `apps/forge/static/<entry>/index.html`.
+  root: command === 'serve' ? here('.') : here(`./entries/${entry}`),
+  server: { open: command === 'serve' ? `/entries/${entry}/` : false },
   base: './',
   plugins: [precompiledMessages(), designTokens(), react()],
   resolve: { alias: command === 'build' ? [withoutRuntimeParser()] : [] },
