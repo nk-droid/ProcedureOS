@@ -117,9 +117,6 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@procedureos/compiler':
-        specifier: workspace:*
-        version: link:../../packages/compiler
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
@@ -254,6 +251,9 @@ importers:
 
   packages/industry-manufacturing:
     dependencies:
+      '@procedureos/compiler':
+        specifier: workspace:*
+        version: link:../compiler
       '@procedureos/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -264,9 +264,6 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@procedureos/compiler':
-        specifier: workspace:*
-        version: link:../compiler
       '@procedureos/pdl':
         specifier: workspace:*
         version: link:../pdl
@@ -276,6 +273,9 @@ importers:
       ajv-formats:
         specifier: 3.0.1
         version: 3.0.1(ajv@8.20.0)
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
       yaml:
         specifier: 2.9.1
         version: 2.9.1
