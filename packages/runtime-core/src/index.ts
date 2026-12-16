@@ -64,3 +64,22 @@ export type {
   DecisionRecordMeta,
   EvaluateDecisionInput,
 } from './decision/record.js';
+export {
+  OBLIGATION_TRANSITIONS,
+  assertObligationTransition,
+  isTerminalObligationStatus,
+} from './obligations/transitions.js';
+export type {
+  ObligationTransition,
+  ObligationTransitionCheck,
+  ObligationTransitionContext,
+  ObligationTrigger,
+} from './obligations/transitions.js';
+export {
+  NO_SUPPORTING_FACTS,
+  compatible,
+  incompatibility,
+  supportingFactsHash,
+} from './obligations/compatibility.js';
+export { applicableKeys, materializeObligations } from './obligations/materialize.js';
+export type { MaterializeResult } from './obligations/materialize.js';
