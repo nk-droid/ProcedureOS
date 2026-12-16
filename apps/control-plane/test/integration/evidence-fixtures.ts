@@ -4,7 +4,7 @@ import type { TenantId } from '@procedureos/contracts';
 import { UlidGenerator } from '@procedureos/kernel';
 import { repoRoot } from '@procedureos/kernel/testing';
 
-/** Row builders for the S12 evidence tables (migration 0025), shared by the evidence integration tests. */
+/** Row builders for the S12 evidence tables (migration 0026), shared by the evidence integration tests. */
 export const HASH = `sha256:${'0'.repeat(64)}`;
 export const HASH_B = `sha256:${'b'.repeat(64)}`;
 export const ids = new UlidGenerator();

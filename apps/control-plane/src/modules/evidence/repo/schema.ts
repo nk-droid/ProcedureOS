@@ -1,7 +1,7 @@
 import type { ColumnType } from 'kysely';
 
 /**
- * Kysely shapes of the evidence tables (migration `0025_evidence_core`, S12 design §3). Every
+ * Kysely shapes of the evidence tables (migration `0026_evidence_core`, S12 design §3). Every
  * table is insert-only, so each column is selectable and insertable and none is updatable. JSON
  * columns are written as JSON text: `pg` would send a JavaScript array as a Postgres array.
  */

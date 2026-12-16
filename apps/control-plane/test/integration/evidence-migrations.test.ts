@@ -57,7 +57,7 @@ beforeEach(async () => {
 describe('migration', () => {
   it('applies a second time without error', async () => {
     await expect(
-      tdb.postgres.sql(migrationSql('0025_evidence_core.sql'), [], 'pos_migrator'),
+      tdb.postgres.sql(migrationSql('0026_evidence_core.sql'), [], 'pos_migrator'),
     ).resolves.toBeDefined();
   });
 });
