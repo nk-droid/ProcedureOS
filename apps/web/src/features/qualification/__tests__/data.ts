@@ -59,3 +59,67 @@ export const recorded = {
   boundaryLabel: 'Internal ProcedureOS decision record — no external system was changed',
   decisionBasisHash: HASH,
 };
+
+/** What `getQualificationStatus` serves for the recorded decision above, after a reload. */
+export const statusView = {
+  asOf: NOW,
+  dataOrigin: 'LIVE',
+  scope: {
+    scopeVersionId: SCOPE_ID,
+    scopeHash: HASH,
+    label: 'Acme Metals / Site 1 / Plant 2 / Bracket rev C',
+    supplier: 'Acme Metals',
+    supplierSite: 'Site 1',
+    receivingPlant: 'Plant 2',
+    subject: { kind: 'COMPONENT_REVISION', id: 'Bracket', revision: 'C' },
+  },
+  current: {
+    recordId: recorded.recordId,
+    disposition: 'QUALIFIED_WITH_RESTRICTIONS',
+    effectiveDisposition: 'QUALIFIED_WITH_RESTRICTIONS',
+    isCurrent: true,
+    issuedAt: NOW,
+    effectiveFrom: NOW,
+    validUntil: UNTIL,
+    effectiveUntil: null,
+    daysRemaining: 7,
+    restrictions: [
+      {
+        restrictionId: 'qrs-1',
+        kind: 'PERMITTED_USE',
+        parameters: {},
+        status: 'ACTIVE',
+        validUntil: UNTIL,
+        owner: { type: 'USER', id: 'acct-control-owner' },
+      },
+      {
+        restrictionId: 'qrs-3',
+        kind: 'EFFECTIVENESS_FOLLOW_UP',
+        parameters: {},
+        status: 'ACTIVE',
+        validUntil: UNTIL,
+        owner: { type: 'USER', id: 'acct-quality-owner' },
+      },
+    ],
+    conditions: [
+      {
+        restrictionId: 'qrs-3',
+        kind: 'EFFECTIVENESS_FOLLOW_UP',
+        owner: { type: 'USER', id: 'acct-quality-owner' },
+        dueAt: '2026-12-20T10:00:00.000Z',
+        breachPolicy: 'RESTRICT_FURTHER',
+        status: 'ACTIVE',
+      },
+    ],
+    procedureVersionId: uid('pv', '01JPV01'),
+    runId: RUN_ID,
+    decisionId: uid('dec', '01JDEC1'),
+    decidedBy: { type: 'USER', id: 'acct-control-owner' },
+  },
+  authority: {
+    mode: 'INTERNAL_RECORD',
+    boundaryLabel: 'Internal ProcedureOS decision record — no external system was changed',
+    externalStatus: 'NOT_APPLICABLE',
+    lastConfirmedAt: null,
+  },
+};

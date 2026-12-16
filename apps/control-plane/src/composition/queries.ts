@@ -40,6 +40,7 @@ import type {
   PrincipalSearchSource,
   RoleMappingResolver,
 } from '../modules/iam/index.js';
+import { registerQualificationQueries } from '../modules/qualification/index.js';
 import { registerWorkQueries } from '../modules/work/index.js';
 import type { WorkQueryDeps } from '../modules/work/index.js';
 import { registerContextQueries } from '../modules/context/index.js';
@@ -160,6 +161,9 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
       ...(deps.runtime === undefined ? {} : { runs: deps.runtime.reads }),
     });
   }
+  registerQualificationQueries(registry, {
+    ...(deps.runtime === undefined ? {} : { runs: deps.runtime.reads }),
+  });
   if (deps.evidence !== undefined) registerEvidenceQueries(registry, deps.evidence);
   if (deps.integration !== undefined) registerIntegrationQueries(registry, deps.integration);
   if (deps.auditQueries !== undefined) registerAuditQueries(registry, deps.auditQueries);

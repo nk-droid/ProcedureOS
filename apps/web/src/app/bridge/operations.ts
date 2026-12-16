@@ -106,6 +106,8 @@ import type {
   ListProcedureVersionsParams,
   ListProcedureVersionsResult,
   ProcedureVersionDiffView,
+  GetQualificationStatusParams,
+  QualificationStatusView,
 } from './proposedQueries.js';
 
 /**
@@ -165,6 +167,8 @@ export type QueryCatalog = {
   // S11 human work (contracts under `@procedureos/contracts/work`).
   getTaskDetail: { params: GetTaskDetailParams; result: TaskDetailView };
   getApprovalHistory: { params: GetApprovalHistoryParams; result: GetApprovalHistoryResult };
+  // S13 qualification read (`qualification.read`): the current record of a run, after a reload.
+  getQualificationStatus: { params: GetQualificationStatusParams; result: QualificationStatusView };
 };
 export type QueryName = keyof QueryCatalog;
 export type QueryParams<Q extends QueryName> = QueryCatalog[Q]['params'];

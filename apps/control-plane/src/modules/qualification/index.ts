@@ -4,6 +4,8 @@
  * `QualificationPolicyEngine` from the composition root (D-24).
  */
 export { QualificationGatewayService } from './app/qualification-gateway.js';
+export { registerQualificationQueries } from './app/register-queries.js';
+export type { QualificationQueryDeps } from './app/register-queries.js';
 export { registerQualificationCommands } from './app/register.js';
 export {
   QUALIFICATION_DECISION_AUDIT_ACTION,

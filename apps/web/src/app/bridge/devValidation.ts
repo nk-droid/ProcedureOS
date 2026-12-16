@@ -28,6 +28,7 @@ import {
   TenantSettingsView,
   ListProcedureVersionsResult,
   ProcedureVersionDiffView,
+  QualificationStatusView,
 } from '@procedureos/contracts';
 import { GetApprovalHistoryResult, TaskDetailView } from '@procedureos/contracts/work';
 import type { QueryName } from './operations.js';
@@ -85,6 +86,7 @@ const RESULT_SCHEMAS: Readonly<Record<QueryName, Schema>> = {
   getDecisionExplanation: PermissionFilteredExplanation,
   getTaskDetail: TaskDetailView,
   getApprovalHistory: GetApprovalHistoryResult,
+  getQualificationStatus: QualificationStatusView,
 };
 
 export function validateKnownResult(name: string, result: unknown): void {

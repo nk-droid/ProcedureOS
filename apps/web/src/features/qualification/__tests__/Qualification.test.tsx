@@ -13,7 +13,7 @@ import {
 } from '../../__tests__/harness.js';
 import { EXECUTION_SLOTS } from '../../executions/slots.js';
 import { registerQualificationSlot } from '../register.js';
-import { RUN_ID, SCOPE_ID, STEP_ID, qualificationRun, recorded } from './data.js';
+import { RUN_ID, SCOPE_ID, STEP_ID, qualificationRun, recorded, statusView } from './data.js';
 
 beforeEach(registerQualificationSlot);
 afterEach(() => {
@@ -195,7 +195,7 @@ describe('Qualification decision and record (T17-028, SEQ-07, SEQ-08)', () => {
     const acked = await mountShell(
       path,
       routes(
-        {},
+        { getQualificationStatus: okResponse(statusView) },
         qualificationRun({
           activeSteps: [],
           finalDecisionAck: {
@@ -210,6 +210,18 @@ describe('Qualification decision and record (T17-028, SEQ-07, SEQ-08)', () => {
       expect(
         main(acked.container).querySelector('[data-testid="qualification-acknowledged"]'),
       ).not.toBeNull();
+    });
+    await waitFor(() => {
+      const record = main(acked.container).querySelector('[data-testid="qualification-record"]');
+      expect(record).not.toBeNull();
+      expect(record?.textContent).toContain('Acme Metals / Site 1 / Plant 2 / Bracket rev C');
+      expect(record?.textContent).toContain('acct-quality-owner');
+      expect(
+        main(acked.container).querySelector('[data-testid="record-conditions"]')?.textContent,
+      ).toContain('Due');
+      expect(
+        main(acked.container).querySelector('[data-testid="record-authority"]')?.textContent,
+      ).toContain('Internal ProcedureOS');
     });
     unmountShell();
     const idle = await mountShell(path, routes({}, qualificationRun({ activeSteps: [] })));

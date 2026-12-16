@@ -10,6 +10,7 @@ export * from './policy.js';
 export * from './disposition.js';
 export * from './decision-basis.js';
 export * from './commands.js';
+export * from './queries.js';
 export * from './events.js';
 export * from './labels.js';
 export type * from './engine.js';
