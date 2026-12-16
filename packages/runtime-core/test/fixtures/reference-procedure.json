@@ -1,0 +1,320 @@
+{
+  "document": {
+    "schemaVersion": "1.1",
+    "key": "manufacturing.scoped-supplier-qualification",
+    "releaseVersion": "1.0.0",
+    "name": "Scoped Supplier Qualification",
+    "description": "Qualifies a supplier for one component revision.",
+    "domain": "manufacturing",
+    "inputs": {
+      "supplierId": {
+        "type": "string",
+        "required": true
+      },
+      "declaredCriticality": {
+        "type": "enum",
+        "values": ["low", "medium", "high", "critical"],
+        "required": true
+      }
+    },
+    "evaluationContext": {
+      "evaluationTime": {
+        "type": "datetime_utc",
+        "source": "trusted_runtime_per_evaluation"
+      },
+      "retryAndReplay": "reuse_recorded_evaluation_time"
+    },
+    "contextContract": {
+      "version": "1.0.0",
+      "authoritativeRecords": "adapter:jira-scoped-quality@1.0.0",
+      "identityMapping": "reviewed_stable_ids",
+      "requiredSources": ["qualityFindingRegister"],
+      "requiredFacts": ["scopeResolved", "applicableUnresolvedFinding", "nonWaivableBlocker"],
+      "requiredCoverage": "COMPLETE_WITHIN_DECLARED_SCOPE",
+      "maxAgeSeconds": 120,
+      "onIncomplete": "context_review_and_hold",
+      "onConflict": "context_review_and_hold",
+      "noResultsMeansClear": false,
+      "negativeFactRule": "approved_coverage_and_source_verification"
+    },
+    "revalidationCheckpoints": ["run_start", "controlled_approval"],
+    "onMaterialContextChange": {
+      "action": "hold_affected_controlled_transition",
+      "retainPriorEvidenceAndDecisions": true,
+      "replan": "authorized_policy_disposition"
+    },
+    "contextFacts": {
+      "qualityContext": {
+        "type": "schema:scoped-quality-context@1.0.0",
+        "fields": {
+          "state": {
+            "type": "enum",
+            "values": ["known", "unknown", "stale", "conflict"]
+          },
+          "scopeResolved": {
+            "type": "nullable_boolean"
+          },
+          "applicableUnresolvedFinding": {
+            "type": "nullable_boolean"
+          },
+          "nonWaivableBlocker": {
+            "type": "nullable_boolean"
+          }
+        }
+      }
+    },
+    "decisionRules": {
+      "evaluation": "first_match_in_declared_order",
+      "provenance": "source-clause:quality-context-and-qualification",
+      "routeClasses": {
+        "CONTEXT_REVIEW": "review",
+        "HOLD": "hold",
+        "ENHANCED": "proceed",
+        "STANDARD": "proceed"
+      },
+      "rules": [
+        {
+          "id": "unresolvedContext",
+          "when": "qualityContext.state != 'known' or qualityContext.scopeResolved != true",
+          "route": "CONTEXT_REVIEW",
+          "permittedDispositions": []
+        },
+        {
+          "id": "nonWaivableQualityBlock",
+          "when": "qualityContext.nonWaivableBlocker == true",
+          "route": "HOLD",
+          "permittedDispositions": []
+        },
+        {
+          "id": "applicableQualityRisk",
+          "when": "qualityContext.applicableUnresolvedFinding == true",
+          "route": "ENHANCED",
+          "permittedDispositions": ["QUALIFIED_WITH_RESTRICTIONS"],
+          "activate": ["containment"]
+        },
+        {
+          "id": "verifiedOrdinaryContext",
+          "when": "qualityContext.applicableUnresolvedFinding == false and qualityContext.nonWaivableBlocker == false",
+          "route": "STANDARD",
+          "permittedDispositions": ["QUALIFIED"]
+        }
+      ],
+      "otherwise": {
+        "route": "CONTEXT_REVIEW",
+        "permittedDispositions": []
+      },
+      "output": {
+        "name": "qualityDecision",
+        "type": "schema:qualification-route@1.0.0",
+        "fields": ["route", "permittedDispositions"]
+      }
+    },
+    "steps": [
+      {
+        "id": "start",
+        "type": "start",
+        "name": "Start"
+      },
+      {
+        "id": "triage",
+        "type": "decision",
+        "name": "Triage",
+        "evaluation": "exclusive"
+      },
+      {
+        "id": "route",
+        "type": "decision",
+        "name": "Route",
+        "evaluate": "decisionRules"
+      },
+      {
+        "id": "standard",
+        "type": "end",
+        "name": "Qualified",
+        "outcome": "success"
+      },
+      {
+        "id": "enhanced",
+        "type": "end",
+        "name": "Restricted",
+        "outcome": "success"
+      },
+      {
+        "id": "review",
+        "type": "end",
+        "name": "Context review",
+        "outcome": "exception"
+      },
+      {
+        "id": "held",
+        "type": "end",
+        "name": "Held",
+        "outcome": "exception"
+      },
+      {
+        "id": "collectContainment",
+        "type": "evidence_collection",
+        "name": "Collect containment",
+        "assignment": {
+          "role": "quality"
+        },
+        "evidence": [
+          {
+            "contract": "evidence:scoped-containment@1.0.0",
+            "requiredWhen": {
+              "obligation": "containment"
+            }
+          }
+        ]
+      },
+      {
+        "id": "qualityApproval",
+        "type": "approval",
+        "name": "Quality approval",
+        "approverRole": "quality",
+        "sod": {
+          "forbidRequester": true,
+          "forbidPerformersOf": ["collectContainment"]
+        }
+      }
+    ],
+    "transitions": [
+      {
+        "id": "t01",
+        "from": "start",
+        "to": "triage"
+      },
+      {
+        "id": "t02",
+        "from": "triage",
+        "to": "route",
+        "when": "inputs.declaredCriticality in ['high', 'critical']"
+      },
+      {
+        "id": "t03",
+        "from": "triage",
+        "to": "route",
+        "when": "inputs.declaredCriticality in ['low', 'medium']"
+      },
+      {
+        "id": "t04",
+        "from": "route",
+        "to": "review",
+        "on": "ROUTE:CONTEXT_REVIEW"
+      },
+      {
+        "id": "t05",
+        "from": "route",
+        "to": "held",
+        "on": "ROUTE:HOLD"
+      },
+      {
+        "id": "t06",
+        "from": "route",
+        "to": "collectContainment",
+        "on": "ROUTE:ENHANCED"
+      },
+      {
+        "id": "t07",
+        "from": "route",
+        "to": "standard",
+        "on": "ROUTE:STANDARD"
+      },
+      {
+        "id": "t08",
+        "from": "collectContainment",
+        "to": "qualityApproval",
+        "on": "COMPLETED"
+      },
+      {
+        "id": "t09",
+        "from": "collectContainment",
+        "to": "held",
+        "on": "FAILED"
+      },
+      {
+        "id": "t10",
+        "from": "qualityApproval",
+        "to": "enhanced",
+        "on": "APPROVE"
+      },
+      {
+        "id": "t11",
+        "from": "qualityApproval",
+        "to": "held",
+        "on": "REJECT"
+      },
+      {
+        "id": "t12",
+        "from": "qualityApproval",
+        "to": "held",
+        "on": "REQUEST_CHANGES"
+      }
+    ],
+    "completion": {
+      "requireAllApplicableExecutionGateObligations": true,
+      "exceptionGrantsQualification": false
+    },
+    "evidenceContracts": [
+      {
+        "key": "scoped-containment",
+        "version": "1.0.0",
+        "title": "Containment record",
+        "evidenceTypes": ["document_reference"],
+        "fields": {
+          "summary": {
+            "type": "string"
+          }
+        },
+        "acceptableVerificationMethods": ["HUMAN_ATTESTED"],
+        "applicability": {
+          "scopeDimensions": [],
+          "subjectRevisionRequired": false
+        }
+      }
+    ],
+    "obligations": {
+      "containment": {
+        "applicability": "activated_by_rule",
+        "node": "collectContainment",
+        "evidenceContract": "evidence:scoped-containment@1.0.0"
+      }
+    }
+  },
+  "environment": {
+    "packages": [],
+    "factSchemas": {
+      "schema:scoped-quality-context@1.0.0": {
+        "hash": "sha256:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+        "content": {
+          "fields": {
+            "scopeResolved": {
+              "type": "nullable_boolean"
+            },
+            "applicableUnresolvedFinding": {
+              "type": "nullable_boolean"
+            },
+            "nonWaivableBlocker": {
+              "type": "nullable_boolean"
+            }
+          }
+        }
+      },
+      "schema:qualification-route@1.0.0": {
+        "hash": "sha256:d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+        "content": {
+          "fields": {
+            "route": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "contracts": {},
+    "adapters": null,
+    "actions": {},
+    "roleMappingKeys": null,
+    "anchors": null
+  }
+}

@@ -4,8 +4,7 @@
  * access (S00 §6 rule 2): the shell passes time, IDs and the S06 evaluator in `RuntimeEnv`.
  */
 
-/** Recorded on every decision as `runtime_core_version`; equals this package's version. */
-export const RUNTIME_CORE_VERSION = '0.1.0';
+export { RUNTIME_CORE_VERSION } from './version.js';
 
 export type * from './types/state.js';
 export type * from './types/inputs.js';
@@ -48,3 +47,5 @@ export type {
 export { GUARD_FACT_MISSING } from './machine/guards.js';
 export type { GuardFailure, GuardOutcome } from './machine/guards.js';
 export { deriveExecutionState } from './machine/derive.js';
+export { SUPPORTED_IR_MAJOR, adaptIr, nodeById } from './ir/adapter.js';
+export type { IrAdaptResult, IrAdapterIssue } from './ir/adapter.js';

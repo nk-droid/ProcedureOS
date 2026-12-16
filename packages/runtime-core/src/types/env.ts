@@ -1,4 +1,5 @@
 import type { IdPrefix, Instant, PrefixedId, RuntimeTypedValue } from '@procedureos/contracts';
+import type { ExprNode, ExprType } from '@procedureos/pdl';
 
 /*
  * The injected environment (S10 design §2.2, S00 §6 rule 2). The core never reads a clock,
@@ -12,7 +13,12 @@ export type IdSource = {
 };
 
 /** An IR expression as the evaluator receives it; the S06 `IRExpr` satisfies it. */
-export type RuntimeExpr = { readonly src: string; readonly refs: readonly string[] };
+export type RuntimeExpr = {
+  readonly src: string;
+  readonly refs: readonly string[];
+  readonly ast: ExprNode;
+  readonly type?: ExprType;
+};
 
 export type RuntimeEvalErrorCode =
   | 'STEP_LIMIT'
