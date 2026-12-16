@@ -30,11 +30,14 @@ import { Registry } from 'prom-client';
 import type { AdminOverviewDeps } from '../../../src/composition/admin-overview.js';
 import type { AuditQueryDeps } from '../../../src/modules/audit/index.js';
 import type { EvidenceModuleDeps } from '../../../src/modules/evidence/index.js';
-import type { ContextQueryDeps } from '../../../src/modules/context/index.js';
+import type { ContextQueryDeps, ContextResolver } from '../../../src/modules/context/index.js';
+import type { CompileCatalog } from '../../../src/modules/compiler/index.js';
 import type { IssueLinkModuleDeps } from '../../../src/modules/integration/index.js';
 import type { ProcedureModuleDeps } from '../../../src/modules/procedure/index.js';
 import { registerProcessCommands } from '../../../src/composition/command-registry.js';
 import { composeCompiler } from '../../../src/composition/compiler.js';
+import { composeExecution } from '../../../src/composition/execution.js';
+import { composeProcedurePorts } from '../../../src/composition/procedure.js';
 import type {
   ComposedCompiler,
   CompilerCompositionDeps,
@@ -85,6 +88,8 @@ export type ScriptedSite = {
   down: boolean;
   /** How long the administrator check takes to answer. */
   adminCheckMs: number;
+  /** The body Confluence serves for the fixture page; default: the coverage suite's ADF. */
+  page?: { readonly format: 'atlas_doc_format' | 'storage'; readonly value: string };
 };
 
 export type GatewayCallSeen = {
@@ -225,7 +230,9 @@ function scriptedTransport(
           // The page `importSource` reads in the coverage suite (T04-008).
           return reply(200, {
             ...confluenceFixtures.v2Page(),
-            ...confluenceFixtures.withBody('atlas_doc_format', COVERAGE_PAGE_ADF),
+            ...(site.page === undefined
+              ? confluenceFixtures.withBody('atlas_doc_format', COVERAGE_PAGE_ADF)
+              : confluenceFixtures.withBody(site.page.format, site.page.value)),
           });
         default:
           return reply(404);
@@ -259,6 +266,17 @@ export async function startAdministrationApi(
     readonly integration?: Omit<IssueLinkModuleDeps, 'authz'>;
     /** The audit queries (S12); `reader` is built here from the harness's cursor keys. */
     readonly auditRuns?: AuditQueryDeps['runs'];
+    /**
+     * The execution path as `main-api.ts` composes it (`composeExecution`): the procedure ports
+     * over the harness compiler, S10 over S09's version reader, S11–S13 bound to the runtime.
+     * Replaces `runtime`, `evidence` and `auditRuns`.
+     */
+    readonly execution?: {
+      /** Installed packages and action descriptors for the compiler. */
+      readonly catalog?: CompileCatalog;
+      /** S05 IF-15; without it a run with a context contract blocks. */
+      readonly context?: Pick<ContextResolver, 'resolve'>;
+    };
   },
 ): Promise<AdministrationApi> {
   const clock = new FixedClock(options.now);
@@ -294,11 +312,32 @@ export async function startAdministrationApi(
     clock,
     ids,
     ...(options.factSchemas === undefined ? {} : { factSchemas: options.factSchemas }),
+    ...(options.execution?.catalog === undefined ? {} : { catalog: options.execution.catalog }),
   });
+  const execution =
+    options.execution === undefined
+      ? null
+      : composeExecution({
+          db: tdb.db,
+          environment: 'development',
+          clock,
+          ids,
+          authorization,
+          compiler: compiler.service,
+          ...(options.execution.context === undefined
+            ? {}
+            : { context: options.execution.context }),
+        });
+  const procedure =
+    options.procedure ??
+    (execution === null
+      ? undefined
+      : composeProcedurePorts({ compiler: compiler.service, authorization }));
   // The runtime over its own scheduler and tasks, as `composeTasks` composes it.
   const runtimeTasks = new TaskRegistry();
+  const runtimePorts = execution?.runtimePorts ?? options.runtime;
   const runtime: ComposedRuntime | null =
-    options.runtime === undefined
+    runtimePorts === undefined
       ? null
       : composeRuntime({
           db: tdb.db,
@@ -308,10 +347,25 @@ export async function startAdministrationApi(
           audit,
           outbox: new KernelOutboxWriter({ ids, events: COMMAND_EVENTS }),
           scheduler: new KernelJobScheduler({ tasks: runtimeTasks, ids }),
-          ports: options.runtime,
+          ports: runtimePorts,
         });
   for (const task of runtime?.tasks ?? []) runtimeTasks.register(task);
   runtimeTasks.seal();
+  const bound =
+    execution === null || runtime === null
+      ? null
+      : execution.bind(runtime, {
+          reader: new KernelAuditReader({ cursors: new CursorCodec(cursorKeys, clock) }),
+        });
+  const evidence = bound?.evidence ?? options.evidence;
+  const auditQueries =
+    bound?.auditQueries ??
+    (options.auditRuns === undefined
+      ? undefined
+      : {
+          runs: options.auditRuns,
+          reader: new KernelAuditReader({ cursors: new CursorCodec(cursorKeys, clock) }),
+        });
   registerProcessCommands(commands, locks, {
     flags: flagDefinitions,
     scheduler: new KernelJobScheduler({ tasks, ids }),
@@ -320,20 +374,19 @@ export async function startAdministrationApi(
     clock,
     payloads,
     source: composeSource({ core, metrics: { record: () => undefined } }).commands,
-    ...(options.procedure === undefined ? {} : { procedure: options.procedure }),
+    ...(procedure === undefined ? {} : { procedure }),
     compiler: compiler.module,
-    ...(options.evidence === undefined ? {} : { evidence: options.evidence }),
+    ...(evidence === undefined ? {} : { evidence }),
+    ...(bound === null
+      ? {}
+      : {
+          work: bound.work,
+          ...(bound.qualification === undefined ? {} : { qualification: bound.qualification }),
+        }),
     ...(options.integration === undefined
       ? {}
       : { integration: { ...options.integration, authz: authorization.authz } }),
-    ...(options.auditRuns === undefined
-      ? {}
-      : {
-          auditQueries: {
-            runs: options.auditRuns,
-            reader: new KernelAuditReader({ cursors: new CursorCodec(cursorKeys, clock) }),
-          },
-        }),
+    ...(auditQueries === undefined ? {} : { auditQueries }),
     ...(runtime === null ? {} : { runtime }),
   });
   const flags = new FakeFlagReader();
@@ -370,20 +423,13 @@ export async function startAdministrationApi(
     onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
     ...(options.adminOverview === undefined ? {} : { adminOverview: options.adminOverview }),
     ...(runtime === null ? {} : { runtime: { state: runtime.repo, reads: runtime.reads } }),
-    ...(options.procedure === undefined ? {} : { procedure: options.procedure }),
+    ...(procedure === undefined ? {} : { procedure }),
     ...(options.context === undefined ? {} : { context: options.context }),
-    ...(options.evidence === undefined ? {} : { evidence: options.evidence }),
+    ...(evidence === undefined ? {} : { evidence }),
     ...(options.integration === undefined
       ? {}
       : { integration: { ...options.integration, authz: authorization.authz } }),
-    ...(options.auditRuns === undefined
-      ? {}
-      : {
-          auditQueries: {
-            runs: options.auditRuns,
-            reader: new KernelAuditReader({ cursors: new CursorCodec(cursorKeys, clock) }),
-          },
-        }),
+    ...(auditQueries === undefined ? {} : { auditQueries }),
   });
   checkRegistrationConformance({ commands, queries: queries.registry });
 
