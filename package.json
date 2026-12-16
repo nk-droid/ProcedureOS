@@ -42,6 +42,7 @@
     "db:status": "pnpm --filter @procedureos/control-plane run migrate status",
     "db:verify": "pnpm --filter @procedureos/control-plane run migrate verify",
     "pr-refs": "tsx tools/dev/src/pr-refs.ts",
+    "seed": "tsx tools/seed/src/index.ts",
     "gen:adr": "tsx tools/dev/src/gen.ts adr",
     "gen:spike": "tsx tools/dev/src/gen.ts spike",
     "gen:module": "tsx tools/dev/src/gen.ts module",

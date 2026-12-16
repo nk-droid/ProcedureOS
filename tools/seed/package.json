@@ -2,12 +2,16 @@
   "name": "@procedureos/tool-seed",
   "version": "0.0.0",
   "private": true,
-  "description": "Namespaced seed/reset CLI (IF-44). Owner: S19.",
+  "description": "Namespaced seed/reset CLI (IF-44) and Northstar fixture validation (S19). Owner: S19.",
   "type": "module",
   "scripts": {
     "seed": "tsx src/index.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint --max-warnings 0 .",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
   }
 }

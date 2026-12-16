@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/fixtures/manufacturing/**",
+        "$TURBO_ROOT$/packages/industry-manufacturing/package/**",
+        "$TURBO_ROOT$/docs/DEMO-FIXTURES.md"
+      ]
+    }
+  }
+}
