@@ -1,5 +1,6 @@
 import { sha256Of } from '@procedureos/contracts';
 import type { PrefixedId, TenantId, Tx } from '@procedureos/contracts';
+import type { JobHelpers } from 'graphile-worker';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { AuditPayloadRegistry } from '../../src/audit/payload-registry.js';
@@ -19,6 +20,8 @@ import { PlatformDeadLetters } from '../../src/jobs/platform-dead-letters.js';
 import { TaskRegistry, defineTask } from '../../src/jobs/define-task.js';
 import type { DeadLetteredItem } from '../../src/jobs/define-task.js';
 import { KernelJobScheduler } from '../../src/jobs/scheduler.js';
+import { wrapTask } from '../../src/jobs/task-wrapper.js';
+import type { JobAttemptResult } from '../../src/jobs/task-wrapper.js';
 import { ConsumerRegistry, deliveryTask, subscribe } from '../../src/outbox/delivery.js';
 import { OutboxPublisher } from '../../src/outbox/publisher.js';
 import type { OutboxDeadLetterItem } from '../../src/outbox/publisher.js';
@@ -430,6 +433,100 @@ describe('dead-lettered jobs (S02-DR-094)', () => {
     expect(await operators.replay(item.id)).toMatchObject({
       result: { ok: false, reason: 'DLQ_NOT_OPEN' },
     });
+  });
+});
+
+/**
+ * A worker that dies after the dead-letter transaction commits, before Graphile completes the
+ * job, leaves it locked; the sweeper releases it and Graphile runs the same physical job again
+ * (`attempts` 2). The tests call the wrapped task as Graphile would, twice.
+ */
+describe('a job run again after its worker died (S02-DR-093, INV-08)', () => {
+  const finished: JobAttemptResult[] = [];
+  const graphileTask = (key: string) => {
+    const definition = tasks.get(key);
+    if (definition === undefined) throw new Error(`${key} is not registered`);
+    return wrapTask(definition, {
+      db: tdb.db,
+      scheduler,
+      audit: auditWriter(),
+      deadLetters: store,
+      clock,
+      environment: 'development',
+      hooks: { onAttemptFinished: (result) => finished.push(result) },
+    });
+  };
+  const helpers = (attempts: number) =>
+    ({
+      job: { id: '1', run_at: new Date(), attempts },
+      abortSignal: new AbortController().signal,
+    }) as unknown as JobHelpers;
+  const envelope = (label: string, baseKey: string, dlqId?: string) => ({
+    data: { label },
+    __pos: {
+      v: 1,
+      tenantId: tenant,
+      correlationId: ids.next('cor'),
+      causationId: null,
+      chainId: ids.next('cor').slice('cor_'.length),
+      baseKey,
+      attempt: 1,
+      maxAttempts: 1,
+      timeoutMs: 5_000,
+      backoff: { baseMs: 1_000, capMs: 1_000 },
+      queue: null,
+      priority: null,
+      ...(dlqId === undefined ? {} : { dlqId }),
+    },
+  });
+
+  it('records, audits and hands over its dead letter once', async () => {
+    failing.add('r');
+    const hookedBefore = hooked.length;
+    const task = graphileTask('dlq.job');
+    const job = envelope('r', 'dlqjob-r');
+
+    await task(job, helpers(1));
+    await task(job, helpers(2));
+
+    const rows = await items('job_key = $1', ['dlqjob-r']);
+    expect(rows).toMatchObject([{ status: 'OPEN', attempts: 1, revision: '1' }]);
+    const [item] = rows;
+    expect((await audits(item!.id)).map((row) => row.action)).toEqual(['kernel.job.deadLettered']);
+    expect(hooked.slice(hookedBefore)).toMatchObject([{ dlqId: item!.id }]);
+    expect(
+      finished.filter((r) => r.jobKey === 'dlqjob-r').map((r) => [r.outcome, r.dlqId]),
+    ).toEqual([
+      ['DEAD_LETTERED', item!.id],
+      ['DEAD_LETTERED', item!.id],
+    ]);
+  });
+
+  it('records its dead letter when the first run rolled back', async () => {
+    failing.add('s');
+    await graphileTask('dlq.job')(envelope('s', 'dlqjob-s'), helpers(2));
+    expect(await items('job_key = $1', ['dlqjob-s'])).toMatchObject([{ status: 'OPEN' }]);
+  });
+
+  it('reopens a replayed item once', async () => {
+    failing.add('t');
+    await schedule('dlq.job', { label: 't' }, 'dlqjob-t');
+    const item = await itemOf('dlqjob-t');
+    expect(await replay(item.id)).toMatchObject({ ok: true, jobKey: `replay:${item.id}:1` });
+    // The runner ran the replay, which failed again and reopened the item.
+    await itemOf('dlqjob-t', 'OPEN', 3);
+
+    // Graphile runs the replay job again, as after a crash before its completion.
+    await graphileTask('dlq.job')(envelope('t', `replay:${item.id}:1`, item.id), helpers(2));
+
+    expect(await items('job_key = $1', [`replay:${item.id}:1`])).toEqual([]);
+    expect(await items('id = $1', [item.id])).toMatchObject([
+      { status: 'OPEN', replay_count: 1, revision: '3' },
+    ]);
+    expect((await audits(item.id)).map((row) => row.action)).toEqual([
+      'kernel.job.deadLettered',
+      'kernel.dlq.replayFailed',
+    ]);
   });
 });
 

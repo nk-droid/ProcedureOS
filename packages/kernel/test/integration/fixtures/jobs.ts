@@ -46,6 +46,10 @@ export class RecordingDeadLetters implements DeadLetterSink {
     return Promise.resolve({ dlqId: ids.next('dlq'), revision: 1, reopened: false });
   }
 
+  findRecorded(): Promise<DeadLetterRecord | null> {
+    return Promise.resolve(null);
+  }
+
   resolveReplay(): Promise<ResolvedDeadLetter | null> {
     return Promise.resolve(null);
   }

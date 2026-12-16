@@ -93,6 +93,27 @@ const REOPEN_FANOUT = `
      AND status = 'REPLAYING'
   ${RETURNING}`;
 
+/**
+ * An item an earlier run of the job recorded for this logical attempt: same task, job key,
+ * correlation and attempt (S02-DR-093). Whatever happened to it since (replayed, discarded), it
+ * is the job's item.
+ */
+const FIND_RECORDED = `
+  SELECT id, revision::text AS revision FROM kernel.dead_letter_items
+   WHERE tenant_id IS NOT DISTINCT FROM $1 AND task = $2 AND job_key = $3 AND correlation_id = $4
+     AND attempts = $5
+   ORDER BY created_at DESC, id DESC
+   LIMIT 1`;
+
+/**
+ * The replayed item, once the replay's outcome is recorded: no longer waiting on replay $3
+ * (`REPLAYING` with that count). `$3` is null when the job key does not name the replay.
+ */
+const FIND_REOPENED = `
+  SELECT id, revision::text AS revision FROM kernel.dead_letter_items
+   WHERE id = $1 AND tenant_id IS NOT DISTINCT FROM $2
+     AND NOT (status = 'REPLAYING' AND ($3::integer IS NULL OR replay_count = $3::integer))`;
+
 const RESOLVE = `
   UPDATE kernel.dead_letter_items
      SET status = 'RESOLVED', resolved_at = $3, resolved_by = $4, revision = revision + 1,
@@ -124,6 +145,8 @@ type ChangedRow = {
   correlation_id: CorrelationId;
   data_origin: DataOrigin;
 };
+
+type RecordedRow = Pick<ChangedRow, 'id' | 'revision'>;
 
 const resolvedOf = (row: ChangedRow): ResolvedDeadLetter => ({
   dlqId: row.id,
@@ -213,6 +236,37 @@ export class DeadLetterStore implements DeadLetterSink, OutboxDeadLetterSink {
   }
 
   /**
+   * The record an earlier run of `item`'s job left before its worker died (S02-DR-093): for a
+   * replay, the replayed item once that replay's failure reopened it; otherwise the item of the
+   * same task, job key, correlation and attempt. `null` when nothing was recorded.
+   */
+  async findRecorded(tx: Tx, item: DeadLetterItem): Promise<DeadLetterRecord | null> {
+    const client = txClient(tx);
+    if (item.replayOf !== undefined) {
+      const { rows } = await client.query<RecordedRow>(FIND_REOPENED, [
+        item.replayOf,
+        item.tenantId,
+        replayNumber(item.jobKey, item.replayOf),
+      ]);
+      const row = rows[0];
+      return row === undefined
+        ? null
+        : { dlqId: row.id, revision: Number(row.revision), reopened: true };
+    }
+    const { rows } = await client.query<RecordedRow>(FIND_RECORDED, [
+      item.tenantId,
+      item.task,
+      item.jobKey,
+      item.correlationId,
+      item.attempts,
+    ]);
+    const row = rows[0];
+    return row === undefined
+      ? null
+      : { dlqId: row.id, revision: Number(row.revision), reopened: false };
+  }
+
+  /**
    * An `OUTBOX_FANOUT` item for a row the publisher dead-lettered, or the item of a replayed row,
    * opened again (one live item per row).
    */
@@ -298,6 +352,14 @@ export class DeadLetterStore implements DeadLetterSink, OutboxDeadLetterSink {
     ]);
     return rows.map(resolvedOf);
   }
+}
+
+/** `n` of the replay job key `replay:<dlqId>:<n>`; `null` for any other key. */
+function replayNumber(jobKey: string, dlqId: PrefixedId<'dlq'>): number | null {
+  const prefix = `replay:${dlqId}:`;
+  if (!jobKey.startsWith(prefix)) return null;
+  const n = Number(jobKey.slice(prefix.length));
+  return Number.isInteger(n) && n >= 1 ? n : null;
 }
 
 /** `attempts`, `last_failed_at`, `last_error_code`, `last_error_class`, `error_fingerprint`. */

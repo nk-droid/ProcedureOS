@@ -71,6 +71,13 @@ export interface DeadLetterSink {
    */
   deadLetter(tx: Tx, item: DeadLetterItem): Promise<DeadLetterRecord>;
   /**
+   * The item an earlier run of the same physical job recorded for `item`'s attempt, or `null`. A
+   * worker that dies after the dead-letter transaction commits but before Graphile completes the
+   * job leaves it locked; the sweeper releases it and it runs again (S02-DR-093). The wrapper asks
+   * on such a re-run only, and then records, audits and hands over nothing a second time (INV-08).
+   */
+  findRecorded(tx: Tx, item: DeadLetterItem): Promise<DeadLetterRecord | null>;
+  /**
    * Resolves the item a replay job (`__pos.dlqId`) replayed, once it succeeded; `null` when the
    * item is no longer `REPLAYING`. Throwing fails the job's completion, so Graphile retries it.
    */
@@ -291,6 +298,8 @@ async function runTraced(
         failure,
         classified,
         failedAt,
+        // Graphile counts physical attempts: above 1, an earlier run may have committed this.
+        helpers.job.attempts > 1,
       );
       finish({ outcome: 'DEAD_LETTERED', ...errorFields(classified), dlqId: record.dlqId });
     } else {
@@ -467,6 +476,7 @@ async function deadLetter(
   failure: unknown,
   classified: Classified,
   failedAt: Instant,
+  rerun: boolean,
 ): Promise<DeadLetterRecord> {
   const tenantId = meta.tenantId as TenantId | null;
   const correlationId = meta.correlationId as CorrelationId;
@@ -488,6 +498,8 @@ async function deadLetter(
     ...(replayOf === undefined ? {} : { replayOf }),
   };
   return inJobTx(deps, meta, async (tx) => {
+    const earlier = rerun ? await deps.deadLetters.findRecorded(tx, item) : null;
+    if (earlier !== null) return earlier;
     const described =
       definition.deadLetterItem === undefined ? item : await definition.deadLetterItem(tx, item);
     // The replay link is the kernel's: a task's description cannot drop or change it.

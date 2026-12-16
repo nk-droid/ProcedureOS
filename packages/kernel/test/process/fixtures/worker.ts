@@ -85,6 +85,7 @@ const runner = new JobRunner({
   }),
   deadLetters: {
     deadLetter: () => Promise.resolve({ dlqId: ids.next('dlq'), revision: 1, reopened: false }),
+    findRecorded: () => Promise.resolve(null),
     resolveReplay: () => Promise.resolve(null),
   },
   clock,
