@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import CopyIcon from '@atlaskit/icon/core/copy';
+import { cjsDefault } from '../../tokens/cjsDefault.js';
 import type { QualificationSubjectKind } from '@procedureos/contracts';
 import { token } from '@atlaskit/tokens';
 import { useUiKitText } from '../../i18n/useUiKitText.js';
@@ -137,7 +138,7 @@ export function ScopeHeader({
                     {onCopyId === undefined ? null : (
                       <IconButton
                         label={t('pos.qualification.scope.copyVersion')}
-                        icon={CopyIcon}
+                        icon={cjsDefault(CopyIcon)}
                         onClick={() => {
                           onCopyId(scope.scopeVersionId);
                         }}

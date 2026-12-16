@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { token } from '@atlaskit/tokens';
 import ChevronDownIcon from '@atlaskit/icon/core/chevron-down';
 import ChevronRightIcon from '@atlaskit/icon/core/chevron-right';
+import { cjsDefault } from '../../tokens/cjsDefault.js';
 import type { UiKitMessageKey } from '../../i18n/messages.en.js';
 import { useUiKitText } from '../../i18n/useUiKitText.js';
 import type {
@@ -21,6 +22,9 @@ import { ProvenanceFields } from '../internal/ProvenanceFields.js';
 import { SectionHeading } from '../internal/SectionHeading.js';
 import type { HeadingLevel } from '../internal/SectionHeading.js';
 import { TechnicalDetails } from '../internal/TechnicalDetails.js';
+
+const CHEVRON_DOWN = cjsDefault(ChevronDownIcon);
+const CHEVRON_RIGHT = cjsDefault(ChevronRightIcon);
 
 export type DecisionTraceProps = {
   explanation: PermissionFilteredExplanationView;
@@ -169,7 +173,7 @@ function PermittedNode({
       <span>{ref(node.text)}</span>
     </span>
   );
-  const Chevron = isExpanded ? ChevronDownIcon : ChevronRightIcon;
+  const Chevron = isExpanded ? CHEVRON_DOWN : CHEVRON_RIGHT;
 
   return (
     <li

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import CopyIcon from '@atlaskit/icon/core/copy';
+import { cjsDefault } from '../../tokens/cjsDefault.js';
 import { token } from '@atlaskit/tokens';
 import { useUiKitText } from '../../i18n/useUiKitText.js';
 import type { UiKitMessageKey } from '../../i18n/messages.en.js';
@@ -68,7 +69,11 @@ export function CorrelationIdChip({
     <span style={chipStyle} data-testid="pos-correlation-id">
       <span>{t('pos.shell.correlationId.label')}</span>
       <code style={codeStyle}>{correlationId}</code>
-      <IconButton label={t('pos.shell.correlationId.copy')} icon={CopyIcon} onClick={onCopy} />
+      <IconButton
+        label={t('pos.shell.correlationId.copy')}
+        icon={cjsDefault(CopyIcon)}
+        onClick={onCopy}
+      />
       <span role="status">{statusKey === null ? '' : t(statusKey)}</span>
     </span>
   );

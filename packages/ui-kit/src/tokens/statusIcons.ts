@@ -21,31 +21,32 @@ import TaskInProgressIcon from '@atlaskit/icon/core/task-in-progress';
 import TimelineIcon from '@atlaskit/icon/core/timeline';
 import ToolsIcon from '@atlaskit/icon/core/tools';
 import VideoPauseIcon from '@atlaskit/icon/core/video-pause';
+import { cjsDefault } from './cjsDefault.js';
 import type { StatusIcon } from './statusTones.js';
 
 export type IconComponent = ComponentType<NewCoreIconProps>;
 
 /** Atlaskit glyph per status icon name. Icons are decorative: the paired text carries meaning. */
 export const STATUS_ICONS: Readonly<Record<StatusIcon, IconComponent>> = {
-  success: StatusSuccessIcon,
-  warning: StatusWarningIcon,
-  error: StatusErrorIcon,
-  information: StatusInformationIcon,
-  complete: CheckCircleIcon,
-  inProgress: TaskInProgressIcon,
-  pending: ClockIcon,
-  locked: LockLockedIcon,
-  blocked: PriorityBlockerIcon,
-  paused: VideoPauseIcon,
-  cancelled: CrossCircleIcon,
-  draft: EditIcon,
-  skipped: ArrowRightIcon,
-  unknown: QuestionCircleIcon,
-  archived: ArchiveBoxIcon,
-  notStarted: CheckCircleUncheckedIcon,
-  review: EyeOpenIcon,
-  sample: FlaskIcon,
-  sandbox: ToolsIcon,
-  history: TimelineIcon,
-  live: GlobeIcon,
+  success: cjsDefault(StatusSuccessIcon),
+  warning: cjsDefault(StatusWarningIcon),
+  error: cjsDefault(StatusErrorIcon),
+  information: cjsDefault(StatusInformationIcon),
+  complete: cjsDefault(CheckCircleIcon),
+  inProgress: cjsDefault(TaskInProgressIcon),
+  pending: cjsDefault(ClockIcon),
+  locked: cjsDefault(LockLockedIcon),
+  blocked: cjsDefault(PriorityBlockerIcon),
+  paused: cjsDefault(VideoPauseIcon),
+  cancelled: cjsDefault(CrossCircleIcon),
+  draft: cjsDefault(EditIcon),
+  skipped: cjsDefault(ArrowRightIcon),
+  unknown: cjsDefault(QuestionCircleIcon),
+  archived: cjsDefault(ArchiveBoxIcon),
+  notStarted: cjsDefault(CheckCircleUncheckedIcon),
+  review: cjsDefault(EyeOpenIcon),
+  sample: cjsDefault(FlaskIcon),
+  sandbox: cjsDefault(ToolsIcon),
+  history: cjsDefault(TimelineIcon),
+  live: cjsDefault(GlobeIcon),
 };
