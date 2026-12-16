@@ -2,7 +2,7 @@
   "name": "@procedureos/control-plane",
   "version": "0.0.0",
   "private": true,
-  "description": "ProcedureOS control plane — modular monolith composition root (api + worker roles). Owner: S02 (S01 bootstrap).",
+  "description": "ProcedureOS control plane \u2014 modular monolith composition root (api + worker roles). Owner: S02 (S01 bootstrap).",
   "type": "module",
   "scripts": {
     "build": "tsc -b tsconfig.build.json && node scripts/bundle.mjs",
@@ -22,6 +22,7 @@
   "dependencies": {
     "@procedureos/atlassian-gateway": "workspace:*",
     "@procedureos/contracts": "workspace:*",
+    "@procedureos/extension-sdk": "workspace:*",
     "@procedureos/kernel": "workspace:*",
     "fastify": "5.12.8",
     "jose": "6.3.1",

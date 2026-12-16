@@ -189,6 +189,15 @@ describe('dependency rules', { timeout: 120_000 }, () => {
         'apps/control-plane/src/modules/runtime/bad.ts': imp('@procedureos/industry-manufacturing'),
       },
     ],
+    // D-24: the context engine reads industry profiles as data only (T05-006).
+    [
+      'R-DEP-04-industry-isolation',
+      {
+        'apps/control-plane/src/modules/context/registry/bad.ts': imp(
+          '@procedureos/industry-manufacturing',
+        ),
+      },
+    ],
     ['R-DEP-05-web-layering', { 'apps/web/src/bad.ts': imp('@procedureos/compiler') }],
     ['R-DEP-06-forge-layering', { 'apps/forge/src/bad.ts': imp('@procedureos/runtime-core') }],
     ['R-DEP-07-kernel-layering', { 'packages/kernel/src/bad.ts': imp('@procedureos/ui-kit') }],

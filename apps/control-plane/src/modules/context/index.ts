@@ -10,6 +10,7 @@ export {
 export type {
   ContextRegistryCatalog,
   ContextRegistryOptions,
+  ProvidedFactSchema,
   RegisterContractInput,
   RegisterFactSchemaInput,
   RegisteredContract,
@@ -17,3 +18,4 @@ export type {
 } from './app/context-registry.js';
 export type { ContractValidation, RegistryView } from './domain/contract-rules.js';
 export type { RegisteredFor } from './infra/registry-repository.js';
+export { ContextExtensionCatalog } from './registry/adapter.registry.js';

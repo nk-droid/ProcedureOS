@@ -23,7 +23,8 @@
     "api-report:update": "tsc -b --clean tsconfig.build.json && tsc -b tsconfig.build.json && api-extractor run --local"
   },
   "dependencies": {
-    "@procedureos/contracts": "workspace:*"
+    "@procedureos/contracts": "workspace:*",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@microsoft/api-extractor": "7.61.0"

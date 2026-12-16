@@ -55,6 +55,20 @@ import type {
 export type ContextRegistryCatalog = {
   adapters(): readonly RegisteredAdapter[];
   sources(): readonly ContextSourceDeclaration[];
+  /** Fact schemas context profiles add (origin `INDUSTRY_PROFILE`). */
+  factSchemas(): readonly ProvidedFactSchema[];
+};
+
+/** A fact schema a context profile supplies. */
+export type ProvidedFactSchema = {
+  readonly schema: FactSchemaV1;
+  readonly providedBy: ContextVersionedRef;
+};
+
+type Provision = {
+  readonly schema: FactSchemaV1;
+  readonly origin: FactSchemaOrigin;
+  readonly providedBy: ContextVersionedRef | null;
 };
 
 export type ContextRegistryOptions = {
@@ -97,10 +111,6 @@ export type RegisteredFactSchema = {
 
 /** The principal recorded for rows the registry materializes itself. */
 export const REGISTRY_ACTOR = 'app:CONTEXT_REGISTRY';
-
-const BUILTIN_BY_REF: ReadonlyMap<string, FactSchemaV1> = new Map(
-  BUILTIN_FACT_SCHEMAS.map((schema) => [schema.ref, schema]),
-);
 
 /** `VALIDATION_FAILED` with one field error per issue, detail codes as `CUSTOM:<code>`. */
 export function contextValidationRejection(
@@ -197,19 +207,38 @@ export class ContextRegistry {
     return settle(winner);
   }
 
-  /** Materializes the built-in fact schemas for the tenant; idempotent (design §3.2). */
+  /** Built-in schemas, then the ones context profiles add. */
+  #provisions(): readonly Provision[] {
+    return [
+      ...BUILTIN_FACT_SCHEMAS.map((schema) => ({
+        schema,
+        origin: 'BUILTIN' as const,
+        providedBy: null,
+      })),
+      ...this.#catalog.factSchemas().map(({ schema, providedBy }) => ({
+        schema,
+        origin: 'INDUSTRY_PROFILE' as const,
+        providedBy,
+      })),
+    ];
+  }
+
+  /**
+   * Materializes the built-in and profile-supplied fact schemas for the tenant; idempotent
+   * (design §3.2).
+   */
   async ensureBuiltins(tx: Tx, tenantId: TenantId): Promise<void> {
-    for (const schema of BUILTIN_FACT_SCHEMAS) {
+    for (const { schema, origin, providedBy } of this.#provisions()) {
       await this.registerFactSchema(tx, tenantId, {
         schema,
-        origin: 'BUILTIN',
-        providedBy: null,
+        origin,
+        providedBy,
         createdBy: REGISTRY_ACTOR,
       });
     }
   }
 
-  /** The tenant's schemas with the built-ins it has not materialized yet. */
+  /** The tenant's schemas with the provided ones it has not materialized yet. */
   async #factSchemas(tx: Tx, tenantId: TenantId): Promise<readonly RegistryFactSchemaEntry[]> {
     const stored = await listFactSchemas(tx, tenantId);
     const entries: RegistryFactSchemaEntry[] = stored.map((s) => ({
@@ -219,14 +248,14 @@ export class ContextRegistry {
       providedBy: s.providedBy,
       body: storedSchemaBody(s),
     }));
-    for (const builtin of BUILTIN_FACT_SCHEMAS) {
-      if (!entries.some((e) => e.ref === builtin.ref)) {
+    for (const { schema, origin, providedBy } of this.#provisions()) {
+      if (!entries.some((e) => e.ref === schema.ref)) {
         entries.push({
-          ref: builtin.ref,
-          hash: sha256Canonical(builtin),
-          origin: 'BUILTIN',
-          providedBy: null,
-          body: builtin,
+          ref: schema.ref,
+          hash: sha256Canonical(schema),
+          origin,
+          providedBy,
+          body: schema,
         });
       }
     }
@@ -305,7 +334,8 @@ export class ContextRegistry {
   /** A fact schema by ref, stored or built in. */
   async getFactSchema(tx: Tx, tenantId: TenantId, ref: string): Promise<FactSchemaV1 | null> {
     const stored = await readFactSchema(tx, tenantId, ref);
-    return stored === null ? (BUILTIN_BY_REF.get(ref) ?? null) : storedSchemaBody(stored);
+    if (stored !== null) return storedSchemaBody(stored);
+    return this.#provisions().find((p) => p.schema.ref === ref)?.schema ?? null;
   }
 
   /** Registered adapters by ref. */

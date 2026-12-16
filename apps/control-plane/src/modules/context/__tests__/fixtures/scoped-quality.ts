@@ -6,6 +6,7 @@ import type {
   ContextVersionedRef,
   RegisteredAdapter,
 } from '@procedureos/contracts';
+import type { ContextAdapter, ContextProfileV1 } from '@procedureos/extension-sdk';
 import type { ContextRegistryCatalog } from '../../app/context-registry.js';
 
 /**
@@ -69,7 +70,11 @@ export const REFERENCE_SOURCES: readonly ContextSourceDeclaration[] = [
 export const referenceCatalog = (
   adapters: readonly RegisteredAdapter[] = REFERENCE_ADAPTERS,
   sources: readonly ContextSourceDeclaration[] = REFERENCE_SOURCES,
-): ContextRegistryCatalog => ({ adapters: () => adapters, sources: () => sources });
+): ContextRegistryCatalog => ({
+  adapters: () => adapters,
+  sources: () => sources,
+  factSchemas: () => [],
+});
 
 /** SRS §8.5, verbatim as YAML would load it. */
 export const SRS_8_5_DECLARATION = {
@@ -136,3 +141,80 @@ export function scopedQualityContract(version = '1.0.0'): ContextContractV1 {
   if (!normalized.ok) throw new Error('the §8.5 reference does not normalize');
   return normalized.contract;
 }
+
+const applicability = {
+  combine: 'ALL' as const,
+  dimensions: ['supplierSite', 'receivingPlant', 'component', 'revision'].map((dimension) => ({
+    dimension,
+    recordScopeField: dimension,
+    match: 'CANONICAL_EQUALS' as const,
+    whenRecordValueMissing: 'UNRESOLVED' as const,
+  })),
+};
+const openFinding = { field: 'status', op: 'NOT_IN' as const, value: ['CLOSED', 'CANCELLED'] };
+
+/** A profile mirroring SRS §8.5: the two registers and a rule per schema field (design §5.4). */
+export const REFERENCE_PROFILE: ContextProfileV1 = {
+  ref: ref('profile:scoped-quality@1.0.0'),
+  sources: REFERENCE_SOURCES.map((s) => ({
+    ...s,
+    domainFields: ['status', 'severity', 'effectivenessRequired', 'effectivenessStatus'],
+  })),
+  fieldMappings: [],
+  factSchemas: [],
+  deriverRules: [
+    {
+      schemaRef: ref('schema:scoped-quality-context@1.0.0'),
+      rules: [
+        { field: 'scopeResolved', rule: 'SCOPE_RESOLVED' },
+        {
+          field: 'applicableUnresolvedFinding',
+          rule: 'EXISTS_APPLICABLE',
+          source: 'qualityFindingRegister',
+          recordFilter: openFinding,
+          applicability,
+        },
+        {
+          field: 'requiredEffectivenessUnverified',
+          rule: 'EXISTS_APPLICABLE',
+          source: 'correctiveActionRegister',
+          recordFilter: {
+            all: [
+              { field: 'effectivenessRequired', op: 'IS_TRUE' },
+              { field: 'effectivenessStatus', op: 'NEQ', value: 'VERIFIED' },
+            ],
+          },
+          applicability,
+        },
+        {
+          field: 'nonWaivableBlocker',
+          rule: 'EXISTS_APPLICABLE',
+          source: 'qualityFindingRegister',
+          recordFilter: {
+            all: [openFinding, { field: 'severity', op: 'IN', value: ['CRITICAL'] }],
+          },
+          applicability,
+        },
+        {
+          field: 'sourceFindingIds',
+          rule: 'COLLECT_IDS',
+          sources: ['qualityFindingRegister', 'correctiveActionRegister'],
+          of: 'APPLICABLE_MATCHES_OF',
+          fields: [
+            'applicableUnresolvedFinding',
+            'requiredEffectivenessUnverified',
+            'nonWaivableBlocker',
+          ],
+        },
+        { field: 'snapshotId', rule: 'SNAPSHOT_ID' },
+        { field: 'scopeVersion', rule: 'SCOPE_VERSION' },
+      ],
+    },
+  ],
+};
+
+/** A read-only stub adapter with a reference declaration; tests never call it. */
+export const stubAdapter = (declaration: RegisteredAdapter): ContextAdapter => ({
+  ...declaration,
+  query: () => Promise.reject(new Error('stub adapter')),
+});

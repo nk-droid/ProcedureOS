@@ -11,6 +11,7 @@
   "references": [
     { "path": "../../packages/atlassian-gateway/tsconfig.build.json" },
     { "path": "../../packages/contracts/tsconfig.build.json" },
+    { "path": "../../packages/extension-sdk/tsconfig.build.json" },
     { "path": "../../packages/kernel/tsconfig.build.json" }
   ]
 }

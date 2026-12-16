@@ -4,6 +4,279 @@
 
 ```ts
 
+import type { AdapterCapabilities } from '@procedureos/contracts';
+import type { AdapterContext } from '@procedureos/contracts';
+import type { AdapterQuery } from '@procedureos/contracts';
+import type { AdapterResult } from '@procedureos/contracts';
+import type { ContextAdapterKind } from '@procedureos/contracts';
+import type { ContextIssue } from '@procedureos/contracts';
+import { ContextVersionedRef } from '@procedureos/contracts';
+import { FactSchemaV1 } from '@procedureos/contracts';
+import { z } from 'zod';
+
+// @public
+export const ADAPTER_CALL_DEADLINE_MS = 8000;
+
+// @public
+export function adapterDeclarationProblems(adapter: ContextAdapterDeclaration): string[];
+
+// @public
+export function adapterResultProblems(adapter: ContextAdapterDeclaration, result: AdapterResult): string[];
+
+// @public
+export const ApplicabilitySpec: z.ZodObject<{
+    combine: z.ZodLiteral<"ALL">;
+    dimensions: z.ZodArray<z.ZodObject<{
+        dimension: z.ZodString;
+        recordScopeField: z.ZodString;
+        match: z.ZodEnum<{
+            CANONICAL_EQUALS: "CANONICAL_EQUALS";
+            CANONICAL_IN_FAMILY: "CANONICAL_IN_FAMILY";
+        }>;
+        whenRecordValueMissing: z.ZodEnum<{
+            UNRESOLVED: "UNRESOLVED";
+            NOT_CONSTRAINED: "NOT_CONSTRAINED";
+        }>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ApplicabilitySpec = z.output<typeof ApplicabilitySpec>;
+
+// @public
+export interface ContextAdapter {
+    // (undocumented)
+    readonly capabilities: AdapterCapabilities;
+    // (undocumented)
+    readonly kind: ContextAdapterKind;
+    query(ctx: AdapterContext, query: AdapterQuery): Promise<AdapterResult>;
+    readonly ref: ContextVersionedRef;
+}
+
+// @public
+export type ContextAdapterDeclaration = Pick<ContextAdapter, 'ref' | 'kind' | 'capabilities'>;
+
+// @public
+export interface ContextExtensionRegistry {
+    registerContextAdapter(adapter: ContextAdapter): void;
+    // (undocumented)
+    registerContextProfile(profile: ContextProfileV1): void;
+}
+
+// @public (undocumented)
+export const ContextProfileV1: z.ZodObject<{
+    ref: z.ZodType<ContextVersionedRef, string, z.core.$ZodTypeInternals<ContextVersionedRef, string>>;
+    sources: z.ZodArray<z.ZodObject<{
+        key: z.ZodString;
+        adapterRef: z.ZodType<ContextVersionedRef, string, z.core.$ZodTypeInternals<ContextVersionedRef, string>>;
+        objectType: z.ZodEnum<{
+            PROCEDURE_VERSION: "PROCEDURE_VERSION";
+            EXECUTION: "EXECUTION";
+            QUALIFICATION_SCOPE: "QUALIFICATION_SCOPE";
+            JIRA_ISSUE: "JIRA_ISSUE";
+            JIRA_PROJECT: "JIRA_PROJECT";
+            CONFLUENCE_PAGE: "CONFLUENCE_PAGE";
+            CONFLUENCE_SPACE: "CONFLUENCE_SPACE";
+            ATLASSIAN_USER: "ATLASSIAN_USER";
+            ATLASSIAN_TEAM: "ATLASSIAN_TEAM";
+            CANONICAL_SUBJECT: "CANONICAL_SUBJECT";
+            GRAPH_ENTITY: "GRAPH_ENTITY";
+        }>;
+        domainFields: z.ZodArray<z.ZodString>;
+        scopeFields: z.ZodArray<z.ZodString>;
+        fieldMappingsRef: z.ZodOptional<z.ZodString>;
+        jqlTemplateRefs: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>>;
+    fieldMappings: z.ZodArray<z.ZodObject<{
+        ref: z.ZodString;
+        fields: z.ZodRecord<z.ZodString, z.ZodObject<{
+            path: z.ZodString;
+            type: z.ZodEnum<{
+                string: "string";
+                number: "number";
+                boolean: "boolean";
+            }>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
+    factSchemas: z.ZodArray<z.ZodObject<{
+        ref: z.ZodType<ContextVersionedRef, string, z.core.$ZodTypeInternals<ContextVersionedRef, string>>;
+        stateField: z.ZodLiteral<"state">;
+        fields: z.ZodRecord<z.ZodString, z.ZodObject<{
+            type: z.ZodEnum<{
+                string: "string";
+                boolean: "boolean";
+                integer: "integer";
+                enum: "enum";
+                nullable_boolean: "nullable_boolean";
+                array_of_string: "array_of_string";
+                datetime_utc: "datetime_utc";
+                decimal: "decimal";
+            }>;
+            nullable: z.ZodBoolean;
+            values: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        }, z.core.$strict>>;
+        knownRequires: z.ZodObject<{
+            nonNullFields: z.ZodArray<z.ZodString>;
+            requiredCoverage: z.ZodLiteral<"COMPLETE_WITHIN_DECLARED_SCOPE">;
+        }, z.core.$strict>;
+        fieldSources: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"SCOPE">, z.ZodLiteral<"SYSTEM">]>>;
+    }, z.core.$strict>>;
+    deriverRules: z.ZodArray<z.ZodObject<{
+        schemaRef: z.ZodType<ContextVersionedRef, string, z.core.$ZodTypeInternals<ContextVersionedRef, string>>;
+        rules: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            field: z.ZodString;
+            rule: z.ZodLiteral<"EXISTS_APPLICABLE">;
+            source: z.ZodString;
+            recordFilter: z.ZodType<Predicate, unknown, z.core.$ZodTypeInternals<Predicate, unknown>>;
+            applicability: z.ZodObject<{
+                combine: z.ZodLiteral<"ALL">;
+                dimensions: z.ZodArray<z.ZodObject<{
+                    dimension: z.ZodString;
+                    recordScopeField: z.ZodString;
+                    match: z.ZodEnum<{
+                        CANONICAL_EQUALS: "CANONICAL_EQUALS";
+                        CANONICAL_IN_FAMILY: "CANONICAL_IN_FAMILY";
+                    }>;
+                    whenRecordValueMissing: z.ZodEnum<{
+                        UNRESOLVED: "UNRESOLVED";
+                        NOT_CONSTRAINED: "NOT_CONSTRAINED";
+                    }>;
+                }, z.core.$strict>>;
+            }, z.core.$strict>;
+        }, z.core.$strict>, z.ZodObject<{
+            field: z.ZodString;
+            rule: z.ZodLiteral<"SCOPE_RESOLVED">;
+        }, z.core.$strict>, z.ZodObject<{
+            field: z.ZodString;
+            rule: z.ZodLiteral<"COLLECT_IDS">;
+            sources: z.ZodArray<z.ZodString>;
+            of: z.ZodLiteral<"APPLICABLE_MATCHES_OF">;
+            fields: z.ZodArray<z.ZodString>;
+        }, z.core.$strict>, z.ZodObject<{
+            field: z.ZodString;
+            rule: z.ZodLiteral<"SNAPSHOT_ID">;
+        }, z.core.$strict>, z.ZodObject<{
+            field: z.ZodString;
+            rule: z.ZodLiteral<"SCOPE_VERSION">;
+        }, z.core.$strict>], "rule">>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ContextProfileV1 = z.output<typeof ContextProfileV1>;
+
+// @public
+export const DeclarativeFieldRule: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    field: z.ZodString;
+    rule: z.ZodLiteral<"EXISTS_APPLICABLE">;
+    source: z.ZodString;
+    recordFilter: z.ZodType<Predicate, unknown, z.core.$ZodTypeInternals<Predicate, unknown>>;
+    applicability: z.ZodObject<{
+        combine: z.ZodLiteral<"ALL">;
+        dimensions: z.ZodArray<z.ZodObject<{
+            dimension: z.ZodString;
+            recordScopeField: z.ZodString;
+            match: z.ZodEnum<{
+                CANONICAL_EQUALS: "CANONICAL_EQUALS";
+                CANONICAL_IN_FAMILY: "CANONICAL_IN_FAMILY";
+            }>;
+            whenRecordValueMissing: z.ZodEnum<{
+                UNRESOLVED: "UNRESOLVED";
+                NOT_CONSTRAINED: "NOT_CONSTRAINED";
+            }>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>;
+}, z.core.$strict>, z.ZodObject<{
+    field: z.ZodString;
+    rule: z.ZodLiteral<"SCOPE_RESOLVED">;
+}, z.core.$strict>, z.ZodObject<{
+    field: z.ZodString;
+    rule: z.ZodLiteral<"COLLECT_IDS">;
+    sources: z.ZodArray<z.ZodString>;
+    of: z.ZodLiteral<"APPLICABLE_MATCHES_OF">;
+    fields: z.ZodArray<z.ZodString>;
+}, z.core.$strict>, z.ZodObject<{
+    field: z.ZodString;
+    rule: z.ZodLiteral<"SNAPSHOT_ID">;
+}, z.core.$strict>, z.ZodObject<{
+    field: z.ZodString;
+    rule: z.ZodLiteral<"SCOPE_VERSION">;
+}, z.core.$strict>], "rule">;
+
+// @public (undocumented)
+export type DeclarativeFieldRule = z.output<typeof DeclarativeFieldRule>;
+
+// @public
+export const FieldMappingSetV1: z.ZodObject<{
+    ref: z.ZodString;
+    fields: z.ZodRecord<z.ZodString, z.ZodObject<{
+        path: z.ZodString;
+        type: z.ZodEnum<{
+            string: "string";
+            number: "number";
+            boolean: "boolean";
+        }>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type FieldMappingSetV1 = z.output<typeof FieldMappingSetV1>;
+
+// @public
+export const MAX_ADAPTER_RETRIES = 2;
+
+// @public
+export const MAX_PREDICATE_DEPTH = 6;
+
+// @public
+export type Predicate = {
+    readonly all: readonly Predicate[];
+} | {
+    readonly any: readonly Predicate[];
+} | {
+    readonly not: Predicate;
+} | {
+    readonly field: string;
+    readonly op: PredicateOp;
+    readonly value?: PredicatePrimitive | readonly PredicatePrimitive[] | undefined;
+};
+
+// @public (undocumented)
+export const Predicate: z.ZodType<Predicate>;
+
+// @public
+export const PREDICATE_OPS: readonly ["EQ", "NEQ", "IN", "NOT_IN", "IS_NULL", "IS_TRUE"];
+
+// @public
+export function predicateDepth(p: Predicate): number;
+
+// @public
+export function predicateFields(p: Predicate): string[];
+
+// @public (undocumented)
+export type PredicateOp = (typeof PREDICATE_OPS)[number];
+
+// @public
+export type PredicatePrimitive = string | number | boolean | null;
+
+// @public (undocumented)
+export type ProfileValidation = {
+    readonly ok: true;
+    readonly profile: ContextProfileV1;
+} | {
+    readonly ok: false;
+    readonly issues: readonly ContextIssue[];
+};
+
+// @public
+export const RESOLUTION_DEADLINE_MS = 15000;
+
+// @public
+export const UPSTREAM_FIELD_PATH_PATTERN: RegExp;
+
+// @public
+export function validateContextProfile(value: unknown, known: ReadonlyMap<string, FactSchemaV1>): ProfileValidation;
+
 // (No @packageDocumentation comment for this package)
 
 ```
