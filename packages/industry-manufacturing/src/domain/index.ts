@@ -3,6 +3,7 @@ export { manufacturingQualificationEngine } from './engine.js';
 export { publicationCheck } from './authority/authority-model.js';
 export { checkDisposition } from './disposition/check-disposition.js';
 export { resolveConflict } from './disposition/conflicts.js';
+export { decisionView } from './disposition/decision-view.js';
 export { deriveValidity } from './disposition/derive-validity.js';
 export { boundaryLabelFor, readProcedurePolicy } from './disposition/policy-model.js';
 export { conditionHandoffs, revalidate } from './gateway/revalidate.js';

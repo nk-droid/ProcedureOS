@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { publicationCheck } from '../../src/domain/authority/authority-model.js';
+import { decisionView } from '../../src/domain/disposition/decision-view.js';
 import { manufacturingQualificationEngine } from '../../src/domain/engine.js';
 import { identityComplete, scopeIdentity } from '../../src/domain/scope/scope-identity.js';
 import { referenceIR } from '../fixtures/qualification.js';
 
-/** T13-023 publication check (BND-001, S13-AC-034) and the R1 scope identity (S13-DR-002). */
+/**
+ * T13-023 publication check (BND-001, S13-AC-034), the R1 scope identity (S13-DR-002) and the IR
+ * view of a runtime decision (T13-018).
+ */
 type IR = Record<string, unknown>;
 const withAuthority = (patch: Record<string, unknown> | null): IR => {
   const ir = referenceIR();
@@ -102,10 +106,55 @@ describe('scopeIdentity', () => {
     expect(identityComplete(scopeIdentity('tnt_a', noRevision))).toBe(false);
   });
 
+  it('takes the subject kind the IR scope declares', () => {
+    const family = scopeIdentity('tnt_a', dims, 'COMPONENT_FAMILY');
+    expect(family).toMatchObject({ subjectKind: 'COMPONENT_FAMILY', subjectId: null });
+    expect(identityComplete(family)).toBe(false);
+  });
+
   it('is what the engine exposes', () => {
     expect(manufacturingQualificationEngine.scopeIdentity('tnt_a', dims)).toEqual(
       scopeIdentity('tnt_a', dims),
     );
     expect(manufacturingQualificationEngine.key).toBe('industry/manufacturing');
+  });
+});
+
+describe('decisionView', () => {
+  it('reads the permitted dispositions of the matched rule for the route', () => {
+    expect(
+      decisionView(referenceIR(), { matchedRuleIds: ['applicableQualityRisk'], route: 'ENHANCED' }),
+    ).toEqual({
+      route: 'ENHANCED',
+      permittedDispositions: ['QUALIFIED_WITH_RESTRICTIONS'],
+      subjectKind: 'COMPONENT_REVISION',
+    });
+    expect(
+      decisionView(referenceIR(), {
+        matchedRuleIds: ['verifiedOrdinaryContext'],
+        route: 'STANDARD',
+      })?.permittedDispositions,
+    ).toEqual(['QUALIFIED']);
+    expect(
+      decisionView(referenceIR(), { matchedRuleIds: [], route: 'CONTEXT_REVIEW' })
+        ?.permittedDispositions,
+    ).toEqual([]);
+  });
+
+  it('fails closed on a route the matched rules do not produce or an unreadable IR', () => {
+    expect(
+      decisionView(referenceIR(), {
+        matchedRuleIds: ['verifiedOrdinaryContext'],
+        route: 'ENHANCED',
+      }),
+    ).toBeNull();
+    expect(decisionView(referenceIR(), { matchedRuleIds: [], route: 'STANDARD' })).toBeNull();
+    expect(decisionView({ nodes: [] }, { matchedRuleIds: [], route: 'STANDARD' })).toBeNull();
+    expect(
+      decisionView(
+        { ...referenceIR(), decisionRules: null },
+        { matchedRuleIds: [], route: 'STANDARD' },
+      ),
+    ).toBeNull();
   });
 });

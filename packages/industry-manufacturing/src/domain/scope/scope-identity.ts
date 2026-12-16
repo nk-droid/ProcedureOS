@@ -1,5 +1,9 @@
 import { sha256Canonical } from '@procedureos/contracts';
-import type { ExecutionScopeDimension, ScopeIdentity } from '@procedureos/contracts';
+import type {
+  ExecutionScopeDimension,
+  QualificationSubjectKind,
+  ScopeIdentity,
+} from '@procedureos/contracts';
 
 /*
  * The identity of a qualification scope (S13-DR-002): supplier legal entity, supplier site,
@@ -21,10 +25,12 @@ function componentRevision(id: string): { subjectId: string; subjectRevision: st
 export function scopeIdentity(
   tenantId: string,
   dimensions: readonly ExecutionScopeDimension[],
+  declaredKind: QualificationSubjectKind | null = null,
 ): ScopeIdentity {
   const of = (kind: string) =>
     dimensions.find((d) => d.canonicalKind === kind)?.canonicalId ?? null;
-  const subjectKind = SUBJECT_KINDS.find((kind) => of(kind) !== null) ?? 'COMPONENT_REVISION';
+  const subjectKind =
+    declaredKind ?? SUBJECT_KINDS.find((kind) => of(kind) !== null) ?? 'COMPONENT_REVISION';
   const subject = of(subjectKind);
   const { subjectId, subjectRevision } =
     subject === null

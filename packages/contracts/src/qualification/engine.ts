@@ -1,4 +1,4 @@
-import type { QualificationSubjectKind } from '../enums.js';
+import type { QualificationDisposition, QualificationSubjectKind } from '../enums.js';
 import type { DispositionCheck, DispositionRequest } from '../runtime/ports.js';
 import type { DispositionInput, DispositionOutcome, StoredDecision } from './disposition.js';
 import type { ProcedurePolicyRead } from './policy.js';
@@ -27,6 +27,14 @@ export type ScopeIdentity = {
   readonly subjectRevision: string | null;
 };
 
+/** What the pinned IR says about one runtime decision: its route's permitted dispositions. */
+export type QualificationDecisionView = {
+  readonly route: string;
+  readonly permittedDispositions: readonly QualificationDisposition[];
+  /** The IR qualification scope's subject kind; `null` when the procedure declares no scope. */
+  readonly subjectKind: QualificationSubjectKind | null;
+};
+
 /** A diagnostic the publication check returns to S06/S09 (design §12 P11). */
 export type QualificationPublicationDiagnostic = {
   readonly code:
@@ -46,8 +54,25 @@ export type QualificationPolicyEngine = {
   readonly version: string;
   /** Reads the qualification policy of a pinned procedure version's canonical IR (T13-014). */
   readProcedure(ir: unknown, procedureVersionId: string): ProcedurePolicyRead;
-  /** The scope identity key of resolved dimensions; tenant-bound (S13-DR-002). */
-  scopeIdentity(tenantId: string, dimensions: readonly ExecutionScopeDimension[]): ScopeIdentity;
+  /**
+   * The pinned IR's outcome for a decision's matched rules and route (T13-018); `null` when the IR
+   * has no such outcome, so the decision fails closed.
+   */
+  decisionView(
+    ir: unknown,
+    decision: { readonly matchedRuleIds: readonly string[]; readonly route: string },
+  ): QualificationDecisionView | null;
+  /**
+   * The scope identity key of resolved dimensions; tenant-bound (S13-DR-002). `subjectKind` is the
+   * IR scope's; without one the dimensions name it.
+   */
+  scopeIdentity(
+    tenantId: string,
+    dimensions: readonly ExecutionScopeDimension[],
+    subjectKind?: QualificationSubjectKind | null,
+  ): ScopeIdentity;
+  /** Every identity dimension is present: the scope is `RESOLVED`, otherwise it needs review. */
+  identityComplete(identity: ScopeIdentity): boolean;
   /** The ordered disposition check (design §5.6, T13-015). */
   checkDisposition(input: DispositionInput): DispositionOutcome;
   /** `QualificationGateway` semantics over a record written in the same transaction (T13-016). */
