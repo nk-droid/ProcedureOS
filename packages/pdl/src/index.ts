@@ -54,3 +54,8 @@ export * from './schema/suggest.js';
 export * from './schema/transitions.js';
 export * from './schema/issues-to-diagnostics.js';
 export * from './schema/validate.js';
+export * from './expr/ast.js';
+export { EXPR_LIMITS, KEYWORDS, RESERVED_WORDS } from './expr/lexer.js';
+export * from './expr/names.js';
+export * from './expr/parser.js';
+export * from './expr/printer.js';
