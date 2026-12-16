@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { repoRoot } from '../src/paths.js';
-import { ClauseMap } from '../src/validate/clause-map.js';
+import { ClauseMap, clauseChanges, clauseTexts } from '../src/validate/clause-map.js';
 import { validateContent, type ContentFiles } from '../src/validate/index.js';
 import { loadContentFiles } from '../src/validate/load.js';
 import { storageBlocks, wellFormednessErrors } from '../src/validate/storage.js';
@@ -81,9 +81,9 @@ describe('SOP-SQ-001 v1.0 and its clause map (T19-013)', () => {
   it('page states that 120 s and 7 days are synthetic sample policy', () => {
     expect(
       issuesWith(XML, (t) => t.replace('synthetic sample policy values', 'policy values')),
-    ).toEqual([
+    ).toContain(
       'v1.0.storage.xml: no banner stating that 120 seconds and 7 days are synthetic sample policy',
-    ]);
+    );
   });
 
   it('rejects an ID that S04 would not see in a heading, or one that opens a paragraph', () => {
@@ -119,5 +119,39 @@ describe('SOP-SQ-001 v1.0 and its clause map (T19-013)', () => {
     ]);
     const [block] = storageBlocks('<h3>SQ-4.5\u00A0Open\u200B findings</h3>');
     expect(block).toMatchObject({ explicitId: 'SQ-4.5', text: 'SQ-4.5 Open findings' });
+  });
+});
+
+describe('SOP-SQ-001 v1.1 against v1.0 (T19-014)', () => {
+  const XML11 = `${DIR}/v1.1.storage.xml`;
+  const MAP11 = `${DIR}/clause-map.v1.1.yaml`;
+  const changes = clauseChanges(
+    clauseTexts(storageBlocks(xml)),
+    clauseTexts(storageBlocks(files.get(XML11)!)),
+  );
+
+  it('changes exactly SQ-3.3 and SQ-7.3 (added) and SQ-1.1 (editorial)', () => {
+    const changed = [...changes].filter(([, kind]) => kind !== 'UNCHANGED');
+    expect(changed).toEqual([
+      ['SQ-1.1', 'EDITORIAL'],
+      ['SQ-3.3', 'ADDED'],
+      ['SQ-7.3', 'ADDED'],
+    ]);
+    const map11 = ClauseMap.parse(parse(files.get(MAP11)!));
+    expect(map11.clauses.map((c) => [c.clause, c.change])).toEqual(
+      [...changes].map(([id, kind]) => [id, kind]),
+    );
+  });
+
+  it('flags a wrong declared change, a removed clause and a substantive edit', () => {
+    expect(
+      issuesWith(MAP11, (t) => t.replace('change: EDITORIAL', 'change: UNCHANGED')).join('\n'),
+    ).toMatch(/SQ-1\.1: S04 would classify it EDITORIAL, map says UNCHANGED/);
+    expect(
+      issuesWith(XML11, (t) =>
+        t.replace('Findings for the supplier must', 'Findings for the supplier may'),
+      ).join('\n'),
+    ).toMatch(/SQ-4\.3: S04 would classify it MODIFIED, map says UNCHANGED/);
+    expect(clauseChanges(new Map([['SQ-9.9', 'x']]), new Map()).get('SQ-9.9')).toBe('REMOVED');
   });
 });

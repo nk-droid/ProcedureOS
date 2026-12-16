@@ -32,7 +32,7 @@ const ClauseTarget = z.strictObject({
 });
 const Rationale = z.string().min(10).max(2000); // S04-DR-062
 
-export const CLAUSE_CHANGES = ['UNCHANGED', 'EDITORIAL', 'ADDED'] as const;
+export const CLAUSE_CHANGES = ['UNCHANGED', 'EDITORIAL', 'MODIFIED', 'ADDED'] as const;
 
 const ClauseEntry = z.strictObject({
   clause: z.string(),
@@ -123,6 +123,47 @@ export function derivedBlocks(blocks: readonly StorageBlock[]): StorageBlock[] {
 
 const versionNumber = (v: string): number => Number(v.slice(1));
 
+/** Text of each explicit-ID heading clause: the heading plus the blocks it absorbs (S04-DR-031a). */
+export function clauseTexts(blocks: readonly StorageBlock[]): Map<string, string> {
+  const texts = new Map<string, string[]>();
+  let open: { id: string; level: number } | null = null;
+  for (const b of blocks) {
+    if (b.kind === 'HEADING') {
+      if (b.explicitId !== null) {
+        open = { id: b.explicitId, level: b.level ?? 0 };
+        texts.set(b.explicitId, [b.text]);
+      } else if (open !== null && (b.level ?? 0) <= open.level) open = null;
+    } else if (open !== null) texts.get(open.id)?.push(b.text);
+  }
+  return new Map([...texts].map(([id, parts]) => [id, parts.join('\n')]));
+}
+
+/** S04-DR-036 loose form: lower case, punctuation and whitespace removed. */
+export const looseText = (t: string): string => t.toLowerCase().replace(/[\p{P}\s]/gu, '');
+
+/** Expected S04 lineage kind of each clause of `next` against `prev` (explicit-ID stage only). */
+export function clauseChanges(
+  prev: ReadonlyMap<string, string>,
+  next: ReadonlyMap<string, string>,
+): Map<string, (typeof CLAUSE_CHANGES)[number] | 'REMOVED'> {
+  const out = new Map<string, (typeof CLAUSE_CHANGES)[number] | 'REMOVED'>();
+  for (const [id, text] of next) {
+    const before = prev.get(id);
+    out.set(
+      id,
+      before === undefined
+        ? 'ADDED'
+        : before === text
+          ? 'UNCHANGED'
+          : looseText(before) === looseText(text)
+            ? 'EDITORIAL'
+            : 'MODIFIED',
+    );
+  }
+  for (const id of prev.keys()) if (!next.has(id)) out.set(id, 'REMOVED');
+  return out;
+}
+
 export const clauseMapCheck: ContentCheck = ({ files, registry }) => {
   const issues: ValidationIssue[] = [];
   for (const [path, text] of files) {
@@ -181,6 +222,27 @@ export const clauseMapCheck: ContentCheck = ({ files, registry }) => {
       const words = operativeKeywords(b.text);
       if (words.length > 0)
         fail(`derived clause "${b.text.slice(0, 40)}" has operative keywords: ${words.join(', ')}`);
+    }
+    if (map.predecessor !== undefined) {
+      const prevMap = ClauseMap.safeParse(parse(files.get(`${dir}/${map.predecessor}`) ?? ''));
+      const prevXml = prevMap.success ? files.get(`${dir}/${prevMap.data.storage}`) : undefined;
+      if (!prevMap.success || prevXml === undefined) {
+        fail(`predecessor ${map.predecessor} or its page is missing or invalid`);
+      } else {
+        const prevBlocks = storageBlocks(prevXml);
+        const changes = clauseChanges(clauseTexts(prevBlocks), clauseTexts(blocks));
+        for (const [id, kind] of changes) {
+          const declared = map.clauses.find((c) => c.clause === id)?.change;
+          if (kind === 'REMOVED') fail(`${id} was removed; clause IDs must stay stable`);
+          else if (declared !== kind)
+            fail(`${id}: S04 would classify it ${kind}, map says ${String(declared)}`);
+        }
+        const derived = (bs: StorageBlock[]): string =>
+          derivedBlocks(bs)
+            .map((b) => b.text)
+            .join('\n');
+        if (derived(prevBlocks) !== derived(blocks)) fail('derived (non-ID) clauses changed');
+      }
     }
     const synthetic = blocks.some(
       (b) =>
