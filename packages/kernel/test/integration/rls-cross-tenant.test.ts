@@ -725,6 +725,24 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
     }),
   },
   {
+    table: 'public.compilation_results',
+    parents: tenantRow,
+    row: (n) => ({
+      id: ids.next('cmp'),
+      purpose: 'TEST',
+      status: 'FAILED',
+      compiler_version: '0.1.0',
+      options: JSON.stringify({}),
+      options_hash: `sha256:${'0'.repeat(64)}`,
+      error_count: 1,
+      diagnostics_total: 1,
+      analysis_summary: JSON.stringify({}),
+      metrics: JSON.stringify({}),
+      dedupe_key: `sha256:${String(n).padStart(64, '0')}`,
+      created_by: 'user:557058:admin',
+    }),
+  },
+  {
     table: 'public.subject_mappings',
     parents: tenantRow,
     row: (n) => {
