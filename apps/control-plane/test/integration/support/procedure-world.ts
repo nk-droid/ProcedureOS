@@ -61,6 +61,7 @@ export function fakeCompiler(): FakeCompiler {
       return Promise.resolve(result);
     },
     getCompilation: () => Promise.resolve(null),
+    getCompiledIr: () => Promise.resolve(null),
     supportedIrSchemaVersions: () => ['1'],
   };
   return compiler;

@@ -27,6 +27,7 @@ const real = (): CompilerPort => {
 const lazyCompiler: CompilerPort = {
   compile: (ctx, req) => real().compile(ctx, req),
   getCompilation: (tx, ctx, id) => real().getCompilation(tx, ctx, id),
+  getCompiledIr: (tx, tenantId, id) => real().getCompiledIr(tx, tenantId, id),
   supportedIrSchemaVersions: () => real().supportedIrSchemaVersions(),
 };
 

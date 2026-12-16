@@ -2,6 +2,7 @@ import {
   COMPILER_VERSION,
   IR_VERSION,
   compile,
+  irHash,
   optionsHash as hashOptions,
   type CompileOutput,
   type CompilerOptions,
@@ -16,6 +17,7 @@ import type {
   IdGenerator,
   Instant,
   Principal,
+  TenantId,
   TrustedContext,
   Tx,
 } from '@procedureos/contracts';
@@ -26,6 +28,7 @@ import type {
   CompileResult,
   CompilerPort,
   SemanticDiffPort,
+  StoredIr,
 } from '../../procedure/index.js';
 import {
   insertCompilation,
@@ -258,6 +261,22 @@ export class CompilerService implements CompilerPort, SemanticDiffPort {
           irHash: found.irHash,
           errorCount: found.counts.error,
         };
+  }
+
+  /**
+   * IF-25 for S09: a succeeded compilation's IR with its `irHash` recomputed over the stored value
+   * (everything but `hashes`, JCS), so a row changed after compilation shows as a hash mismatch.
+   */
+  async getCompiledIr(tx: Tx, tenantId: TenantId, compilationId: string): Promise<StoredIr | null> {
+    const found = await readCompilation(tx, tenantId, compilationId);
+    if (found?.status !== 'SUCCEEDED' || found.ir === null) return null;
+    const unhashed: Record<string, unknown> = { ...found.ir };
+    Reflect.deleteProperty(unhashed, 'hashes');
+    return {
+      compilationId: found.id,
+      ir: found.ir,
+      computedIrHash: irHash(unhashed as Parameters<typeof irHash>[0]),
+    };
   }
 
   supportedIrSchemaVersions(): readonly string[] {

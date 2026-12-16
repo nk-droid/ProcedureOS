@@ -16,6 +16,7 @@ export type {
   ResolvedDependency,
   SemanticDiffPort,
   SodDecision,
+  StoredIr,
 } from './ports/index.js';
 export { registerProcedureCommands, registerProcedureQueries } from './app/register.js';
 export type { ProcedureModuleDeps } from './app/register.js';
@@ -29,3 +30,5 @@ export type { PolicyDefaults, TenantPolicyDefaults } from './ports/tenant-defaul
 export type { TemplateCatalog } from './ports/templates.js';
 export { createVersionSelector } from './app/selector.js';
 export { draftDocumentReader } from './app/draft-document.js';
+export { createVersionReader } from './app/version-reader.js';
+export type { PublishedArtifact } from './app/version-reader.js';

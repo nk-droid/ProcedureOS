@@ -1,4 +1,4 @@
-import type { TrustedContext, Tx } from '@procedureos/contracts';
+import type { TenantId, TrustedContext, Tx } from '@procedureos/contracts';
 
 /*
  * What the procedure module needs of the compiler (S06, IF-21/IF-22), defined here by the consumer
@@ -39,12 +39,22 @@ export type CompilationView = {
   readonly errorCount: number;
 };
 
+/** A stored IR with the hash the compiler recomputed over it (not the hash recorded beside it). */
+export type StoredIr = {
+  readonly compilationId: string;
+  readonly ir: unknown;
+  /** `irHash` of the stored IR as read now; S09 compares it with the version's `irHash`. */
+  readonly computedIrHash: string;
+};
+
 export type CompilerPort = {
   compile(
     ctx: TrustedContext,
     req: { document: unknown; target: 'DRAFT' | 'CANDIDATE' },
   ): Promise<CompileResult>;
   getCompilation(tx: Tx, ctx: TrustedContext, id: string): Promise<CompilationView | null>;
+  /** The IR of a succeeded compilation (IF-25 `getArtifact`); `null` when there is none. */
+  getCompiledIr(tx: Tx, tenantId: TenantId, id: string): Promise<StoredIr | null>;
   supportedIrSchemaVersions(): readonly string[];
 };
 

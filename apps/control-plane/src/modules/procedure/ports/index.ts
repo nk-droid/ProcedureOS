@@ -9,6 +9,7 @@ export type {
   CompilerPort,
   ResolvedDependency,
   SemanticDiffPort,
+  StoredIr,
 } from './compiler.js';
 export type { CoverageLedgerQuery } from './coverage-ledger.js';
 export type { AuthorizationPort, SodDecision } from './authorization.js';

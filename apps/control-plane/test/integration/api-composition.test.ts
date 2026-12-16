@@ -32,6 +32,7 @@ const real = (): World['api'] => {
 const lazyCompiler: CompilerPort = {
   compile: (ctx, req) => real().compiler.service.compile(ctx, req),
   getCompilation: (tx, ctx, id) => real().compiler.service.getCompilation(tx, ctx, id),
+  getCompiledIr: (tx, tenantId, id) => real().compiler.service.getCompiledIr(tx, tenantId, id),
   supportedIrSchemaVersions: () => real().compiler.service.supportedIrSchemaVersions(),
 };
 const lazyAuthorization = {

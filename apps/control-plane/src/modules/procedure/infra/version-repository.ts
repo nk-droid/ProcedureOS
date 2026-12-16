@@ -592,6 +592,68 @@ export async function readPublication(
   };
 }
 
+/** A published version's artifact columns, as IF-25 `getArtifact` serves them. */
+export type ArtifactRow = {
+  readonly tenantId: TenantId;
+  readonly state: string;
+  readonly compilationId: string;
+  readonly irHash: string;
+  readonly artifactHash: string;
+  readonly manifest: unknown;
+  readonly signatureStatus: string;
+};
+
+/**
+ * The artifact columns of a published version (`null` before publication or when absent). With
+ * `tenantId` the row is also filtered by tenant; without it the transaction's tenant RLS alone
+ * scopes the read (the runtime's context-free IR source, which runs in a tenant transaction).
+ */
+export async function readArtifactRow(
+  tx: Tx,
+  tenantId: TenantId | null,
+  id: string,
+): Promise<ArtifactRow | null> {
+  let query = db(tx)
+    .selectFrom('procedure_versions')
+    .select([
+      'tenant_id',
+      'state',
+      'compilation_id',
+      'ir_hash',
+      'artifact_hash',
+      'artifact_manifest',
+      'signature_status',
+    ])
+    .where('id', '=', id);
+  if (tenantId !== null) query = query.where('tenant_id', '=', tenantId);
+  const r = await query.executeTakeFirst();
+  if (r === undefined || r.artifact_hash === null || r.artifact_manifest === null) return null;
+  return {
+    tenantId: r.tenant_id as TenantId,
+    state: r.state,
+    compilationId: r.compilation_id,
+    irHash: r.ir_hash,
+    artifactHash: r.artifact_hash,
+    manifest: r.artifact_manifest,
+    signatureStatus: r.signature_status ?? 'UNSIGNED_NO_KEY',
+  };
+}
+
+/** Every published version's manifest in the tenant, for `listDependents`. */
+export async function listPublishedManifests(
+  tx: Tx,
+  tenantId: TenantId,
+): Promise<{ readonly id: string; readonly manifest: unknown }[]> {
+  const rows = await db(tx)
+    .selectFrom('procedure_versions')
+    .select(['id', 'artifact_manifest'])
+    .where('tenant_id', '=', tenantId)
+    .where('artifact_hash', 'is not', null)
+    .orderBy('id')
+    .execute();
+  return rows.map((r) => ({ id: r.id, manifest: r.artifact_manifest }));
+}
+
 /** Takes a `FOR SHARE` lock on the governing version so a concurrent suspension serializes (E-17). */
 export async function lockVersionShared(tx: Tx, tenantId: TenantId, id: string): Promise<void> {
   await db(tx)
