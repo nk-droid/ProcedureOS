@@ -74,9 +74,13 @@ export function evaluateCompletion(
       blockReason('PREREQUISITE_INCOMPLETE', { refs: { stepIds: live.map((s) => s.stepId) } }),
     );
   }
-  reasons.push(...obligationBlocks(ir, state.obligations));
-  if (ir.completion.requireFinalDecisionAcknowledgment && state.run.finalDecisionAck === null) {
-    reasons.push(blockReason('EXTERNAL_PENDING'));
+  // Gates and the final decision guard a successful end only: an exception or failure end grants
+  // nothing (`exceptionGrantsQualification: false`), and its open obligations stay open.
+  if ((end.endOutcome ?? 'SUCCESS') === 'SUCCESS') {
+    reasons.push(...obligationBlocks(ir, state.obligations));
+    if (ir.completion.requireFinalDecisionAcknowledgment && state.run.finalDecisionAck === null) {
+      reasons.push(blockReason('EXTERNAL_PENDING'));
+    }
   }
   if (reasons.length > 0) return { ok: false, reasons };
   const anyWaived =

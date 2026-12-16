@@ -83,7 +83,8 @@ export function applyDecision(
   for (const nodeId of w.ir.rules?.evaluatedAt ?? []) {
     const step = w.current(nodeId);
     if (step?.state === 'COMPLETED') {
-      if (step.outcome !== decision.route) drifted.push(step.stepId);
+      // A review or hold route re-evaluates by design: a new decision there is not drift.
+      if (step.outcome !== decision.route && proceeds(w, step.outcome)) drifted.push(step.stepId);
       continue;
     }
     takenRoutes[nodeId] = { route: decision.route, decisionId: decision.decisionId };
@@ -115,6 +116,18 @@ export function applyDecision(
   };
   startGraph(w);
   return null;
+}
+
+/** Whether `route` is a `PROCEED` route of the rule set (unknown routes count as proceeding). */
+function proceeds(w: Work, route: string | null): boolean {
+  const rules = w.ir.rules;
+  if (rules === null || route === null) return true;
+  const outcomes = [
+    ...rules.rules.flatMap((r) => (r.onUnknown === null ? [r.onTrue] : [r.onTrue, r.onUnknown])),
+    rules.otherwise,
+  ];
+  const routeClass = outcomes.find((o) => o.route === route)?.routeClass ?? 'PROCEED';
+  return routeClass === 'PROCEED';
 }
 
 /** The first decision puts the token on the entry node (S2). */

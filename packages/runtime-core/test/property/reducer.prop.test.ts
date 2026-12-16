@@ -261,8 +261,16 @@ function checkStep(
   if (isTerminalExecutionState(run.state)) {
     expect(run.terminal).not.toBeNull();
     expect(live).toEqual([]);
-    const gates = after.obligations.filter((o) => o.lifecycle === 'EXECUTION_GATE');
-    expect(gates.some((o) => o.status === 'ACTIVE' || o.status === 'REQUIRES_REVIEW')).toBe(false);
+    // A success end needs every gate; an exception or failure end grants nothing and may leave
+    // gates open.
+    const endNodeId = after.steps.find((s) => s.stepId === run.terminal?.endStepId)?.nodeId;
+    const end = ir.nodes.find((n) => n.id === endNodeId);
+    if ((end?.endOutcome ?? 'SUCCESS') === 'SUCCESS') {
+      const gates = after.obligations.filter((o) => o.lifecycle === 'EXECUTION_GATE');
+      expect(gates.some((o) => o.status === 'ACTIVE' || o.status === 'REQUIRES_REVIEW')).toBe(
+        false,
+      );
+    }
     const waived =
       after.obligations.some((o) => o.status === 'WAIVED') ||
       after.steps.some((s) => s.state === 'WAIVED');
