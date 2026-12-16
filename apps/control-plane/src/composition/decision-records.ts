@@ -114,22 +114,31 @@ export function decisionRecordReader(deps: {
 export function executionFactsLoader(
   reads: Pick<RuntimeQueryRepository, 'executionFacts'>,
 ): AuthzFactsLoader {
+  const runs = executionAuthzFacts(reads);
   return {
     module: 'runtime',
     kinds: ['EXECUTION'],
     async load(tx, ctx, refs) {
       const facts = new Map<string, AuthzFacts>();
       for (const ref of refs) {
-        const execution = await reads.executionFacts(tx, ctx.tenantId, ref.id);
-        if (execution === null) continue;
-        facts.set(ref.id, {
-          kind: 'EXECUTION',
-          execution,
-          loadedAt: ctx.receivedAt,
-          loadedBy: 'runtime',
-        });
+        const loaded = await runs.authzFacts(tx, ctx, ref.id);
+        if (loaded !== null) facts.set(ref.id, loaded);
       }
       return facts;
+    },
+  };
+}
+
+/** A run's EXECUTION facts as S10 loads them (S10-DR-101), e.g. for S15's issue links. */
+export function executionAuthzFacts(reads: Pick<RuntimeQueryRepository, 'executionFacts'>): {
+  authzFacts(tx: Tx, ctx: TrustedContext, runId: string): Promise<AuthzFacts | null>;
+} {
+  return {
+    async authzFacts(tx, ctx, runId) {
+      const execution = await reads.executionFacts(tx, ctx.tenantId, runId);
+      return execution === null
+        ? null
+        : { kind: 'EXECUTION', execution, loadedAt: ctx.receivedAt, loadedBy: 'runtime' };
     },
   };
 }

@@ -6,6 +6,7 @@ import { FixedClock, createTestDatabase, trustedContext } from '@procedureos/ker
 import type { TestDatabase } from '@procedureos/kernel/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { composeContext } from '../../src/composition/context.js';
+import { executionAuthzFacts } from '../../src/composition/decision-records.js';
 import type { ComposedContext } from '../../src/composition/context.js';
 import { FakeJira } from '../../src/modules/context/__tests__/fakes/fake-jira.js';
 import {
@@ -20,6 +21,8 @@ import {
   stubAdapter,
 } from '../../src/modules/context/__tests__/fixtures/scoped-quality.js';
 import { JiraRegisterAdapter, JiraViewerAccess } from '../../src/modules/context/index.js';
+import { ExecutionIssueLinkRepository } from '../../src/modules/integration/index.js';
+import { RuntimeQueryRepository } from '../../src/modules/runtime/index.js';
 import { NORTHSTAR_SOP_ADF } from '../../src/modules/source/__tests__/fixtures/northstar-sop.js';
 import type { JiraRegisterPort } from '../../src/modules/context/index.js';
 import type { JiraIssue } from '../../src/modules/context/ports/jira-register.port.js';
@@ -46,6 +49,9 @@ const PROCEDURE_KEY = 'manufacturing.scoped-supplier-qualification';
 const SCOPE_VERSION = 'qsc_01KCN0000000000000000000QS';
 
 /** The QR-101 start inputs the execution workspace sends (key plus scope). */
+/** The Jira id of the QR-101 request issue the run is started from (issue panel). */
+const QR_101_ISSUE_ID = '10101';
+
 const QR_101 = {
   qualificationRequestKey: 'QR-101',
   supplierId: 'SUP-ACME',
@@ -187,6 +193,15 @@ beforeAll(async () => {
       catalog: manufacturingCatalog(),
       context: context.resolver,
       viewer: new JiraViewerAccess(jira),
+    },
+    integration: {
+      links: new ExecutionIssueLinkRepository(clock),
+      runs: executionAuthzFacts(new RuntimeQueryRepository()),
+      // The browse proof as the signed-in user: every persona can see the request issue.
+      issues: {
+        visibleIssueIds: (_ctx, issueIds) =>
+          Promise.resolve(new Set(issueIds.filter((id) => id === QR_101_ISSUE_ID))),
+      },
     },
   });
   const site = api.site();
@@ -342,6 +357,7 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
         procedureKey: PROCEDURE_KEY,
         inputs: QR_101,
         qualificationScopeVersionId: SCOPE_VERSION,
+        linkedIssueRef: { issueId: QR_101_ISSUE_ID },
       }),
     );
     expect(started).toMatchObject({ state: 'RUNNING', versionId: story.versionId });
@@ -361,6 +377,29 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
     expect(fields['applicableUnresolvedFinding']?.value).toBe(true);
     expect(fields['sourceFindingIds']?.value).toEqual(['jira:issue:10204']);
     expect((await stepOf(story.runId, 'collectContainment')).state).toBe('ASSIGNED');
+  });
+
+  it('links the run to the QR-101 issue and lists it in the issue panel', async () => {
+    const linked = ok(
+      await api.command(caller(U1), 'linkExecutionToIssue', {
+        runId: story.runId,
+        jiraIssueId: QR_101_ISSUE_ID,
+        linkRole: 'ORIGIN_REQUEST',
+      }),
+    );
+    expect(linked).toMatchObject({ replayed: false });
+    // The control owner reads the panel: `getIssueLinks` is gated on the run register, which only
+    // tenant-wide `execution.read` grants pass (participant-scoped U1 is not admitted yet).
+    const panel = ok(
+      await api.query(caller(U3), 'getIssueLinks', { jiraIssueId: QR_101_ISSUE_ID }),
+    );
+    expect(panel['links']).toEqual([
+      expect.objectContaining({
+        runId: story.runId,
+        linkRole: 'ORIGIN_REQUEST',
+        viewerAccess: 'VISIBLE',
+      }),
+    ]);
   });
 
   it('explains the ENHANCED decision: NCR-204 → applicableQualityRisk → containment (SEQ-05)', async () => {

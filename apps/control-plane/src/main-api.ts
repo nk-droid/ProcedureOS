@@ -23,7 +23,11 @@ import {
 import { registerProcessCommands } from './composition/command-registry.js';
 import { composeCompiler } from './composition/compiler.js';
 import { composeContext } from './composition/context.js';
-import { executionFactsLoader } from './composition/decision-records.js';
+import { executionAuthzFacts, executionFactsLoader } from './composition/decision-records.js';
+import {
+  ExecutionIssueLinkRepository,
+  gatewayIssueVisibility,
+} from './modules/integration/index.js';
 import { composeExecution } from './composition/execution.js';
 import { RuntimeQueryRepository } from './modules/runtime/index.js';
 import { composeProcedurePorts } from './composition/procedure.js';
@@ -288,6 +292,17 @@ async function main(): Promise<void> {
   const bound = runtime === null ? null : execution.bind(runtime, { reader: auditReader });
   // Forge trigger events (T02-038): S15 and S03 register their kinds in composeForgeEvents.
   const events = composedOrExit(() => composeForgeEvents({ db, scheduler, ids, tasks }));
+  // S15 issue links (T15-020): the origin link is recorded by `linkExecutionToIssue` after the
+  // start, with the browse proof; the run's facts come from S10.
+  const integration =
+    runtime === null
+      ? undefined
+      : {
+          links: new ExecutionIssueLinkRepository(clock),
+          runs: executionAuthzFacts(runtime.reads),
+          authz: authorization.authz,
+          issues: gatewayIssueVisibility(jira),
+        };
   // `setFeatureFlag` (T02-021), the dead-letter commands (T02-035), and the role-assignment,
   // bootstrap-claim and tenant-settings commands (T03-008, T03-013, T03-016), which share the
   // directory `authorize` reads. Continuations read the registry only once it is sealed here.
@@ -309,6 +324,7 @@ async function main(): Promise<void> {
           evidence: bound.evidence,
           ...(bound.qualification === undefined ? {} : { qualification: bound.qualification }),
         }),
+    ...(integration === undefined ? {} : { integration }),
   });
   // Kinds without a facts loader are omitted from capabilities until their modules register one.
   const { loaded, missing } = authorization.factsLoaders;
@@ -352,6 +368,7 @@ async function main(): Promise<void> {
     ...(bound === null ? {} : { evidence: bound.evidence, auditQueries: bound.auditQueries }),
     ...(bound?.context === undefined ? {} : { context: bound.context }),
     ...(bound?.workQueries === undefined ? {} : { work: bound.workQueries }),
+    ...(integration === undefined ? {} : { integration }),
     procedure,
   });
   const commandBus = composeCommands({
