@@ -11,6 +11,7 @@ import { Msg, useT } from '../../app/i18n/Msg.js';
 import { CommandFeedback } from '../../app/state/OutcomeUnknown.js';
 import { useCommand } from '../../app/state/useCommand.js';
 import { Field } from '../../app/ui/Field.js';
+import { qualificationReasonMessageId } from './reasons.js';
 
 /*
  * The control owner's "record qualification decision" action (T17-028 thin, S13
@@ -27,6 +28,19 @@ const isDecidable = (value: QualificationDisposition): value is Decidable =>
   (DECIDABLE as readonly string[]).includes(value);
 
 export const MIN_RATIONALE_LENGTH = 10;
+
+/** The procedure's ongoing-condition obligation a restricted decision links a follow-up case to. */
+export const FOLLOW_UP_OBLIGATION_KEY = 'effectivenessFollowUp';
+
+type FollowUpCase = { readonly capaLinkId: `cap_${string}` } | { readonly jiraIssueId: string };
+
+/** A CAPA link ID (`cap_…`) or a numeric Jira issue ID; anything else (a key like CAPA-88) is not. */
+export function parseFollowUpCase(value: string): FollowUpCase | undefined {
+  const text = value.trim();
+  if (/^cap_[0-9A-Za-z]+$/.test(text)) return { capaLinkId: text as `cap_${string}` };
+  if (/^\d{1,20}$/.test(text)) return { jiraIssueId: text };
+  return undefined;
+}
 
 /** The keys of the obligations a refusal names, from its `obligations.<key>` field errors. */
 export function missingObligations(
@@ -57,6 +71,7 @@ export function DecisionForm({
   const [validUntil, setValidUntil] = useState('');
   const [inspectionPlan, setInspectionPlan] = useState('');
   const [qualityOwner, setQualityOwner] = useState('');
+  const [followUp, setFollowUp] = useState('');
   const [rationale, setRationale] = useState('');
   const decide = useCommand('recordQualificationDecision', {
     confirm: true,
@@ -66,7 +81,10 @@ export function DecisionForm({
   });
   // The server derives the scope version from the run's context snapshot; a pinned one is checked.
   const scopeVersionId = run.scope?.scopeVersionId;
-  const incomplete = disposition === undefined || rationale.trim().length < MIN_RATIONALE_LENGTH;
+  const followUpCase = parseFollowUpCase(followUp);
+  const followUpInvalid = followUp.trim() !== '' && followUpCase === undefined;
+  const incomplete =
+    disposition === undefined || rationale.trim().length < MIN_RATIONALE_LENGTH || followUpInvalid;
 
   const onSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -89,6 +107,11 @@ export function DecisionForm({
           ? {}
           : { requestedValidUntil: formatInstant(new Date(`${validUntil}T23:59:59.000Z`)) }),
         ...(Object.keys(inputs).length === 0 ? {} : { restrictionInputs: inputs }),
+        ...(followUpCase === undefined
+          ? {}
+          : {
+              conditionFollowUps: [{ obligationKey: FOLLOW_UP_OBLIGATION_KEY, ...followUpCase }],
+            }),
         rationale,
       },
     });
@@ -180,6 +203,25 @@ export function DecisionForm({
             />
           )}
         </Field>
+        <Field label="pos.qualdecision.followUp" hint="pos.qualdecision.followUpHint">
+          {(ids) => (
+            <input
+              {...ids}
+              className="pos-input"
+              name="followUpCase"
+              value={followUp}
+              aria-invalid={followUpInvalid || undefined}
+              onChange={(event) => {
+                setFollowUp(event.target.value);
+              }}
+            />
+          )}
+        </Field>
+        {followUpInvalid ? (
+          <p role="alert" className="pos-field__hint" data-testid="follow-up-invalid">
+            <Msg id="pos.qualdecision.followUpInvalid" />
+          </p>
+        ) : null}
         <Field label="pos.qualdecision.rationale" hint="pos.qualdecision.rationaleHint">
           {(ids) => (
             <textarea
@@ -236,11 +278,19 @@ export function DecisionForm({
       )}
       {reasons.length === 0 ? null : (
         <ul className="pos-list" data-testid="qualification-reasons">
-          {reasons.map((reason) => (
-            <li key={reason}>
-              <Msg id="pos.approvals.reason" /> <code className="pos-code">{reason}</code>
-            </li>
-          ))}
+          {reasons.map((reason) => {
+            const wording = qualificationReasonMessageId(reason);
+            return (
+              <li key={reason}>
+                <Msg id="pos.approvals.reason" />{' '}
+                {wording === undefined ? (
+                  <code className="pos-code">{reason}</code>
+                ) : (
+                  <Msg id={wording} />
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       {decide.confirming && disposition !== undefined ? (

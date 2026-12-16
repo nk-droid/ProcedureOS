@@ -111,6 +111,52 @@ describe('Qualification decision and record (T17-028, SEQ-07, SEQ-08)', () => {
     expect(payload).not.toHaveProperty('scopeVersionId');
   });
 
+  it('offers the form for the decision step while it is still locked (beat 5)', async () => {
+    const locked = qualificationRun({
+      activeSteps: [
+        {
+          stepId: STEP_ID,
+          nodeId: 'recordQualificationDecision',
+          nodeType: 'service_action',
+          state: 'LOCKED',
+          blockReasons: [],
+        },
+      ],
+    });
+    const { container } = await mountShell(path, routes({}, locked));
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="qualification-form"]')).not.toBeNull();
+    });
+  });
+
+  it('sends the follow-up case for the ongoing condition: a Jira issue ID or a CAPA link ID', async () => {
+    const { container, requests } = await mountShell(
+      path,
+      routes({ recordQualificationDecision: okResponse(recorded) }),
+    );
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="qualification-form"]')).not.toBeNull();
+    });
+    await setFieldValue(findField(container, 'input[name="followUpCase"]'), 'CAPA-88');
+    await setFieldValue(
+      findField(container, 'textarea[name="rationale"]'),
+      'Pilot supply only while NCR-204 stays open.',
+    );
+    expect(main(container).querySelector('[data-testid="follow-up-invalid"]')).not.toBeNull();
+    await click(buttonNamed(container, 'Record qualification decision'));
+    expect(main(container).querySelector('[data-testid="qualification-confirm"]')).toBeNull();
+    await setFieldValue(findField(container, 'input[name="followUpCase"]'), ' 10432 ');
+    expect(main(container).querySelector('[data-testid="follow-up-invalid"]')).toBeNull();
+    await click(buttonNamed(container, 'Record qualification decision'));
+    await click(buttonNamed(container, 'Confirm and record'));
+    await waitFor(() => {
+      expect(named(requests, 'recordQualificationDecision')).toHaveLength(1);
+    });
+    expect(bodyOf(named(requests, 'recordQualificationDecision')[0])?.payload).toMatchObject({
+      conditionFollowUps: [{ obligationKey: 'effectivenessFollowUp', jiraIssueId: '10432' }],
+    });
+  });
+
   it('needs a rationale and a confirmation before anything is sent', async () => {
     const { container, requests } = await mountShell(path, routes());
     await waitFor(() => {
@@ -202,9 +248,9 @@ describe('Qualification decision and record (T17-028, SEQ-07, SEQ-08)', () => {
       expect(main(container).querySelector('[data-testid="qualification-reasons"]')).not.toBeNull();
     });
     expect(main(container).textContent).toContain('Separation-of-duties');
-    expect(find(main(container), '[data-testid="qualification-reasons"]').textContent).toContain(
-      'DECIDER_NOT_INDEPENDENT',
-    );
+    const reasons = find(main(container), '[data-testid="qualification-reasons"]').textContent;
+    expect(reasons).toContain('You gave one of the independent reviews');
+    expect(reasons).not.toContain('DECIDER_NOT_INDEPENDENT');
     expect(main(container).querySelector('[data-testid="qualification-form"]')).not.toBeNull();
   });
 

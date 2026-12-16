@@ -35,7 +35,8 @@ export function QualificationPanel({ runId }: { runId: PrefixedId<'run'> }): Rea
       <DataBoundary query={run} target="resource" headingLevel={4}>
         {(ok) => {
           const view = ok.result;
-          const decisionStep = view.activeSteps.find((step) => step.nodeType === 'decision');
+          // The decision is the run's controlled service action; it is listed while still locked (SEQ-07).
+          const decisionStep = view.activeSteps.find((step) => step.nodeType === 'service_action');
           if (record !== undefined) return <QualificationRecord record={record} run={view} />;
           if (view.finalDecisionAck !== undefined) {
             return (

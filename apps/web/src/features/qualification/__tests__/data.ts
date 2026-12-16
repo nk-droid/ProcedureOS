@@ -14,7 +14,7 @@ export function qualificationRun(overrides: Record<string, unknown> = {}) {
       {
         stepId: STEP_ID,
         nodeId: 'qualificationDecision',
-        nodeType: 'decision',
+        nodeType: 'service_action',
         state: 'READY',
         blockReasons: [],
       },
