@@ -58,3 +58,5 @@ export { proposeSubjectMappingCommand } from './app/commands/propose-subject-map
 export { reviewSubjectMappingCommand } from './app/commands/review-subject-mapping.js';
 export { conflictingRows, duplicateRow, intervalsOverlap } from './domain/mapping-conflicts.js';
 export { registerContextCommands } from './app/register.js';
+export { registerContextQueries } from './app/register-queries.js';
+export type { ContextQueryDeps } from './app/register-queries.js';

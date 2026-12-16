@@ -40,6 +40,8 @@ import type {
   PrincipalSearchSource,
   RoleMappingResolver,
 } from '../modules/iam/index.js';
+import { registerContextQueries } from '../modules/context/index.js';
+import type { ContextQueryDeps } from '../modules/context/index.js';
 import { registerCompilerQueries } from '../modules/compiler/index.js';
 import { registerAuditQueries } from '../modules/audit/index.js';
 import type { AuditQueryDeps } from '../modules/audit/index.js';
@@ -87,6 +89,8 @@ export type QueryCompositionDeps = {
   readonly evidence?: EvidenceModuleDeps;
   /** The audit and execution timeline queries (S12); left out when absent. */
   readonly auditQueries?: AuditQueryDeps;
+  /** The context queries (`getDecisionExplanation`, S05); left out when absent. */
+  readonly context?: ContextQueryDeps;
   /** The runtime read model (T10-025; `composeTasks`); left out when absent. */
   readonly runtime?: Pick<RuntimeQueryDeps, 'state' | 'reads'>;
 };
@@ -131,6 +135,11 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
     );
   registerProcedureQueries(registry, deps.procedure);
   registerCompilerQueries(registry);
+  if (deps.context !== undefined)
+    registerContextQueries(registry, {
+      ...deps.context,
+      ...(deps.runtime === undefined ? {} : { runs: deps.runtime.reads }),
+    });
   if (deps.evidence !== undefined) registerEvidenceQueries(registry, deps.evidence);
   if (deps.auditQueries !== undefined) registerAuditQueries(registry, deps.auditQueries);
   if (deps.source !== undefined) {

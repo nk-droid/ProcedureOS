@@ -123,3 +123,7 @@ export const PermissionFilteredExplanation = z.strictObject({
   consistency: ExplanationConsistency,
 });
 export type PermissionFilteredExplanation = z.output<typeof PermissionFilteredExplanation>;
+
+/** `getDecisionExplanation` (IF-18): `execution.read` on the decision's run. */
+export const GetDecisionExplanationParams = z.strictObject({ decisionId: zId('dec') });
+export type GetDecisionExplanationParams = z.output<typeof GetDecisionExplanationParams>;

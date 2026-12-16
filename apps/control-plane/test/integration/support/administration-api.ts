@@ -30,6 +30,7 @@ import { Registry } from 'prom-client';
 import type { AdminOverviewDeps } from '../../../src/composition/admin-overview.js';
 import type { AuditQueryDeps } from '../../../src/modules/audit/index.js';
 import type { EvidenceModuleDeps } from '../../../src/modules/evidence/index.js';
+import type { ContextQueryDeps } from '../../../src/modules/context/index.js';
 import type { ProcedureModuleDeps } from '../../../src/modules/procedure/index.js';
 import { registerProcessCommands } from '../../../src/composition/command-registry.js';
 import { composeCompiler } from '../../../src/composition/compiler.js';
@@ -249,6 +250,8 @@ export async function startAdministrationApi(
     readonly runtime?: RuntimePorts;
     /** Fact schemas the compiler resolves `schema:` refs against. Default: none. */
     readonly factSchemas?: CompilerCompositionDeps['factSchemas'];
+    /** The context queries (S05): the explanation service and the decision reader. */
+    readonly context?: ContextQueryDeps;
     /** The evidence module (S12), wired with its own run reader. */
     readonly evidence?: EvidenceModuleDeps;
     /** The audit queries (S12); `reader` is built here from the harness's cursor keys. */
@@ -362,6 +365,7 @@ export async function startAdministrationApi(
     ...(options.adminOverview === undefined ? {} : { adminOverview: options.adminOverview }),
     ...(runtime === null ? {} : { runtime: { state: runtime.repo, reads: runtime.reads } }),
     ...(options.procedure === undefined ? {} : { procedure: options.procedure }),
+    ...(options.context === undefined ? {} : { context: options.context }),
     ...(options.evidence === undefined ? {} : { evidence: options.evidence }),
     ...(options.auditRuns === undefined
       ? {}

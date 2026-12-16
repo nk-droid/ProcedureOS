@@ -9706,6 +9706,14 @@ export const GetCompilationResultParams: z.ZodObject<{
 // @public (undocumented)
 export type GetCompilationResultParams = z.output<typeof GetCompilationResultParams>;
 
+// @public
+export const GetDecisionExplanationParams: z.ZodObject<{
+    decisionId: z.ZodType<`dec_${string}`, string, z.core.$ZodTypeInternals<`dec_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetDecisionExplanationParams = z.output<typeof GetDecisionExplanationParams>;
+
 // @public (undocumented)
 export const GetDiagnosticCatalogParams: z.ZodObject<{}, z.core.$strict>;
 
