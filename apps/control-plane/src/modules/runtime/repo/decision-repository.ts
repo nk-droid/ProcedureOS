@@ -1,4 +1,5 @@
 import type {
+  ActivatedObligation,
   BlockReasonCode,
   ControlledActionKind,
   DecisionEvaluationRecord,
@@ -62,6 +63,19 @@ export type DecisionFacts = {
   readonly matchedRuleIds: readonly string[];
   readonly evaluationTime: Instant;
   readonly dataOrigin: 'LIVE' | 'SYNTHETIC';
+};
+
+/** What a decision explanation needs of one decision (IF-18, S05 explanations). */
+export type DecisionTrace = {
+  readonly decisionId: PrefixedId<'dec'>;
+  readonly runId: PrefixedId<'run'>;
+  readonly snapshotId: PrefixedId<'css'> | null;
+  readonly obligationRevision: number;
+  readonly activatedObligations: readonly ActivatedObligation[];
+  readonly ruleVersions: Readonly<Record<string, string>>;
+  /** The checkpoint that made it; `null` for a decision outside a checkpoint. */
+  readonly checkpointKind: RuntimeCheckpointKind | null;
+  readonly evaluationTime: Instant;
 };
 
 /** The latest checkpoint of a run, for clearance freshness (design §5.5.6). */
@@ -178,6 +192,47 @@ export class RuntimeDecisionRepository {
     };
   }
 
+  /** A decision's trace, or every decision of a run in evaluation order; tenant by RLS. */
+  async traces(
+    tx: Tx,
+    by: { readonly decisionId: string } | { readonly runId: string },
+  ): Promise<DecisionTrace[]> {
+    const rows = await db(tx)
+      .selectFrom('decision_evaluations as d')
+      .leftJoin('execution_checkpoints as c', (join) =>
+        join.onRef('c.id', '=', 'd.checkpoint_id').onRef('c.tenant_id', '=', 'd.tenant_id'),
+      )
+      .select([
+        'd.id',
+        'd.run_id',
+        'd.snapshot_id',
+        'd.obligation_revision',
+        'd.activated_obligations',
+        'd.rule_set_provenance',
+        'd.evaluation_time',
+        'c.kind',
+      ])
+      .$if('decisionId' in by, (qb) =>
+        qb.where('d.id', '=', 'decisionId' in by ? by.decisionId : ''),
+      )
+      .$if('runId' in by, (qb) => qb.where('d.run_id', '=', 'runId' in by ? by.runId : ''))
+      .orderBy('d.evaluation_time')
+      .orderBy('d.decision_revision')
+      .execute();
+    return rows.map((row) => ({
+      decisionId: row.id as PrefixedId<'dec'>,
+      runId: row.run_id as PrefixedId<'run'>,
+      snapshotId: row.snapshot_id as PrefixedId<'css'> | null,
+      obligationRevision: Number(row.obligation_revision),
+      activatedObligations: row.activated_obligations as ActivatedObligation[],
+      ruleVersions:
+        (row.rule_set_provenance as { ruleVersions?: Record<string, string> } | null)
+          ?.ruleVersions ?? {},
+      checkpointKind: row.kind as RuntimeCheckpointKind | null,
+      evaluationTime: row.evaluation_time.toISOString() as Instant,
+    }));
+  }
+
   /**
    * A decision's recorded facts. `tenantId: null` leaves the tenant to RLS, for ports that hold
    * only the caller's transaction.
@@ -207,8 +262,8 @@ export class RuntimeDecisionRepository {
     return {
       decisionId: row.id as PrefixedId<'dec'>,
       runId: row.run_id as PrefixedId<'run'>,
-      decisionRevision: row.decision_revision,
-      obligationRevision: row.obligation_revision,
+      decisionRevision: Number(row.decision_revision),
+      obligationRevision: Number(row.obligation_revision),
       procedureVersionId: row.procedure_version_id as PrefixedId<'pv'>,
       snapshotId: row.snapshot_id as PrefixedId<'css'> | null,
       matchedRuleIds: row.matched_rule_ids,

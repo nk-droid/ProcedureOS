@@ -159,9 +159,9 @@ export type DecisionEvaluationsTable = {
   checkpoint_id: Fixed<string | null>;
   checkpoint_attempt_key: Fixed<string>;
   node_id: Fixed<string | null>;
-  execution_revision: Fixed<number>;
-  decision_revision: Fixed<number>;
-  obligation_revision: Fixed<number>;
+  execution_revision: ColumnType<string, number, never>;
+  decision_revision: ColumnType<string, number, never>;
+  obligation_revision: ColumnType<string, number, never>;
   supersedes_decision_id: Fixed<string | null>;
   procedure_version_id: Fixed<string>;
   artifact_hash: Fixed<string>;
@@ -207,8 +207,8 @@ export type ExecutionCheckpointsTable = {
   outcome: Fixed<string>;
   prior_decision_id: Fixed<string | null>;
   resulting_decision_id: Fixed<string | null>;
-  resulting_decision_revision: Fixed<number | null>;
-  resulting_obligation_revision: Fixed<number | null>;
+  resulting_decision_revision: ColumnType<string | null, number | null, never>;
+  resulting_obligation_revision: ColumnType<string | null, number | null, never>;
   holds_evaluated: Json;
   principal: Json;
   consistency: Json;
