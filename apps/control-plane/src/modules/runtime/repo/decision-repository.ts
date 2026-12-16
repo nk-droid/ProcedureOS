@@ -51,6 +51,19 @@ export type DecisionSummary = {
   readonly materialInputsHash: string;
 };
 
+/** What a qualification decision records of the runtime decision it rests on (IF-18, S13). */
+export type DecisionFacts = {
+  readonly decisionId: PrefixedId<'dec'>;
+  readonly runId: PrefixedId<'run'>;
+  readonly decisionRevision: number;
+  readonly obligationRevision: number;
+  readonly procedureVersionId: PrefixedId<'pv'>;
+  readonly snapshotId: PrefixedId<'css'> | null;
+  readonly matchedRuleIds: readonly string[];
+  readonly evaluationTime: Instant;
+  readonly dataOrigin: 'LIVE' | 'SYNTHETIC';
+};
+
 /** The latest checkpoint of a run, for clearance freshness (design §5.5.6). */
 export type CheckpointSummary = {
   readonly checkpointId: PrefixedId<'chk'>;
@@ -162,6 +175,45 @@ export class RuntimeDecisionRepository {
       permittedDispositions: row.permitted_dispositions as QualificationDisposition[],
       evaluationHash: row.evaluation_hash,
       materialInputsHash: row.material_inputs_hash,
+    };
+  }
+
+  /**
+   * A decision's recorded facts. `tenantId: null` leaves the tenant to RLS, for ports that hold
+   * only the caller's transaction.
+   */
+  async decisionFacts(
+    tx: Tx,
+    tenantId: TenantId | null,
+    decisionId: string,
+  ): Promise<DecisionFacts | null> {
+    const row = await db(tx)
+      .selectFrom('decision_evaluations')
+      .select([
+        'id',
+        'run_id',
+        'decision_revision',
+        'obligation_revision',
+        'procedure_version_id',
+        'snapshot_id',
+        'matched_rule_ids',
+        'evaluation_time',
+        'data_origin',
+      ])
+      .$if(tenantId !== null, (qb) => qb.where('tenant_id', '=', tenantId ?? ''))
+      .where('id', '=', decisionId)
+      .executeTakeFirst();
+    if (row === undefined) return null;
+    return {
+      decisionId: row.id as PrefixedId<'dec'>,
+      runId: row.run_id as PrefixedId<'run'>,
+      decisionRevision: row.decision_revision,
+      obligationRevision: row.obligation_revision,
+      procedureVersionId: row.procedure_version_id as PrefixedId<'pv'>,
+      snapshotId: row.snapshot_id as PrefixedId<'css'> | null,
+      matchedRuleIds: row.matched_rule_ids,
+      evaluationTime: row.evaluation_time.toISOString() as Instant,
+      dataOrigin: row.data_origin === 'SYNTHETIC' ? 'SYNTHETIC' : 'LIVE',
     };
   }
 

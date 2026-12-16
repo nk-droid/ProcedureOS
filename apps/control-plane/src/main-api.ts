@@ -23,6 +23,7 @@ import {
 import { registerProcessCommands } from './composition/command-registry.js';
 import { composeCompiler } from './composition/compiler.js';
 import { composeContext } from './composition/context.js';
+import { composeExecution } from './composition/execution.js';
 import { composeProcedurePorts } from './composition/procedure.js';
 import { composeSource } from './composition/source.js';
 import { COMMAND_EVENTS, commandTelemetry, composeCommands } from './composition/commands.js';
@@ -55,9 +56,7 @@ import {
 import { CompositionError } from './composition/ports.js';
 import { composeQueries, queryTelemetry } from './composition/queries.js';
 import { composeTasks } from './composition/tasks.js';
-import { createVersionSelector } from './modules/procedure/index.js';
 import { composeTenantResolver, tenancyTelemetry } from './composition/tenancy.js';
-import { composeWork } from './composition/work.js';
 import { ContextBuilder } from './kernel/fit/context-builder.js';
 import { JwksCache } from './kernel/fit/jwks-cache.js';
 import { S01_SURFACES, SurfaceRegistry } from './kernel/fit/surface-registry.js';
@@ -225,34 +224,21 @@ async function main(): Promise<void> {
   const commands = new CommandRegistry();
   // The aggregates registered commands name in `expected` (S11).
   const locks = new AggregateLockRegistry();
-  // The worker's tasks (composeTasks): jobs scheduled by a command run there, and dead-letter
-  // items are replayed here (T02-035).
-  // The runtime (S10) composes over that scheduler; its commands register once the IR source
-  // (S09 IF-25 `getArtifact`) and their other ports are composed.
-  const { tasks, crons, subscriptions, scheduler, runtime } = composeTasks({
-    db,
-    clock,
-    ids,
-    audit,
-    runtime: { environment: config.environment, ports: { selector: createVersionSelector() } },
-  });
-  // Forge trigger events (T02-038): S15 and S03 register their kinds in composeForgeEvents.
-  const events = composedOrExit(() => composeForgeEvents({ db, scheduler, ids, tasks }));
   // One gateway core for the process. Calls as the user need the invocation's user token, which
   // Forge forwards only when the remote endpoint enables `appUserToken` [VERIFY: SPK-01].
   const gatewayCore = composeGatewayCore({ clock, tokens: atlassianTokens.provider });
   const jira = composeJiraClients({ clock, tokens: atlassianTokens.provider, core: gatewayCore });
   // Confluence source import and reads (S04, T04-008/009) over the same gateway core.
   const source = composeSource({ core: gatewayCore, metrics: late });
+  const auditReader = new KernelAuditReader({
+    cursors: new CursorCodec(config.CURSOR_HMAC_KEYS, clock),
+  });
   const authorization = composeAuthorization({
     db,
     clock,
     // The directory adds accounts and refreshes groups through the gateway (T03-015).
     jira,
-    continuations: {
-      audit: new KernelAuditReader({ cursors: new CursorCodec(config.CURSOR_HMAC_KEYS, clock) }),
-      commands,
-    },
+    continuations: { audit: auditReader, commands },
     onDecision: authzTelemetry(metrics),
     onCapabilities: capabilitiesTelemetry(metrics),
     onGroupLookup: groupTelemetry(metrics),
@@ -265,20 +251,33 @@ async function main(): Promise<void> {
   const context = composeContext({ db, clock, ids, audit });
   const compiler = composeCompiler({ db, clock, ids, factSchemas: context.registry });
   const procedure = composeProcedurePorts({ compiler: compiler.service, authorization });
-  // Human work (S11, T11-012). The procedure version reader (S09), the runtime control service
-  // (S10) and the evidence lookup (S12) bind here as their owners deliver them; until the runtime
-  // is bound `decideApproval` is not served, and S10 receives `work.gateway`.
-  const work = composeWork({
+  // Execution path (SEQ-04–SEQ-08): S09's version reader is S10's IR source; S11's gateway, S12's
+  // evidence gate and S13's qualification gateway are S10's ports; S05 resolves its checkpoints.
+  const execution = composeExecution({
     environment: config.environment,
     clock,
     ids,
-    authz: authorization.authz,
-    roleMappings: authorization.roleMappings,
+    authorization,
+    compiler: compiler.service,
+    context: context.resolver,
   });
   logger.info(
-    { boundPorts: work.ports.bound, missingPorts: work.ports.missing },
+    { boundPorts: execution.work.ports.bound, missingPorts: execution.work.ports.missing },
     'work.ports.report',
   );
+  // The worker's tasks (composeTasks): jobs scheduled by a command run there, and dead-letter
+  // items are replayed here (T02-035). The runtime (S10) composes over that scheduler with the
+  // execution ports; S11, S12 and S13 then bind to its control service and read models.
+  const { tasks, crons, subscriptions, scheduler, runtime } = composeTasks({
+    db,
+    clock,
+    ids,
+    audit,
+    runtime: { environment: config.environment, ports: execution.runtimePorts },
+  });
+  const bound = runtime === null ? null : execution.bind(runtime, { reader: auditReader });
+  // Forge trigger events (T02-038): S15 and S03 register their kinds in composeForgeEvents.
+  const events = composedOrExit(() => composeForgeEvents({ db, scheduler, ids, tasks }));
   // `setFeatureFlag` (T02-021), the dead-letter commands (T02-035), and the role-assignment,
   // bootstrap-claim and tenant-settings commands (T03-008, T03-013, T03-016), which share the
   // directory `authorize` reads. Continuations read the registry only once it is sealed here.
@@ -293,7 +292,13 @@ async function main(): Promise<void> {
     ...(runtime === null ? {} : { runtime }),
     procedure,
     compiler: compiler.module,
-    work: work.commands,
+    ...(bound === null
+      ? {}
+      : {
+          work: bound.work,
+          evidence: bound.evidence,
+          ...(bound.qualification === undefined ? {} : { qualification: bound.qualification }),
+        }),
   });
   // Kinds without a facts loader are omitted from capabilities until their modules register one.
   const { loaded, missing } = authorization.factsLoaders;
@@ -334,6 +339,7 @@ async function main(): Promise<void> {
     adminOverview: { onProviderFailed: adminOverviewTelemetry(logger) },
     source: source.queries,
     ...(runtime === null ? {} : { runtime: { state: runtime.repo, reads: runtime.reads } }),
+    ...(bound === null ? {} : { evidence: bound.evidence, auditQueries: bound.auditQueries }),
     procedure,
   });
   const commandBus = composeCommands({

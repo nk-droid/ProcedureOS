@@ -1,0 +1,172 @@
+import type { Clock, Environment, IdGenerator } from '@procedureos/contracts';
+import type { KernelAuditReader } from '@procedureos/kernel';
+import type { AuditQueryDeps } from '../modules/audit/index.js';
+import type { ContextResolver } from '../modules/context/index.js';
+import { EvidenceGateAdapter, EvidenceRepository } from '../modules/evidence/index.js';
+import type { EvidenceModuleDeps } from '../modules/evidence/index.js';
+import type { CompilerPort } from '../modules/procedure/index.js';
+import { createVersionReader, createVersionSelector } from '../modules/procedure/index.js';
+import type { QualificationModuleDeps } from '../modules/qualification/index.js';
+import type { RuntimeControl } from '../modules/runtime/index.js';
+import { createWorkRepos } from '../modules/work/index.js';
+import type { ApprovalRuntime, RoleMappingResolverPort } from '../modules/work/index.js';
+import {
+  composeEvidenceRunReader,
+  evidenceLookup,
+  qualificationEvidenceBundle,
+} from './evidence.js';
+import type { StepAssignees } from './evidence.js';
+import { qualificationGateway, qualificationPorts } from './qualification.js';
+import { NO_RUNTIME_HOLDS, runtimeContextPort } from './runtime.js';
+import type { ComposedRuntime, RuntimePorts } from './runtime.js';
+import { composeWork } from './work.js';
+import type { ComposedWork } from './work.js';
+
+export type ExecutionCompositionDeps = {
+  readonly environment: Environment;
+  readonly clock: Clock;
+  readonly ids: IdGenerator;
+  /** S03 (`composeAuthorization`): IF-09 and the cached role mappings. */
+  readonly authorization: {
+    readonly authz: Parameters<typeof composeWork>[0]['authz'];
+    readonly roleMappings: RoleMappingResolverPort;
+  };
+  /** S06's stored compilations, for IF-25's IR hash check. */
+  readonly compiler: Pick<CompilerPort, 'getCompiledIr'>;
+  /** S05 IF-15; without it a run with a context contract blocks (fail closed). */
+  readonly context?: Pick<ContextResolver, 'resolve'>;
+};
+
+/** What the runtime's commands, tasks and controlled actions hand to the other modules. */
+export type BoundExecution = {
+  /** `decideApproval`'s ports (S11); absent while S10's control service is not composed. */
+  readonly work: ComposedWork['commands'];
+  /** The evidence commands and queries (S12), over S10's run view and S11's assignees. */
+  readonly evidence: EvidenceModuleDeps;
+  /** The run audit queries (T12-0xx), over the same run facts. */
+  readonly auditQueries: AuditQueryDeps;
+  /** `recordQualificationDecision`'s ports (S13); absent while S10's control is not composed. */
+  readonly qualification: QualificationModuleDeps | undefined;
+};
+
+export type ComposedExecution = {
+  /** S09 IF-25 over the stored compilations. */
+  readonly versions: ReturnType<typeof createVersionReader>;
+  readonly work: ComposedWork;
+  /** The ports `composeTasks` gives the runtime (S10). */
+  readonly runtimePorts: RuntimePorts;
+  /** Binds the modules that call back into the composed runtime. */
+  bind(runtime: ComposedRuntime, audit: { readonly reader: KernelAuditReader }): BoundExecution;
+};
+
+/**
+ * The execution path of a process (SEQ-04–SEQ-08): S09's version reader feeds S10's IR source,
+ * S11's work and S13's IR reader; S11's gateway, S12's evidence gate and S13's qualification
+ * gateway are S10's ports; once the runtime is composed, `bind` gives S11 the control service
+ * (`decideApproval`), S12 its run view and S13 its prerequisite, decision, scope, approval and
+ * evidence readers. `api` serves the commands; `worker` composes the same ports, so the runtime
+ * tasks it runs activate the same human work.
+ */
+export function composeExecution(deps: ExecutionCompositionDeps): ComposedExecution {
+  const versions = createVersionReader({ compiler: deps.compiler });
+  const evidenceRepo = new EvidenceRepository();
+  let control: RuntimeControl | null = null;
+  const bound = (): RuntimeControl => {
+    if (control === null) throw new Error('runtime control service not composed');
+    return control;
+  };
+  // `decideApproval` calls S10 through this until `bind` supplies the control service.
+  const approvalRuntime: ApprovalRuntime = {
+    getStepView: (...args) => bound().getStepView(...args),
+    runCheckpoint: (...args) => bound().runCheckpoint(...args),
+    assertControlledAction: (...args) => bound().assertControlledAction(...args),
+    applyApprovalOutcome: (...args) => bound().applyApprovalOutcome(...args),
+  };
+  const work = composeWork({
+    environment: deps.environment,
+    clock: deps.clock,
+    ids: deps.ids,
+    authz: deps.authorization.authz,
+    roleMappings: deps.authorization.roleMappings,
+    versions,
+    runtime: approvalRuntime,
+    evidence: evidenceLookup(evidenceRepo),
+  });
+  const runtimePorts: RuntimePorts = {
+    artifacts: { getArtifact: (tx, versionId) => versions.pinnedArtifact(tx, versionId) },
+    selector: createVersionSelector(),
+    ...(deps.context === undefined ? {} : { context: runtimeContextPort(deps.context) }),
+    ...(work.gateway === undefined ? {} : { human: work.gateway }),
+    holds: NO_RUNTIME_HOLDS,
+    evidence: new EvidenceGateAdapter(evidenceRepo),
+    qualification: qualificationGateway(),
+  };
+  const repos = createWorkRepos(deps.clock);
+  const assignees: StepAssignees = {
+    async assigneesOf(tx, ctx, step) {
+      const open = await repos.assignments.openForStep(tx, ctx.tenantId, step.stepId);
+      const accounts = new Set<string>();
+      for (const a of open) {
+        const direct = a.claimedByAccountId ?? a.assigneeAccountId;
+        if (direct !== null) {
+          accounts.add(direct);
+        } else if (a.poolMappingKey !== null) {
+          const pool = await deps.authorization.roleMappings.resolveRoleMapping(
+            ctx,
+            a.poolMappingKey,
+            ctx.receivedAt,
+            { tx, expandGroups: true },
+          );
+          for (const user of pool.users) if (user.active) accounts.add(user.accountId);
+        }
+      }
+      return [...accounts];
+    },
+  };
+
+  return {
+    versions,
+    work,
+    runtimePorts,
+    bind(runtime, audit) {
+      control = runtime.control;
+      const runs = composeEvidenceRunReader({
+        state: runtime.repo,
+        reads: runtime.reads,
+        assignees,
+      });
+      const qualification =
+        runtime.control === null || runtime.obligations === null
+          ? undefined
+          : qualificationPorts({
+              runtime: {
+                control: runtime.control,
+                obligations: runtime.obligations,
+                repo: runtime.repo,
+                decisions: runtime.decisions,
+              },
+              artifacts: versions,
+              approvals: repos.approvals,
+              roleMappings: deps.authorization.roleMappings,
+              evidence: qualificationEvidenceBundle(evidenceRepo),
+            });
+      return {
+        work: runtime.control === null ? undefined : work.commands,
+        evidence: {
+          repo: evidenceRepo,
+          runs,
+          holds: NO_RUNTIME_HOLDS,
+          authorization: {
+            hasRoleMapping: async (ctx, accountId, mappingKey, at) =>
+              (
+                await deps.authorization.roleMappings.resolveRoleMapping(ctx, mappingKey, at)
+              ).users.some((u) => u.accountId === accountId && u.active),
+          },
+          now: () => deps.clock.now(),
+        },
+        auditQueries: { reader: audit.reader, runs },
+        qualification,
+      };
+    },
+  };
+}

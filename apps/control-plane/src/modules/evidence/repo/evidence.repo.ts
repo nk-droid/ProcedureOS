@@ -244,6 +244,31 @@ export class EvidenceRepository {
   }
 
   /**
+   * Evidence versions of a run by ID, or on the given obligations; `tenantId: null` leaves the
+   * tenant to RLS (S11's and S13's ports hold only the caller's transaction).
+   */
+  async recordsOfRun(
+    tx: Tx,
+    tenantId: TenantId | null,
+    runId: string,
+    filter: { readonly ids?: readonly string[]; readonly obligationIds?: readonly string[] },
+  ): Promise<RecordRow[]> {
+    if (filter.ids?.length === 0 || filter.obligationIds?.length === 0) return [];
+    return db(tx)
+      .selectFrom('evidence_records')
+      .selectAll()
+      .$if(tenantId !== null, (qb) => qb.where('tenant_id', '=', tenantId ?? ''))
+      .where('run_id', '=', runId)
+      .$if(filter.ids !== undefined, (qb) => qb.where('id', 'in', [...(filter.ids ?? [])]))
+      .$if(filter.obligationIds !== undefined, (qb) =>
+        qb.where('obligation_id', 'in', [...(filter.obligationIds ?? [])]),
+      )
+      .orderBy('submitted_at')
+      .orderBy('id')
+      .execute();
+  }
+
+  /**
    * Evidence versions of a run with their latest assessment, oldest first, keyset-paged on
    * `(submitted_at, id)`. Acceptance and method filter on that latest assessment.
    */

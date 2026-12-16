@@ -12,6 +12,10 @@ import {
 } from '@procedureos/kernel';
 import { Registry, collectDefaultMetrics } from 'prom-client';
 import { COMMAND_EVENTS } from './composition/commands.js';
+import { composeCompiler } from './composition/compiler.js';
+import { composeContext } from './composition/context.js';
+import { composeExecution } from './composition/execution.js';
+import { composeAuthorization } from './composition/iam.js';
 import { deliveryTelemetry } from './composition/delivery.js';
 import { jobTelemetry } from './composition/jobs.js';
 import {
@@ -108,6 +112,20 @@ async function main(): Promise<void> {
       });
     },
   });
+  // The runtime's tasks advance runs into human steps, so the worker composes the same execution
+  // ports as `api` (S09 IR source, S11 gateway over S03's cached role mappings, S12, S13, S05).
+  // No Jira clients: group refreshes happen in `api`.
+  const authorization = composeAuthorization({ db, clock });
+  const context = composeContext({ db, clock, ids, audit });
+  const compiler = composeCompiler({ db, clock, ids, factSchemas: context.registry });
+  const execution = composeExecution({
+    environment: config.environment,
+    clock,
+    ids,
+    authorization,
+    compiler: compiler.service,
+    context: context.resolver,
+  });
   // The tasks, crons and consumers every role composes; the scheduler, runner and publisher
   // share them.
   const { tasks, crons, subscriptions, scheduler } = composeTasks({
@@ -116,7 +134,7 @@ async function main(): Promise<void> {
     ids,
     audit,
     // The runtime's advance, timer and recovery-sweep tasks (T10-017); same ports as `api`.
-    runtime: { environment: config.environment, ports: {} },
+    runtime: { environment: config.environment, ports: execution.runtimePorts },
     maintenance: maintenance.maintenance,
     delivery: deliveryTelemetry(late, logger, onInvariant),
   });
@@ -198,6 +216,7 @@ async function main(): Promise<void> {
         name: 'jobs',
         run: () => stopAll([() => runner.stop(), () => publisher.stop(), () => backlog.stop()]),
       },
+      { name: 'policy_listener', run: () => authorization.policyChanges.close() },
       {
         name: 'usage',
         run: () => {
@@ -234,6 +253,7 @@ async function main(): Promise<void> {
     port: config.POS_ADMIN_PORT,
     listenTextResolver: () => 'http.listening',
   });
+  await authorization.policyChanges.start();
   await runner.start();
   await publisher.start();
   backlog.start();

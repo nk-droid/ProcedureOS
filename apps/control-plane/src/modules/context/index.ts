@@ -60,3 +60,4 @@ export { conflictingRows, duplicateRow, intervalsOverlap } from './domain/mappin
 export { registerContextCommands } from './app/register.js';
 export { registerContextQueries } from './app/register-queries.js';
 export type { ContextQueryDeps } from './app/register-queries.js';
+export { readSnapshot as readContextSnapshot } from './infra/snapshot-repository.js';

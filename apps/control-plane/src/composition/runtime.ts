@@ -85,6 +85,8 @@ export type RuntimeCompositionDeps = {
 
 export type ComposedRuntime = {
   readonly repo: RuntimeStateRepository;
+  /** Decision records, for S13's decision facts (IF-18). */
+  readonly decisions: RuntimeDecisionRepository;
   /** Read-side lookups for the runtime queries and S12's run reader. */
   readonly reads: RuntimeQueryRepository;
   /** For the process task registry and cron registry (T10-017). */
@@ -98,6 +100,12 @@ export type ComposedRuntime = {
   /** The obligation read port for S13 (SEQ-07); `null` until the IR source is composed. */
   readonly obligations: RuntimeObligationReader | null;
 };
+
+/**
+ * No operational holds until S14's hold query lands (a stretch item of the R1 cut, PRG-DEC-02):
+ * every controlled action sees none.
+ */
+export const NO_RUNTIME_HOLDS: HoldQuery = { activeHolds: () => Promise.resolve([]) };
 
 const NO_TENANTS: TenantLister = { listActiveTenantIds: () => Promise.resolve([]) };
 
@@ -174,6 +182,7 @@ export function composeRuntime(deps: RuntimeCompositionDeps): ComposedRuntime {
   }
   return {
     repo,
+    decisions,
     reads,
     tasks: jobs.tasks,
     crons: jobs.crons,
