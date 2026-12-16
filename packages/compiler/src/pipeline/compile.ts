@@ -18,7 +18,7 @@ import { analyzeObligations } from '../analyses/obligations.js';
 import { analyzeRuleSet } from '../analyses/rule-sets.js';
 import { analyzeStructure } from '../analyses/structural.js';
 import { buildCfg, type Cfg } from '../cfg/graph.js';
-import { compilerDiagnostic } from '../diagnostics.js';
+import { compilerDiagnostic, SEMANTIC_BOUNDARY_NOTICE } from '../diagnostics.js';
 import { normalize, qualifyFacts, type NormalizedProcedure } from '../normalize/normalize.js';
 import { collectReferences, type ReferenceRequest } from '../resolve/collect-references.js';
 import type { ResolutionEnvironment } from '../resolve/environment.js';
@@ -77,6 +77,7 @@ export type CompileOutput = {
   readonly status: CompilationStatus;
   readonly diagnostics: readonly Diagnostic[];
   readonly diagnosticsTotal: number;
+  readonly semanticBoundaryNotice: typeof SEMANTIC_BOUNDARY_NOTICE;
   readonly hashes: { readonly sourceHash: Sha256 | null };
   readonly optionsHash: Sha256;
   readonly analysisSummary: {
@@ -299,6 +300,7 @@ export function compile(
     status: hasErrors(sorted) ? 'FAILED' : 'SUCCEEDED',
     diagnostics: sorted.slice(0, MAX_DIAGNOSTICS),
     diagnosticsTotal: sorted.length,
+    semanticBoundaryNotice: SEMANTIC_BOUNDARY_NOTICE,
     hashes: { sourceHash: state.sourceHash ?? null },
     optionsHash: optionsHash(options),
     analysisSummary: { decisions: state.decisions, skipped: state.skipped },

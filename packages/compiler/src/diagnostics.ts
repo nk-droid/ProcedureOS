@@ -458,6 +458,13 @@ for (const row of rows) byCode[row.code] = row;
 export const COMPILER_DIAGNOSTICS: Readonly<Record<CompilerDiagnosticCode, DiagnosticDefinition>> =
   byCode;
 
+/** Shown with every compile result (S06-DR-053, CDR-019). */
+export const SEMANTIC_BOUNDARY_NOTICE = {
+  messageKey: 'pos.compiler.semanticBoundary',
+  message:
+    'Validation checks declared semantics; it does not prove that every business obligation in the source was captured.',
+} as const;
+
 export function compilerDiagnostic(
   code: CompilerDiagnosticCode,
   input: DiagnosticInput,
