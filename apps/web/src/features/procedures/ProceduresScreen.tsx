@@ -10,6 +10,7 @@ import type { ScreenProps } from '../../app/routing/screens.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { Field } from '../../app/ui/Field.js';
 import { PosTime } from '../../app/ui/PosTime.js';
+import { DraftWorkbench } from './DraftWorkbench.js';
 
 /*
  * Procedure Library (T17-017 thin): the procedures of the tenant with their latest published
@@ -51,6 +52,7 @@ export function ProceduresScreen({ title }: ScreenProps): React.JSX.Element {
       <p className="pos-page-intro">
         <Msg id="pos.procedures.intro" />
       </p>
+      <DraftWorkbench />
       <section className="pos-section" aria-labelledby={headingId}>
         <h2 id={headingId} className="pos-section__title">
           <Msg id="pos.procedures.list.title" />

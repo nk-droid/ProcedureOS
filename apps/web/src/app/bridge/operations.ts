@@ -1,6 +1,10 @@
 import type {
   AddRoleMappingMemberPayload,
   CompilationResultView,
+  CreateProcedureDraftPayload,
+  CreateProcedureDraftResult,
+  CreateProcedurePayload,
+  CreateProcedureResult,
   ExecutionSummary,
   ExecutionView,
   GetCompilationResultParams,
@@ -202,6 +206,11 @@ export type CommandCatalog = {
   replayDeadLetterItem: { payload: ReplayDeadLetterItemPayload; result: DeadLetterItemChange };
   discardDeadLetterItem: { payload: DiscardDeadLetterItemPayload; result: DeadLetterItemChange };
   importSource: { payload: ImportSourceInput; result: ImportSourceResult };
+  createProcedure: { payload: CreateProcedurePayload; result: CreateProcedureResult };
+  createProcedureDraft: {
+    payload: CreateProcedureDraftPayload;
+    result: CreateProcedureDraftResult;
+  };
   validateProcedure: { payload: ValidateProcedurePayload; result: ValidateProcedureResult };
   submitProcedureForReview: {
     payload: SubmitProcedureForReviewPayload;

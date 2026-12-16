@@ -43,7 +43,6 @@ export type PlannedCommandName =
   | 'updateSavedView'
   | 'archiveSavedView'
   | 'setDefaultSavedView'
-  | 'createProcedure'
   | 'importSource'
   | 'refreshSource'
   | 'startExecution'
@@ -125,6 +124,7 @@ export const COMMAND_INVALIDATIONS: Readonly<
   archiveSavedView: ['listSavedViews'],
   setDefaultSavedView: ['listSavedViews', 'getUiBootstrap'],
   createProcedure: ['listProcedures', 'getOverviewDashboard'],
+  createProcedureDraft: ['listProcedureVersions'],
   importSource: ['listSources', 'listSourceSyncStatus'],
   refreshSource: ['listSources', 'listSourceSyncStatus', 'getSourceStatusForPage'],
   validateProcedure: ['getCompilationResult', 'listProcedureVersions'],

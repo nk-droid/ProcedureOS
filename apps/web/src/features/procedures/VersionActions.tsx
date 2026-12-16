@@ -72,6 +72,13 @@ function SubmitForReview({ version }: { version: ProcedureVersionItem }): React.
         effectivity: { effectiveFrom: { mode: 'AT_PUBLICATION' } },
         applicability: { kind: 'ALL_SCOPES' },
       },
+      ...(version.draftRevision === undefined
+        ? {}
+        : {
+            expected: [
+              { aggregate: 'procedure_draft', id: draftId, revision: version.draftRevision },
+            ],
+          }),
     });
   };
   return (
