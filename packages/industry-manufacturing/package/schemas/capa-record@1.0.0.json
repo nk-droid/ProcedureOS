@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:procedureos:schema:capa-record@1.0.0",
+  "title": "CAPA record",
+  "description": "A corrective and preventive action read from the corrective-action register (S19-DR-014). jiraStatusCategory is informational only and never drives a domain state (S13-DR-015).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "capaId",
+    "findingIds",
+    "rootCauseHypothesis",
+    "containmentAction",
+    "correctiveAction",
+    "preventiveAction",
+    "correctiveActionState",
+    "effectivenessState",
+    "effectivenessMethod",
+    "effectivenessWindowDays",
+    "ownerAccountId"
+  ],
+  "properties": {
+    "capaId": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "findingIds": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+    },
+    "rootCauseHypothesis": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "containmentAction": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "correctiveAction": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "preventiveAction": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "correctiveActionState": { "enum": ["NOT_STARTED", "IN_PROGRESS", "IMPLEMENTED"] },
+    "effectivenessState": {
+      "enum": ["NOT_REQUIRED", "PENDING_VERIFICATION", "VERIFIED_EFFECTIVE", "VERIFIED_INEFFECTIVE"]
+    },
+    "effectivenessMethod": { "enum": ["DATA_REVIEW", "REINSPECTION", "PROCESS_AUDIT", "OTHER"] },
+    "effectivenessWindowDays": { "type": "integer", "minimum": 1, "maximum": 365 },
+    "ownerAccountId": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "jiraStatusCategory": {
+      "description": "Informational only.",
+      "enum": ["new", "indeterminate", "done"]
+    }
+  }
+}

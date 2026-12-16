@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:procedureos:schema:supplier-document@1.0.0",
+  "title": "Supplier document",
+  "description": "A supplier document carried by identity and compliance evidence (MFG-002, MFG-003, S19-DR-011, S19-DR-012). Verification is never a single boolean: the optional verification view repeats the S12 assessment as method, acceptance, per-dimension checks and reviewer. REGISTRATION_CERTIFICATE and BANK_VERIFICATION are declared non-expiring, so only they may have a null expiryDate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "documentType",
+    "issuer",
+    "issueDate",
+    "expiryDate",
+    "documentRef",
+    "appliesToSupplierId",
+    "appliesToSiteId"
+  ],
+  "properties": {
+    "documentType": {
+      "enum": [
+        "REGISTRATION_CERTIFICATE",
+        "TAX_CERTIFICATE",
+        "BANK_VERIFICATION",
+        "QUALITY_CERTIFICATION",
+        "INSURANCE_CERTIFICATE",
+        "OTHER"
+      ]
+    },
+    "otherTypeKey": {
+      "description": "Required for OTHER: a key from the tenant-configured list (at most 50 keys).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,39}$"
+    },
+    "issuer": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "issueDate": { "type": "string", "format": "date" },
+    "expiryDate": { "type": ["string", "null"], "format": "date" },
+    "documentRef": {
+      "description": "An Atlassian attachment or page reference, or an eob_ evidence object ID.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "appliesToSupplierId": { "type": "string", "pattern": "^SUP-[A-Z0-9-]{2,40}$" },
+    "appliesToSiteId": { "type": "string", "pattern": "^SUP-[A-Z0-9-]{2,40}$" },
+    "verification": {
+      "description": "Read-only view of the S12 assessment. Never a single 'verified' flag.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "acceptance", "checks"],
+      "properties": {
+        "method": {
+          "enum": [
+            "SUBMITTED_UNVERIFIED",
+            "HUMAN_ATTESTED",
+            "SOURCE_CONFIRMED",
+            "NOT_VERIFIABLE_BY_CONFIGURED_METHOD"
+          ]
+        },
+        "acceptance": { "enum": ["PENDING", "ACCEPTED", "REJECTED", "INVALIDATED"] },
+        "checks": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["dimension", "result"],
+            "properties": {
+              "dimension": { "type": "string", "minLength": 1, "maxLength": 64 },
+              "result": { "enum": ["PASS", "FAIL", "NOT_EVALUATED", "NOT_APPLICABLE"] }
+            }
+          }
+        },
+        "reviewerAccountId": { "type": "string", "minLength": 1, "maxLength": 128 }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "documentType": { "const": "OTHER" } } },
+      "then": { "required": ["otherTypeKey"] },
+      "else": { "not": { "required": ["otherTypeKey"] } }
+    },
+    {
+      "if": {
+        "properties": {
+          "documentType": { "not": { "enum": ["REGISTRATION_CERTIFICATE", "BANK_VERIFICATION"] } }
+        }
+      },
+      "then": { "properties": { "expiryDate": { "type": "string" } } }
+    },
+    {
+      "if": {
+        "properties": {
+          "verification": {
+            "type": "object",
+            "properties": { "acceptance": { "const": "ACCEPTED" } }
+          }
+        },
+        "required": ["verification"]
+      },
+      "then": {
+        "properties": { "verification": { "type": "object", "required": ["reviewerAccountId"] } }
+      }
+    }
+  ]
+}

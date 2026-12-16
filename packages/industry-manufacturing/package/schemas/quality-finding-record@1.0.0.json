@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:procedureos:schema:quality-finding-record@1.0.0",
+  "title": "Quality finding record",
+  "description": "An NCR or incoming-inspection record read from the quality register (S19-DR-013). The domain states use the FindingDomainState values; Jira status is never one of them (QLF-005).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "findingId",
+    "recordType",
+    "supplierId",
+    "supplierSiteId",
+    "receivingPlantId",
+    "componentId",
+    "componentRevision",
+    "batchIds",
+    "severity",
+    "nonWaivable",
+    "dispositionState",
+    "containmentState",
+    "detectedAt"
+  ],
+  "properties": {
+    "findingId": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "recordType": { "enum": ["NCR", "INCOMING_INSPECTION"] },
+    "supplierId": { "type": ["string", "null"], "maxLength": 128 },
+    "supplierSiteId": { "type": ["string", "null"], "maxLength": 128 },
+    "receivingPlantId": { "type": ["string", "null"], "maxLength": 128 },
+    "componentId": { "type": ["string", "null"], "maxLength": 128 },
+    "componentRevision": { "type": ["string", "null"], "maxLength": 32 },
+    "batchIds": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[A-Z0-9-]{3,40}$" }
+    },
+    "severity": { "enum": ["MINOR", "MAJOR", "CRITICAL"] },
+    "nonWaivable": { "type": "boolean" },
+    "dispositionState": { "enum": ["OPEN", "DISPOSITIONED", "CLOSED"] },
+    "containmentState": { "enum": ["NOT_STARTED", "IN_PROGRESS", "CONTAINED", "FAILED"] },
+    "detectedAt": { "type": "string", "format": "date-time" },
+    "inspectionRef": { "type": "string", "minLength": 1, "maxLength": 64 }
+  }
+}

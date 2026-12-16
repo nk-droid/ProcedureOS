@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:procedureos:schema:supplier-profile@1.0.0",
+  "title": "Supplier profile",
+  "description": "Supplier master data (MFG-001, S19-DR-010). profileStatus is a summary only: it never qualifies a scope (QLF-002).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "supplierId",
+    "legalName",
+    "registrationId",
+    "sites",
+    "category",
+    "declaredCriticality",
+    "riskClass",
+    "profileStatus",
+    "ownerAccountId"
+  ],
+  "properties": {
+    "supplierId": {
+      "description": "Canonical supplier ID. The sample pattern is ^SUP-[A-Z0-9-]{2,40}$; tenants may configure their own.",
+      "type": "string",
+      "pattern": "^SUP-[A-Z0-9-]{2,40}$"
+    },
+    "legalName": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "registrationId": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "sites": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["siteId", "displayName", "country", "addressLine"],
+        "properties": {
+          "siteId": { "type": "string", "pattern": "^SUP-[A-Z0-9-]{2,40}$" },
+          "displayName": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "country": {
+            "description": "ISO 3166-1 alpha-2.",
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "addressLine": { "type": "string", "minLength": 1, "maxLength": 400 }
+        }
+      }
+    },
+    "category": {
+      "enum": ["RAW_MATERIAL", "COMPONENT", "SUBASSEMBLY", "SERVICE", "TOOLING", "OTHER"]
+    },
+    "declaredCriticality": { "enum": ["low", "medium", "high", "critical"] },
+    "riskClass": { "enum": ["R1_LOW", "R2_MEDIUM", "R3_HIGH", "UNASSESSED"] },
+    "profileStatus": {
+      "description": "Summary only (QLF-002): a profile status never qualifies a supplier site, component or revision.",
+      "enum": ["PROSPECT", "ACTIVE", "INACTIVE", "BLOCKED"]
+    },
+    "ownerAccountId": { "type": "string", "minLength": 1, "maxLength": 128 }
+  }
+}

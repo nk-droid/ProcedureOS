@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:procedureos:schema:scoped-quality-context@1.0.0",
+  "title": "Scoped quality context",
+  "description": "Context fact for one qualification scope (design §3.4.2). It mirrors the S05 built-in fact schema SCOPED_QUALITY_CONTEXT_SCHEMA_V1 (IF-14). Invariant, enforced by S05 and asserted by fixtures: state 'known' means the four booleans are non-null, both required sources are COMPLETE_WITHIN_DECLARED_SCOPE and checkedAt is at most 120 seconds (synthetic sample policy) before the evaluation time. A null boolean means 'not known', never 'false'.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "state",
+    "scopeResolved",
+    "applicableUnresolvedFinding",
+    "requiredEffectivenessUnverified",
+    "nonWaivableBlocker",
+    "sourceFindingIds",
+    "snapshotId",
+    "scopeVersion"
+  ],
+  "properties": {
+    "state": { "enum": ["known", "unknown", "stale", "conflict"] },
+    "scopeResolved": { "type": ["boolean", "null"] },
+    "applicableUnresolvedFinding": { "type": ["boolean", "null"] },
+    "requiredEffectivenessUnverified": { "type": ["boolean", "null"] },
+    "nonWaivableBlocker": { "type": ["boolean", "null"] },
+    "sourceFindingIds": {
+      "description": "Canonical IDs of the APPLICABLE findings; null when the list is not known.",
+      "type": ["array", "null"],
+      "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+      "maxItems": 100,
+      "uniqueItems": true
+    },
+    "snapshotId": { "type": "string", "pattern": "^css_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "scopeVersion": {
+      "type": ["string", "null"],
+      "pattern": "^qsc_[0-9A-HJKMNP-TV-Z]{26}$"
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "state": { "const": "known" } } },
+      "then": {
+        "properties": {
+          "scopeResolved": { "type": "boolean" },
+          "applicableUnresolvedFinding": { "type": "boolean" },
+          "requiredEffectivenessUnverified": { "type": "boolean" },
+          "nonWaivableBlocker": { "type": "boolean" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "applicableUnresolvedFinding": { "const": true } } },
+      "then": { "properties": { "sourceFindingIds": { "type": "array", "minItems": 1 } } }
+    }
+  ]
+}
