@@ -174,6 +174,9 @@ export function EvidenceSubmitForm({
             }
           />
         </legend>
+        <p className="pos-field__hint">
+          <Msg id="pos.evidence.submit.fieldsHint" />
+        </p>
         {rows.map((row, index) => (
           <div key={row.id} className="pos-field-row" data-row={index}>
             <input

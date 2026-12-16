@@ -508,6 +508,7 @@
   "pos.evidence.submit.done": "Evidence version {version} was recorded. The checks below are the server's; acceptance still needs a reviewer.",
   "pos.evidence.submit.fieldName": "Value {n} name",
   "pos.evidence.submit.fields": "Values",
+  "pos.evidence.submit.fieldsHint": "Whole numbers and true or false are sent as such. For a list, write JSON such as [\"A\",\"B\"]; for a number the contract wants as text (a decimal), write it in quotes such as \"240\".",
   "pos.evidence.submit.fieldsOptional": "Supporting values (optional)",
   "pos.evidence.submit.fieldValue": "Value {n}",
   "pos.evidence.submit.form": "Submit evidence: {title}",

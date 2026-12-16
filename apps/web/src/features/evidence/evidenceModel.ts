@@ -18,11 +18,22 @@ export const isSubmittable = (type: EvidenceType): type is SubmittableType =>
 
 export type FieldRow = { readonly id: number; readonly key: string; readonly value: string };
 
-type Json = string | number | boolean;
+type Json = string | number | boolean | Json[] | { [key: string]: Json };
 
-/** A whole number or true/false is sent as that value; anything else (decimals included) as text. */
+/**
+ * A whole number or true/false is sent as that value; anything else (decimals included) as text.
+ * A value that starts with `[`, `{` or `"` is JSON, so a list (`["A","B"]`), an object or a text that
+ * looks like a number (`"240"`, which a decimal field needs) can be typed; invalid JSON stays text.
+ */
 export function parseFieldValue(raw: string): Json {
   const text = raw.trim();
+  if (/^[[{"]/.test(text)) {
+    try {
+      return JSON.parse(text) as Json;
+    } catch {
+      return text;
+    }
+  }
   if (/^-?\d{1,15}$/.test(text)) return Number(text);
   if (text === 'true') return true;
   if (text === 'false') return false;
