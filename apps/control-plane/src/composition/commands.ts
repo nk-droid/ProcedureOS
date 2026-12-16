@@ -1,5 +1,6 @@
 import {
   CommandRejected,
+  EVIDENCE_EVENTS,
   IAM_EVENTS,
   COMPILER_EVENTS,
   PROCEDURE_EVENTS,
@@ -36,6 +37,7 @@ export const COMMAND_EVENTS = buildEventRegistry([
   ...IAM_EVENTS,
   ...PROCEDURE_EVENTS,
   ...COMPILER_EVENTS,
+  ...EVIDENCE_EVENTS,
   ...SOURCE_EVENTS,
 ]);
 

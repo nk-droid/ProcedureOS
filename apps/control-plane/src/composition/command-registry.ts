@@ -10,6 +10,8 @@ import type { ProcedureModuleDeps } from '../modules/procedure/index.js';
 import { registerDeadLetterCommands } from './dead-letters.js';
 import type { DeadLetterCommandDeps } from './dead-letters.js';
 import type { SourceCommandDeps } from './source.js';
+import { registerEvidenceCommands } from '../modules/evidence/index.js';
+import type { EvidenceModuleDeps } from '../modules/evidence/index.js';
 
 export type ProcessCommandDeps = DeadLetterCommandDeps &
   AdministrationCommandDeps & {
@@ -21,6 +23,8 @@ export type ProcessCommandDeps = DeadLetterCommandDeps &
     readonly procedure?: ProcedureModuleDeps;
     /** `validateProcedure` (T06-036; `composeCompiler(...).module`). */
     readonly compiler?: CompilerModuleDeps;
+    /** The evidence module (S12): submission, assessment and verification commands. */
+    readonly evidence?: EvidenceModuleDeps;
   };
 
 /**
@@ -42,6 +46,7 @@ export function registerProcessCommands(
   registerDeadLetterCommands(registry, locks, { scheduler: deps.scheduler });
   registerProcedureCommands(registry, locks, deps.procedure);
   registerCompilerCommands(registry, deps.compiler);
+  if (deps.evidence !== undefined) registerEvidenceCommands(registry, deps.evidence);
   locks.register(sourceLock);
   registry.register(importSourceCommand({ ...deps.source, payloads: deps.payloads }));
   return registerAdministrationCommands(registry, locks, deps).seal();

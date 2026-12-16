@@ -41,6 +41,8 @@ import type {
   RoleMappingResolver,
 } from '../modules/iam/index.js';
 import { registerCompilerQueries } from '../modules/compiler/index.js';
+import { registerEvidenceQueries } from '../modules/evidence/index.js';
+import type { EvidenceModuleDeps } from '../modules/evidence/index.js';
 import { registerProcedureQueries } from '../modules/procedure/index.js';
 import type { ProcedureModuleDeps } from '../modules/procedure/index.js';
 import {
@@ -77,6 +79,8 @@ export type QueryCompositionDeps = {
   readonly adminOverview?: Omit<AdminOverviewDeps, 'db'>;
   /** Ports of the procedure module (holds, ...). */
   readonly procedure?: ProcedureModuleDeps;
+  /** The evidence read queries (S12); left out when absent. */
+  readonly evidence?: EvidenceModuleDeps;
 };
 
 export type ComposedQueries = {
@@ -119,6 +123,7 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
     );
   registerProcedureQueries(registry, deps.procedure);
   registerCompilerQueries(registry);
+  if (deps.evidence !== undefined) registerEvidenceQueries(registry, deps.evidence);
   if (deps.source !== undefined) {
     for (const query of sourceQueries(deps.source)) registry.register(query);
   }

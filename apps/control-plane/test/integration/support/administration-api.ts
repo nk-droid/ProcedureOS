@@ -27,6 +27,7 @@ import { FIT_TEST, FakeFlagReader, FitSigner, FixedClock } from '@procedureos/ke
 import type { TestDatabase } from '@procedureos/kernel/testing';
 import { Registry } from 'prom-client';
 import type { AdminOverviewDeps } from '../../../src/composition/admin-overview.js';
+import type { EvidenceModuleDeps } from '../../../src/modules/evidence/index.js';
 import type { ProcedureModuleDeps } from '../../../src/modules/procedure/index.js';
 import { registerProcessCommands } from '../../../src/composition/command-registry.js';
 import { composeCompiler } from '../../../src/composition/compiler.js';
@@ -236,6 +237,8 @@ export async function startAdministrationApi(
     readonly procedure?: ProcedureModuleDeps;
     /** Fact schemas the compiler resolves `schema:` refs against. Default: none. */
     readonly factSchemas?: CompilerCompositionDeps['factSchemas'];
+    /** The evidence module (S12), wired with its own run reader. */
+    readonly evidence?: EvidenceModuleDeps;
   },
 ): Promise<AdministrationApi> {
   const clock = new FixedClock(options.now);
@@ -282,6 +285,7 @@ export async function startAdministrationApi(
     source: composeSource({ core, metrics: { record: () => undefined } }).commands,
     ...(options.procedure === undefined ? {} : { procedure: options.procedure }),
     compiler: compiler.module,
+    ...(options.evidence === undefined ? {} : { evidence: options.evidence }),
   });
   const flags = new FakeFlagReader();
   const commandBus = composeCommands({
@@ -317,6 +321,7 @@ export async function startAdministrationApi(
     onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
     ...(options.adminOverview === undefined ? {} : { adminOverview: options.adminOverview }),
     ...(options.procedure === undefined ? {} : { procedure: options.procedure }),
+    ...(options.evidence === undefined ? {} : { evidence: options.evidence }),
   });
   checkRegistrationConformance({ commands, queries: queries.registry });
 

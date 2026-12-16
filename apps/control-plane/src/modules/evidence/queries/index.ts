@@ -1,0 +1,239 @@
+import { EVIDENCE_QUERIES, formatInstant } from '@procedureos/contracts';
+import type {
+  EvidenceContractDefinitionV1,
+  EvidenceCurrentItem,
+  Instant,
+  PrefixedId,
+  RequiredEvidenceItem,
+  Tx,
+  TrustedContext,
+} from '@procedureos/contracts';
+import { DomainRejection, defineQuery } from '@procedureos/kernel';
+import type { ResolvedResource } from '@procedureos/kernel';
+import { evaluateGate, scopeHashOf } from '../domain/gate.js';
+import type { EvidenceRunReader, EvidenceRunView } from '../ports/index.js';
+import type { EvidenceRepository } from '../repo/evidence.repo.js';
+import { toAssessmentView, toCurrentItem, toVersionView } from './views.js';
+
+export type EvidenceQueryDeps = {
+  readonly repo: EvidenceRepository;
+  readonly runs: EvidenceRunReader;
+  /** Read time for freshness; defaults to the process clock. */
+  readonly now?: () => Instant;
+};
+
+const notFound = (reason: string) => new DomainRejection('NOT_FOUND', { reason });
+
+/** S8 for a run (S10-DR-101): an invisible run and a missing one look the same. */
+const runResource =
+  (deps: Pick<EvidenceQueryDeps, 'runs'>) =>
+  async (
+    tx: Tx,
+    params: { readonly runId: string },
+    ctx: TrustedContext,
+  ): Promise<ResolvedResource | null> => {
+    const runId = params.runId as PrefixedId<'run'>;
+    const facts = await deps.runs.authzFacts(tx, ctx, { kind: 'EXECUTION', runId });
+    return facts === null ? null : { ref: { kind: 'EXECUTION', id: runId }, facts };
+  };
+
+function nextAction(
+  item: EvidenceCurrentItem[],
+  satisfied: boolean,
+  status: string,
+  def: EvidenceContractDefinitionV1 | null,
+): RequiredEvidenceItem['nextAction'] {
+  const roleKey = def?.verification.reviewerAuthority?.roleBinding.replace(/^role-mapping:/, '');
+  const roleField = roleKey === undefined ? {} : { roleKey };
+  if (satisfied) return { kind: 'NONE', permitted: true };
+  if (status === 'REQUIRES_REVIEW')
+    return { kind: 'WAIT_FOR_REVIEW', permitted: true, ...roleField };
+  if (item.some((i) => i.acceptance === 'PENDING')) {
+    return { kind: 'ASSESS', permitted: true, ...roleField };
+  }
+  return { kind: item.length === 0 ? 'SUBMIT' : 'REPLACE', permitted: true };
+}
+
+function requiredItem(
+  run: EvidenceRunView,
+  def: EvidenceContractDefinitionV1 | null,
+  contractRef: string,
+  heads: Awaited<ReturnType<EvidenceRepository['gateHeads']>>,
+  current: EvidenceCurrentItem[],
+  atMs: number,
+): RequiredEvidenceItem {
+  const o = run.obligation;
+  const verdict = evaluateGate(
+    heads,
+    def,
+    { evidenceContractRef: contractRef, scopeHash: scopeHashOf(o.scope), status: o.status },
+    atMs,
+  );
+  const blockReason =
+    verdict.blockReason === 'EVIDENCE_MISSING' || verdict.blockReason === 'EVIDENCE_NOT_ACCEPTED'
+      ? verdict.blockReason
+      : verdict.blockReason === undefined
+        ? undefined
+        : 'EVIDENCE_NOT_ACCEPTED';
+  return {
+    obligationId: o.obligationId,
+    obligationKey: o.obligationKey,
+    lifecycle: o.lifecycle,
+    status: o.status as 'ACTIVE' | 'REQUIRES_REVIEW',
+    contract: {
+      ref: contractRef,
+      title: def?.title ?? contractRef,
+      acceptedTypes: def?.acceptedTypes ?? [],
+      acceptableMethods: def?.verification.acceptableMethods ?? [],
+      ...(def?.verification.reviewerAuthority === undefined
+        ? {}
+        : {
+            reviewerRole: {
+              roleKey: def.verification.reviewerAuthority.roleBinding.replace(/^role-mapping:/, ''),
+            },
+          }),
+    },
+    current,
+    gate: {
+      satisfied: verdict.satisfied,
+      ...(blockReason === undefined ? {} : { blockReason }),
+      reasonCodes: [...verdict.reasonCodes] as RequiredEvidenceItem['gate']['reasonCodes'],
+    },
+    nextAction: nextAction(current, verdict.satisfied, o.status, def),
+  };
+}
+
+/**
+ * `getRequiredEvidence` (T12-019): the open evidence-bound obligations the run's current decision
+ * activates, each with its contract, current evidence and the gate verdict. Obligations of an
+ * inapplicable branch are never listed (S12-AC-037).
+ */
+export function getRequiredEvidenceQuery(deps: EvidenceQueryDeps) {
+  const SPEC = EVIDENCE_QUERIES.getRequiredEvidence;
+  return defineQuery({
+    name: 'getRequiredEvidence',
+    params: SPEC.params,
+    kind: 'GET',
+    result: SPEC.result,
+    permission: SPEC.permission,
+    readPermission: SPEC.permission,
+    resource: runResource(deps),
+    async handler({ tx, trusted }, params) {
+      const listed = await deps.runs.listObligations(tx, trusted.tenantId, params.runId);
+      if (listed === null) throw notFound('RUN_NOT_FOUND');
+      const atMs = Date.parse((deps.now ?? (() => formatInstant(new Date())))());
+      const open = listed.open.filter(
+        (r) => params.stepId === undefined || r.obligation.stepIds.includes(params.stepId),
+      );
+      const required: RequiredEvidenceItem[] = [];
+      for (const run of open) {
+        const ref = run.obligation.evidenceContractRef;
+        if (ref === undefined) continue;
+        const stored = await deps.repo.findContract(tx, trusted.tenantId, ref);
+        const heads = await deps.repo.gateHeads(tx, trusted.tenantId, run.obligation.obligationId);
+        const rows = await deps.repo.listViews(
+          tx,
+          trusted.tenantId,
+          params.runId,
+          { obligationKey: run.obligation.obligationKey },
+          null,
+          200,
+        );
+        const headIds = new Set(heads.map((h) => h.record.id));
+        const current = rows
+          .filter((r) => headIds.has(r.record.id) && r.record.record_kind !== 'WITHDRAWAL')
+          .map((r) => toCurrentItem(r.record, r.assessment));
+        required.push(requiredItem(run, stored?.definition ?? null, ref, heads, current, atMs));
+      }
+      return {
+        runRevision: listed.executionRevision,
+        obligationRevision: listed.obligationRevision,
+        required,
+        resolved: [...listed.resolved],
+      };
+    },
+  });
+}
+
+/** `getEvidence`: one evidence version, or every version of a lineage, with its assessment history. */
+export function getEvidenceQuery(deps: EvidenceQueryDeps) {
+  const SPEC = EVIDENCE_QUERIES.getEvidence;
+  return defineQuery({
+    name: 'getEvidence',
+    params: SPEC.params,
+    kind: 'GET',
+    result: SPEC.result,
+    permission: SPEC.permission,
+    readPermission: SPEC.permission,
+    // Evidence is read through its run: the run must be one the caller may see (S8/S9).
+    async resource(tx, params, ctx) {
+      const first =
+        params.evidenceId === undefined
+          ? (await deps.repo.lineageVersions(tx, ctx.tenantId, params.lineageId ?? ''))[0]
+          : await deps.repo.findRecord(tx, ctx.tenantId, params.evidenceId);
+      if (first === undefined || first === null) return null;
+      const runId = first.run_id as PrefixedId<'run'>;
+      const facts = await deps.runs.authzFacts(tx, ctx, { kind: 'EXECUTION', runId });
+      return facts === null ? null : { ref: { kind: 'EXECUTION', id: runId }, facts };
+    },
+    async handler({ tx, trusted }, params) {
+      let lineageId: string | undefined = params.lineageId;
+      if (params.evidenceId !== undefined) {
+        const rec = await deps.repo.findRecord(tx, trusted.tenantId, params.evidenceId);
+        if (rec === null) throw notFound('EVIDENCE_NOT_FOUND');
+        lineageId = rec.lineage_id;
+      }
+      const versions = await deps.repo.lineageVersions(tx, trusted.tenantId, lineageId ?? '');
+      if (versions.length === 0) throw notFound('EVIDENCE_NOT_FOUND');
+      const all = await deps.repo.assessmentsForEvidence(
+        tx,
+        trusted.tenantId,
+        versions.map((v) => v.id),
+      );
+      const latest = new Map<string, (typeof all)[number]>();
+      for (const a of all) latest.set(a.evidence_id, a); // ids ascend, so the last is the latest
+      const shown = params.evidenceId === undefined ? versions : versions;
+      return {
+        versions: shown.flatMap((v) => {
+          const a = latest.get(v.id);
+          return a === undefined ? [] : [toVersionView(v, a)];
+        }),
+        assessments: all.map(toAssessmentView),
+      };
+    },
+  });
+}
+
+/** `listEvidence`: a run's evidence versions in submission order, filtered by checks of the latest assessment. */
+export function listEvidenceQuery(deps: EvidenceQueryDeps) {
+  const SPEC = EVIDENCE_QUERIES.listEvidence;
+  return defineQuery({
+    name: 'listEvidence',
+    params: SPEC.params,
+    kind: 'LIST',
+    result: SPEC.result,
+    permission: SPEC.permission,
+    readPermission: SPEC.permission,
+    resource: runResource(deps),
+    sort: { keys: ['submittedAt'], direction: 'asc' },
+    cursorKey: (item) => [item.submittedAt, item.evidenceId as string],
+    async handler({ tx, trusted }, params, page) {
+      const after =
+        page.after === null ? null : ([String(page.after[0]), String(page.after[1])] as const);
+      const { runId, ...filter } = params;
+      const rows = await deps.repo.listViews(
+        tx,
+        trusted.tenantId,
+        runId,
+        filter,
+        after,
+        page.fetch,
+      );
+      return rows.map((r) => toVersionView(r.record, r.assessment));
+    },
+  });
+}
+
+export function evidenceQueries(deps: EvidenceQueryDeps) {
+  return [getRequiredEvidenceQuery(deps), getEvidenceQuery(deps), listEvidenceQuery(deps)] as const;
+}
