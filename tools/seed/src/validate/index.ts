@@ -1,6 +1,7 @@
 import { parse } from 'yaml';
 import { z } from 'zod';
 import { FIXTURE_ROOT, FIXTURE_SET_PATH, REGISTRY_PATH } from '../paths.js';
+import { clauseMapCheck } from './clause-map.js';
 import { scanFiles, type ContentFiles, type ValidationIssue } from './cross-refs.js';
 import {
   buildIndex,
@@ -35,10 +36,13 @@ function issue(
   return { code, file, line: null, message };
 }
 
+/** Structured checks beyond the identifier scan. */
+export const DEFAULT_CHECKS: readonly ContentCheck[] = [clauseMapCheck];
+
 /** Validates the Northstar content (`pnpm seed validate`). Pure over the given files. */
 export function validateContent(
   files: ContentFiles,
-  checks: readonly ContentCheck[] = [],
+  checks: readonly ContentCheck[] = DEFAULT_CHECKS,
 ): ValidationIssue[] {
   const registryText = files.get(REGISTRY_PATH);
   if (registryText === undefined) return [issue(REGISTRY_PATH, 'registry missing', 'FILE_MISSING')];
