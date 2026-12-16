@@ -4,3 +4,22 @@
  * `QualificationPolicyEngine` from the composition root (D-24).
  */
 export { QualificationGatewayService } from './app/qualification-gateway.js';
+export { registerQualificationCommands } from './app/register.js';
+export {
+  QUALIFICATION_DECISION_AUDIT_ACTION,
+  recordQualificationDecisionCommand,
+} from './app/record-qualification-decision.js';
+export type {
+  ExecutionQualificationScope,
+  ProcedureIrReader,
+  QualificationApprovalSource,
+  QualificationDecisionFacts,
+  QualificationDecisionSource,
+  QualificationEvidenceSource,
+  QualificationModuleDeps,
+  QualificationPrerequisiteReader,
+  QualificationRoleLookup,
+  QualificationRuntime,
+  QualificationScopeSource,
+  RecordedApproval,
+} from './ports/index.js';

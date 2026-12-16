@@ -7,6 +7,8 @@ import { registerContextCommands } from '../modules/context/index.js';
 import { registerCompilerCommands } from '../modules/compiler/index.js';
 import type { CompilerModuleDeps } from '../modules/compiler/index.js';
 import { registerProcedureCommands } from '../modules/procedure/index.js';
+import { registerQualificationCommands } from '../modules/qualification/index.js';
+import type { QualificationModuleDeps } from '../modules/qualification/index.js';
 import { importSourceCommand, sourceLock } from '../modules/source/index.js';
 import { registerWorkCommands } from '../modules/work/index.js';
 import type { WorkCommandDeps } from '../modules/work/index.js';
@@ -33,6 +35,12 @@ export type ProcessCommandDeps = DeadLetterCommandDeps &
     readonly runtime?: Pick<ComposedRuntime, 'commands' | 'locks'>;
     /** `decideApproval` (T11-013), registered once S10's runtime is bound (`composeWork`). */
     readonly work?: WorkCommandDeps | undefined;
+    /**
+     * The ports of `recordQualificationDecision` (S13). Absent until S10's runtime control and
+     * prerequisite reader, S11's approvals and the IR reader are delivered: the command is then not
+     * served.
+     */
+    readonly qualification?: QualificationModuleDeps;
   };
 
 /**
@@ -57,6 +65,9 @@ export function registerProcessCommands(
   registerCompilerCommands(registry, deps.compiler);
   if (deps.evidence !== undefined) registerEvidenceCommands(registry, deps.evidence);
   registerContextCommands(registry);
+  if (deps.qualification !== undefined) {
+    registerQualificationCommands(registry, { ...deps.qualification, payloads: deps.payloads });
+  }
   locks.register(sourceLock);
   registry.register(importSourceCommand({ ...deps.source, payloads: deps.payloads }));
   for (const lock of deps.runtime?.locks ?? []) locks.register(lock);

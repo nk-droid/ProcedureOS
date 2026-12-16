@@ -6,6 +6,7 @@ import {
   CONTEXT_EVENTS,
   PROCEDURE_EVENTS,
   RUNTIME_EVENTS,
+  QUALIFICATION_EVENTS,
   SOURCE_EVENTS,
   TENANCY_EVENTS,
   buildEventRegistry,
@@ -45,6 +46,7 @@ export const COMMAND_EVENTS = buildEventRegistry([
   ...SOURCE_EVENTS,
   ...RUNTIME_EVENTS,
   ...WORK_EVENTS,
+  ...QUALIFICATION_EVENTS,
 ]);
 
 export type CommandCompositionDeps = {
