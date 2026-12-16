@@ -3957,6 +3957,181 @@ tables:
     classification: CONFIDENTIAL
     mutability: I
     tenantScoped: true
+    columns:
+      - name: id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: tenant_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: scope_identity_key
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: scope_hash
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: version_no
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: supersedes_scope_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: supplier_legal_entity_id
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: supplier_site_id
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: receiving_plant_id
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: subject_kind
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: subject_id
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: subject_revision
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: controlled_revision
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: membership_revision
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: membership_rules
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: membership_rules_hash
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: resolution_status
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: resolution
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: review_status
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: proposed_by
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: reviewed_by
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: review_reason
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: external_refs
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: source_snapshot_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: run_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: created_by
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: data_origin
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: namespace
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: created_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
   - table: qualification_scope_members
     schema: public
     owner: S13
@@ -3969,12 +4144,398 @@ tables:
     classification: CONFIDENTIAL
     mutability: M
     tenantScoped: true
+    columns:
+      - name: id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: tenant_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: scope_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: scope_hash
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: scope_identity_key
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: procedure_version_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: run_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: decision_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: decision_revision
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: obligation_revision
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: decision_step_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: route
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: disposition
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: prior_disposition
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: disposition_reason
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: issued_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: effective_from
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: valid_until
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: effective_until
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: is_current
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: supersedes_record_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: superseded_by_record_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: restriction_policy_ref
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: authority_mode
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: authority
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: external_status
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: external_last_confirmed_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: current_application_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: evidence_bundle_hash
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: evidence_assessment_ids
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: approval_ids
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: finding_refs
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: decision_basis
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: decision_basis_hash
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: disposition_input
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: decided_by
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: requalification_case_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: sandbox
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: data_origin
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: namespace
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: revision
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: created_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: updated_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
   - table: qualification_restrictions
     schema: public
     owner: S13
     classification: CONFIDENTIAL
     mutability: M
     tenantScoped: true
+    columns:
+      - name: id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: tenant_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: record_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: ordinal
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: kind
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: parameters
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: policy_rule_ref
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: is_condition
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: condition_obligation_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: owner
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: due_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: breach_policy
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: follow_up
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: status
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: valid_until
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: status_basis
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: data_origin
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: namespace
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: revision
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: created_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: updated_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
   - table: quality_findings # versioned by source version
     schema: public
     owner: S13

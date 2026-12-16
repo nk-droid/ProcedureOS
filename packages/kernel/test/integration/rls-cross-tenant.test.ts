@@ -221,6 +221,69 @@ const formParents = (tenant: TenantId): readonly CrossTenantParent[] => [
   { table: 'public.forms', row: { ...formColumns(formIdOf(tenant), 0), tenant_id: tenant } },
 ];
 
+/** S13 qualification core (0029): one resolved scope and one record per tenant. */
+const scopeIdOf = (tenant: TenantId) => `qsc_${tenant.slice(4)}`;
+const qualificationRecordIdOf = (tenant: TenantId) => `qlr_${tenant.slice(4)}`;
+const sha = (n: number) => `sha256:${n.toString(16).padStart(64, '0')}`;
+const scopeColumns = (n: number) => ({
+  scope_identity_key: sha(n),
+  scope_hash: sha(n),
+  supplier_legal_entity_id: 'supplier-1',
+  supplier_site_id: 'site-1',
+  receiving_plant_id: 'plant-1',
+  subject_kind: 'COMPONENT_REVISION',
+  subject_id: 'component-1',
+  subject_revision: 'C',
+  resolution_status: 'RESOLVED',
+  resolution: JSON.stringify({}),
+  review_status: 'AUTO_RESOLVED',
+  created_by: JSON.stringify({ type: 'USER', accountId: '557058:decider' }),
+  data_origin: 'SYNTHETIC',
+});
+const scopeParents = (tenant: TenantId): readonly CrossTenantParent[] => [
+  ...tenantRow(tenant),
+  {
+    table: 'public.qualification_scopes',
+    row: { id: scopeIdOf(tenant), tenant_id: tenant, ...scopeColumns(0) },
+  },
+];
+const qualificationRecordColumns = (tenant: TenantId, n: number) => ({
+  scope_id: scopeIdOf(tenant),
+  scope_hash: sha(0),
+  scope_identity_key: sha(n),
+  procedure_version_id: 'pv_01JF0000000000000000000001',
+  run_id: 'run_01JF0000000000000000000001',
+  decision_id: ids.next('dec'),
+  decision_revision: 1,
+  obligation_revision: 1,
+  decision_step_id: 'stp_01JF0000000000000000000001',
+  route: 'STANDARD',
+  disposition: 'QUALIFIED',
+  issued_at: AT,
+  effective_from: AT,
+  valid_until: '2027-12-10T12:00:00.000Z',
+  authority_mode: 'INTERNAL_RECORD',
+  authority: JSON.stringify({}),
+  external_status: 'NOT_APPLICABLE',
+  evidence_bundle_hash: HASH,
+  decision_basis: JSON.stringify({}),
+  decision_basis_hash: HASH,
+  disposition_input: JSON.stringify({}),
+  decided_by: JSON.stringify({ type: 'USER', accountId: '557058:decider' }),
+  data_origin: 'SYNTHETIC',
+});
+const qualificationRecordParents = (tenant: TenantId): readonly CrossTenantParent[] => [
+  ...scopeParents(tenant),
+  {
+    table: 'public.qualification_records',
+    row: {
+      id: qualificationRecordIdOf(tenant),
+      tenant_id: tenant,
+      ...qualificationRecordColumns(tenant, 0),
+    },
+  },
+];
+
 /** S06 procedure core (0020/0021): one procedure, draft, version, review per tenant. */
 const procedureIdOf = (tenant: TenantId) => `prc_${tenant.slice(4)}`;
 const draftIdOf = (tenant: TenantId) => `drf_${tenant.slice(4)}`;
@@ -1020,6 +1083,32 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
       aggregate_after: JSON.stringify({}),
       decided_at: new Date(),
       correlation_id: ids.next('cor'),
+      data_origin: 'SYNTHETIC',
+    }),
+  },
+  {
+    table: 'public.qualification_scopes',
+    parents: tenantRow,
+    row: (n) => ({ id: ids.next('qsc'), ...scopeColumns(n + 1) }),
+  },
+  {
+    // Distinct scope identities: one current record per identity (exclusion and partial unique).
+    table: 'public.qualification_records',
+    parents: scopeParents,
+    row: (n, tenant) => ({ id: ids.next('qlr'), ...qualificationRecordColumns(tenant, n + 1) }),
+  },
+  {
+    table: 'public.qualification_restrictions',
+    parents: qualificationRecordParents,
+    row: (n, tenant) => ({
+      id: ids.next('qrs'),
+      record_id: qualificationRecordIdOf(tenant),
+      ordinal: n,
+      kind: 'PERMITTED_USE',
+      parameters: JSON.stringify({ kind: 'PERMITTED_USE', use: 'PILOT_SUPPLY_ONLY' }),
+      policy_rule_ref: 'restrictionPolicy.permittedUse',
+      owner: JSON.stringify({ type: 'USER', accountId: '557058:decider' }),
+      valid_until: '2027-12-10T12:00:00.000Z',
       data_origin: 'SYNTHETIC',
     }),
   },
