@@ -19,6 +19,8 @@ import { analyzeRuleSet } from '../analyses/rule-sets.js';
 import { analyzeStructure } from '../analyses/structural.js';
 import { buildCfg, type Cfg } from '../cfg/graph.js';
 import { compilerDiagnostic, SEMANTIC_BOUNDARY_NOTICE } from '../diagnostics.js';
+import { emitIR } from '../ir/emit.js';
+import type { ProcedureIR } from '../ir/ir.schema.js';
 import { normalize, qualifyFacts, type NormalizedProcedure } from '../normalize/normalize.js';
 import { collectReferences, type ReferenceRequest } from '../resolve/collect-references.js';
 import type { ResolutionEnvironment } from '../resolve/environment.js';
@@ -46,7 +48,8 @@ export type StageName =
   | 'dataflow'
   | 'decisions'
   | 'policy'
-  | 'context';
+  | 'context'
+  | 'ir';
 
 /** Optional observer, e.g. for stage timings; the pure pipeline reads no clock itself. */
 export type CompileHooks = {
@@ -78,7 +81,15 @@ export type CompileOutput = {
   readonly diagnostics: readonly Diagnostic[];
   readonly diagnosticsTotal: number;
   readonly semanticBoundaryNotice: typeof SEMANTIC_BOUNDARY_NOTICE;
-  readonly hashes: { readonly sourceHash: Sha256 | null };
+  readonly hashes: {
+    readonly sourceHash: Sha256 | null;
+    readonly semanticHash: string | null;
+    readonly lockfileHash: string | null;
+    readonly irHash: string | null;
+    readonly artifactHash: Sha256 | null;
+  };
+  /** The canonical IR (IF-21); null when any ERROR remains. */
+  readonly ir: ProcedureIR | null;
   readonly optionsHash: Sha256;
   readonly analysisSummary: {
     readonly decisions: readonly DecisionSummary[];
@@ -261,11 +272,13 @@ const STAGES: readonly (readonly [StageName, Stage])[] = [
   ['context', contextStage],
 ];
 
-/** Hash of the options that change semantics (S06-DR-056); the message locale does not. */
+/**
+ * Hash of the semantic options (S06-DR-057): features and strictness. Purpose and message locale
+ * change diagnostics only, never the IR.
+ */
 export function optionsHash(options: CompilerOptions): Sha256 {
   return sha256Canonical({
-    purpose: options.purpose,
-    features: [...options.features].sort(),
+    features: [...new Set(options.features)].sort(),
     strictness: options.strictness,
   });
 }
@@ -296,12 +309,36 @@ export function compile(
     all.push(...result.diagnostics);
   }
   const sorted = sortDiagnostics(all);
+  const failed = hasErrors(sorted);
+  const { model, cfg, resolution, scope, sourceHash } = state;
+  let sealed: ReturnType<typeof emitIR> | null = null;
+  if (!failed && model && cfg && resolution && scope && sourceHash) {
+    hooks.onStage?.('ir', 'start');
+    sealed = emitIR({
+      model,
+      cfg,
+      resolution,
+      scope,
+      expressions: state.expressions,
+      sourceHash,
+      optionsHash: optionsHash(options),
+      features: options.features,
+    });
+    hooks.onStage?.('ir', 'end');
+  }
   return {
-    status: hasErrors(sorted) ? 'FAILED' : 'SUCCEEDED',
+    status: failed ? 'FAILED' : 'SUCCEEDED',
     diagnostics: sorted.slice(0, MAX_DIAGNOSTICS),
     diagnosticsTotal: sorted.length,
     semanticBoundaryNotice: SEMANTIC_BOUNDARY_NOTICE,
-    hashes: { sourceHash: state.sourceHash ?? null },
+    hashes: {
+      sourceHash: state.sourceHash ?? null,
+      semanticHash: sealed?.hashes.semanticHash ?? null,
+      lockfileHash: sealed?.hashes.lockfileHash ?? null,
+      irHash: sealed?.hashes.irHash ?? null,
+      artifactHash: sealed?.hashes.artifactHash ?? null,
+    },
+    ir: sealed?.ir ?? null,
     optionsHash: optionsHash(options),
     analysisSummary: { decisions: state.decisions, skipped: state.skipped },
     state,

@@ -24,3 +24,6 @@ export * from './analyses/dataflow.js';
 export * from './analyses/evidence.js';
 export * from './analyses/obligations.js';
 export * from './analyses/context.js';
+export * from './ir/ir.schema.js';
+export * from './ir/hashes.js';
+export * from './ir/emit.js';
