@@ -449,6 +449,11 @@ export type ControlledStepOutcome =
       readonly kind: 'QUALIFICATION_DECISION';
       readonly qualificationRecordId: string;
       readonly disposition: QualificationDisposition;
+      /**
+       * The scope version the record rests on, as S13 derived it from the run's context snapshot.
+       * A run that pins a scope must name the same one; a run that pins none decides on this one.
+       */
+      readonly scope?: { readonly scopeVersionId: string; readonly scopeHash: string };
     }
   | {
       readonly kind: 'EXTERNAL_APPLICATION';

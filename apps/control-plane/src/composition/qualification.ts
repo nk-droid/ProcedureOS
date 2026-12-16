@@ -111,7 +111,7 @@ const CONTEXT_STATES: Record<FactState, DispositionContextState> = {
 
 /** The snapshot's scope as S13 reads it (PRG-DEC-02): dimensions, resolution, findings. */
 function scopeOfSnapshot(
-  scopeVersionId: string,
+  scopeVersionId: string | null,
   snapshot: ContextSnapshot,
 ): ExecutionQualificationScope {
   const kinds = new Map(
@@ -165,8 +165,8 @@ function approverRoles(ir: unknown): Map<string, string> {
 /**
  * S13's ports over S10, S09, S11, S03 and S12 (T13-018, SEQ-07). Every read runs in the command's
  * transaction; the run's tenant comes from its header, so tx-only ports stay tenant-bound. The
- * qualification scope is the run's reviewed scope version over its decision's context snapshot
- * (PRG-DEC-02). Condition hand-offs have no S10 owner yet: a restriction that names a follow-up
+ * qualification scope is its decision's context snapshot, under the run's scope version when it pins
+ * one; otherwise S13 derives the version when it records the decision (PRG-DEC-02). Condition hand-offs have no S10 owner yet: a restriction that names a follow-up
  * case refuses with `DEPENDENCY_UNAVAILABLE` rather than dropping the condition.
  */
 export function qualificationPorts(deps: QualificationPortDeps): QualificationModuleDeps {
@@ -210,10 +210,11 @@ export function qualificationPorts(deps: QualificationPortDeps): QualificationMo
     scopes: {
       async scopeOf(tx, req) {
         const loaded = await deps.runtime.repo.findState(tx, req.runId as PrefixedId<'run'>);
-        const scopeVersionId = loaded?.header.qualificationScopeVersionId ?? null;
-        if (loaded === null || scopeVersionId === null || req.snapshotId === null) return null;
+        if (loaded === null || req.snapshotId === null) return null;
         const stored = await readContextSnapshot(tx, loaded.header.tenantId, req.snapshotId);
-        return stored === null ? null : scopeOfSnapshot(scopeVersionId, stored.snapshot);
+        return stored === null
+          ? null
+          : scopeOfSnapshot(loaded.header.qualificationScopeVersionId, stored.snapshot);
       },
     },
     procedures: {

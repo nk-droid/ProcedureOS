@@ -27,7 +27,7 @@ import { DomainRejection, defineCommand, fieldError } from '@procedureos/kernel'
 import type { AuditPayloadRegistry, HandlerResult } from '@procedureos/kernel';
 import { z } from 'zod';
 import { decisionBasis, findingsBasis } from '../domain/decision-basis.js';
-import { currentForUpdate } from '../infra/record-repository.js';
+import { currentForUpdate, scopeVersionOf } from '../infra/record-repository.js';
 import type {
   ExecutionQualificationScope,
   QualificationModuleDeps,
@@ -46,6 +46,10 @@ import { persistDecision } from './persist-decision.js';
  * this transaction (S10 obligations, S11 approvals, S12 evidence, the snapshot's scope, the pinned
  * IR); a Jira status is never one. A permitted decision is written with its restrictions, pinned to
  * its decision basis and labelled with its authority boundary, then S10 completes the step.
+ *
+ * The scope version is the server's (PRG-DEC-02): the run's pinned `qsc_` when it has one, else the
+ * stored version of the snapshot's identity and hash, else a new one written with the record. A
+ * client may name the version it holds; one that differs from the run's is stale.
  */
 
 export const QUALIFICATION_DECISION_AUDIT_ACTION = 'qualification.decisionRecorded';
@@ -239,7 +243,9 @@ export function recordQualificationDecisionCommand(
         expected: {
           decisionRevision: payload.expectedDecisionRevision,
           obligationRevision: payload.expectedObligationRevision,
-          scopeVersionId: payload.scopeVersionId,
+          ...(payload.scopeVersionId === undefined
+            ? {}
+            : { scopeVersionId: payload.scopeVersionId }),
         },
       });
 
@@ -268,6 +274,16 @@ export function recordQualificationDecisionCommand(
         scope === null
           ? null
           : engine.scopeIdentity(tenantId, scope.dimensions, view?.subjectKind ?? null);
+      const scopeVersionId =
+        scope?.scopeVersionId ??
+        (scope === null || identity === null
+          ? null
+          : await scopeVersionOf(tx, tenantId, {
+              identityKey: identity.identityKey,
+              scopeHash: scope.scopeHash,
+              dataOrigin: decision.dataOrigin,
+            })) ??
+        ctx.ids.nextAt('qsc', now);
       const prerequisites = await deps.prerequisites.prerequisites(tx, {
         runId: payload.runId,
         stepId: payload.stepId,
@@ -315,7 +331,7 @@ export function recordQualificationDecisionCommand(
         requestedValidUntil: payload.requestedValidUntil ?? null,
         expectedDecisionRevision: payload.expectedDecisionRevision,
         expectedObligationRevision: payload.expectedObligationRevision,
-        expectedScopeVersionId: payload.scopeVersionId,
+        expectedScopeVersionId: payload.scopeVersionId ?? scopeVersionId,
         decision: {
           runId: payload.runId,
           decisionId: clearance.decisionId,
@@ -331,7 +347,7 @@ export function recordQualificationDecisionCommand(
           scope === null || identity === null
             ? null
             : {
-                scopeVersionId: scope.scopeVersionId,
+                scopeVersionId,
                 scopeHash: scope.scopeHash,
                 identityKey: identity.identityKey,
                 status: resolutionOf(engine, scope, identity),
@@ -509,6 +525,7 @@ export function recordQualificationDecisionCommand(
           kind: 'QUALIFICATION_DECISION',
           qualificationRecordId: recordId,
           disposition: derived.disposition,
+          scope: { scopeVersionId: input.scope.scopeVersionId, scopeHash: input.scope.scopeHash },
         },
       });
       for (const restriction of derived.restrictions) {

@@ -62,6 +62,7 @@ beforeEach(async () => {
   tenant = await h.provisionTenant('cloud-a');
   h.completions.length = 0;
   h.handoffs.length = 0;
+  h.scopes.length = 0;
 });
 
 describe('F-NORMAL', () => {
@@ -100,6 +101,59 @@ describe('F-NORMAL', () => {
       reason: 'DECISION_ALREADY_RECORDED',
     });
     expect(await recordsOf(h.world.runId)).toHaveLength(1);
+  });
+});
+
+describe("the server's scope version (PRG-DEC-02)", () => {
+  /** A run that pins no `qsc_`: S13 derives it from the snapshot when it records the decision. */
+  const unpinnedWorld = () => {
+    const world = normalWorld();
+    if (world.scope !== null) world.scope = { ...world.scope, scopeVersionId: null };
+    return world;
+  };
+  const scopeOfRecord = async (recordId: string) => {
+    const [row] = await sql<{ scope_id: string; run_id: string; scope_hash: string }>(
+      `SELECT r.scope_id, s.run_id, s.scope_hash FROM public.qualification_records r
+         JOIN public.qualification_scopes s ON s.id = r.scope_id
+        WHERE r.id = ${lit(recordId)}`,
+    );
+    return row;
+  };
+
+  const recordIdOf = (outcome: CommandOutcome) =>
+    (ok(outcome).result as { recordId: string }).recordId;
+
+  it('derives the version when the run pins none and names it again for the same scope', async () => {
+    h.world = unpinnedWorld();
+    const firstRun = h.world.runId;
+    const scopeHash = h.world.scope?.scopeHash;
+    const first = recordIdOf(await h.decide(h.context(tenant), decisionPayload(h.world)));
+    const firstScope = await scopeOfRecord(first);
+    expect(firstScope).toMatchObject({ run_id: firstRun, scope_hash: scopeHash });
+    expect(firstScope?.scope_id).toMatch(/^qsc_/);
+    expect(h.scopes).toEqual([{ scopeVersionId: firstScope?.scope_id, scopeHash }]);
+    expect(h.completions.map((c) => c.check.allowed)).toEqual([true]);
+
+    // Another run over the same snapshot scope supersedes the record on the same version.
+    h.world = { ...unpinnedWorld(), scope: h.world.scope };
+    const second = recordIdOf(
+      await h.decide(h.context(tenant), decisionPayload(h.world, { supersedesRecordId: first })),
+    );
+    expect((await scopeOfRecord(second))?.scope_id).toBe(firstScope?.scope_id);
+    expect(await sql(`SELECT id FROM public.qualification_scopes`)).toHaveLength(1);
+  });
+
+  it('refuses a version the client names when the run pins none', async () => {
+    h.world = unpinnedWorld();
+    expect(
+      refusal(
+        await h.decide(
+          h.context(tenant),
+          decisionPayload(h.world, { scopeVersionId: 'qsc_01JF0000000000000000009999' }),
+        ),
+      ),
+    ).toMatchObject({ code: 'CONFLICT_STALE_REVISION' });
+    expect(await recordsOf(h.world.runId)).toHaveLength(0);
   });
 });
 

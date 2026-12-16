@@ -183,6 +183,8 @@ export type QualificationHarness = {
   readonly authz: FakeAuthorizationService;
   readonly completions: RecordedCompletion[];
   readonly handoffs: { obligationId: string; handoff: ConditionHandoff }[];
+  /** The scope each completion carried from S13 (`null` when it named none). */
+  readonly scopes: ({ scopeVersionId: string; scopeHash: string } | null)[];
   /** The accounts holding the quality-owner role mapping. */
   readonly qualityOwners: Set<string>;
   world: DecisionWorld;
@@ -205,6 +207,8 @@ export async function startQualificationHarness(): Promise<QualificationHarness>
   const payloads = new AuditPayloadRegistry();
   const completions: RecordedCompletion[] = [];
   const handoffs: { obligationId: string; handoff: ConditionHandoff }[] = [];
+  /** The scope each completion carried from S13 (`null` when it named none). */
+  const scopes: ({ scopeVersionId: string; scopeHash: string } | null)[] = [];
   const qualityOwners = new Set<string>([ACCOUNTS.qualityOwner]);
   const gateway = qualificationGateway();
 
@@ -233,7 +237,7 @@ export async function startQualificationHarness(): Promise<QualificationHarness>
         lifecycle: o.lifecycle,
         compatibleSinceDecisionRevision: 1,
       })),
-      ...(world.scope === null
+      ...(world.scope?.scopeVersionId === null || world.scope?.scopeVersionId === undefined
         ? {}
         : {
             scope: { scopeVersionId: world.scope.scopeVersionId, scopeHash: world.scope.scopeHash },
@@ -268,6 +272,9 @@ export async function startQualificationHarness(): Promise<QualificationHarness>
           const world = w();
           if (req.outcome.kind !== 'QUALIFICATION_DECISION') throw new Error('unexpected outcome');
           const clearance = req.clearance;
+          // As S10: the run's pinned scope, else the one S13 derived from the snapshot.
+          const scope = clearance.scope ?? req.outcome.scope;
+          scopes.push(req.outcome.scope ?? null);
           const check = await gateway.validateDispositionRequest(tx, {
             runId: clearance.runId,
             stepId: req.stepId,
@@ -276,8 +283,8 @@ export async function startQualificationHarness(): Promise<QualificationHarness>
             decisionRevision: clearance.decisionRevision,
             obligationRevision: clearance.obligationRevision,
             executionRevision: clearance.executionRevision,
-            scopeVersionId: clearance.scope?.scopeVersionId ?? '',
-            scopeHash: clearance.scope?.scopeHash ?? '',
+            scopeVersionId: scope?.scopeVersionId ?? '',
+            scopeHash: scope?.scopeHash ?? '',
             route: clearance.route,
             permittedDispositions: clearance.permittedDispositions,
             requestedDisposition: req.outcome.disposition,
@@ -397,6 +404,7 @@ export async function startQualificationHarness(): Promise<QualificationHarness>
     authz,
     completions,
     handoffs,
+    scopes,
     qualityOwners,
     provisionTenant: (cloudId: string) => provisionTenant(tdb.postgres, cloudId),
     context: (tenantId: TenantId, accountId: string = ACCOUNTS.decider) =>
@@ -430,7 +438,9 @@ export function decisionPayload(
   return {
     runId: world.runId,
     stepId: world.stepId,
-    scopeVersionId: world.scope?.scopeVersionId ?? ids.next('qsc'),
+    ...(world.scope?.scopeVersionId === null
+      ? {}
+      : { scopeVersionId: world.scope?.scopeVersionId ?? ids.next('qsc') }),
     expectedDecisionRevision: world.decisionRevision,
     expectedObligationRevision: world.obligationRevision,
     requestedDisposition: restricted ? 'QUALIFIED_WITH_RESTRICTIONS' : 'QUALIFIED',

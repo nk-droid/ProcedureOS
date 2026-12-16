@@ -67,8 +67,11 @@ export type QualificationDecisionSource = {
 
 /** The qualification scope of an execution, from its context snapshot (S05; PRG-DEC-02). */
 export type ExecutionQualificationScope = {
-  /** The `qsc_` version S13 records for this resolution. */
-  readonly scopeVersionId: string;
+  /**
+   * The `qsc_` version the run pins; `null` when it pins none, and S13 derives the version from
+   * the snapshot's identity and hash when it records the decision.
+   */
+  readonly scopeVersionId: string | null;
   readonly scopeHash: string;
   readonly dimensions: readonly ExecutionScopeDimension[];
   /** As the snapshot resolved the dimensions; an incomplete identity is `UNRESOLVED` regardless. */

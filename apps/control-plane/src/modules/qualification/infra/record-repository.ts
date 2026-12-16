@@ -128,6 +128,32 @@ export async function ensureScopeVersion(
     : 'SCOPE_CHANGED';
 }
 
+/**
+ * The stored version of a resolved scope with this identity and hash, the newest first; `null`
+ * when none is stored. A decision on a run that pins no scope version rests on it, so deciding the
+ * same scope again names the same `qsc_` (PRG-DEC-02).
+ */
+export async function scopeVersionOf(
+  tx: Tx,
+  tenantId: string,
+  req: { readonly identityKey: string; readonly scopeHash: string; readonly dataOrigin: string },
+): Promise<string | null> {
+  const row = await db(tx)
+    .selectFrom('qualification_scopes')
+    .select('id')
+    .where('tenant_id', '=', tenantId)
+    .where('scope_identity_key', '=', req.identityKey)
+    .where('scope_hash', '=', req.scopeHash)
+    .where('data_origin', '=', req.dataOrigin)
+    .where('namespace', 'is', null)
+    .where('resolution_status', '=', 'RESOLVED')
+    .orderBy('created_at', 'desc')
+    .orderBy('id', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  return row?.id ?? null;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Records
 

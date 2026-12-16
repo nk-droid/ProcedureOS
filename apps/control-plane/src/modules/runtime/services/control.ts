@@ -307,7 +307,8 @@ export class RuntimeControl implements RuntimeControlService {
     let check;
     if (outcome.kind === 'QUALIFICATION_DECISION') {
       const gateway = this.#deps.qualification;
-      if (gateway === null || clearance.scope === undefined) {
+      const scope = decisionScope(loaded, clearance, outcome);
+      if (gateway === null || scope === undefined) {
         throw new DomainRejection('DEPENDENCY_UNAVAILABLE', { reason: 'QUALIFICATION_GATEWAY' });
       }
       check = await gateway.validateDispositionRequest(tx, {
@@ -318,8 +319,8 @@ export class RuntimeControl implements RuntimeControlService {
         decisionRevision: clearance.decisionRevision,
         obligationRevision: clearance.obligationRevision,
         executionRevision: clearance.executionRevision,
-        scopeVersionId: clearance.scope.scopeVersionId,
-        scopeHash: clearance.scope.scopeHash,
+        scopeVersionId: scope.scopeVersionId,
+        scopeHash: scope.scopeHash,
         route: clearance.route,
         permittedDispositions: clearance.permittedDispositions,
         requestedDisposition: outcome.disposition,
@@ -382,6 +383,36 @@ export class RuntimeControl implements RuntimeControlService {
 }
 
 const codes = (reasons: readonly BlockReason[]) => reasons.map((r) => r.code).join(',');
+
+type DecisionScope = { readonly scopeVersionId: string; readonly scopeHash: string };
+
+/**
+ * The scope a qualification decision rests on: the run's pinned scope when it has one, else the
+ * version S13 derived from the run's context snapshot (PRG-DEC-02). A decision naming another
+ * scope than the run pins is stale.
+ */
+function decisionScope(
+  loaded: LoadedRun,
+  clearance: ControlledActionClearance,
+  outcome: Extract<ControlledStepOutcome, { kind: 'QUALIFICATION_DECISION' }>,
+): DecisionScope | undefined {
+  const pinned = clearance.scope;
+  const derived = outcome.scope;
+  const stale = () => new DomainRejection('CONFLICT_STALE_REVISION', { reason: 'SCOPE_CHANGED' });
+  if (pinned !== undefined) {
+    if (
+      derived !== undefined &&
+      (derived.scopeVersionId !== pinned.scopeVersionId || derived.scopeHash !== pinned.scopeHash)
+    ) {
+      throw stale();
+    }
+    return pinned;
+  }
+  if (derived === undefined) return undefined;
+  const pinnedId = loaded.header.qualificationScopeVersionId;
+  if (pinnedId !== null && pinnedId !== derived.scopeVersionId) throw stale();
+  return derived;
+}
 
 function transition(after: LoadedRun, stepId: string): StepTransitionResult {
   const step = findStep(after, stepId);

@@ -4258,6 +4258,10 @@ export type ControlledStepOutcome = {
     readonly kind: 'QUALIFICATION_DECISION';
     readonly qualificationRecordId: string;
     readonly disposition: QualificationDisposition;
+    readonly scope?: {
+        readonly scopeVersionId: string;
+        readonly scopeHash: string;
+    };
 } | {
     readonly kind: 'EXTERNAL_APPLICATION';
     readonly applicationId: string;
@@ -14827,7 +14831,7 @@ export const QUALIFICATION_COMMANDS: {
         readonly payload: z.ZodObject<{
             runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
             stepId: z.ZodType<`stp_${string}`, string, z.core.$ZodTypeInternals<`stp_${string}`, string>>;
-            scopeVersionId: z.ZodType<`qsc_${string}`, string, z.core.$ZodTypeInternals<`qsc_${string}`, string>>;
+            scopeVersionId: z.ZodOptional<z.ZodType<`qsc_${string}`, string, z.core.$ZodTypeInternals<`qsc_${string}`, string>>>;
             expectedDecisionRevision: z.ZodInt;
             expectedObligationRevision: z.ZodInt;
             requestedDisposition: z.ZodEnum<{
@@ -15935,7 +15939,7 @@ export type RecordProcedureReviewResult = z.output<typeof RecordProcedureReviewR
 export const RecordQualificationDecisionPayload: z.ZodObject<{
     runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
     stepId: z.ZodType<`stp_${string}`, string, z.core.$ZodTypeInternals<`stp_${string}`, string>>;
-    scopeVersionId: z.ZodType<`qsc_${string}`, string, z.core.$ZodTypeInternals<`qsc_${string}`, string>>;
+    scopeVersionId: z.ZodOptional<z.ZodType<`qsc_${string}`, string, z.core.$ZodTypeInternals<`qsc_${string}`, string>>>;
     expectedDecisionRevision: z.ZodInt;
     expectedObligationRevision: z.ZodInt;
     requestedDisposition: z.ZodEnum<{

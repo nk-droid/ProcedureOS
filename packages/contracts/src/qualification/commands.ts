@@ -46,7 +46,11 @@ export const RecordQualificationDecisionPayload = z.strictObject({
   runId: zId('run'),
   /** The decision step S10 completes with the record (IF-29 `completeControlledStep`). */
   stepId: zId('stp'),
-  scopeVersionId: zId('qsc'),
+  /**
+   * The run's scope version, when the client holds one. Omitted, S13 derives it from the run's
+   * pinned context snapshot when it records the decision (PRG-DEC-02).
+   */
+  scopeVersionId: zId('qsc').optional(),
   expectedDecisionRevision: z.int().min(0),
   expectedObligationRevision: z.int().min(0),
   /** Only `QUALIFIED` and `QUALIFIED_WITH_RESTRICTIONS` are decidable (S13-DR-034). */
