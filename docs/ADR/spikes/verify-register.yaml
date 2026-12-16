@@ -3942,7 +3942,7 @@ entries:
     spikes:
       - SPK-03
     status: OPEN
-  - id: vf_218adb65d05a
+  - id: vf_5a4e52fc4b6c
     spec: S01
     file: docs/DEMO-FIXTURES.md
     section: 2. Jira project and fields
@@ -4212,6 +4212,14 @@ entries:
     file: apps/control-plane/src/modules/source/__tests__/fixtures/northstar-sop.ts
     section: code
     text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_bb7cfbe804aa
+    spec: S02
+    file: apps/control-plane/src/modules/source/app/snapshot-builder.storage-authored.test.ts
+    section: code
+    text: "[VERIFY: SPK-03 Q10]"
     spikes:
       - SPK-03
     status: OPEN
@@ -5314,3 +5322,12 @@ archived:
       - SPK-01
     status: OPEN
     archivedAt: 2026-12-11T21:23:59.548Z
+  - id: vf_218adb65d05a
+    spec: S01
+    file: docs/DEMO-FIXTURES.md
+    section: 2. Jira project and fields
+    text: "[VERIFY: SPK-03 Q02]"
+    spikes:
+      - SPK-03
+    status: OPEN
+    archivedAt: 2026-12-16T18:37:25.381Z
