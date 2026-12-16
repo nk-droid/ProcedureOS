@@ -7,13 +7,13 @@ import {
   QUALITY_REGISTER_FIELDS,
   QUALITY_REGISTER_FIELD_MAPPING,
   QUALITY_REGISTER_TEMPLATES,
+  manufacturingCompileCatalog,
 } from '../../src/composition/industry.js';
 import { AuditPayloadRegistry, KernelAuditWriter, UlidGenerator } from '@procedureos/kernel';
 import { FixedClock, createTestDatabase, trustedContext } from '@procedureos/kernel/testing';
 import type { TestDatabase } from '@procedureos/kernel/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { composeContext } from '../../src/composition/context.js';
-import { manufacturingCompileCatalog } from '../../src/composition/industry.js';
 import { executionAuthzFacts } from '../../src/composition/decision-records.js';
 import type { ComposedContext } from '../../src/composition/context.js';
 import { FakeJira } from '../../src/modules/context/__tests__/fakes/fake-jira.js';
@@ -45,7 +45,8 @@ const U1 = '557058:persona-u1';
 const U2 = '557058:persona-u2';
 const U3 = '557058:persona-u3';
 const PROCEDURE_KEY = 'manufacturing.scoped-supplier-qualification';
-const SCOPE_VERSION = 'qsc_01KCN0000000000000000000QS';
+/** CAPA-88, the corrective action the effectiveness follow-up is linked to. */
+const CAPA_88 = `cap_01KCN${'0'.repeat(15)}CAPA88`;
 
 /** The QR-101 start inputs the execution workspace sends (key plus scope). */
 /** The Jira id of the QR-101 request issue the run is started from (issue panel). */
@@ -119,6 +120,26 @@ const stepOf = async (runId: unknown, nodeId: string) => {
   );
   if (row === undefined) throw new Error(`no step ${nodeId}`);
   return { ...row, revision: Number(row.revision) };
+};
+const stepRevision = (step: { id: string; revision: number }) =>
+  expected('step_execution', step.id, step.revision);
+const runRevisions = async (runId: unknown) => {
+  const [row] = await sql<{ decision_revision: string; obligation_revision: string }>(
+    `SELECT decision_revision, obligation_revision FROM execution_runs WHERE id = $1`,
+    [runId],
+  );
+  return {
+    decisionRevision: Number(row?.decision_revision),
+    obligationRevision: Number(row?.obligation_revision),
+  };
+};
+const obligationOf = async (runId: unknown, key: string) => {
+  const [row] = await sql<{ id: string }>(
+    `SELECT id FROM execution_obligations WHERE run_id = $1 AND obligation_key = $2`,
+    [runId, key],
+  );
+  if (row === undefined) throw new Error(`no obligation ${key}`);
+  return row.id;
 };
 
 beforeAll(async () => {
@@ -336,7 +357,6 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
       await api.command(caller(U1), 'startExecution', {
         procedureKey: PROCEDURE_KEY,
         inputs: QR_101,
-        qualificationScopeVersionId: SCOPE_VERSION,
         linkedIssueRef: { issueId: QR_101_ISSUE_ID },
       }),
     );
@@ -411,7 +431,6 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
       await api.command(caller(U1), 'startExecution', {
         procedureKey: PROCEDURE_KEY,
         inputs: { ...QR_101, qualificationRequestKey: 'QR-105', supplierSiteId: '' },
-        qualificationScopeVersionId: 'qsc_01KCN0000000000000000000Q5',
       }),
     );
     const [decision] = await sql<{ route: string }>(
@@ -426,7 +445,6 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
     const refused = await api.command(caller(U3), 'recordQualificationDecision', {
       runId: story.runId,
       stepId: step.id,
-      scopeVersionId: SCOPE_VERSION,
       expectedDecisionRevision: 1,
       expectedObligationRevision: 1,
       requestedDisposition: 'QUALIFIED_WITH_RESTRICTIONS',
@@ -458,5 +476,224 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
       nodeId: 'collectContainment',
       state: 'ASSIGNED',
     });
+  });
+  /** Starts an evidence step as `submitter`, who submits; `reviewer` accepts; the step completes. */
+  const collectEvidence = async (
+    nodeId: string,
+    obligationKey: string,
+    contractRef: string,
+    fields: Record<string, unknown>,
+    people: { readonly submitter: string; readonly reviewer: string },
+  ) => {
+    const step = await stepOf(story.runId, nodeId);
+    ok(
+      await api.command(
+        caller(people.submitter),
+        'startStep',
+        { runId: story.runId, stepId: step.id },
+        stepRevision(step),
+      ),
+    );
+    const obligationId = await obligationOf(story.runId, obligationKey);
+    const submitted = ok(
+      await api.command(caller(people.submitter), 'submitEvidence', {
+        runId: story.runId,
+        obligationId,
+        stepId: step.id,
+        expectedRevisions: await runRevisions(story.runId),
+        contractRef,
+        content: { type: 'STRUCTURED_VALUE', fields },
+      }),
+    );
+    expect(submitted).toMatchObject({ acceptance: 'PENDING' });
+    const assess = async (accountId: string) =>
+      api.command(caller(accountId), 'recordEvidenceAssessment', {
+        evidenceId: submitted['evidenceId'],
+        obligationId,
+        expectedRevisions: await runRevisions(story.runId),
+        method: 'HUMAN_ATTESTED',
+        acceptance: 'ACCEPTED',
+        statement: 'Checked against the source records for the scope.',
+      });
+    // The submitter cannot accept their own evidence (a safe denial: no assess grant on it).
+    const own = errorOf(await assess(people.submitter))?.code;
+    const accepted = ok(await assess(people.reviewer));
+    expect(accepted).toMatchObject({ acceptance: 'ACCEPTED', gate: { satisfied: true } });
+    const done = ok(
+      await api.command(
+        caller(people.submitter),
+        'completeStep',
+        { runId: story.runId, stepId: step.id },
+        stepRevision(await stepOf(story.runId, nodeId)),
+      ),
+    );
+    expect(done).toMatchObject({ state: 'COMPLETED' });
+    return { ownAssessment: own, evidenceId: submitted['evidenceId'] };
+  };
+
+  /**
+   * `accountId` decides the approval step `nodeId`. The controlled-approval checkpoint re-reads the
+   * context; a new snapshot ID is a material decision input, so the first attempt can meet
+   * `DECISION_SUPERSEDED` (retryable). The approver reloads and decides again, as the UI does.
+   */
+  const approve = async (nodeId: string, accountId: string) => {
+    const attempt = async () => {
+      const step = await stepOf(story.runId, nodeId);
+      return api.command(caller(accountId), 'decideApproval', {
+        stepId: step.id,
+        outcome: 'APPROVE',
+        comment: 'Reviewed for the exact supplier site, plant, component and revision.',
+        expected: { stepRevision: step.revision, ...(await runRevisions(story.runId)) },
+      });
+    };
+    const first = await attempt();
+    return errorOf(first)?.code === 'DECISION_SUPERSEDED' ? attempt() : first;
+  };
+
+  it('U1 submits the containment evidence and U2, not the submitter, accepts it (SEQ-08)', async () => {
+    const containment = await collectEvidence(
+      'collectContainment',
+      'containment',
+      'evidence:scoped-containment@1.0.0',
+      {
+        supplierId: QR_101.supplierId,
+        supplierSiteId: QR_101.supplierSiteId,
+        receivingPlantId: QR_101.receivingPlantId,
+        componentId: QR_101.componentId,
+        componentRevision: QR_101.componentRevision,
+        findingRefs: ['jira:issue:10204'],
+        containmentActions: 'Suspect lots quarantined; 100% sort at receiving for BRK-17 rev C.',
+        suspectBatchIds: ['LOT-2026-1201'],
+        quarantinedQuantity: '240',
+        sortInspectionReportRef: 'confluence-page:163900',
+        containmentEffectiveAt: '2026-12-15T08:00:00.000Z',
+        containmentStatus: 'CONTAINED',
+      },
+      { submitter: U1, reviewer: U2 },
+    );
+    expect(containment.ownAssessment).toBe('NOT_FOUND');
+    expect((await stepOf(story.runId, 'qualityReview')).state).toBe('WAITING_APPROVAL');
+  });
+
+  it("refuses the requester's own quality review; U2 approves it (SEQ-08)", async () => {
+    // U1 requested the run and holds no quality-reviewer mapping: a safe denial.
+    expect(errorOf(await approve('qualityReview', U1))?.code).toBe('NOT_FOUND');
+    expect(ok(await approve('qualityReview', U2))).toMatchObject({ nodeResolved: true });
+  });
+
+  it('U3 approves the compliance review and the restricted disposition (SEQ-08)', async () => {
+    expect(ok(await approve('complianceReview', U3))).toMatchObject({ nodeResolved: true });
+    // The quality reviewer holds no control-owner mapping: a safe denial, the step stays hidden.
+    expect(errorOf(await approve('approveRestrictedDisposition', U2))?.code).toBe('NOT_FOUND');
+    expect(ok(await approve('approveRestrictedDisposition', U3))).toMatchObject({
+      nodeResolved: true,
+    });
+  });
+
+  it('U1 submits the supplier identity, U3 accepts it and U2 gives the finance approval (SEQ-08)', async () => {
+    const document = (documentType: string) => ({
+      documentType,
+      issuer: 'Acme registry office',
+      issueDate: '2026-01-15',
+      expiryDate: '2027-12-31',
+      documentRef: 'confluence-page:163901',
+      appliesToSupplierId: QR_101.supplierId,
+      appliesToSiteId: QR_101.supplierSiteId,
+    });
+    await collectEvidence(
+      'collectSupplierIdentity',
+      'supplierIdentity',
+      'evidence:supplier-identity@1.0.0',
+      {
+        legalName: 'Acme Components GmbH',
+        registrationId: 'HRB-204-ACME',
+        appliesToSupplierId: QR_101.supplierId,
+        appliesToSiteId: QR_101.supplierSiteId,
+        documents: ['REGISTRATION_CERTIFICATE', 'TAX_CERTIFICATE', 'BANK_VERIFICATION'].map(
+          document,
+        ),
+      },
+      { submitter: U1, reviewer: U3 },
+    );
+    expect(ok(await approve('financeApproval', U2))).toMatchObject({ nodeResolved: true });
+  });
+
+  it('records QUALIFIED_WITH_RESTRICTIONS for the control owner, not the reviewer; the run completes (SEQ-08)', async () => {
+    const step = await stepOf(story.runId, 'recordQualificationDecision');
+    const decide = async (accountId: string) =>
+      api.command(caller(accountId), 'recordQualificationDecision', {
+        runId: story.runId,
+        stepId: step.id,
+        expectedDecisionRevision: (await runRevisions(story.runId)).decisionRevision,
+        expectedObligationRevision: (await runRevisions(story.runId)).obligationRevision,
+        requestedDisposition: 'QUALIFIED_WITH_RESTRICTIONS',
+        restrictionInputs: {
+          namedQualityOwnerAccountId: U2,
+          receivingInspectionPlanRef: 'RIP-BRK-17-C',
+        },
+        conditionFollowUps: [{ obligationKey: 'effectivenessFollowUp', capaLinkId: CAPA_88 }],
+        rationale: 'Pilot supply only while NCR-204 and CAPA-88 stay open.',
+      });
+    // U2 gave the independent quality review, so U2 cannot also decide.
+    expect(errorOf(await decide(U2))?.code).toBe('SOD_VIOLATION');
+    const recorded = ok(await decide(U3));
+    expect(recorded).toMatchObject({
+      disposition: 'QUALIFIED_WITH_RESTRICTIONS',
+      authorityMode: 'INTERNAL_RECORD',
+      externalStatus: 'NOT_APPLICABLE',
+    });
+    const restrictions = recorded['restrictions'] as { kind: string; isCondition: boolean }[];
+    // Pilot supply only, receiving inspection, the named quality owner and the CAPA-88 follow-up.
+    expect(restrictions.map((r) => [r.kind, r.isCondition])).toEqual([
+      ['PERMITTED_USE', false],
+      ['RECEIVING_INSPECTION_REQUIRED', false],
+      ['NAMED_QUALITY_OWNER', false],
+      ['EFFECTIVENESS_FOLLOW_UP', true],
+    ]);
+    const [run] = await sql<{ state: string }>(`SELECT state FROM execution_runs WHERE id = $1`, [
+      story.runId,
+    ]);
+    expect(run?.state).toBe('COMPLETED');
+    const [condition] = await sql<{ status: string; condition_handoff: unknown }>(
+      `SELECT status, condition_handoff FROM execution_obligations
+        WHERE run_id = $1 AND obligation_key = 'effectivenessFollowUp'`,
+      [story.runId],
+    );
+    expect(condition).toMatchObject({
+      status: 'ACTIVE',
+      condition_handoff: {
+        qualificationRecordId: recorded['recordId'],
+        linkedCaseRef: CAPA_88,
+        ownerRef: `user:${U3}`,
+      },
+    });
+  });
+
+  it('shows the restricted record: restrictions, the condition owner and due date, ≤ 7 days (SEQ-08)', async () => {
+    const status = ok(
+      await api.query(caller(U3), 'getQualificationStatus', { runId: story.runId }),
+    );
+    expect(status['scope']).toMatchObject({
+      supplier: QR_101.supplierId,
+      supplierSite: QR_101.supplierSiteId,
+      receivingPlant: QR_101.receivingPlantId,
+    });
+    expect(status['current']).toMatchObject({
+      disposition: 'QUALIFIED_WITH_RESTRICTIONS',
+      effectiveDisposition: 'QUALIFIED_WITH_RESTRICTIONS',
+      isCurrent: true,
+    });
+    const current = status['current'] as {
+      daysRemaining: number;
+      restrictions: unknown[];
+      conditions: unknown[];
+    };
+    expect(current.restrictions).toHaveLength(4);
+    expect(current.daysRemaining).toBeLessThanOrEqual(7);
+    const conditions = current.conditions as { kind: string; owner: unknown; dueAt?: string }[];
+    expect(conditions.map((c) => [c.kind, c.owner])).toEqual([
+      ['EFFECTIVENESS_FOLLOW_UP', { type: 'USER', id: U3 }],
+    ]);
+    expect(Date.parse(conditions[0]?.dueAt ?? '')).toBeGreaterThan(Date.parse(NOW));
   });
 });
