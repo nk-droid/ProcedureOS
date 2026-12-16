@@ -1,0 +1,18 @@
+# Compile-failure fixture for the demo beat "diagnostic before the fix" (S19 design §5.4, T19-009).
+# SYNTHETIC. The draft is reference procedure v1.0.0 with one edit: after containment, the
+# ENHANCED route goes straight to the compliance review and skips the independent quality review.
+# The independentQuality obligation (clause SQ-5.2) can then never be satisfied.
+id: CF-01
+title: A success path skips the independent quality review
+procedure: packages/industry-manufacturing/package/procedures/scoped-supplier-qualification/1.0.0.pdl.yaml
+edit:
+  find: '{ id: t18, from: collectContainment, to: qualityReview, on: COMPLETED }'
+  replace: '{ id: t18, from: collectContainment, to: complianceReview, on: COMPLETED }'
+expect:
+  status: FAILED
+  # Every ERROR the compiler gives for this draft; the first is the one shown on stage.
+  errors:
+    - { code: OBLIGATION_UNSATISFIABLE, pointer: /obligations/independentQuality/node }
+    - { code: NODE_UNREACHABLE, pointer: /steps/8 }
+  suggestedFix: 'Make "qualityReview" reachable from every activation point and able to satisfy the obligation.'
+fix: Restore the transition t18 to qualityReview (undo the edit).

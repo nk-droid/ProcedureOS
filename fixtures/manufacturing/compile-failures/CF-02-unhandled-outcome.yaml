@@ -1,0 +1,16 @@
+# Compile-failure fixture for the demo beat "diagnostic before the fix" (S19 design §5.4, T19-009).
+# SYNTHETIC. The draft is reference procedure v1.0.0 with one edit: the scope identity review
+# gains a third outcome, DEFER, that no transition handles. A reviewer who picks it would strand
+# the run, so the compiler refuses the draft.
+id: CF-02
+title: A review outcome has no transition
+procedure: packages/industry-manufacturing/package/procedures/scoped-supplier-qualification/1.0.0.pdl.yaml
+edit:
+  find: '    outcomes: [RESOLVED, CANNOT_RESOLVE]'
+  replace: '    outcomes: [RESOLVED, CANNOT_RESOLVE, DEFER]'
+expect:
+  status: FAILED
+  errors:
+    - { code: OUTCOME_UNHANDLED, pointer: /steps/2 }
+  suggestedFix: 'Add a transition from "scopeIdentityReview" with "on: DEFER".'
+fix: 'Add the transition { id: t38, from: scopeIdentityReview, to: endScopeUnresolved, on: DEFER }, or remove DEFER.'

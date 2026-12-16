@@ -34,6 +34,9 @@ files:
     jql: jira/jql.yaml
     applicability: jira/applicability-matrix.yaml
     csv: jira/import/nsq-records.csv
+  compileFailures:
+    - compile-failures/CF-01-skipped-obligation.yaml
+    - compile-failures/CF-02-unhandled-outcome.yaml
   mappings:
     subjectMappings: mappings/subject-mappings.yaml
     roleProfiles: mappings/role-profiles.yaml
