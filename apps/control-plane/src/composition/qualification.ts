@@ -20,6 +20,7 @@ import type {
   QualificationDecisionSource,
   QualificationEvidenceSource,
   QualificationModuleDeps,
+  QualificationRunFacts,
 } from '../modules/qualification/index.js';
 import type { PublishedArtifact } from '../modules/procedure/index.js';
 import type {
@@ -97,6 +98,8 @@ export type QualificationPortDeps = {
   readonly roleMappings: RoleMappingResolverPort;
   /** S12's accepted evidence bundle. */
   readonly evidence: QualificationEvidenceSource;
+  /** S10's run facts, the resource `qualification.decide` is checked against. */
+  readonly runs: QualificationRunFacts;
 };
 
 const CONTEXT_STATES: Record<FactState, DispositionContextState> = {
@@ -180,6 +183,7 @@ export function qualificationPorts(deps: QualificationPortDeps): QualificationMo
   };
   return {
     engine: manufacturingQualificationEngine,
+    runs: deps.runs,
     runtime: {
       control: deps.runtime.control,
       conditions: {

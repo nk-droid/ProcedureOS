@@ -1,4 +1,4 @@
-import { contextResolutionFor, parseCanonicalKey } from '@procedureos/contracts';
+import { contextResolutionFor, parseCanonicalKey, sha256Canonical } from '@procedureos/contracts';
 import type {
   AggregateLock,
   AuditWriter,
@@ -15,6 +15,7 @@ import type {
   ProcedureVersionSelector,
   QualificationGateway,
   RuntimeObligationReader,
+  ScopeDimension,
   Sha256,
   TrustedContext,
 } from '@procedureos/contracts';
@@ -193,28 +194,39 @@ export function composeRuntime(deps: RuntimeCompositionDeps): ComposedRuntime {
   };
 }
 
+/** The scope dimensions of a run, from its pinned version's scope bindings over its inputs. */
+export type RunScopeDimensions = {
+  dimensionsOf(ctx: TrustedContext, req: RunContextRequest): Promise<readonly ScopeDimension[]>;
+};
+
 /**
- * S10's context port over the S05 resolver (IF-15): a run with a reviewed qualification scope
- * resolves that scope; otherwise a generic scope anchored on the linked Jira issue (the
- * qualification request) lets discovery find the findings that apply. Manual and background
- * refreshes re-resolve as of run start, forcing fresh reads on a manual refresh.
+ * S10's context port over the S05 resolver (IF-15): a run with a qualification scope version
+ * resolves that scope over its bound dimensions (the scope hash, until S13's resolver records
+ * one, is the hash of those dimensions); otherwise a generic scope over the same dimensions,
+ * anchored on the linked Jira issue, lets discovery find the findings that apply. Manual and
+ * background refreshes re-resolve as of run start, forcing fresh reads on a manual refresh.
  */
-export function runtimeContextPort(resolver: Pick<ContextResolver, 'resolve'>): RuntimeContextPort {
+export function runtimeContextPort(
+  resolver: Pick<ContextResolver, 'resolve'>,
+  scopes?: RunScopeDimensions,
+): RuntimeContextPort {
   return {
-    resolveForRun(ctx: TrustedContext, req: RunContextRequest): Promise<ContextSnapshot> {
+    async resolveForRun(ctx: TrustedContext, req: RunContextRequest): Promise<ContextSnapshot> {
       const anchor =
         req.linkedIssueId === null ? null : parseCanonicalKey(`jira:issue:${req.linkedIssueId}`);
       const anchors: CanonicalKey[] = anchor?.ok === true ? [anchor.value] : [];
+      const dimensions = scopes === undefined ? [] : [...(await scopes.dimensionsOf(ctx, req))];
       const scope =
-        req.qualificationScopeVersionId !== null && req.scopeHash !== null
+        req.qualificationScopeVersionId !== null
           ? {
               kind: 'QUALIFICATION_SCOPE' as const,
               scopeVersionId: req.qualificationScopeVersionId as `qsc_${string}`,
-              scopeHash: req.scopeHash as Sha256,
-              dimensions: [],
+              scopeHash: (req.scopeHash ??
+                sha256Canonical({ schema: 'run-scope-dimensions@1', dimensions })) as Sha256,
+              dimensions,
               discoveryAnchors: anchors,
             }
-          : { kind: 'GENERIC' as const, dimensions: [], discoveryAnchors: anchors };
+          : { kind: 'GENERIC' as const, dimensions, discoveryAnchors: anchors };
       const resolution = contextResolutionFor(req.kind);
       return resolver.resolve(ctx, {
         contractRef: req.contractRef,

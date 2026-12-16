@@ -1,5 +1,5 @@
 import type { Clock, Environment, IdGenerator } from '@procedureos/contracts';
-import type { KernelAuditReader } from '@procedureos/kernel';
+import type { Database, KernelAuditReader } from '@procedureos/kernel';
 import type { AuditQueryDeps } from '../modules/audit/index.js';
 import type { ContextResolver } from '../modules/context/index.js';
 import { EvidenceGateAdapter, EvidenceRepository } from '../modules/evidence/index.js';
@@ -16,13 +16,15 @@ import {
   qualificationEvidenceBundle,
 } from './evidence.js';
 import type { StepAssignees } from './evidence.js';
+import { scopeDimensionsOf } from './industry.js';
 import { qualificationGateway, qualificationPorts } from './qualification.js';
 import { NO_RUNTIME_HOLDS, runtimeContextPort } from './runtime.js';
-import type { ComposedRuntime, RuntimePorts } from './runtime.js';
+import type { ComposedRuntime, RunScopeDimensions, RuntimePorts } from './runtime.js';
 import { composeWork } from './work.js';
 import type { ComposedWork } from './work.js';
 
 export type ExecutionCompositionDeps = {
+  readonly db: Pick<Database, 'withTenantTx'>;
   readonly environment: Environment;
   readonly clock: Clock;
   readonly ids: IdGenerator;
@@ -59,6 +61,22 @@ export type ComposedExecution = {
   bind(runtime: ComposedRuntime, audit: { readonly reader: KernelAuditReader }): BoundExecution;
 };
 
+/** The values a version's qualification scope binds (`dimension: inputs.<name>`) from the inputs. */
+function boundScopeValues(
+  ir: unknown,
+  inputs: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const bindings =
+    (ir as { qualificationScope?: { bindings?: Record<string, { src?: unknown }> } } | null)
+      ?.qualificationScope?.bindings ?? {};
+  const values: Record<string, unknown> = {};
+  for (const [dimension, binding] of Object.entries(bindings)) {
+    const match = typeof binding.src === 'string' ? /^inputs\.(\w+)$/.exec(binding.src) : null;
+    if (match?.[1] !== undefined) values[dimension] = inputs[match[1]];
+  }
+  return values;
+}
+
 /**
  * The execution path of a process (SEQ-04–SEQ-08): S09's version reader feeds S10's IR source,
  * S11's work and S13's IR reader; S11's gateway, S12's evidence gate and S13's qualification
@@ -92,10 +110,19 @@ export function composeExecution(deps: ExecutionCompositionDeps): ComposedExecut
     runtime: approvalRuntime,
     evidence: evidenceLookup(evidenceRepo),
   });
+  // A run's scope: its pinned version's bindings over its inputs, as manufacturing dimensions.
+  const scopes: RunScopeDimensions = {
+    async dimensionsOf(ctx, req) {
+      const { ir } = await deps.db.withTenantTx(ctx, {}, (tx) =>
+        versions.pinnedArtifact(tx, req.procedureVersionId),
+      );
+      return scopeDimensionsOf(boundScopeValues(ir, req.inputs));
+    },
+  };
   const runtimePorts: RuntimePorts = {
     artifacts: { getArtifact: (tx, versionId) => versions.pinnedArtifact(tx, versionId) },
     selector: createVersionSelector(),
-    ...(deps.context === undefined ? {} : { context: runtimeContextPort(deps.context) }),
+    ...(deps.context === undefined ? {} : { context: runtimeContextPort(deps.context, scopes) }),
     ...(work.gateway === undefined ? {} : { human: work.gateway }),
     holds: NO_RUNTIME_HOLDS,
     evidence: new EvidenceGateAdapter(evidenceRepo),
@@ -149,6 +176,7 @@ export function composeExecution(deps: ExecutionCompositionDeps): ComposedExecut
               approvals: repos.approvals,
               roleMappings: deps.authorization.roleMappings,
               evidence: qualificationEvidenceBundle(evidenceRepo),
+              runs,
             });
       return {
         work: runtime.control === null ? undefined : work.commands,

@@ -119,6 +119,7 @@ async function main(): Promise<void> {
   const context = composeContext({ db, clock, ids, audit });
   const compiler = composeCompiler({ db, clock, ids, factSchemas: context.registry });
   const execution = composeExecution({
+    db,
     environment: config.environment,
     clock,
     ids,

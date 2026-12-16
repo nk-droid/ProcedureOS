@@ -21,6 +21,7 @@ export type {
   QualificationModuleDeps,
   QualificationPrerequisiteReader,
   QualificationRoleLookup,
+  QualificationRunFacts,
   QualificationRuntime,
   QualificationScopeSource,
   RecordedApproval,

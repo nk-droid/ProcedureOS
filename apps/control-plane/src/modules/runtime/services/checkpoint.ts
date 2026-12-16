@@ -21,6 +21,7 @@ import {
   evaluateDecision,
   isTerminalExecutionState,
 } from '@procedureos/runtime-core';
+import { plainOf } from '@procedureos/runtime-core';
 import type { DecisionSnapshot, ExecState, RunInputValues } from '@procedureos/runtime-core';
 import type { RuntimeDecisionRepository } from '../repo/decision-repository.js';
 import type { LoadedRun, RuntimeStateRepository } from '../repo/state-repository.js';
@@ -30,13 +31,27 @@ import type { PinnedIr, RuntimeIrCache } from './ir-cache.js';
 /** What the run asks S05 to resolve (IF-15); composition maps it onto the context resolver. */
 export type RunContextRequest = {
   readonly runId: PrefixedId<'run'>;
+  /** The pinned version, whose qualification scope bindings name the inputs below. */
+  readonly procedureVersionId: PrefixedId<'pv'>;
   readonly contractRef: string;
   readonly kind: RuntimeCheckpointKind;
   readonly linkedIssueId: string | null;
   readonly qualificationScopeVersionId: string | null;
   readonly scopeHash: string | null;
   readonly dataOrigin: 'LIVE' | 'SYNTHETIC';
+  /** The run's inputs as plain JSON, by declared name: the scope dimensions are bound to them. */
+  readonly inputs: Readonly<Record<string, unknown>>;
 };
+
+/** The run's inputs as plain JSON, by name. */
+function plainInputs(state: ExecState): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(runInputs(state)).map(([name, value]) => [
+      name,
+      value === null ? null : plainOf(value),
+    ]),
+  );
+}
 
 /** S05 context resolution as the invoking principal (IF-15); opens its own transactions. */
 export type RuntimeContextPort = {
@@ -123,12 +138,14 @@ export class CheckpointService {
       const outcome = await Promise.race([
         port.resolveForRun(ctx, {
           runId: state.run.runId,
+          procedureVersionId: state.run.procedureVersionId,
           contractRef: header.contextContractRef,
           kind,
           linkedIssueId: header.linkedIssueId ?? null,
           qualificationScopeVersionId: header.qualificationScopeVersionId,
           scopeHash: header.scopeHash,
           dataOrigin: state.run.dataOrigin,
+          inputs: plainInputs(state),
         }),
         timeout,
       ]);

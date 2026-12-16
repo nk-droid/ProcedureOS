@@ -10,6 +10,7 @@ import {
 } from '@procedureos/contracts';
 import type {
   ConditionHandoff,
+  TrustedContext,
   ControlledActionClearance,
   DerivedRestriction,
   DispositionOutcome,
@@ -162,7 +163,7 @@ export function recordQualificationDecisionCommand(
   deps: QualificationModuleDeps & { readonly payloads: AuditPayloadRegistry },
 ) {
   registerPayloadOnce(deps.payloads);
-  const { engine } = deps;
+  const { engine, runs } = deps;
 
   const irCache = new WeakMap<Tx, Map<string, Promise<ProcedurePolicyRead & { ir?: unknown }>>>();
   /** The pinned IR and its policy, read once per transaction. */
@@ -194,6 +195,19 @@ export function recordQualificationDecisionCommand(
       executionId: payload.runId,
       subjects: [{ type: 'step', id: payload.stepId }],
     }),
+
+    // `qualification.decide` is granted on the run the decision step belongs to.
+    ...(runs === undefined
+      ? {}
+      : {
+          async resource(tx: Tx, payload: RecordQualificationDecisionPayload, ctx: TrustedContext) {
+            const { runId } = payload;
+            const facts = await runs.authzFacts(tx, ctx, { kind: 'EXECUTION', runId });
+            return facts === null
+              ? null
+              : { ref: { kind: 'EXECUTION' as const, id: runId }, facts };
+          },
+        }),
 
     async handler(ctx, payload): Promise<HandlerResult<Result>> {
       const { trusted, tx, now } = ctx;

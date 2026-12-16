@@ -1,4 +1,5 @@
 import type {
+  AuthzFacts,
   DispositionContextState,
   ExecutionScopeDimension,
   Instant,
@@ -125,8 +126,22 @@ export type QualificationRoleLookup = {
   ): Promise<boolean>;
 };
 
+/** S10 (IF-28): the run's authorization facts; `qualification.decide` is granted on the run. */
+export type QualificationRunFacts = {
+  authzFacts(
+    tx: Tx,
+    ctx: TrustedContext,
+    target: { readonly kind: 'EXECUTION'; readonly runId: PrefixedId<'run'> },
+  ): Promise<AuthzFacts | null>;
+};
+
 export type QualificationModuleDeps = {
   readonly engine: QualificationPolicyEngine;
+  /**
+   * The run `qualification.decide` is checked against (EXECUTION). Without it the command has no
+   * resource and the start-up principal-policy check refuses to serve it.
+   */
+  readonly runs?: QualificationRunFacts;
   readonly runtime: QualificationRuntime;
   readonly prerequisites: QualificationPrerequisiteReader;
   readonly decisions: QualificationDecisionSource;

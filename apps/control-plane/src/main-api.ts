@@ -254,6 +254,7 @@ async function main(): Promise<void> {
   // Execution path (SEQ-04–SEQ-08): S09's version reader is S10's IR source; S11's gateway, S12's
   // evidence gate and S13's qualification gateway are S10's ports; S05 resolves its checkpoints.
   const execution = composeExecution({
+    db,
     environment: config.environment,
     clock,
     ids,

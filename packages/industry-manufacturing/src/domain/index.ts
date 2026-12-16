@@ -8,3 +8,4 @@ export { deriveValidity } from './disposition/derive-validity.js';
 export { boundaryLabelFor, readProcedurePolicy } from './disposition/policy-model.js';
 export { conditionHandoffs, revalidate } from './gateway/revalidate.js';
 export { identityComplete, scopeIdentity } from './scope/scope-identity.js';
+export { scopeDimensionsOf } from './scope/scope-dimensions.js';
