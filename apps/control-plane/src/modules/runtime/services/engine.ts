@@ -6,7 +6,7 @@ import type {
   OutboxWriter,
   Tx,
 } from '@procedureos/contracts';
-import { DomainRejection, fieldError } from '@procedureos/kernel';
+import { DomainRejection, KernelInvariantError, fieldError } from '@procedureos/kernel';
 import { PDL_EVALUATOR, createRuntimeEnv, reduce } from '@procedureos/runtime-core';
 import type {
   ReduceOk,
@@ -71,14 +71,22 @@ export class RuntimeEngine {
     return createRuntimeEnv({ now, ids: this.#deps.ids, evaluator: PDL_EVALUATOR });
   }
 
-  /** Persists a state the core produced outside `apply` (a new run). */
-  async persistNew(tx: Tx, loaded: LoadedRun, result: ReduceOk, now: Instant): Promise<void> {
+  /**
+   * Persists a state the core produced outside `apply` (a new run) and returns it locked, so the
+   * same transaction can go on to apply its first checkpoint (S10-DR-081 lock order).
+   */
+  async persistNew(tx: Tx, loaded: LoadedRun, result: ReduceOk, now: Instant): Promise<LoadedRun> {
     await persistExecState(tx, this.#deps, {
       header: loaded.header,
       before: null,
       result,
       occurredAt: now,
     });
+    const locked = await this.#deps.repo.lockState(tx, result.state.run.runId);
+    if (locked === null) {
+      throw new KernelInvariantError('runtime.run_not_persisted', 'new run not found after insert');
+    }
+    return locked;
   }
 
   async apply(

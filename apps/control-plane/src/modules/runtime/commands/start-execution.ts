@@ -14,7 +14,7 @@ import {
 import type { HandlerResult } from '@procedureos/kernel';
 import { startExecution, typeRunInputs } from '@procedureos/runtime-core';
 import { z } from 'zod';
-import type { LoadedRun, RunHeader } from '../repo/state-repository.js';
+import type { RunHeader } from '../repo/state-repository.js';
 import type { CheckpointService } from '../services/checkpoint.js';
 import type { RuntimeEngine } from '../services/engine.js';
 import { rejection } from '../services/engine.js';
@@ -132,8 +132,12 @@ export function startExecutionCommand(deps: StartExecutionDeps) {
           ? {}
           : { linkedIssueId: payload.linkedIssueRef.issueId }),
       };
-      const created: LoadedRun = { header, state: started.state };
-      await deps.engine.persistNew(tx, created, started, now);
+      const created = await deps.engine.persistNew(
+        tx,
+        { header, state: started.state },
+        started,
+        now,
+      );
 
       const resolution = await deps.checkpoints.resolve(trusted, created, 'RUN_START');
       const { result: checkpoint, loaded } = await deps.checkpoints.commit(
