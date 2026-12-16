@@ -84,6 +84,9 @@ describe('ProcedureOS seed plan (T19-029)', () => {
       'PROCEDURE_OWNER=acct-admin:{"type":"USER","id":"acct-u1"}',
       'PROCEDURE_REVIEWER=acct-admin:{"type":"USER","id":"acct-u2"}',
       'PUBLISHER_CONTROL_OWNER=acct-admin:{"type":"USER","id":"acct-u3"}',
+      'APPROVER=acct-admin:{"type":"USER","id":"acct-u3"}',
+      'PARTICIPANT=acct-admin:{"type":"USER","id":"acct-u1"}',
+      'APPROVER=acct-admin:{"type":"USER","id":"acct-u2"}',
     ]);
     expect(plan.steps.filter((s) => s.guard !== null)).toEqual([]);
     expect(Object.keys(SPEC_ONLY_COMMANDS)).toEqual([]);

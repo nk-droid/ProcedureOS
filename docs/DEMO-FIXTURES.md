@@ -170,7 +170,7 @@ The ProcedureOS side of the demo is the platform roles of the personas, the role
 
 `pnpm seed validate` checks that no separation-of-duties pair shares a user. Two consequences matter on camera: the author (U1) cannot publish (U3 does), and the quality reviewer (U2) cannot approve the restricted disposition (U3 does).
 
-Bind U1–U3 to three real accounts of your demo site (use accounts you control; never commit their IDs). The seed command below assigns their platform roles: U1 author and owner, U2 procedure reviewer, U3 publisher and control owner.
+Bind U1–U3 to three real accounts of your demo site (use accounts you control; never commit their IDs). The seed command below assigns their platform roles: U1 author, owner and PARTICIPANT (performs steps and submits evidence); U2 procedure reviewer and APPROVER (assesses evidence, approves quality review and finance); U3 publisher, control owner and APPROVER (approves compliance and the restricted disposition, records the qualification decision). U1 gets no APPROVER grant, and separation of duties is still enforced when a decision is made (the requester cannot approve their own request; the quality reviewer cannot approve the restricted disposition).
 
 ## Seed steps
 

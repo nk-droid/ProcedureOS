@@ -232,17 +232,8 @@ beforeAll(async () => {
   const seeded = await seed.runPlan(plan, invoker);
   const failed = seeded.filter((r) => r.status !== 'DONE');
   if (failed.length > 0) throw new Error(`the seed failed: ${JSON.stringify(failed)}`);
-  // Execution roles the seed does not assign (PARTICIPANT for the requester, APPROVER for the
+  // The seed also grants the execution roles (PARTICIPANT to the requester, APPROVER to the
   // reviewers and the control owner).
-  for (const [roleKey, id] of [
-    ['PARTICIPANT', U1],
-    ['APPROVER', U2],
-    ['APPROVER', U3],
-  ] as const) {
-    ok(
-      await api.command(caller(ADMIN), 'assignRole', { roleKey, principal: { type: 'USER', id } }),
-    );
-  }
   api.expirePolicyCache();
   // S05: the procedure's context contract, as publication would register it (IF-14).
   await tdb.db

@@ -51,12 +51,23 @@ export const SPEC_ONLY_COMMANDS: Readonly<Record<string, string>> = {};
 /** The key of the tenant administrator in the accounts file; it sends the role steps. */
 export const ADMIN_KEY = 'admin';
 
-/** Platform roles the demo personas need, so no administration screen is required. */
+/**
+ * Platform roles the demo personas need, so no administration screen is required. The execution
+ * roles are what lets the personas act on a run: PARTICIPANT performs steps and submits evidence
+ * (the requester), APPROVER assesses evidence, approves and records the qualification decision
+ * (the reviewers, the finance approver and the control owner). The requester gets no APPROVER
+ * grant, and separation of duties is still judged per decision (requester self-approval, quality
+ * reviewer vs. restricted disposition), so a grant never lets a person approve their own work.
+ */
 const PLATFORM_ROLES: Readonly<Record<string, readonly string[]>> = {
   procedureAuthor: ['PROCEDURE_AUTHOR', 'PROCEDURE_OWNER'],
   procedureReviewer: ['PROCEDURE_REVIEWER'],
   publisher: ['PUBLISHER_CONTROL_OWNER'],
-  controlOwner: ['PUBLISHER_CONTROL_OWNER'],
+  controlOwner: ['PUBLISHER_CONTROL_OWNER', 'APPROVER'],
+  procurementRequester: ['PARTICIPANT'],
+  supplierQualityReviewer: ['APPROVER'],
+  financeApprover: ['APPROVER'],
+  complianceReviewer: ['APPROVER'],
 };
 
 export type SeedStep = {

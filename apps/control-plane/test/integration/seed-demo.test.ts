@@ -80,7 +80,12 @@ describe('seed:demo runner', () => {
         WHERE m.tenant_id = $1 AND m.principal_id = ANY($2) ORDER BY 1, 2`,
       [tenantId, [U1, U2, U3]],
     );
+    // Execution roles: the requester performs and submits; the reviewers and the control owner
+    // approve. The requester holds no APPROVER grant (self-approval stays refused at decision time).
     expect(roles.map((r) => `${r.role_key}:${r.account}`)).toEqual([
+      `APPROVER:${U2}`,
+      `APPROVER:${U3}`,
+      `PARTICIPANT:${U1}`,
       `PROCEDURE_AUTHOR:${U1}`,
       `PROCEDURE_OWNER:${U1}`,
       `PROCEDURE_REVIEWER:${U2}`,
