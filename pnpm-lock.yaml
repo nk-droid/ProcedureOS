@@ -80,6 +80,9 @@ importers:
       '@procedureos/extension-sdk':
         specifier: workspace:*
         version: link:../../packages/extension-sdk
+      '@procedureos/industry-manufacturing':
+        specifier: workspace:*
+        version: link:../../packages/industry-manufacturing
       '@procedureos/kernel':
         specifier: workspace:*
         version: link:../../packages/kernel

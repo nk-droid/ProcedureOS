@@ -25,6 +25,7 @@
     "@procedureos/compiler": "workspace:*",
     "@procedureos/contracts": "workspace:*",
     "@procedureos/extension-sdk": "workspace:*",
+    "@procedureos/industry-manufacturing": "workspace:*",
     "@procedureos/kernel": "workspace:*",
     "@procedureos/pdl": "workspace:*",
     "@procedureos/runtime-core": "workspace:*",
