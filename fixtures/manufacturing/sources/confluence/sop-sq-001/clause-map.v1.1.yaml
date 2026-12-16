@@ -1,0 +1,302 @@
+# Clause map for SOP-SQ-001 v1.1 (S19 design §3.6, T19-014). SYNTHETIC.
+#
+# `change` is the expected S04 lineage result against v1.0 (S04-DR-040): exactly SQ-3.3 and SQ-7.3
+# are ADDED and SQ-1.1 is EDITORIAL (case and punctuation only, so its loose hash is unchanged).
+#
+# Each entry is the reviewed coverage-ledger decision for one explicit clause (S04-DR-061):
+# `status` and `targets` have the shape of `recordClauseReview` input, and `anchor` is the S04
+# anchor derived from the explicit ID in the heading (S04-DR-030/032). Target element keys are the
+# PDL keys of `manufacturing.scoped-supplier-qualification@1.0.0` (S19 design §5.1–§5.3, SRS §8.5).
+schemaVersion: 1
+source: SOP-SQ-001
+version: v1.1
+storage: v1.1.storage.xml
+procedure: manufacturing.scoped-supplier-qualification@1.1.0
+predecessor: clause-map.v1.0.yaml
+clauseIdPattern: S04_DEFAULT
+clauses:
+  - clause: SQ-1.1
+    anchor: id:SQ-1.1
+    change: EDITORIAL
+    heading: Qualification scope
+    material: true
+    status: MAPPED_RULE
+    targets:
+      - { kind: RULE, elementKey: qualificationScope, pdlPath: /qualificationScope }
+  - clause: SQ-1.2
+    anchor: id:SQ-1.2
+    change: UNCHANGED
+    heading: Supplier-level status
+    material: true
+    status: MAPPED_INSTRUCTION
+    targets:
+      - {
+          kind: INSTRUCTION,
+          elementKey: qualificationScope,
+          pdlPath: /qualificationScope/broadening,
+        }
+  - clause: SQ-2.1
+    anchor: id:SQ-2.1
+    change: UNCHANGED
+    heading: Roles
+    material: true
+    status: MAPPED_INSTRUCTION
+    targets:
+      - { kind: ROLE, elementKey: procurementOwner, pdlPath: /roles/procurementOwner }
+      - { kind: ROLE, elementKey: qualityReviewer, pdlPath: /roles/qualityReviewer }
+      - { kind: ROLE, elementKey: complianceReviewer, pdlPath: /roles/complianceReviewer }
+      - { kind: ROLE, elementKey: controlOwner, pdlPath: /roles/controlOwner }
+      - { kind: ROLE, elementKey: financeApprover, pdlPath: /roles/financeApprover }
+  - clause: SQ-2.2
+    anchor: id:SQ-2.2
+    change: UNCHANGED
+    heading: Independence of approvals
+    material: true
+    status: MAPPED_RULE
+    targets:
+      - { kind: RULE, elementKey: approvalAuthority, pdlPath: /policies/approvalAuthority }
+  - clause: SQ-3.1
+    anchor: id:SQ-3.1
+    change: UNCHANGED
+    heading: Identity documents
+    material: true
+    status: MAPPED_OBLIGATION
+    targets:
+      - { kind: OBLIGATION, elementKey: supplierIdentity, pdlPath: /obligations/supplierIdentity }
+      - { kind: NODE, elementKey: collectSupplierIdentity }
+    artifacts: ['evidence:supplier-identity@1.0.0']
+  - clause: SQ-3.2
+    anchor: id:SQ-3.2
+    change: UNCHANGED
+    heading: Current documents that match the site
+    material: true
+    status: MAPPED_RULE
+    targets:
+      - { kind: RULE, elementKey: supplierIdentity, pdlPath: /obligations/supplierIdentity }
+      - { kind: EVIDENCE_CONTRACT, elementKey: supplierIdentity }
+    artifacts: ['evidence:supplier-identity@1.0.0']
+  - clause: SQ-3.3
+    anchor: id:SQ-3.3
+    change: ADDED
+    heading: First-article inspection
+    material: true
+    status: MAPPED_OBLIGATION
+    targets:
+      - {
+          kind: OBLIGATION,
+          elementKey: firstArticleInspection,
+          pdlPath: /obligations/firstArticleInspection,
+        }
+      - { kind: RULE, elementKey: firstArticleScope }
+      - { kind: NODE, elementKey: collectFirstArticleInspection }
+    artifacts: ['evidence:first-article-inspection@1.1.0']
+  - clause: SQ-4.1
+    anchor: id:SQ-4.1
+    change: UNCHANGED
+    heading: Registers to check
+    material: true
+    status: MAPPED_RULE
+    targets:
+      - { kind: RULE, elementKey: contextContract, pdlPath: /contextContract/requiredSources }
+  - clause: SQ-4.2
+    anchor: id:SQ-4.2
+    change: UNCHANGED
+    heading: Unknown or stale quality context
+    material: true
+    status: MAPPED_RULE
+    targets:
+      - { kind: RULE, elementKey: unresolvedContext, pdlPath: /decisionRules/rules/0 }
+      - { kind: RULE, elementKey: otherwise, pdlPath: /decisionRules/otherwise }
+      - { kind: RULE, elementKey: contextContract, pdlPath: /contextContract/maxAgeSeconds }
+  # Planted ambiguity (SEQ-03): "findings for the supplier" reads as supplier-wide. The demo opens
+  # it UNRESOLVED; the reviewer (Procedure Reviewer, not the author) records MAPPED_RULE with the
+  # rationale below, resolving it to the SQ-4.3.1 semantics.
+  - clause: SQ-4.3
+    anchor: id:SQ-4.3
+    change: UNCHANGED
+    heading: Findings to consider
+    material: true
+    initialStatus: UNRESOLVED
+    initialRationale: >-
+      Ambiguous: "findings for the supplier" could mean every finding for the supplier, at any site
+      or for any part. Needs a reviewer decision before the rule can be published.
+    status: MAPPED_RULE
+    rationale: >-
+      Resolved to the SQ-4.3.1 semantics: only findings for the same supplier site, component and
+      component revision apply; findings with unclear identity send the run to context review.
+    targets:
+      - { kind: RULE, elementKey: applicableQualityRisk, pdlPath: /decisionRules/rules/2 }
+    artifacts: ['restriction-policy:finding-applicability@1.0.0']
+  - clause: SQ-4.3.1
+    anchor: id:SQ-4.3.1
+    change: UNCHANGED
+    heading: Applicability of findings
+    material: true
+    status: MAPPED_RULE
+    targets:
+      - { kind: RULE, elementKey: applicableQualityRisk, pdlPath: /decisionRules/rules/2 }
+      - { kind: RULE, elementKey: unresolvedContext, pdlPath: /decisionRules/rules/0 }
+    artifacts: ['restriction-policy:finding-applicability@1.0.0']
+  - clause: SQ-4.4
+    anchor: id:SQ-4.4
+    change: UNCHANGED
+    heading: Critical non-waivable findings
+    material: true
+    status: MAPPED_RULE
+    targets:
+      - { kind: RULE, elementKey: nonWaivableQualityBlock, pdlPath: /decisionRules/rules/1 }
+  # Video segment 2.1 (SEQ-02): SQ-4.5 beside its rule, evidence obligation and role.
+  - clause: SQ-4.5
+    anchor: id:SQ-4.5
+    change: UNCHANGED
+    heading: Open findings or unverified effectiveness require enhanced review
+    material: true
+    status: MAPPED_RULE
+    targets:
+      - { kind: RULE, elementKey: applicableQualityRisk, pdlPath: /decisionRules/rules/2 }
+      - {
+          kind: CONTEXT_FACT,
+          elementKey: qualityContext,
+          pdlPath: /contextFacts/qualityContext/fields/applicableUnresolvedFinding,
+        }
+      - { kind: OBLIGATION, elementKey: containment, pdlPath: /obligations/containment }
+      - { kind: ROLE, elementKey: qualityReviewer, pdlPath: /roles/qualityReviewer }
+  - clause: SQ-4.6
+    anchor: id:SQ-4.6
+    change: UNCHANGED
+    heading: Jira status is not effectiveness
+    material: true
+    status: MAPPED_RULE
+    targets:
+      - { kind: RULE, elementKey: applicableQualityRisk, pdlPath: /decisionRules/rules/2 }
+      - {
+          kind: CONTEXT_FACT,
+          elementKey: qualityContext,
+          pdlPath: /contextFacts/qualityContext/fields/requiredEffectivenessUnverified,
+        }
+  - clause: SQ-5.1
+    anchor: id:SQ-5.1
+    change: UNCHANGED
+    heading: Containment evidence
+    material: true
+    status: MAPPED_OBLIGATION
+    targets:
+      - { kind: OBLIGATION, elementKey: containment, pdlPath: /obligations/containment }
+      - { kind: NODE, elementKey: collectContainment }
+    artifacts: ['evidence:scoped-containment@1.0.0']
+  - clause: SQ-5.2
+    anchor: id:SQ-5.2
+    change: UNCHANGED
+    heading: Independent quality and compliance reviews
+    material: true
+    status: MAPPED_OBLIGATION
+    targets:
+      - {
+          kind: OBLIGATION,
+          elementKey: independentQuality,
+          pdlPath: /obligations/independentQuality,
+        }
+      - { kind: OBLIGATION, elementKey: complianceReview, pdlPath: /obligations/complianceReview }
+      - { kind: NODE, elementKey: splitReviews }
+      - { kind: NODE, elementKey: joinReviews }
+    artifacts: ['evidence:quality-review@1.0.0', 'evidence:compliance-review@1.0.0']
+  - clause: SQ-5.3
+    anchor: id:SQ-5.3
+    change: UNCHANGED
+    heading: Restricted disposition
+    material: true
+    status: MAPPED_OBLIGATION
+    targets:
+      - {
+          kind: OBLIGATION,
+          elementKey: restrictedDisposition,
+          pdlPath: /obligations/restrictedDisposition,
+        }
+      - { kind: RULE, elementKey: restrictionPolicy, pdlPath: /restrictionPolicy }
+    artifacts: ['evidence:restricted-disposition@1.0.0']
+  - clause: SQ-5.4
+    anchor: id:SQ-5.4
+    change: UNCHANGED
+    heading: Follow-up of open findings
+    material: true
+    status: MAPPED_OBLIGATION
+    targets:
+      - {
+          kind: OBLIGATION,
+          elementKey: effectivenessFollowUp,
+          pdlPath: /restrictionPolicy/effectivenessFollowUp,
+        }
+    artifacts: ['evidence:restricted-disposition@1.0.0', 'evidence:capa-effectiveness@1.0.0']
+  - clause: SQ-6.1
+    anchor: id:SQ-6.1
+    change: UNCHANGED
+    heading: Finance approval
+    material: true
+    status: MAPPED_OBLIGATION
+    targets:
+      - { kind: OBLIGATION, elementKey: financeApproval, pdlPath: /obligations/financeApproval }
+  - clause: SQ-6.2
+    anchor: id:SQ-6.2
+    change: UNCHANGED
+    heading: Re-check before the decision
+    material: true
+    status: MAPPED_RULE
+    targets:
+      - { kind: RULE, elementKey: revalidationCheckpoints, pdlPath: /revalidationCheckpoints }
+  - clause: SQ-6.3
+    anchor: id:SQ-6.3
+    change: UNCHANGED
+    heading: Where the decision is recorded
+    material: true
+    status: MAPPED_RULE
+    targets:
+      - { kind: RULE, elementKey: decisionAuthority, pdlPath: /decisionAuthority }
+      - { kind: NODE, elementKey: recordQualificationDecision }
+  - clause: SQ-6.4
+    anchor: id:SQ-6.4
+    change: UNCHANGED
+    heading: Full qualification
+    material: true
+    status: MAPPED_RULE
+    targets:
+      - { kind: RULE, elementKey: verifiedOrdinaryContext, pdlPath: /decisionRules/rules/3 }
+  - clause: SQ-7.1
+    anchor: id:SQ-7.1
+    change: UNCHANGED
+    heading: Material changes
+    material: true
+    status: MAPPED_RULE
+    targets:
+      - { kind: RULE, elementKey: changeResponsePolicy, pdlPath: /changeResponsePolicy }
+  - clause: SQ-7.2
+    anchor: id:SQ-7.2
+    change: UNCHANGED
+    heading: History and current qualifications
+    material: true
+    status: MAPPED_RULE
+    targets:
+      - { kind: RULE, elementKey: changeResponsePolicy, pdlPath: /changeResponsePolicy }
+  - clause: SQ-7.3
+    anchor: id:SQ-7.3
+    change: ADDED
+    heading: Qualifications in progress
+    material: true
+    status: MAPPED_RULE
+    targets:
+      - { kind: RULE, elementKey: changeResponsePolicy, pdlPath: /changeResponsePolicy }
+  - clause: SQ-8.1
+    anchor: id:SQ-8.1
+    change: UNCHANGED
+    heading: Record retention
+    material: false
+    status: OUT_OF_SCOPE
+    rationale: Record retention is handled by the tenant retention policy, not by this procedure.
+# Blocks without an explicit ID become derived-anchor clauses (S04-DR-031c). They carry no
+# operative keyword, so S04 marks them INFORMATIVE; the reviewer records them OUT_OF_SCOPE.
+derivedClauses:
+  - textStartsWith: SYNTHETIC — Northstar demo.
+    status: OUT_OF_SCOPE
+    rationale: Synthetic-data banner; states the sample policy values and makes no requirement.
+  - textStartsWith: 'Owner: Supplier Quality'
+    status: OUT_OF_SCOPE
+    rationale: Document control note; makes no requirement.

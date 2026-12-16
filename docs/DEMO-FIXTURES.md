@@ -24,6 +24,7 @@ QR-102 requalifies SCOPE-A. The expected applicability of every finding for ever
 - Clause map: [clause-map.v1.0.yaml](../fixtures/manufacturing/sources/confluence/sop-sq-001/clause-map.v1.0.yaml). It lists 24 explicit clauses (SQ-1.1 … SQ-8.1) with anchors `id:SQ-…` and two derived clauses (the SYNTHETIC banner and the owner note).
 - Clause IDs are plain heading prefixes such as `SQ-4.5 Open findings …`, which the S04 default clause-ID pattern recognizes (S04-DR-030). The page has no anchor macros: S04 turns macros into unsupported placeholders, and it derives the anchor from the heading.
 - Demo beats: SQ-4.5 maps to the rule `applicableQualityRisk`, the obligation `containment` and the role `qualityReviewer`. SQ-4.3 ("Findings for the supplier must be considered") is the planted ambiguity; it opens as UNRESOLVED and a reviewer resolves it to the SQ-4.3.1 semantics.
+- Version 1.1: [v1.1.storage.xml](../fixtures/manufacturing/sources/confluence/sop-sq-001/v1.1.storage.xml) and [clause-map.v1.1.yaml](../fixtures/manufacturing/sources/confluence/sop-sq-001/clause-map.v1.1.yaml). It adds SQ-3.3 (first-article inspection) and SQ-7.3 (qualifications in progress), and fixes the SQ-1.1 typo. The fix changes only case and punctuation, so S04 classifies it EDITORIAL. Every other clause is unchanged, and `pnpm seed validate` checks each `change:` value against the two pages.
 
 ## Jira register
 
@@ -122,6 +123,23 @@ In Jira issue search, these must return exactly the listed issues:
 - `project = NSQ AND "POS Record Type" in ("NCR", "INCOMING_INSPECTION") AND "POS Supplier Site ID" = "SUP-ACME-SITE-01" AND "POS Component ID" = "BRK-17"` → INSP-311 and NCR-204.
 - `project = NSQ AND "POS Record Type" = "CAPA" AND issue in linkedIssues("<Jira key of NCR-204>")` → CAPA-88.
 - `labels = pos-demo-northstar` → all 11 issues.
+
+### 6. SOP v1.1 (change story, Tier 1b)
+
+Do this only when the demo reaches the change story. Replace the page body with v1.1, keeping the page ID from step 1:
+
+```sh
+PAGE_ID=<page id from step 1>
+VERSION=$(curl -s -u "$AUTH" "https://$SITE/wiki/api/v2/pages/$PAGE_ID" | jq '.version.number')
+jq -n --arg id "$PAGE_ID" --argjson next "$((VERSION + 1))" \
+  --arg title "SOP-SQ-001 Supplier Qualification (SYNTHETIC — Northstar demo)" \
+  --rawfile body fixtures/manufacturing/sources/confluence/sop-sq-001/v1.1.storage.xml \
+  '{id: $id, status: "current", title: $title, version: {number: $next, message: "SOP v1.1"}, body: {representation: "storage", value: $body}}' |
+  curl -s -u "$AUTH" -H 'Content-Type: application/json' -X PUT \
+    "https://$SITE/wiki/api/v2/pages/$PAGE_ID" --data @- | jq '{id, version: .version.number}'
+```
+
+The page then shows the new headings SQ-3.3 and SQ-7.3, and SQ-1.1 reads "supplier site … receiving plant." with one period.
 
 ### Not in R1
 
