@@ -14,13 +14,15 @@ export function deadNodes(ir: RuntimeIr, steps: readonly ExecStep[]): Set<string
   const live = steps.filter((s) => s.state !== 'LOCKED' && !isTerminalStepState(s.state));
   const started = steps.some((s) => s.state !== 'LOCKED');
   if (!started) return new Set();
+  const next = new Map<string, string[]>();
+  for (const edge of ir.edges) next.set(edge.from, [...(next.get(edge.from) ?? []), edge.to]);
   const reached = new Set<string>();
   const queue = live.map((s) => s.nodeId);
   while (queue.length > 0) {
     const nodeId = queue.pop();
     if (nodeId === undefined || reached.has(nodeId)) continue;
     reached.add(nodeId);
-    for (const edge of ir.edges) if (edge.from === nodeId) queue.push(edge.to);
+    queue.push(...(next.get(nodeId) ?? []));
   }
   return new Set(
     steps.filter((s) => s.state === 'LOCKED' && !reached.has(s.nodeId)).map((s) => s.nodeId),

@@ -46,6 +46,8 @@ export type CompleteStepGuards = {
   readonly holdsPermitEvidenceCollection: boolean;
   /** One result per obligation with an evidence contract linked to the step. */
   readonly evidence: readonly EvidenceGateResult[];
+  /** The current decision's qualification scope, recorded on the obligations it satisfies. */
+  readonly scopeVersionId: string | null;
 };
 
 export type RuntimeInput =

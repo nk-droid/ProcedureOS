@@ -19,7 +19,9 @@
     "build": "tsc -b tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint --max-warnings 0 .",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "test:property": "vitest run test/property",
+    "bench": "tsx bench/reduce.bench.ts"
   },
   "dependencies": {
     "@procedureos/contracts": "workspace:*",

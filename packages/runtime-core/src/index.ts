@@ -105,3 +105,5 @@ export { assessFreshness } from './checkpoint/freshness.js';
 export type { FreshnessAssessment } from './checkpoint/freshness.js';
 export { activeGateReason, evaluateCompletion, obligationBlocks } from './completion/evaluate.js';
 export type { CompletionResult } from './completion/evaluate.js';
+export { reduce, startExecution } from './reducer.js';
+export type { StartExecutionInput } from './reducer.js';
