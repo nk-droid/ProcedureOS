@@ -510,6 +510,47 @@ export interface RuntimeControlService {
   ): Promise<void>;
 }
 
+/** One obligation of a run as its qualification decision sees it (SEQ-07). */
+export type RunObligationStatus = {
+  readonly obligationId: PrefixedId<'obl'>;
+  readonly key: string;
+  readonly lifecycle: ObligationLifecycle;
+  readonly status: ObligationStatus;
+  /** The node whose step satisfies it; absent for a run-level obligation. */
+  readonly nodeId?: string;
+  readonly evidenceContractRef?: string;
+  readonly approvalRoleKey?: string;
+};
+
+/**
+ * The applicable obligations of a run (those the current decision activates) and the open
+ * prerequisite gates of its qualification decision step, by key order. `qualificationStep` is
+ * absent when the procedure records no qualification decision.
+ */
+export type RunObligationsReport = {
+  readonly runId: PrefixedId<'run'>;
+  readonly decisionId?: PrefixedId<'dec'>;
+  readonly decisionRevision: number;
+  readonly obligationRevision: number;
+  readonly obligations: readonly RunObligationStatus[];
+  readonly qualificationStep?: {
+    readonly stepId: PrefixedId<'stp'>;
+    readonly nodeId: string;
+    readonly state: StepState;
+  };
+  /** Empty when the qualification decision may proceed as far as obligations go. */
+  readonly missingForQualification: readonly RunObligationStatus[];
+};
+
+/**
+ * Obligation read port for S13 (SEQ-07): what `recordQualificationDecision` shows when it refuses
+ * a decision with `OBLIGATION_UNSATISFIED`. Reads in the caller's tenant transaction; `null` for a
+ * run the tenant does not have.
+ */
+export interface RuntimeObligationReader {
+  getRunObligations(tx: Tx, runId: PrefixedId<'run'>): Promise<RunObligationsReport | null>;
+}
+
 /** Full decision and checkpoint records for S05's permission-filtered explanations (IF-18). */
 export interface DecisionRecordReader {
   getDecision(tx: Tx, decisionId: PrefixedId<'dec'>): Promise<DecisionEvaluationRecord | null>;

@@ -15414,6 +15414,32 @@ export const RuleResult: z.ZodEnum<{
 export type RuleResult = z.infer<typeof RuleResult>;
 
 // @public
+export type RunObligationsReport = {
+    readonly runId: PrefixedId<'run'>;
+    readonly decisionId?: PrefixedId<'dec'>;
+    readonly decisionRevision: number;
+    readonly obligationRevision: number;
+    readonly obligations: readonly RunObligationStatus[];
+    readonly qualificationStep?: {
+        readonly stepId: PrefixedId<'stp'>;
+        readonly nodeId: string;
+        readonly state: StepState;
+    };
+    readonly missingForQualification: readonly RunObligationStatus[];
+};
+
+// @public
+export type RunObligationStatus = {
+    readonly obligationId: PrefixedId<'obl'>;
+    readonly key: string;
+    readonly lifecycle: ObligationLifecycle;
+    readonly status: ObligationStatus;
+    readonly nodeId?: string;
+    readonly evidenceContractRef?: string;
+    readonly approvalRoleKey?: string;
+};
+
+// @public
 export const RUNTIME_AGGREGATES: {
     readonly run: "execution_run";
     readonly step: "step_execution";
@@ -16581,6 +16607,12 @@ export type RuntimeInputs = z.output<typeof RuntimeInputs>;
 export type RuntimeLabelRef = {
     readonly key: string;
 };
+
+// @public
+export interface RuntimeObligationReader {
+    // (undocumented)
+    getRunObligations(tx: Tx, runId: PrefixedId<'run'>): Promise<RunObligationsReport | null>;
+}
 
 // @public
 export function runtimeQueryJsonSchemas(): Record<RuntimeQueryName, Record<string, unknown>>;
