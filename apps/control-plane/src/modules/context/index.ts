@@ -19,3 +19,7 @@ export type {
 export type { ContractValidation, RegistryView } from './domain/contract-rules.js';
 export type { RegisteredFor } from './infra/registry-repository.js';
 export { ContextExtensionCatalog } from './registry/adapter.registry.js';
+export { SubjectResolution } from './app/subject-resolution.js';
+export type { StableIdOption } from './app/subject-resolution.js';
+export { externalValuesOf, resolveRows, validAt } from './domain/resolution.js';
+export type { ResolutionRow, ResolveOptions } from './domain/resolution.js';
