@@ -29,6 +29,7 @@ import type { ContextResolver } from '../modules/context/index.js';
 import {
   CheckpointService,
   GraphileOrchestrator,
+  RuntimeConditionHandoffs,
   RuntimeControl,
   RuntimeDecisionRepository,
   RuntimeEngine,
@@ -98,6 +99,8 @@ export type ComposedRuntime = {
   readonly locks: readonly AggregateLock[];
   /** IF-29 for S11 and S13; `null` until the IR source and holds are composed. */
   readonly control: RuntimeControl | null;
+  /** S13's condition hand-offs onto `QUALIFICATION_CONDITION` obligations (S10-DR-049). */
+  readonly conditions: RuntimeConditionHandoffs;
   /** The obligation read port for S13 (SEQ-07); `null` until the IR source is composed. */
   readonly obligations: RuntimeObligationReader | null;
 };
@@ -190,6 +193,7 @@ export function composeRuntime(deps: RuntimeCompositionDeps): ComposedRuntime {
     commands,
     locks: commands.length === 0 ? [] : repo.aggregateLocks,
     control,
+    conditions: new RuntimeConditionHandoffs(clock),
     obligations: irs === null ? null : new RuntimeObligationReport(repo, irs),
   };
 }

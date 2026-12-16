@@ -126,6 +126,7 @@ export type ExecutionObligationsTable = {
   satisfied: JsonNullable;
   review_required: JsonNullable;
   waiver_id: string | null;
+  condition_handoff: JsonNullable;
   tracked_on_qualification: boolean;
   status_changed_at: ColumnType<Date, Date | string, Date | string>;
   created_at: Stamp;

@@ -20,6 +20,7 @@ export { RuntimeIrCache } from './services/ir-cache.js';
 export type { IrSource, PinnedIr } from './services/ir-cache.js';
 export { CheckpointService } from './services/checkpoint.js';
 export type { RunContextRequest, RuntimeContextPort } from './services/checkpoint.js';
+export { RuntimeConditionHandoffs } from './services/conditions.js';
 export { RuntimeControl } from './services/control.js';
 export type { RuntimeControlDeps } from './services/control.js';
 export { engineAdvancer } from './services/advancer.js';

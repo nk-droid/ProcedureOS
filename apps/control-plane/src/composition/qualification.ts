@@ -3,6 +3,7 @@ import type {
   DecisionRecordReader,
   DispositionContextState,
   FactState,
+  ObligationConditionPort,
   PrefixedId,
   QualificationGateway,
   QualificationPublicationDiagnostic,
@@ -84,6 +85,8 @@ export type QualificationPortDeps = {
       RuntimeControlService,
       'assertControlledAction' | 'completeControlledStep'
     >;
+    /** S10-DR-049: each ongoing condition onto its `QUALIFICATION_CONDITION` obligation. */
+    readonly conditions: Pick<ObligationConditionPort, 'recordConditionHandoff'>;
     readonly obligations: RuntimeObligationReader;
     readonly repo: Pick<RuntimeStateRepository, 'findState'>;
     readonly decisions: Pick<RuntimeDecisionRepository, 'decisionFacts'>;
@@ -165,9 +168,9 @@ function approverRoles(ir: unknown): Map<string, string> {
 /**
  * S13's ports over S10, S09, S11, S03 and S12 (T13-018, SEQ-07). Every read runs in the command's
  * transaction; the run's tenant comes from its header, so tx-only ports stay tenant-bound. The
- * qualification scope is its decision's context snapshot, under the run's scope version when it pins
- * one; otherwise S13 derives the version when it records the decision (PRG-DEC-02). Condition hand-offs have no S10 owner yet: a restriction that names a follow-up
- * case refuses with `DEPENDENCY_UNAVAILABLE` rather than dropping the condition.
+ * qualification scope is its decision's context snapshot, under the run's scope version when it
+ * pins one; otherwise S13 derives the version when it records the decision (PRG-DEC-02). Ongoing
+ * conditions are handed to S10's `QUALIFICATION_CONDITION` obligations (S10-DR-049).
  */
 export function qualificationPorts(deps: QualificationPortDeps): QualificationModuleDeps {
   const tenantOf = async (tx: Tx, runId: string): Promise<TenantId | null> =>
@@ -184,17 +187,7 @@ export function qualificationPorts(deps: QualificationPortDeps): QualificationMo
   return {
     engine: manufacturingQualificationEngine,
     runs: deps.runs,
-    runtime: {
-      control: deps.runtime.control,
-      conditions: {
-        recordConditionHandoff: () =>
-          Promise.reject(
-            new DomainRejection('DEPENDENCY_UNAVAILABLE', {
-              reason: 'CONDITION_HANDOFF_UNAVAILABLE',
-            }),
-          ),
-      },
-    },
+    runtime: { control: deps.runtime.control, conditions: deps.runtime.conditions },
     prerequisites: {
       async prerequisites(tx, req) {
         const report = await deps.runtime.obligations.getRunObligations(

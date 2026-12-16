@@ -241,6 +241,7 @@ export function composeExecution(deps: ExecutionCompositionDeps): ComposedExecut
           : qualificationPorts({
               runtime: {
                 control: runtime.control,
+                conditions: runtime.conditions,
                 obligations: runtime.obligations,
                 repo: runtime.repo,
                 decisions: runtime.decisions,
