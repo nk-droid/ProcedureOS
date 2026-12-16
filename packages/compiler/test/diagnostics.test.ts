@@ -1,6 +1,11 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { DiagnosticSchema, PDL_DIAGNOSTICS, type DiagnosticDefinition } from '@procedureos/pdl';
+import {
+  DiagnosticSchema,
+  PDL_DIAGNOSTICS,
+  docsAnchorFor,
+  type DiagnosticDefinition,
+} from '@procedureos/pdl';
 import { describe, expect, it } from 'vitest';
 import { COMPILER_DIAGNOSTICS, compile } from '../src/index.js';
 import { compileDoc, ENVIRONMENT, OPTIONS, procedure, qualification } from './support.js';
@@ -70,6 +75,18 @@ describe('diagnostic catalogue (T06-029)', () => {
       .join('\n');
     const unused = Object.keys(COMPILER_DIAGNOSTICS).filter((code) => !text.includes(`'${code}'`));
     expect(unused).toEqual([]);
+  });
+
+  it('documents every code under its docs anchor in docs/COMPILER.md', () => {
+    const doc = readFileSync(join(SRC, '..', '..', '..', 'docs', 'COMPILER.md'), 'utf8');
+    const anchors = new Set(
+      [...doc.matchAll(/^#{2,4} ([A-Z][A-Z0-9_]*)$/gm)].map(
+        (m) => `#${(m[1] ?? '').toLowerCase()}`,
+      ),
+    );
+    const codes = [...Object.keys(PDL_DIAGNOSTICS), ...Object.keys(COMPILER_DIAGNOSTICS)];
+    const missing = codes.filter((code) => !anchors.has(docsAnchorFor(code).slice(16)));
+    expect(missing).toEqual([]);
   });
 
   it('emits only schema-valid, catalogued diagnostics with docs anchors (S06-AC-019)', () => {
