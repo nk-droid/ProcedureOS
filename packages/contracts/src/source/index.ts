@@ -12,3 +12,4 @@ export * from './source.js';
 export * from './ledger.js';
 export * from './sync.js';
 export * from './events.js';
+export * from './queries.js';

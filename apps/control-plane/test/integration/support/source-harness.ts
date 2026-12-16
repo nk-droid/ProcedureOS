@@ -21,7 +21,7 @@ import {
   TaskRegistry,
   UlidGenerator,
 } from '@procedureos/kernel';
-import type { CommandOutcome, CursorKey, QueryDefinition } from '@procedureos/kernel';
+import type { CommandOutcome, CursorKey } from '@procedureos/kernel';
 import {
   FakeAuthorizationService,
   FakeFlagReader,
@@ -33,6 +33,8 @@ import type { TestDatabase, TestPostgres } from '@procedureos/kernel/testing';
 import { FakeConfluenceSource } from '../../../src/modules/source/__tests__/fakes/fake-confluence.js';
 import { ContentAddressedSnapshotStore } from '../../../src/modules/source/adapters/snapshot-blob.store.js';
 import { importSourceCommand } from '../../../src/modules/source/app/commands/import-source.js';
+import { sourceQueries } from '../../../src/modules/source/app/queries/source-queries.js';
+import { ViewerAccessService } from '../../../src/modules/source/app/viewer-access.js';
 import { PgObjectStore } from '../../../src/modules/source/infra/pg-object-store.js';
 import { sourceLock } from '../../../src/modules/source/infra/source-repository.js';
 
@@ -99,8 +101,11 @@ export function userContext(
   });
 }
 
+/**
+ * Starts the harness. The viewer re-check asks Confluence on every read (no 60 s cache), so a
+ * test can change a page's readability between reads.
+ */
 export async function startSourceHarness(
-  queryDefinitions: readonly QueryDefinition[] = [],
   confluence: FakeConfluenceSource = new FakeConfluenceSource([], () => NOW),
 ): Promise<SourceHarness> {
   const tdb = await createTestDatabase();
@@ -144,7 +149,8 @@ export async function startSourceHarness(
     hooks: {},
   });
   const queryRegistry = new QueryRegistry();
-  for (const definition of queryDefinitions) queryRegistry.register(definition);
+  const viewer = new ViewerAccessService(confluence, { ttlMs: 0 });
+  for (const definition of sourceQueries({ viewer, blobs })) queryRegistry.register(definition);
   queryRegistry.seal();
   const cursorKey: CursorKey = { kid: 'k1', key: new Uint8Array(32).fill(3) };
   const queries = new QueryBus({
@@ -188,7 +194,7 @@ export async function startSourceHarness(
         },
         ctx,
       });
-      return response;
+      return response.result;
     },
     async provisionTenant(cloudId) {
       const tenantId = await provision(tdb.postgres, cloudId);

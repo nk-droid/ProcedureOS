@@ -160,10 +160,10 @@ export async function insertClauses(tx: Tx, rows: readonly NewClause[]): Promise
 }
 
 export type ClauseFilter = {
-  readonly anchors?: readonly string[];
-  readonly lineageKeys?: readonly string[];
+  readonly anchors?: readonly string[] | undefined;
+  readonly lineageKeys?: readonly string[] | undefined;
   /** Keyset: clauses after this `seq`. */
-  readonly afterSeq?: number;
+  readonly afterSeq?: number | undefined;
   readonly limit: number;
 };
 
@@ -336,12 +336,12 @@ export async function advanceKnownVersion(
 }
 
 export type SourceListFilter = {
-  readonly status?: SourceRow['status'];
-  readonly namespace?: string;
-  readonly syncStatus?: SyncStateRow['status'];
-  readonly q?: string;
+  readonly status?: SourceRow['status'] | undefined;
+  readonly namespace?: string | undefined;
+  readonly syncStatus?: SyncStateRow['status'] | undefined;
+  readonly q?: string | undefined;
   /** Keyset: sources whose id sorts after this one. */
-  readonly afterId?: string;
+  readonly afterId?: string | undefined;
   readonly limit: number;
 };
 
