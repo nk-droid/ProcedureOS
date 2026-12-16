@@ -2,6 +2,7 @@ import {
   fakeGatewayContractTarget,
   runGatewayContract,
 } from '@procedureos/atlassian-gateway/testing';
+import { runRuntimePortContractsOnStubs } from '../../../apps/control-plane/test/runtime/stubs/index.js';
 
 /** One case outcome as the check reports it. */
 export type SuiteCaseResult = {
@@ -32,5 +33,12 @@ export const SUITES: readonly ContractSuite[] = [
     owner: 'S15',
     target: 'fake transport, synthetic site',
     run: () => runGatewayContract(fakeGatewayContractTarget),
+  },
+  {
+    name: 'runtime-ports',
+    ifId: 'IF-30, IF-31, IF-32, IF-35',
+    owner: 'S10',
+    target: 'in-memory stubs',
+    run: () => runRuntimePortContractsOnStubs(),
   },
 ];

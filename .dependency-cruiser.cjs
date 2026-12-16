@@ -185,6 +185,14 @@ module.exports = {
       to: { path: GATEWAY_TEST_KIT },
     },
     {
+      name: 'R-DEP-09d-test-code-tests-only',
+      comment:
+        'Stubs, fakes and contract suites under test/ stay out of production code (T10-015).',
+      severity: 'error',
+      from: { path: '^(apps|packages)/[^/]+/src/', pathNot: TESTS },
+      to: { path: ['^(apps|packages|tools)/[^/]+/test/', '\\.contract\\.ts$'] },
+    },
+    {
       name: 'R-DEP-10-not-to-dev-dep',
       comment: 'Production code must not import devDependencies (S01-DR-020).',
       severity: 'error',

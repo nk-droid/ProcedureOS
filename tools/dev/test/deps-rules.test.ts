@@ -222,6 +222,24 @@ describe('dependency rules', { timeout: 120_000 }, () => {
         'packages/atlassian-gateway/src/bad.ts': imp('./testing/fake-transport.js'),
       },
     ],
+    [
+      'R-DEP-09d-test-code-tests-only',
+      {
+        'apps/control-plane/test/runtime/stubs/hold-query.stub.ts': 'export const stub = 1;\n',
+        'apps/control-plane/src/modules/runtime/bad.ts': imp(
+          '../../../test/runtime/stubs/hold-query.stub.js',
+        ),
+      },
+    ],
+    [
+      'R-DEP-09d-test-code-tests-only',
+      {
+        'apps/control-plane/test/runtime/contract/hold-query.contract.ts': 'export const s = 1;\n',
+        'apps/control-plane/src/main-api.ts': imp(
+          '../test/runtime/contract/hold-query.contract.js',
+        ),
+      },
+    ],
     ['R-DEP-10-not-to-dev-dep', { 'apps/web/src/bad.ts': imp('left-pad') }],
     [
       'R-DEP-10b-no-unresolvable',
