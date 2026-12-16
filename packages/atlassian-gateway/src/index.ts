@@ -76,7 +76,7 @@ export {
   JIRA_SEARCH_PAGE_SIZE,
   JIRA_VISIBLE_ISSUE_IDS_MAX,
 } from './jira/search.js';
-export type { JiraSearchQuery } from './jira/search.js';
+export type { JiraSearchPageQuery, JiraSearchPageResult, JiraSearchQuery } from './jira/search.js';
 export { JIRA_PROJECT_PERMISSIONS, jiraPageCoverage } from './jira/types.js';
 export type {
   JiraAccountType,

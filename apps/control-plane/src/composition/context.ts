@@ -1,15 +1,18 @@
 import { CONTEXT_EVENTS, buildEventRegistry } from '@procedureos/contracts';
-import type { AuditWriter, Clock, IdGenerator } from '@procedureos/contracts';
+import type { GatewayCall, JiraClient } from '@procedureos/atlassian-gateway';
+import type { AuditWriter, Clock, IdGenerator, TrustedContext } from '@procedureos/contracts';
 import { KernelOutboxWriter } from '@procedureos/kernel';
 import type { Database } from '@procedureos/kernel';
 import {
   ContextExtensionCatalog,
   ContextRegistry,
   ContextResolver,
+  JiraRegisterAdapter,
   SnapshotWriter,
   SubjectResolution,
 } from '../modules/context/index.js';
 import type { RegisterBindings } from '../modules/context/index.js';
+import { gatewayJiraRegisterPort } from '../modules/context/adapters/jira-register/gateway-port.js';
 
 /** The context module's events; its outbox writer validates against them. */
 export const CONTEXT_EVENT_REGISTRY = buildEventRegistry([...CONTEXT_EVENTS]);
@@ -27,6 +30,20 @@ export type ContextCompositionDeps = {
   /** Industry modules register their adapters, then their profiles (P-05-09). */
   readonly register?: (catalog: ContextExtensionCatalog) => void;
   readonly bindings?: RegisterBindings;
+  /**
+   * The S15 gateway's Jira clients and the request context source: the register adapter is
+   * registered over the gateway-backed port (IF-10). Registered templates and field mappings come
+   * with the industry profile (`registerData`).
+   */
+  readonly jira?: {
+    readonly clients: (call: GatewayCall) => JiraClient;
+    readonly context: () => TrustedContext | undefined;
+  };
+  readonly registerData?: {
+    readonly templates: Readonly<Record<string, string>>;
+    readonly fieldIds: Readonly<Record<string, string>>;
+    readonly fieldMappings: ConstructorParameters<typeof JiraRegisterAdapter>[0]['fieldMappings'];
+  };
 };
 
 export type ComposedContext = {
@@ -43,6 +60,16 @@ export type ComposedContext = {
  */
 export function composeContext(deps: ContextCompositionDeps): ComposedContext {
   const catalog = new ContextExtensionCatalog();
+  if (deps.jira !== undefined) {
+    catalog.registerContextAdapter(
+      new JiraRegisterAdapter({
+        port: gatewayJiraRegisterPort({ jira: deps.jira.clients, context: deps.jira.context }),
+        templates: deps.registerData?.templates ?? {},
+        fieldIds: deps.registerData?.fieldIds ?? {},
+        fieldMappings: deps.registerData?.fieldMappings ?? {},
+      }),
+    );
+  }
   deps.register?.(catalog);
   const registry = new ContextRegistry({ clock: deps.clock, ids: deps.ids, catalog });
   const subjects = new SubjectResolution();

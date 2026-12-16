@@ -25,8 +25,8 @@ import { getIssueProperty, setIssueProperty } from './properties.js';
 import type { JiraPropertyKey } from './properties.js';
 import { upsertRemoteLink } from './remote-links.js';
 import type { JiraRemoteLink } from './remote-links.js';
-import { searchJql, visibleIssueIds } from './search.js';
-import type { JiraSearchQuery } from './search.js';
+import { searchJql, searchJqlPage, visibleIssueIds } from './search.js';
+import type { JiraSearchPageQuery, JiraSearchPageResult, JiraSearchQuery } from './search.js';
 import type {
   JiraFieldDef,
   JiraGroup,
@@ -52,6 +52,10 @@ export type JiraClient = {
   searchJql<const F extends JiraSelectableField = never>(
     q: JiraSearchQuery<F>,
   ): Promise<JiraPage<JiraIssue<F>>>;
+  /** One search page with its `nextPageToken`, for callers that page and judge completeness. */
+  searchJqlPage<const F extends JiraSelectableField = never>(
+    q: JiraSearchPageQuery<F>,
+  ): Promise<JiraSearchPageResult<F>>;
   /** Per-viewer filter via `id in (…)`; 1–100 IDs. */
   visibleIssueIds(
     issueIds: readonly string[],
@@ -124,6 +128,7 @@ export function createJiraClient(deps: JiraClientDeps, call: GatewayCall): JiraC
   return {
     getIssue: (ref, fields) => run('getIssue', (op) => getIssue(op, ref, fields)),
     searchJql: (q) => run('searchJql', (op) => searchJql(op, q)),
+    searchJqlPage: (q) => run('searchJqlPage', (op) => searchJqlPage(op, q)),
     visibleIssueIds: (issueIds) => run('visibleIssueIds', (op) => visibleIssueIds(op, issueIds)),
     getProject: (projectIdOrKey) => run('getProject', (op) => getProject(op, projectIdOrKey)),
     listProjects: (q) => run('listProjects', (op) => listProjects(op, q)),

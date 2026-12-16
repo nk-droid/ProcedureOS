@@ -260,7 +260,13 @@ async function main(): Promise<void> {
   // Import -> compile -> publish path (S05, S06, S09): the context registry feeds the compiler its
   // fact schemas, and the procedure module takes the compiler, a snapshot ledger (IF-13), IAM (IF-09)
   // and a no-holds query. No signer: signing is cut for R1.
-  const context = composeContext({ db, clock, ids, audit });
+  const context = composeContext({
+    db,
+    clock,
+    ids,
+    audit,
+    jira: { clients: jira, context: atlassianTokens.currentContext },
+  });
   const compiler = composeCompiler({ db, clock, ids, factSchemas: context.registry });
   // Execution path (SEQ-04–SEQ-08): S09's version reader is S10's IR source; S11's gateway, S12's
   // evidence gate and S13's qualification gateway are S10's ports; S05 resolves its checkpoints.

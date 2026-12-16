@@ -59,6 +59,7 @@ const PROPERTY_WRITES = [
 export const JIRA_METHOD_CLASSES = Object.freeze({
   getIssue: ISSUE_READS,
   searchJql: ISSUE_READS,
+  searchJqlPage: ISSUE_READS,
   visibleIssueIds: ISSUE_READS,
   getProject: CONFIGURATION_READS,
   listProjects: CONFIGURATION_READS,

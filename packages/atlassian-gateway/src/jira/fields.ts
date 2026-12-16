@@ -30,6 +30,7 @@ export const JIRA_STANDARD_FIELDS = [
   'resolution',
   'duedate',
   'parent',
+  'issuelinks',
 ] as const;
 export type JiraStandardField = (typeof JIRA_STANDARD_FIELDS)[number];
 export type JiraCustomFieldId = `customfield_${number}`;
@@ -56,6 +57,8 @@ export type JiraStandardFieldValues = {
   /** `YYYY-MM-DD`. */
   readonly duedate: string | null;
   readonly parent: { readonly id: string; readonly key: string } | null;
+  /** Linked issues by numeric ID with the link type's name, both directions. */
+  readonly issuelinks: readonly { readonly issueId: string; readonly type: string }[];
 };
 
 /** An issue with the summary fields and the selected fields `F`. */
@@ -98,6 +101,23 @@ const STANDARD_FIELD_SCHEMAS: {
   parent: nullable(
     z.object({ id: zNumericId, key: zIssueKey }).transform(({ id, key }) => ({ id, key })),
   ),
+  issuelinks: z
+    .array(
+      z.object({
+        type: z.object({ name: zDisplayText }),
+        inwardIssue: z.object({ id: zNumericId }).optional(),
+        outwardIssue: z.object({ id: zNumericId }).optional(),
+      }),
+    )
+    .max(1_000)
+    .nullish()
+    .transform((links) =>
+      (links ?? []).flatMap((link) =>
+        [link.inwardIssue, link.outwardIssue].flatMap((end) =>
+          end === undefined ? [] : [{ issueId: end.id, type: link.type.name }],
+        ),
+      ),
+    ),
 };
 
 /** A custom field's raw JSON; absent reads as `null`. */

@@ -329,3 +329,33 @@ describe('visibleIssueIds (design §7.4)', () => {
     expect(transport.calls).toHaveLength(0);
   });
 });
+
+describe('searchJqlPage and registered-template JQL (S05-DR-071)', () => {
+  it('returns one page with its token and sends the token for the next', async () => {
+    const { client, settle, transport } = jiraSetup(fakeSearch(120));
+    const registered = jql.registeredTemplate('project = 10001 ORDER BY id ASC');
+    const first = await settle(
+      client(userRead).searchJqlPage({ jql: registered, fields: [], pageSize: 50 }),
+    );
+    expect(first).toMatchObject({ isLast: false, nextPageToken: 'p50' });
+    expect(first.issues).toHaveLength(50);
+    const second = await settle(
+      client(userRead).searchJqlPage({
+        jql: registered,
+        fields: [],
+        pageSize: 50,
+        pageToken: first.nextPageToken!,
+      }),
+    );
+    expect(second.issues[0]).toMatchObject({ id: '20050' });
+    const bodies = transport.calls.map((c) => c.request.body as unknown as SearchBody);
+    expect(bodies[0]).toMatchObject({ jql: 'project = 10001 ORDER BY id ASC', maxResults: 50 });
+    expect(bodies[1]?.nextPageToken).toBe('p50');
+  });
+
+  it('refuses template text with control characters or beyond the length cap', () => {
+    expect(() => jql.registeredTemplate('project = 1\nOR 1=1')).toThrow(GatewayError);
+    expect(() => jql.registeredTemplate('')).toThrow(GatewayError);
+    expect(() => jql.registeredTemplate('x'.repeat(20_000))).toThrow(GatewayError);
+  });
+});

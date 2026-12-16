@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   RequestTokenScope,
   TokenLeaseStore,
@@ -16,7 +17,7 @@ import type {
   RequestTokenSource,
   TokenProvider,
 } from '@procedureos/atlassian-gateway';
-import type { Clock } from '@procedureos/contracts';
+import type { Clock, TrustedContext } from '@procedureos/contracts';
 import type { BuiltContext } from '../kernel/fit/context-builder.js';
 import type { GatewayTokenReader, TokenKind } from '../kernel/fit/token-vault.js';
 import type { RouteDispatcher } from '../kernel/http/dispatch.js';
@@ -45,6 +46,8 @@ export type AtlassianTokens = {
   /** API-role memory only; cleared on shutdown. */
   readonly leases: TokenLeaseStore;
   readonly provider: ForgeTokenProvider;
+  /** The trusted context of the request being dispatched; `undefined` outside one. */
+  readonly currentContext: () => TrustedContext | undefined;
   /** Runs every dispatch inside its request's token scope. */
   readonly scoped: (dispatcher: RouteDispatcher) => RouteDispatcher;
 };
@@ -57,14 +60,20 @@ export function composeAtlassianTokens(deps: {
   const scope = new RequestTokenScope();
   const leases = new TokenLeaseStore(deps.clock);
   const provider = createTokenProvider({ scope, leases, clock: deps.clock });
+  const contexts = new AsyncLocalStorage<TrustedContext>();
   return {
     scope,
     leases,
     provider,
+    currentContext: () => contexts.getStore(),
     scoped: (dispatcher) => ({
       describe: (name) => dispatcher.describe(name),
       dispatch: (input) =>
-        scope.run(requestTokenSource(input.built, deps.read), () => dispatcher.dispatch(input)),
+        scope.run(requestTokenSource(input.built, deps.read), () =>
+          input.built.bound
+            ? contexts.run(input.built.context, () => dispatcher.dispatch(input))
+            : dispatcher.dispatch(input),
+        ),
     }),
   };
 }

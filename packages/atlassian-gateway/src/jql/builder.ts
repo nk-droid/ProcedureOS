@@ -250,6 +250,25 @@ function query(where?: JqlClause, orderBy: readonly JqlOrder[] = []): Jql {
   return handle;
 }
 
+/**
+ * Wraps JQL a registered template rendered (S05-DR-071) so the search accepts it. Only the
+ * context register adapter's own renderer calls this; its values were escaped there. The text is
+ * length- and control-character-checked here, and the result is as opaque as builder output.
+ */
+function registeredTemplate(text: string): Jql {
+  if (
+    typeof text !== 'string' ||
+    text.length === 0 ||
+    text.length > JQL_MAX_LENGTH ||
+    FORBIDDEN_CHARACTERS.test(text)
+  ) {
+    throw invalid();
+  }
+  const handle: Jql = Object.freeze({ kind: 'JQL' });
+  RENDERED.set(handle, text);
+  return handle;
+}
+
 /** The rendered text of builder output; refuses anything `jql.query` did not return. */
 export function jqlText(value: Jql): string {
   const text = RENDERED.get(value);
@@ -263,6 +282,8 @@ const compare =
 
 /** Clause constructors. Validation happens in `query`, so a bad part fails the whole query. */
 export const jql = Object.freeze({
+  /** JQL rendered by a registered template; see `registeredTemplate`. */
+  registeredTemplate,
   eq: compare('EQ'),
   ne: compare('NE'),
   gt: compare('GT'),

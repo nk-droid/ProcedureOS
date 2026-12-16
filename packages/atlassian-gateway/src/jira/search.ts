@@ -137,6 +137,66 @@ export async function searchJql<F extends JiraSelectableField>(
   };
 }
 
+export type JiraSearchPageQuery<F extends JiraSelectableField> = {
+  readonly jql: Jql;
+  readonly fields: readonly F[];
+  /** 1–100; default 50. */
+  readonly pageSize?: number;
+  /** The previous page's `nextPageToken`. */
+  readonly pageToken?: string;
+};
+
+export type JiraSearchPageResult<F extends JiraSelectableField> = {
+  readonly issues: readonly JiraIssue<F>[];
+  readonly isLast: boolean;
+  readonly nextPageToken?: string;
+  readonly meta: GatewayMeta;
+};
+
+/**
+ * One page of a JQL search, for callers that page themselves and judge completeness (the context
+ * register adapter, S05). `isLast` is true only when Jira says so.
+ */
+export async function searchJqlPage<F extends JiraSelectableField>(
+  op: JiraOperation,
+  q: JiraSearchPageQuery<F>,
+): Promise<JiraSearchPageResult<F>> {
+  const selection = validateSelection(q.fields);
+  if (op.restriction === 'LINK_METADATA_ONLY' && selection.length > 0) {
+    throw new GatewayError('FORBIDDEN');
+  }
+  const pageSize = clampCount(
+    q.pageSize,
+    JIRA_SEARCH_PAGE_SIZE.default,
+    1,
+    JIRA_SEARCH_PAGE_SIZE.max,
+  );
+  const result = await op.execute({
+    product: 'JIRA',
+    method: 'POST',
+    path: JIRA_PATHS.searchJql,
+    body: {
+      jql: jqlText(q.jql),
+      fields: requestedFields(selection),
+      maxResults: pageSize,
+      ...(q.pageToken === undefined ? {} : { nextPageToken: q.pageToken }),
+    },
+    operation: 'jira.searchJql',
+    kind: 'READ',
+    schema: searchPageSchema(issueSchema(selection)),
+  });
+  const page = result.value;
+  if (page.nextPageToken !== undefined && page.nextPageToken === q.pageToken) throw unusablePage();
+  const isLast =
+    page.isLast === true || (page.isLast === undefined && page.nextPageToken === undefined);
+  return {
+    issues: page.issues,
+    isLast,
+    ...(page.nextPageToken === undefined ? {} : { nextPageToken: page.nextPageToken }),
+    meta: result.meta,
+  };
+}
+
 /**
  * Which of `issueIds` the call's identity can see (design §7.4): one `id in (…)` search, so
  * per-viewer filtering costs one request per 100 issues. An ID absent from the result is not
