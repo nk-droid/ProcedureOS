@@ -4094,6 +4094,14 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
+  - id: vf_f04514b936d0
+    spec: S02
+    file: apps/control-plane/src/kernel/fit/surface-registry.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q01]"
+    spikes:
+      - SPK-01
+    status: OPEN
   - id: vf_144bf5397b89
     spec: S02
     file: apps/control-plane/src/kernel/fit/verify-fit.ts
@@ -4287,6 +4295,14 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
+  - id: vf_f8f6c0e714c6
+    spec: S01
+    file: apps/forge/manifest.yml
+    section: code
+    text: "[VERIFY: SPK-01 Q01]"
+    spikes:
+      - SPK-01
+    status: OPEN
   - id: vf_78440330e3b6
     spec: S01
     file: apps/forge/manifest.yml
@@ -4300,6 +4316,22 @@ entries:
     file: apps/forge/manifest.yml
     section: code
     text: "[VERIFY: SPK-03 Q07]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_ff459430ef3d
+    spec: S01
+    file: apps/forge/manifest.yml
+    section: code
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_cd311bafaeeb
+    spec: S01
+    file: apps/forge/manifest.yml
+    section: code
+    text: "[VERIFY: SPK-03]"
     spikes:
       - SPK-03
     status: OPEN
