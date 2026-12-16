@@ -65,6 +65,12 @@ export class Canaries {
     return this.#planted.size;
   }
 
+  /** Records the canaries `other` planted as planted here too (a suite's ledger of its runs). */
+  absorb(other: Canaries): this {
+    for (const canary of other.planted) this.#planted.set(canary.value, canary);
+    return this;
+  }
+
   /** The planted canary `text` names, or `undefined`. */
   lookup(text: string): PlantedCanary | undefined {
     return this.#planted.get(text);
@@ -246,17 +252,26 @@ function excerpt(text: string, index: number, length: number): string {
   return text.slice(from, Math.min(text.length, index + length + 20)).replace(/\s+/g, ' ');
 }
 
-/** The forms of a planted canary that count as a trace, lower-case. */
-function needles(canary: PlantedCanary): string[] {
-  const uuid = canary.value.slice(CANARY_PREFIX.length).toLowerCase();
-  return [uuid, uuid.replaceAll('-', '')];
+/** UUID-length windows of hex text: a canary with or without hyphens hides in one. */
+const HEX_RUN = /[0-9a-f-]{32,}/g;
+
+/** Planted canaries by their UUID, lower-case, with and without hyphens. */
+function byUuid(canaries: Canaries): Map<string, PlantedCanary> {
+  const index = new Map<string, PlantedCanary>();
+  for (const canary of canaries.planted) {
+    const uuid = canary.value.slice(CANARY_PREFIX.length).toLowerCase();
+    index.set(uuid, canary);
+    index.set(uuid.replaceAll('-', ''), canary);
+  }
+  return index;
 }
 
 /**
  * Every trace of a canary in `sinks` (name → captured content, see {@link sinkText}): each
- * planted canary's UUID with or without hyphens, and any `CANARY_<8 hex>` text. `exempt(sink,
+ * planted canary's UUID with or without hyphens (anywhere, even inside a longer hex string), and
+ * any `CANARY_<8 hex>` text. Linear in the text, whatever the number of canaries. `exempt(sink,
  * canary)` lets a sink hold a planted canary it may store (an `identity` canary in an audit
- * row's `principal_ref`).
+ * row's `principal_ref`). One finding per sink and canary.
  */
 export function findCanaries(
   canaries: Canaries,
@@ -264,25 +279,30 @@ export function findCanaries(
   exempt: (sink: string, canary: PlantedCanary) => boolean = () => false,
 ): CanaryFinding[] {
   const findings: CanaryFinding[] = [];
+  const planted = byUuid(canaries);
   for (const [sink, content] of Object.entries(sinks)) {
     const text = sinkText(content);
     const lower = text.toLowerCase();
-    for (const canary of canaries.planted) {
-      if (exempt(sink, canary)) continue;
-      for (const needle of needles(canary)) {
-        const index = lower.indexOf(needle);
-        if (index < 0) continue;
-        findings.push({ sink, canary, excerpt: excerpt(text, index, needle.length) });
-        break;
+    const found = new Set<PlantedCanary>();
+    const report = (canary: PlantedCanary, index: number, length: number) => {
+      if (found.has(canary) || exempt(sink, canary)) return;
+      found.add(canary);
+      findings.push({ sink, canary, excerpt: excerpt(text, index, length) });
+    };
+    for (const run of lower.matchAll(HEX_RUN)) {
+      const [hex] = run;
+      for (let i = 0; i + 32 <= hex.length; i += 1) {
+        for (const length of [36, 32]) {
+          const canary = planted.get(hex.slice(i, i + length));
+          if (canary !== undefined) report(canary, run.index + i, length);
+        }
       }
     }
-    // Canaries this suite did not plant; planted ones were looked for above.
+    // Canaries this suite did not plant.
     for (const match of lower.matchAll(ANY_CANARY)) {
       const whole = WHOLE_CANARY.exec(lower.slice(match.index))?.[0];
       const known =
-        whole === undefined
-          ? undefined
-          : canaries.lookup(`${CANARY_PREFIX}${whole.slice(CANARY_PREFIX.length)}`);
+        whole === undefined ? undefined : planted.get(whole.slice(CANARY_PREFIX.length));
       if (known !== undefined) continue;
       findings.push({
         sink,

@@ -86,12 +86,21 @@ describe('canary detection', () => {
       canary.toUpperCase(),
       `id=${uuid}`,
       uuid.replaceAll('-', ''),
+      `sha256:abc${uuid.replaceAll('-', '')}def`,
       { nested: [{ deep: `x ${canary} y` }] },
     ]) {
       expect(findCanaries(canaries, { log: leaked })).toEqual([
         expect.objectContaining({ sink: 'log', canary: canaries.lookup(canary) }),
       ]);
     }
+  });
+
+  it('keeps a ledger of the canaries several runs planted', () => {
+    const run = new Canaries();
+    const planted = run.next('header', 'user-agent');
+    const ledger = new Canaries().absorb(canaries).absorb(run);
+    expect(ledger.size).toBe(canaries.size + 1);
+    expect(findCanaries(ledger, { log: planted })[0]?.canary?.where).toBe('user-agent');
   });
 
   it('finds canaries it did not plant', () => {
