@@ -18,6 +18,16 @@ import type {
   GetSourceResult,
   GetSourceSnapshotParams,
   GetSourceSnapshotResult,
+  StartStepPayload,
+  StartStepResult,
+  CompleteStepPayload,
+  CompleteStepResult,
+  EvidenceSubmissionResult,
+  RecordEvidenceAssessmentPayload,
+  RecordEvidenceAssessmentResult,
+  RecordQualificationDecisionPayload,
+  RecordQualificationDecisionResult,
+  SubmitEvidencePayload,
   ImportSourceInput,
   ImportSourceResult,
   ListExecutionsParams,
@@ -79,8 +89,16 @@ import type {
   UpdateTenantSettingsResult,
 } from '@procedureos/contracts';
 import type {
+  DecideApprovalPayload,
+  DecideApprovalResult,
+  GetApprovalHistoryParams,
+  GetApprovalHistoryResult,
+} from '@procedureos/contracts/work';
+import type {
   GetDecisionExplanationParams,
   GetProcedureVersionDiffParams,
+  GetTaskDetailParams,
+  TaskDetailView,
   ListProcedureVersionsParams,
   ListProcedureVersionsResult,
   ProcedureVersionDiffView,
@@ -138,6 +156,10 @@ export type QueryCatalog = {
     params: GetDecisionExplanationParams;
     result: PermissionFilteredExplanation;
   };
+  // S11 human work. `getApprovalHistory` is a published contract the control plane does not serve
+  // yet; `getTaskDetail` is proposed (proposedQueries.ts).
+  getTaskDetail: { params: GetTaskDetailParams; result: TaskDetailView };
+  getApprovalHistory: { params: GetApprovalHistoryParams; result: GetApprovalHistoryResult };
 };
 export type QueryName = keyof QueryCatalog;
 export type QueryParams<Q extends QueryName> = QueryCatalog[Q]['params'];
@@ -185,6 +207,18 @@ export type CommandCatalog = {
     result: PublishProcedureVersionResult;
   };
   startExecution: { payload: StartExecutionPayload; result: StartExecutionResult };
+  startStep: { payload: StartStepPayload; result: StartStepResult };
+  completeStep: { payload: CompleteStepPayload; result: CompleteStepResult };
+  submitEvidence: { payload: SubmitEvidencePayload; result: EvidenceSubmissionResult };
+  recordEvidenceAssessment: {
+    payload: RecordEvidenceAssessmentPayload;
+    result: RecordEvidenceAssessmentResult;
+  };
+  decideApproval: { payload: DecideApprovalPayload; result: DecideApprovalResult };
+  recordQualificationDecision: {
+    payload: RecordQualificationDecisionPayload;
+    result: RecordQualificationDecisionResult;
+  };
 };
 export type CommandName = keyof CommandCatalog;
 export type CommandPayload<C extends CommandName> = CommandCatalog[C]['payload'];

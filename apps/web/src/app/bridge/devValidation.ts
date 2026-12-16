@@ -28,6 +28,7 @@ import {
   ListProcedureVersionsResult,
   ProcedureVersionDiffView,
 } from '@procedureos/contracts';
+import { GetApprovalHistoryResult } from '@procedureos/contracts/work';
 import type { QueryName } from './operations.js';
 
 type Schema = { parse(value: unknown): unknown };
@@ -80,6 +81,8 @@ const RESULT_SCHEMAS: Readonly<Record<QueryName, Schema>> = {
   listProcedureVersions: ListProcedureVersionsResult,
   getProcedureVersionDiff: ProcedureVersionDiffView,
   getDecisionExplanation: PermissionFilteredExplanation,
+  getTaskDetail: { parse: (value) => value },
+  getApprovalHistory: GetApprovalHistoryResult,
 };
 
 export function validateKnownResult(name: string, result: unknown): void {

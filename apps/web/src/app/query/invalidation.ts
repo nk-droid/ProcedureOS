@@ -69,6 +69,15 @@ const RUN_STATE: readonly InvalidatableQuery[] = [
   'getOverviewDashboard',
 ];
 
+/** What a human step, its approvals and the run view show after the run moved. */
+const HUMAN_WORK_STATE: readonly InvalidatableQuery[] = [
+  'getExecution',
+  'getTaskDetail',
+  'getApprovalHistory',
+  'getRequiredEvidence',
+  'getExecutionTimeline',
+];
+
 /** Who administers the tenant, and the policy version the installation views report. */
 const ADMINISTRATION_STATE: readonly InvalidatableQuery[] = [
   'getMyCapabilities',
@@ -139,9 +148,22 @@ export const COMMAND_INVALIDATIONS: Readonly<
   ],
   startStep: ['getExecutionSummary', 'getTaskView', 'listMyTasks'],
   assignStep: ['getExecutionSummary', 'getTaskView', 'listMyTasks'],
-  completeStep: [...RUN_STATE, 'listEvidenceForRun'],
-  submitEvidence: ['getTaskView', 'listEvidenceForRun', 'listEvidence'],
-  decideApproval: [...RUN_STATE, 'getQualificationStatus'],
+  completeStep: [...RUN_STATE, ...HUMAN_WORK_STATE, 'listEvidenceForRun'],
+  submitEvidence: [
+    'getTaskView',
+    'listEvidenceForRun',
+    'listEvidence',
+    'getRequiredEvidence',
+    'getExecution',
+  ],
+  recordEvidenceAssessment: ['getRequiredEvidence', 'getExecution', 'getExecutionTimeline'],
+  decideApproval: [...RUN_STATE, ...HUMAN_WORK_STATE, 'getQualificationStatus'],
+  recordQualificationDecision: [
+    ...RUN_STATE,
+    ...HUMAN_WORK_STATE,
+    'getQualificationStatus',
+    'getRejectedAttempts',
+  ],
   raiseDeviation: ['listDeviations', 'getExecutionSummary', 'getOverviewDashboard'],
   classifyDeviation: ['getDeviation', 'listDeviations'],
   requestWaiver: ['getDeviation', 'listDeviations', 'getExecutionSummary'],
