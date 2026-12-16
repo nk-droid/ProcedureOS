@@ -73,6 +73,8 @@ export const DispositionInput = z.strictObject({
   requestedValidUntil: zInstant.nullable(),
   expectedDecisionRevision: z.int().min(0),
   expectedObligationRevision: z.int().min(0),
+  /** The scope version the decider saw; a different resolved scope is a stale request. */
+  expectedScopeVersionId: zId('qsc'),
   decision: z.strictObject({
     runId: zId('run'),
     decisionId: zId('dec'),
@@ -87,6 +89,14 @@ export const DispositionInput = z.strictObject({
   /** `null`: the execution has no resolved qualification scope. */
   scope: DecisionScope.nullable(),
   activeHoldIds: z.array(zText(64)).max(100),
+  /**
+   * The runtime's answer to "are the decision's prerequisite obligations satisfied?" with the keys
+   * of the missing ones (S10 obligation statuses only; a Jira status counts for nothing).
+   */
+  prerequisites: z.strictObject({
+    satisfied: z.boolean(),
+    missingObligationKeys: z.array(zObligationKey).max(64),
+  }),
   /** The run's applicable obligation instances as S10 cleared them. */
   obligations: z
     .array(
@@ -188,6 +198,8 @@ export type DispositionOutcome =
       readonly code: QualificationCheckCode;
       /** Every failing step's reasons, in order. */
       readonly reasons: readonly QualificationReasonCode[];
+      /** Keys of the unsatisfied prerequisite obligations, sorted; empty when none. */
+      readonly missingObligationKeys: readonly string[];
     };
 
 /** What the gateway reads back for a record S13 wrote in the caller's transaction. */

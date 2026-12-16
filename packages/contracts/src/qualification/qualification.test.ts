@@ -80,6 +80,7 @@ const input = {
   requestedValidUntil: null,
   expectedDecisionRevision: 2,
   expectedObligationRevision: 3,
+  expectedScopeVersionId: id('qsc', 1),
   decision: {
     runId: id('run', 1),
     decisionId: id('dec', 1),
@@ -98,6 +99,7 @@ const input = {
     review: 'AUTO_RESOLVED',
   },
   activeHoldIds: [],
+  prerequisites: { satisfied: true, missingObligationKeys: [] },
   obligations: [
     {
       obligationId: id('obl', 1),
@@ -218,6 +220,8 @@ describe('qualification contracts', () => {
       DispositionInput.safeParse({ ...input, decision: { ...input.decision, agentOutput: 'ok' } })
         .success,
     ).toBe(false);
+    // A Jira status is not an input: only obligation statuses decide (SEQ-07).
+    expect(DispositionInput.safeParse({ ...input, jiraStatus: 'Done' }).success).toBe(false);
     expect(RestrictionPolicyV1.safeParse({ ...policy, extendable: true }).success).toBe(false);
   });
 
