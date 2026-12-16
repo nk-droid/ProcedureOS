@@ -251,6 +251,8 @@ describe('a rejection that cannot be recorded (E-16)', () => {
     expect(offline.completed.at(-1)).toMatchObject({
       result: 'REJECTED',
       code: 'VALIDATION_FAILED',
+      // Nothing was written, so nothing counts as tenant usage.
+      auditRows: 0,
     });
     expect(await auditRows(tdb, ctx.correlationId)).toEqual([]);
   });

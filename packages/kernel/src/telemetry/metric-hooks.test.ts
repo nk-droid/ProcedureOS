@@ -43,6 +43,8 @@ describe('recordCommand', () => {
       command: 'approveStep',
       result: 'REJECTED',
       correlationId,
+      tenantId,
+      auditRows: 1,
       durationMs: 40,
       code: 'IDEMPOTENCY_KEY_REUSED',
       stage: 'S10',
@@ -78,12 +80,16 @@ describe('recordCommand', () => {
       command: 'approveStep',
       result: 'REPLAYED',
       correlationId,
+      tenantId,
+      auditRows: 0,
       durationMs: 1,
     });
     recordCommand(metrics, {
       command: 'dropTables',
       result: 'REJECTED',
       correlationId,
+      tenantId,
+      auditRows: 1,
       durationMs: 1,
     });
     expect(series('pos_idempotency_replays_total')[0]?.labels).toEqual({ command: 'approveStep' });
@@ -101,6 +107,8 @@ describe('recordQuery', () => {
       query: 'listRoles',
       result: 'REJECTED',
       correlationId,
+      tenantId,
+      auditRows: 1,
       durationMs: 5,
       code: 'FORBIDDEN',
     });

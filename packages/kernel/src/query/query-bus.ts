@@ -11,6 +11,7 @@ import type {
   Ok,
   Page,
   PageRequest,
+  TenantId,
   TrustedContext,
   Tx,
 } from '@procedureos/contracts';
@@ -52,11 +53,18 @@ export type QueryBusOptions = {
 /** The `query` of a request naming no registered query. */
 export const UNKNOWN_QUERY = 'unknown';
 
-/** One finished query, for `pos_query_total` and the `query.served` log. */
+/** One finished query, for `pos_query_total`, the `query.served` log and usage counters. */
 export type QuerySummary = {
   readonly query: string;
   readonly result: 'SUCCEEDED' | 'REJECTED';
   readonly correlationId: CorrelationId;
+  /**
+   * For per-tenant usage (S02-DR-126) only, never a metric label or span attribute; `null` for
+   * an unbound installation's `OPTIONAL` query.
+   */
+  readonly tenantId: TenantId | null;
+  /** The `READ` audit row of an `auditRead` query that succeeded, else none. */
+  readonly auditRows: number;
   readonly durationMs: number;
   /** Rejections only. */
   readonly code?: ErrorCode;
@@ -151,10 +159,13 @@ export class QueryBus {
         }
       },
     );
+    const audited = 'ok' in outcome && this.#options.registry.get(query)?.auditRead === true;
     this.#options.hooks?.onCompleted?.({
       query,
       result: 'ok' in outcome ? 'SUCCEEDED' : 'REJECTED',
       correlationId: ctx.correlationId,
+      tenantId: ctx.tenantId,
+      auditRows: audited ? 1 : 0,
       durationMs: Math.round(performance.now() - started),
       ...('ok' in outcome ? {} : { code: outcome.code }),
     });

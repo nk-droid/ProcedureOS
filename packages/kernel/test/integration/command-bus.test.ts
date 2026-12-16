@@ -205,6 +205,9 @@ describe('a successful command', () => {
       command: 'createProcedure',
       result: 'SUCCEEDED',
       correlationId: ctx.correlationId,
+      // For tenant usage (S02-DR-126): the rows it wrote, as committed.
+      tenantId: ctx.tenantId,
+      auditRows: audits.length,
     });
   });
 
@@ -265,7 +268,7 @@ describe('a replayed command (S02-DR-042)', () => {
     expect(await procedureRows(tdb, tenantId)).toHaveLength(1);
     expect(await auditRows(tdb, again.correlationId)).toEqual([]);
     expect(await outboxRows(tdb, again.correlationId)).toEqual([]);
-    expect(h.completed.at(-1)).toMatchObject({ result: 'REPLAYED' });
+    expect(h.completed.at(-1)).toMatchObject({ result: 'REPLAYED', auditRows: 0 });
   });
 });
 

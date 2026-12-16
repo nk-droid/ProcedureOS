@@ -10,6 +10,7 @@ import type {
   IdGenerator,
   Instant,
   Ok,
+  TenantId,
   TrustedContext,
   Tx,
 } from '@procedureos/contracts';
@@ -55,11 +56,15 @@ export const UNKNOWN_COMMAND = 'unknown';
 
 export type TxRetryReason = 'serialization' | 'deadlock';
 
-/** One finished command, for `pos_command_total` and the `command.*` logs. */
+/** One finished command, for `pos_command_total`, the `command.*` logs and usage counters. */
 export type CommandSummary = {
   readonly command: string;
   readonly result: 'SUCCEEDED' | 'REPLAYED' | 'REJECTED';
   readonly correlationId: CorrelationId;
+  /** For per-tenant usage (S02-DR-126) only: never a metric label or span attribute. */
+  readonly tenantId: TenantId;
+  /** Audit rows the command wrote: its S13 rows, the `REJECTION` row, or none for a replay. */
+  readonly auditRows: number;
   readonly durationMs: number;
   /** Rejections only. */
   readonly code?: ErrorCode;
@@ -151,6 +156,9 @@ class Replay extends Error {
 }
 
 const NOT_ABORTED = new AbortController().signal;
+
+/** What the attempt that committed wrote, for the summary. */
+type Written = { auditRows: number };
 
 function retryReason(error: unknown): TxRetryReason {
   return (error as { code?: unknown }).code === '40P01' ? 'deadlock' : 'serialization';
@@ -268,6 +276,7 @@ export class CommandBus {
     const started = performance.now();
     const { ctx, signal } = request;
     const progress = new StageTimer('S3');
+    const written: Written = { auditRows: 0 };
     let preflight: Preflight | undefined;
     try {
       preflight = await runPreflight(
@@ -284,10 +293,10 @@ export class CommandBus {
         progress,
       );
       progress.stage = 'S7';
-      const response = await this.#transact(preflight, request, progress, joined);
+      const response = await this.#transact(preflight, request, progress, joined, written);
       const result = response.replayed ? 'REPLAYED' : 'SUCCEEDED';
       span.set({ 'pos.result': result });
-      this.#completed(ctx, command, started, progress, result);
+      this.#completed(ctx, command, started, progress, result, written.auditRows);
       return { ok: true, ...response };
     } catch (error) {
       if (joined !== undefined && (isRetryable(error) || signal?.aborted === true)) throw error;
@@ -295,7 +304,7 @@ export class CommandBus {
       const target = commandTarget(progress.resource, rejection.request?.expected ?? []);
       const payloadSchema =
         command === UNKNOWN_COMMAND ? undefined : this.#options.registry.get(command)?.payload;
-      await this.#rejections.record(
+      const recorded = await this.#rejections.record(
         ctx,
         { command, rejection, target, ...(payloadSchema === undefined ? {} : { payloadSchema }) },
         joined === undefined ? {} : { tx: joined },
@@ -306,7 +315,7 @@ export class CommandBus {
         'pos.stage.failed': rejection.stage,
       });
       if (ERROR_CATALOG[rejection.code].httpStatus >= 500) span.fail(rejection.code);
-      this.#completed(ctx, command, started, progress, 'REJECTED', rejection);
+      this.#completed(ctx, command, started, progress, 'REJECTED', recorded ? 1 : 0, rejection);
       return { ok: false, rejection };
     }
   }
@@ -317,10 +326,11 @@ export class CommandBus {
     request: CommandRequest,
     progress: AdmissionProgress,
     joined: Tx | undefined,
+    written: Written,
   ): Promise<CommandResponse> {
     // The command's single clock reading (S02-DR-113), kept across retries.
     const now = this.#options.clock.now();
-    const attempt = (tx: Tx) => this.#attempt(tx, preflight, request, progress, now);
+    const attempt = (tx: Tx) => this.#attempt(tx, preflight, request, progress, now, written);
     try {
       if (joined !== undefined) return await withSavepoint(joined, request.ctx, attempt);
       return await this.#options.db.withTenantTx(
@@ -352,7 +362,10 @@ export class CommandBus {
     request: CommandRequest,
     progress: AdmissionProgress,
     now: Instant,
+    written: Written,
   ): Promise<CommandResponse> {
+    // A retried attempt counts afresh; a replay writes nothing.
+    written.auditRows = 0;
     const { definition, envelope, payload, requestHash, flags } = preflight;
     const { ctx } = request;
     const { authorizeTimeoutMs } = this.#options;
@@ -407,6 +420,8 @@ export class CommandBus {
       },
       { audit: this.#options.audit, outbox: this.#options.outbox, jobs: this.#options.jobs },
     );
+    // The COMMAND row, a TRANSITION row per transition and the handler's own rows.
+    written.auditRows = 1 + effects.transitions.length + effects.audits.length;
     progress.stage = 'S14';
     return { status: stored.status, body: stored.body, replayed: false };
   }
@@ -486,6 +501,7 @@ export class CommandBus {
     started: number,
     progress: StageTimer,
     result: CommandSummary['result'],
+    auditRows: number,
     rejection?: StageRejection,
   ): void {
     const stages = progress.finish();
@@ -493,6 +509,8 @@ export class CommandBus {
       command,
       result,
       correlationId: ctx.correlationId,
+      tenantId: ctx.tenantId,
+      auditRows,
       durationMs: Math.round(performance.now() - started),
       stages,
       ...(rejection === undefined ? {} : { code: rejection.code, stage: rejection.stage }),

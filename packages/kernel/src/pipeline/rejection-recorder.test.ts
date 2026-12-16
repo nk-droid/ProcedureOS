@@ -93,7 +93,9 @@ describe('RejectionRecorder', () => {
     const procedure = ids.next('prc');
     const ctx = trustedContext();
 
-    await r.recorder.record(ctx, rejected('S4', { type: 'procedure', id: procedure }));
+    expect(await r.recorder.record(ctx, rejected('S4', { type: 'procedure', id: procedure }))).toBe(
+      true,
+    );
 
     expect(r.txOptions).toEqual([{ timeoutMs: REJECTION_TX_TIMEOUT_MS }]);
     expect(r.audits).toEqual([
@@ -146,7 +148,7 @@ describe('RejectionRecorder', () => {
   it('audits S7 without an event and leaves S2 to the rate limiter', async () => {
     const r = recorder();
     await r.recorder.record(trustedContext(), rejected('S7'));
-    await r.recorder.record(trustedContext(), rejected('S2'));
+    expect(await r.recorder.record(trustedContext(), rejected('S2'))).toBe(false);
 
     expect(r.audits.map((audit) => audit.stage)).toEqual(['S7']);
     expect(r.events).toEqual([]);
@@ -156,7 +158,7 @@ describe('RejectionRecorder', () => {
     const r = recorder(new Error('connection refused'));
     const ctx = trustedContext();
 
-    await expect(r.recorder.record(ctx, rejected('S9'))).resolves.toBeUndefined();
+    await expect(r.recorder.record(ctx, rejected('S9'))).resolves.toBe(false);
 
     expect(r.failures).toEqual([
       {

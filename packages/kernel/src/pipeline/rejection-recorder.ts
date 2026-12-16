@@ -92,13 +92,14 @@ export class RejectionRecorder {
     this.#options = options;
   }
 
+  /** Resolves `true` once the rows are written, `false` when nothing was (S2, E-16). */
   async record(
     ctx: TrustedContext,
     refused: CommandRejection,
     options: { readonly tx?: Tx } = {},
-  ): Promise<void> {
+  ): Promise<boolean> {
     const { rejection } = refused;
-    if (rejection.stage === 'S2') return;
+    if (rejection.stage === 'S2') return false;
     const write = (tx: Tx) => this.#write(tx, ctx, refused);
     try {
       if (options.tx === undefined) {
@@ -106,6 +107,7 @@ export class RejectionRecorder {
       } else {
         await withSavepoint(options.tx, ctx, write);
       }
+      return true;
     } catch (error) {
       this.#options.onWriteFailed?.({
         command: refused.command,
@@ -114,6 +116,7 @@ export class RejectionRecorder {
         correlationId: ctx.correlationId,
         error,
       });
+      return false;
     }
   }
 
