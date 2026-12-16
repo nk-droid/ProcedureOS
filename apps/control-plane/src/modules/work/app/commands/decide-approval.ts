@@ -49,7 +49,7 @@ const DecideApprovalAudit = z.object({
   expected: DecideApprovalPayload.shape.expected,
 });
 
-type Loaded = {
+export type LoadedApproval = {
   readonly view: HumanStepView;
   readonly ir: HumanIrContext;
   readonly policy: ApprovalPolicy;
@@ -69,12 +69,12 @@ const notActionableRejection = (reason: string) =>
   });
 
 /** The step's view, IR slice and approval policy; a non-approval step is not actionable. */
-async function loadApproval(
+export async function loadApproval(
   deps: DecideApprovalDeps,
   tx: Tx,
   ctx: TrustedContext,
   stepId: PrefixedId<'stp'>,
-): Promise<Loaded> {
+): Promise<LoadedApproval> {
   const view = await runtimeOf(deps).getStepView(tx, ctx, stepId);
   if (view.nodeType !== 'approval') throw notActionableRejection('NOT_AN_APPROVAL');
   if (deps.ir === undefined) throw unavailable('IR_SOURCE_NOT_WIRED');
@@ -92,7 +92,7 @@ async function loadApproval(
 async function submittersOf(
   deps: DecideApprovalDeps,
   tx: Tx,
-  { view, policy }: Loaded,
+  { view, policy }: LoadedApproval,
 ): Promise<readonly EvidenceSubmitter[]> {
   const obligationIds = coveredObligationIds(view, policy);
   if (obligationIds.length === 0) return [];
@@ -114,11 +114,11 @@ function approversByNode(
 }
 
 /** S03 `APPROVAL` facts for the actor, from what is committed now. */
-async function decisionFacts(
+export async function decisionFacts(
   deps: DecideApprovalDeps,
   repos: Pick<WorkRepos, 'approvals'>,
   tx: Tx,
-  loaded: Loaded,
+  loaded: LoadedApproval,
   actor: string,
   now: HandlerContext['now'],
   obligations?: ControlledActionClearance['obligations'],

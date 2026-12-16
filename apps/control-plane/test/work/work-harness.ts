@@ -34,6 +34,8 @@ export class FakeIrContext implements IrContextSource {
     evidencePerformerSoleApproval: 'FORBIDDEN',
   };
   obligations: HumanIrContext['obligations'] = [];
+  /** Default-locale label texts by key. */
+  labels: Record<string, string> = {};
   checkpoints: HumanIrContext['checkpoints'] = [];
   /** Failure to inject: the source throws it on `load`. */
   failure: Error | undefined;
@@ -67,6 +69,7 @@ export class FakeIrContext implements IrContextSource {
               },
             ],
       ...(node === undefined ? {} : { node }),
+      ...(Object.keys(this.labels).length === 0 ? {} : { labels: this.labels }),
     });
   }
 }

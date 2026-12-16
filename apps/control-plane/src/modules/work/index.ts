@@ -10,6 +10,8 @@ export { procedureIrContextSource, workSystemContexts } from './adapters/ir-cont
 export type { SystemContexts } from './adapters/ir-context-source.js';
 export { resolverRoleMappingLookup } from './adapters/role-mapping-lookup.js';
 export type { RoleMappingResolverPort } from './adapters/role-mapping-lookup.js';
+export { registerWorkQueries } from './app/register-queries.js';
+export type { WorkQueryDeps } from './app/register-queries.js';
 export { registerWorkCommands } from './app/register.js';
 export type { WorkCommandDeps } from './app/register.js';
 export { WorkHumanTaskGateway } from './gateway/human-task-gateway.js';

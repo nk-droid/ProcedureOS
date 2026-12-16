@@ -40,6 +40,8 @@ import type {
   PrincipalSearchSource,
   RoleMappingResolver,
 } from '../modules/iam/index.js';
+import { registerWorkQueries } from '../modules/work/index.js';
+import type { WorkQueryDeps } from '../modules/work/index.js';
 import { registerContextQueries } from '../modules/context/index.js';
 import type { ContextQueryDeps } from '../modules/context/index.js';
 import { registerCompilerQueries } from '../modules/compiler/index.js';
@@ -95,6 +97,11 @@ export type QueryCompositionDeps = {
   readonly auditQueries?: AuditQueryDeps;
   /** The context queries (`getDecisionExplanation`, S05); left out when absent. */
   readonly context?: ContextQueryDeps;
+  /**
+   * The work queries' own ports (`getTaskDetail`, `getApprovalHistory`, S11); left out when the
+   * runtime port is absent. `iam`, `capabilities`, `clock` and the run facts come from here.
+   */
+  readonly work?: Pick<WorkQueryDeps, 'runtime' | 'ir' | 'evidence' | 'roles'>;
   /** The runtime read model (T10-025; `composeTasks`); left out when absent. */
   readonly runtime?: Pick<RuntimeQueryDeps, 'state' | 'reads'>;
 };
@@ -144,6 +151,15 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
       ...deps.context,
       ...(deps.runtime === undefined ? {} : { runs: deps.runtime.reads }),
     });
+  if (deps.work?.runtime !== undefined) {
+    registerWorkQueries(registry, {
+      ...deps.work,
+      iam: deps.authz,
+      capabilities: deps.capabilities,
+      clock: deps.clock,
+      ...(deps.runtime === undefined ? {} : { runs: deps.runtime.reads }),
+    });
+  }
   if (deps.evidence !== undefined) registerEvidenceQueries(registry, deps.evidence);
   if (deps.integration !== undefined) registerIntegrationQueries(registry, deps.integration);
   if (deps.auditQueries !== undefined) registerAuditQueries(registry, deps.auditQueries);

@@ -29,7 +29,7 @@ import {
   ListProcedureVersionsResult,
   ProcedureVersionDiffView,
 } from '@procedureos/contracts';
-import { GetApprovalHistoryResult } from '@procedureos/contracts/work';
+import { GetApprovalHistoryResult, TaskDetailView } from '@procedureos/contracts/work';
 import type { QueryName } from './operations.js';
 
 type Schema = { parse(value: unknown): unknown };
@@ -83,7 +83,7 @@ const RESULT_SCHEMAS: Readonly<Record<QueryName, Schema>> = {
   getProcedureVersionDiff: ProcedureVersionDiffView,
   getIssueLinks: GetIssueLinksResult,
   getDecisionExplanation: PermissionFilteredExplanation,
-  getTaskDetail: { parse: (value) => value },
+  getTaskDetail: TaskDetailView,
   getApprovalHistory: GetApprovalHistoryResult,
 };
 

@@ -42,6 +42,8 @@ export type HumanIrContext = {
     readonly id: string;
     readonly satisfiedBy: { readonly node: string };
   }[];
+  /** The IR's default-locale label texts by key (step titles, instructions). */
+  readonly labels?: Readonly<Record<string, string>>;
   /** The node as the pinned IR has it; used when the step view does not carry the policy. */
   readonly node?: IrHumanNode;
   /** IR `checkpoints`: revalidation kinds and the nodes they cover (none listed: every node). */

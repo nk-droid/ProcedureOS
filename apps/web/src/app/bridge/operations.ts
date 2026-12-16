@@ -162,8 +162,7 @@ export type QueryCatalog = {
     params: GetDecisionExplanationParams;
     result: PermissionFilteredExplanation;
   };
-  // S11 human work. `getApprovalHistory` is a published contract the control plane does not serve
-  // yet; `getTaskDetail` is proposed (proposedQueries.ts).
+  // S11 human work (contracts under `@procedureos/contracts/work`).
   getTaskDetail: { params: GetTaskDetailParams; result: TaskDetailView };
   getApprovalHistory: { params: GetApprovalHistoryParams; result: GetApprovalHistoryResult };
 };

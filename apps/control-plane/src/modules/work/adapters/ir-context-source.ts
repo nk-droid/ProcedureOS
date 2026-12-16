@@ -68,6 +68,7 @@ const IrSlice = z.object({
     }),
   ),
   checkpoints: z.array(z.object({ kind: Id, nodes: z.array(Id) })),
+  labels: z.object({ defaults: z.record(z.string(), z.string()) }).optional(),
 });
 
 const unavailable = (reason: string) => new DomainRejection('DEPENDENCY_UNAVAILABLE', { reason });
@@ -127,6 +128,7 @@ export function procedureIrContextSource(deps: {
         })),
         node: nodeOf(node),
         checkpoints: ir.checkpoints,
+        ...(ir.labels === undefined ? {} : { labels: ir.labels.defaults }),
       };
     },
   };
