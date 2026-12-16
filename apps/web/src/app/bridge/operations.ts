@@ -9,6 +9,8 @@ import type {
   GetExecutionParams,
   GetExecutionTimelineParams,
   GetExecutionTimelineResult,
+  GetIssueLinksParams,
+  GetIssueLinksResult,
   GetProcedureParams,
   GetRejectedAttemptsResult as GetRejectedAttemptsResultSchema,
   GetRequiredEvidenceParams,
@@ -30,6 +32,8 @@ import type {
   SubmitEvidencePayload,
   ImportSourceInput,
   ImportSourceResult,
+  LinkExecutionToIssuePayload,
+  LinkExecutionToIssueResult,
   ListExecutionsParams,
   ListProceduresParams,
   ListSourcesParams,
@@ -143,6 +147,8 @@ export type QueryCatalog = {
   getRequiredEvidence: { params: GetRequiredEvidenceParams; result: GetRequiredEvidenceResult };
   getExecutionTimeline: { params: GetExecutionTimelineParams; result: GetExecutionTimelineResult };
   getRejectedAttempts: { params: GetExecutionParams; result: GetRejectedAttemptsResult };
+  // S15 execution to Jira issue links (`execution.read`, per viewer).
+  getIssueLinks: { params: GetIssueLinksParams; result: GetIssueLinksResult };
   // S09 versions and S05 explanation (types re-exported through proposedQueries.ts).
   listProcedureVersions: {
     params: ListProcedureVersionsParams;
@@ -218,6 +224,10 @@ export type CommandCatalog = {
   recordQualificationDecision: {
     payload: RecordQualificationDecisionPayload;
     result: RecordQualificationDecisionResult;
+  };
+  linkExecutionToIssue: {
+    payload: LinkExecutionToIssuePayload;
+    result: LinkExecutionToIssueResult;
   };
 };
 export type CommandName = keyof CommandCatalog;

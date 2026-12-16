@@ -1,4 +1,4 @@
 import { mountEntry } from '../app/bootstrap.js';
-import { ContextualApp } from '../app/ContextualApp.js';
+import { IssuePanelApp } from '../features/issue-panel/IssuePanelApp.js';
 
-mountEntry('issue-panel', () => <ContextualApp />);
+mountEntry('issue-panel', (boot) => <IssuePanelApp boot={boot} />);

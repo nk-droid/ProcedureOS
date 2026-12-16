@@ -479,3 +479,32 @@ body {
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 16px;
 }
+
+/* Jira issue panel (T17-030): compact run list and the scope chip. */
+.pos-panel-runs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pos-space-200, 16px);
+}
+.pos-panel-run {
+  border: 1px solid var(--pos-border, #dcdfe4);
+  border-radius: 4px;
+  padding: var(--pos-space-150, 12px);
+}
+.pos-chip-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pos-space-100, 8px);
+}
+.pos-chip {
+  display: inline-block;
+  border-radius: 3px;
+  padding: 2px 6px;
+  background: var(--pos-surface-sunken, #f1f2f4);
+}
