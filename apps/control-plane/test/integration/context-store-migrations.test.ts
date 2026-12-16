@@ -21,7 +21,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
  * named columns only (S05-DR-174); the CHECKs repeat the stored invariants; the migration re-runs
  * as a no-op.
  */
-const MIGRATION = join(repoRoot(), 'apps/control-plane/migrations/0023_context_store.sql');
+const MIGRATION = join(repoRoot(), 'apps/control-plane/migrations/0024_context_store.sql');
 const INSERT_ONLY = ['context_facts', 'context_snapshot_sources', 'context_snapshots'] as const;
 const MUTABLE = [
   'context_edges',

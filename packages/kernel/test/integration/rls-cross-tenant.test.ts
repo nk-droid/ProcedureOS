@@ -57,7 +57,7 @@ const roleRow = (tenant: TenantId): CrossTenantParent => ({
 const SHA = `sha256:${'0'.repeat(64)}`;
 const T0 = new Date('2026-12-16T10:00:00.000Z');
 const contractIdOf = (tenant: TenantId) => `cct_${tenant.slice(4)}`;
-const snapshotIdOf = (tenant: TenantId) => `css_${tenant.slice(4)}`;
+const contextSnapshotIdOf = (tenant: TenantId) => `css_${tenant.slice(4)}`;
 const objectIdOf = (tenant: TenantId, suffix: string) =>
   `cob_${tenant.slice(4, 14)}${suffix}${tenant.slice(15)}`;
 const contractRow = (tenant: TenantId): CrossTenantParent => ({
@@ -105,9 +105,9 @@ const snapshotValues = (tenant: TenantId) => ({
   correlation_id: 'corr',
   created_at: T0,
 });
-const snapshotRow = (tenant: TenantId): CrossTenantParent => ({
+const contextSnapshotRow = (tenant: TenantId): CrossTenantParent => ({
   table: 'public.context_snapshots',
-  row: { id: snapshotIdOf(tenant), tenant_id: tenant, ...snapshotValues(tenant) },
+  row: { id: contextSnapshotIdOf(tenant), tenant_id: tenant, ...snapshotValues(tenant) },
 });
 const contextObjectRow = (
   tenant: TenantId,
@@ -721,9 +721,9 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
   },
   {
     table: 'public.context_snapshot_sources',
-    parents: (tenant) => [...tenantRow(tenant), contractRow(tenant), snapshotRow(tenant)],
+    parents: (tenant) => [...tenantRow(tenant), contractRow(tenant), contextSnapshotRow(tenant)],
     row: (n, tenant) => ({
-      snapshot_id: snapshotIdOf(tenant),
+      snapshot_id: contextSnapshotIdOf(tenant),
       source_key: `register${String(n)}`,
       role: 'REQUIRED',
       adapter_ref: 'adapter:jira-scoped-quality@1.0.0',
@@ -740,10 +740,10 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
   },
   {
     table: 'public.context_facts',
-    parents: (tenant) => [...tenantRow(tenant), contractRow(tenant), snapshotRow(tenant)],
+    parents: (tenant) => [...tenantRow(tenant), contractRow(tenant), contextSnapshotRow(tenant)],
     row: (n, tenant) => ({
       id: ids.next('cfa'),
-      snapshot_id: snapshotIdOf(tenant),
+      snapshot_id: contextSnapshotIdOf(tenant),
       fact_name: 'qualityContext',
       schema_ref: 'schema:scoped-quality-context@1.0.0',
       field_name: `field${String(n)}`,

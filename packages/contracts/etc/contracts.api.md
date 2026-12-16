@@ -7296,6 +7296,20 @@ export const GetBackgroundJobHealthParams: z.ZodObject<{}, z.core.$strict>;
 // @public (undocumented)
 export type GetBackgroundJobHealthParams = z.output<typeof GetBackgroundJobHealthParams>;
 
+// @public
+export const GetEligibleVersionPreviewParams: z.ZodObject<{
+    procedureKey: z.ZodString;
+    scope: z.ZodObject<{
+        scopeKind: z.ZodOptional<z.ZodString>;
+        dimensions: z.ZodRecord<z.ZodString, z.ZodString>;
+        scopeVersionId: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>;
+    at: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetEligibleVersionPreviewParams = z.output<typeof GetEligibleVersionPreviewParams>;
+
 // @public (undocumented)
 export const GetExecutionObligationsParams: z.ZodObject<{
     runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
@@ -7383,20 +7397,6 @@ export const GetExecutionParams: z.ZodObject<{
 
 // @public (undocumented)
 export type GetExecutionParams = z.output<typeof GetExecutionParams>;
-
-// @public
-export const GetEligibleVersionPreviewParams: z.ZodObject<{
-    procedureKey: z.ZodString;
-    scope: z.ZodObject<{
-        scopeKind: z.ZodOptional<z.ZodString>;
-        dimensions: z.ZodRecord<z.ZodString, z.ZodString>;
-        scopeVersionId: z.ZodOptional<z.ZodString>;
-    }, z.core.$strict>;
-    at: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
-}, z.core.$strict>;
-
-// @public (undocumented)
-export type GetEligibleVersionPreviewParams = z.output<typeof GetEligibleVersionPreviewParams>;
 
 // @public
 export const GetMyCapabilitiesParams: z.ZodObject<{

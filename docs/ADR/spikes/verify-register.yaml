@@ -4183,6 +4183,14 @@ entries:
     spikes:
       - SPK-03
     status: OPEN
+  - id: vf_5fc06cbcaf05
+    spec: S02
+    file: apps/control-plane/src/modules/runtime/orchestrator/orchestrator.port.ts
+    section: code
+    text: "[VERIFY: SPK-04]"
+    spikes:
+      - SPK-04
+    status: OPEN
   - id: vf_c8a08df6b0a1
     spec: S02
     file: apps/control-plane/src/modules/source/__tests__/fakes/fake-confluence.ts
