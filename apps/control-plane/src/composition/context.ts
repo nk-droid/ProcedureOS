@@ -12,10 +12,29 @@ import {
   SubjectResolution,
 } from '../modules/context/index.js';
 import type { RegisterBindings } from '../modules/context/index.js';
-import { gatewayJiraRegisterPort } from '../modules/context/adapters/jira-register/gateway-port.js';
+import {
+  gatewayJiraRegisterPort,
+  gatewaySiteSource,
+} from '../modules/context/adapters/jira-register/gateway-port.js';
+import { createSiteResolver } from '../modules/context/adapters/jira-register/site-resolver.js';
+import {
+  GRAPH_DISCOVERY_ADAPTER,
+  canonicalRecordScopeValue,
+  QUALITY_CONTEXT_PROFILE,
+  QUALITY_REGISTER_BINDINGS,
+  QUALITY_REGISTER_FIELDS,
+  QUALITY_REGISTER_FIELD_MAPPING,
+  QUALITY_REGISTER_PROJECT_KEY,
+  QUALITY_REGISTER_TEMPLATES,
+} from './industry.js';
 
 /** The context module's events; its outbox writer validates against them. */
 export const CONTEXT_EVENT_REGISTRY = buildEventRegistry([...CONTEXT_EVENTS]);
+
+/** The S19 default bindings, for a process wired to Jira (a tenant-specific binding replaces them). */
+const QUALITY_BINDINGS: RegisterBindings = {
+  bindingFor: (_tx, _tenant, key) => Promise.resolve(QUALITY_REGISTER_BINDINGS[key] ?? null),
+};
 
 /** No tenant has register bindings until the settings slice (IF-08) supplies them. */
 export const NO_REGISTER_BINDINGS: RegisterBindings = {
@@ -32,17 +51,13 @@ export type ContextCompositionDeps = {
   readonly bindings?: RegisterBindings;
   /**
    * The S15 gateway's Jira clients and the request context source: the register adapter is
-   * registered over the gateway-backed port (IF-10). Registered templates and field mappings come
-   * with the industry profile (`registerData`).
+   * registered over the gateway-backed port (IF-10), with the S19 manufacturing register data: its
+   * context profile, JQL templates, field mapping and default bindings. Field and project IDs are
+   * resolved per site at runtime from the exact field names.
    */
   readonly jira?: {
     readonly clients: (call: GatewayCall) => JiraClient;
     readonly context: () => TrustedContext | undefined;
-  };
-  readonly registerData?: {
-    readonly templates: Readonly<Record<string, string>>;
-    readonly fieldIds: Readonly<Record<string, string>>;
-    readonly fieldMappings: ConstructorParameters<typeof JiraRegisterAdapter>[0]['fieldMappings'];
   };
 };
 
@@ -61,14 +76,32 @@ export type ComposedContext = {
 export function composeContext(deps: ContextCompositionDeps): ComposedContext {
   const catalog = new ContextExtensionCatalog();
   if (deps.jira !== undefined) {
+    const gateway = { jira: deps.jira.clients, context: deps.jira.context };
     catalog.registerContextAdapter(
       new JiraRegisterAdapter({
-        port: gatewayJiraRegisterPort({ jira: deps.jira.clients, context: deps.jira.context }),
-        templates: deps.registerData?.templates ?? {},
-        fieldIds: deps.registerData?.fieldIds ?? {},
-        fieldMappings: deps.registerData?.fieldMappings ?? {},
+        port: gatewayJiraRegisterPort(gateway),
+        templates: QUALITY_REGISTER_TEMPLATES,
+        fieldIds: {},
+        scopeValue: canonicalRecordScopeValue,
+        fieldMappings: { [QUALITY_REGISTER_FIELD_MAPPING.ref]: QUALITY_REGISTER_FIELD_MAPPING },
+        site: {
+          projectKey: QUALITY_REGISTER_PROJECT_KEY,
+          resolver: createSiteResolver({
+            source: gatewaySiteSource(gateway),
+            clock: deps.clock,
+            labels: Object.fromEntries(
+              Object.entries(QUALITY_REGISTER_FIELDS).map(([key, f]) => [key, f.label]),
+            ),
+          }),
+        },
       }),
     );
+    // Teamwork Graph discovery is declared by the context contract and not wired in R1.
+    catalog.registerContextAdapter({
+      ...GRAPH_DISCOVERY_ADAPTER,
+      query: () => Promise.reject(new Error('Teamwork Graph discovery is not wired')),
+    });
+    catalog.registerContextProfile(QUALITY_CONTEXT_PROFILE);
   }
   deps.register?.(catalog);
   const registry = new ContextRegistry({ clock: deps.clock, ids: deps.ids, catalog });
@@ -85,7 +118,7 @@ export function composeContext(deps: ContextCompositionDeps): ComposedContext {
     registry,
     catalog,
     subjects,
-    bindings: deps.bindings ?? NO_REGISTER_BINDINGS,
+    bindings: deps.bindings ?? (deps.jira === undefined ? NO_REGISTER_BINDINGS : QUALITY_BINDINGS),
     writer,
   });
   return { catalog, registry, subjects, resolver };

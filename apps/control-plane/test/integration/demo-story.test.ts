@@ -1,6 +1,13 @@
-import { RegisterBindingV1 } from '@procedureos/contracts';
 import type { Instant, TenantId } from '@procedureos/contracts';
-import type { FieldMappingSetV1 } from '@procedureos/extension-sdk';
+import {
+  GRAPH_DISCOVERY_ADAPTER,
+  canonicalRecordScopeValue,
+  QUALITY_CONTEXT_PROFILE,
+  QUALITY_REGISTER_BINDINGS,
+  QUALITY_REGISTER_FIELDS,
+  QUALITY_REGISTER_FIELD_MAPPING,
+  QUALITY_REGISTER_TEMPLATES,
+} from '../../src/composition/industry.js';
 import { AuditPayloadRegistry, KernelAuditWriter, UlidGenerator } from '@procedureos/kernel';
 import { FixedClock, createTestDatabase, trustedContext } from '@procedureos/kernel/testing';
 import type { TestDatabase } from '@procedureos/kernel/testing';
@@ -9,17 +16,8 @@ import { composeContext } from '../../src/composition/context.js';
 import { executionAuthzFacts } from '../../src/composition/decision-records.js';
 import type { ComposedContext } from '../../src/composition/context.js';
 import { FakeJira } from '../../src/modules/context/__tests__/fakes/fake-jira.js';
-import {
-  FIELD_IDS,
-  QUALITY_FINDING_TEMPLATE,
-} from '../../src/modules/context/__tests__/fixtures/jira-register.js';
-import {
-  GRAPH_ADAPTER,
-  REFERENCE_ADAPTERS,
-  REFERENCE_PROFILE,
-  scopedQualityContract,
-  stubAdapter,
-} from '../../src/modules/context/__tests__/fixtures/scoped-quality.js';
+import { scopedQualityContract } from '../../src/modules/context/__tests__/fixtures/scoped-quality.js';
+import { createSiteResolver } from '../../src/modules/context/adapters/jira-register/site-resolver.js';
 import { JiraRegisterAdapter, JiraViewerAccess } from '../../src/modules/context/index.js';
 import { ExecutionIssueLinkRepository } from '../../src/modules/integration/index.js';
 import { RuntimeQueryRepository } from '../../src/modules/runtime/index.js';
@@ -62,57 +60,27 @@ const QR_101 = {
   declaredCriticality: 'high',
 };
 
-// The Jira quality register (S19 `jira-quality-register@1.0.0`) as the fake site holds it.
-const SCOPE_FIELDS = {
-  supplierSite: { fieldId: 'customfield_10101', mappingKind: 'SUPPLIER_SITE' },
-  receivingPlant: { fieldId: 'customfield_10102', mappingKind: 'RECEIVING_PLANT' },
-  component: { fieldId: 'customfield_10103', mappingKind: 'COMPONENT' },
-  revision: { fieldId: 'customfield_10104', mappingKind: 'COMPONENT_REVISION' },
-} as const;
-const MAPPING: FieldMappingSetV1 = {
-  ref: 'fm:jira-quality-register@1.0.0',
-  fields: {
-    status: { path: 'customfield_10111', type: 'string' },
-    severity: { path: 'customfield_10110', type: 'string' },
-    effectivenessRequired: { path: 'customfield_10113', type: 'boolean' },
-    effectivenessStatus: { path: 'customfield_10114', type: 'string' },
-  },
-};
-const FINDINGS_TEMPLATE = 'jql:quality-finding-register@1.0.0';
-const ACTIONS_TEMPLATE = 'jql:capa-by-site@1.0.0';
+// The Jira quality register (S19 `jira-quality-register@1.0.0`) as the fake site holds it. The
+// site's field IDs are only known by the fields' names, as on a real site (resolved at runtime).
+const SITE_IDS: Record<string, string> = Object.fromEntries(
+  Object.keys(QUALITY_REGISTER_FIELDS).map((key, i) => [key, `customfield_${String(10100 + i)}`]),
+);
 const NCR_204: JiraIssue = {
   id: '10204',
   key: 'NCR-204',
   projectId: '10001',
   version: '2026-12-16T09:00:00.000Z',
   fields: {
-    customfield_10101: ['SUP-ACME-SITE-01'],
-    customfield_10102: ['NS-PLANT-01'],
-    customfield_10103: ['BRK-17'],
-    customfield_10104: ['BRK-17/C'],
-    customfield_10111: 'OPEN',
-    customfield_10110: 'MAJOR',
+    [SITE_IDS['supplierId'] ?? '']: ['SUP-ACME'],
+    [SITE_IDS['supplierSiteId'] ?? '']: ['SUP-ACME-SITE-01'],
+    [SITE_IDS['receivingPlantId'] ?? '']: ['NS-PLANT-01'],
+    [SITE_IDS['componentId'] ?? '']: ['BRK-17'],
+    [SITE_IDS['componentRevision'] ?? '']: ['C'],
+    [SITE_IDS['dispositionState'] ?? '']: ['OPEN'],
+    [SITE_IDS['severity'] ?? '']: ['MAJOR'],
+    [SITE_IDS['nonWaivable'] ?? '']: ['false'],
   },
   links: [],
-};
-
-const binding = (registerKey: string, template: string): RegisterBindingV1 =>
-  RegisterBindingV1.parse({
-    registerKey,
-    adapterRef: 'adapter:jira-scoped-quality@1.0.0',
-    projectIds: ['10001'],
-    jqlTemplateRef: template,
-    scopeFieldBindings: Object.fromEntries(
-      Object.entries(SCOPE_FIELDS).map(([dim, f]) => [dim, { ...f, stableIdExact: true }]),
-    ),
-    domainFieldMappingsRef: MAPPING.ref,
-    pageSize: 50,
-    maxRecords: 500,
-    revision: 1,
-  });
-const BINDINGS: Record<string, RegisterBindingV1> = {
-  qualityFindingRegister: binding('qualityFindingRegister', FINDINGS_TEMPLATE),
-  correctiveActionRegister: binding('correctiveActionRegister', ACTIONS_TEMPLATE),
 };
 
 let tdb: TestDatabase;
@@ -158,14 +126,30 @@ beforeAll(async () => {
   const ids = new UlidGenerator();
   const adapter = new JiraRegisterAdapter({
     port: jira,
-    templates: {
-      [FINDINGS_TEMPLATE]: QUALITY_FINDING_TEMPLATE,
-      [ACTIONS_TEMPLATE]:
-        'project = {projectKey} AND {f.recordType} = "CAPA" AND {f.supplierSiteId} = {scope.supplierSite}',
-    },
-    fieldIds: FIELD_IDS,
-    fieldMappings: { [MAPPING.ref]: MAPPING },
+    templates: QUALITY_REGISTER_TEMPLATES,
+    fieldIds: {},
+    scopeValue: canonicalRecordScopeValue,
+    fieldMappings: { [QUALITY_REGISTER_FIELD_MAPPING.ref]: QUALITY_REGISTER_FIELD_MAPPING },
     sleep: () => Promise.resolve(),
+    site: {
+      projectKey: 'NSQ',
+      resolver: createSiteResolver({
+        clock,
+        labels: Object.fromEntries(
+          Object.entries(QUALITY_REGISTER_FIELDS).map(([key, f]) => [key, f.label]),
+        ),
+        source: {
+          fieldList: () =>
+            Promise.resolve(
+              Object.entries(QUALITY_REGISTER_FIELDS).map(([key, f]) => ({
+                id: SITE_IDS[key] ?? '',
+                name: f.label,
+              })),
+            ),
+          projectId: () => Promise.resolve('10001'),
+        },
+      }),
+    },
   });
   context = composeContext({
     db: tdb.db,
@@ -180,11 +164,15 @@ beforeAll(async () => {
     register: (catalog) => {
       catalog.registerContextAdapter(adapter);
       // Teamwork Graph discovery is not faked: its adapter is declared and never answers.
-      const graph = REFERENCE_ADAPTERS.find((a) => a.ref === GRAPH_ADAPTER);
-      if (graph !== undefined) catalog.registerContextAdapter(stubAdapter(graph));
-      catalog.registerContextProfile(REFERENCE_PROFILE);
+      catalog.registerContextAdapter({
+        ...GRAPH_DISCOVERY_ADAPTER,
+        query: () => Promise.reject(new Error('stub adapter')),
+      });
+      catalog.registerContextProfile(QUALITY_CONTEXT_PROFILE);
     },
-    bindings: { bindingFor: (_tx, _tenant, key) => Promise.resolve(BINDINGS[key] ?? null) },
+    bindings: {
+      bindingFor: (_tx, _tenant, key) => Promise.resolve(QUALITY_REGISTER_BINDINGS[key] ?? null),
+    },
   });
   api = await startAdministrationApi(tdb, {
     now: NOW,

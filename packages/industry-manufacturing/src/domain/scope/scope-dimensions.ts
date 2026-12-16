@@ -35,3 +35,23 @@ export function scopeDimensionsOf(
   }
   return out;
 }
+
+/**
+ * The canonical form of one scope value read from a register record: a revision is
+ * `<component>/<revision>` (the record holds the bare revision, e.g. `C`), every other dimension
+ * is as recorded. A revision already in canonical form, or a record without a component, stays as
+ * recorded.
+ */
+export function canonicalRecordScopeValue(
+  dimension: string,
+  value: string,
+  recordValues: Readonly<Record<string, string | null>>,
+): string {
+  const component = recordValues['component'];
+  return dimension === 'revision' &&
+    !value.includes('/') &&
+    typeof component === 'string' &&
+    component !== ''
+    ? `${component}/${value}`
+    : value;
+}

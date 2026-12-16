@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scopeDimensionsOf } from './scope-dimensions.js';
+import { canonicalRecordScopeValue, scopeDimensionsOf } from './scope-dimensions.js';
 
 describe('scopeDimensionsOf', () => {
   it('maps the bound values to canonical kinds, the revision under its component', () => {
@@ -26,5 +26,15 @@ describe('scopeDimensionsOf', () => {
 
   it('leaves out missing, empty and unknown dimensions', () => {
     expect(scopeDimensionsOf({ supplier: '', component: 7, plant: 'X' })).toEqual([]);
+  });
+});
+
+describe('canonicalRecordScopeValue', () => {
+  it('qualifies a bare revision with the record component and leaves the rest', () => {
+    const record = { component: 'BRK-17', revision: 'C' };
+    expect(canonicalRecordScopeValue('revision', 'C', record)).toBe('BRK-17/C');
+    expect(canonicalRecordScopeValue('revision', 'BRK-17/C', record)).toBe('BRK-17/C');
+    expect(canonicalRecordScopeValue('revision', 'C', { revision: 'C' })).toBe('C');
+    expect(canonicalRecordScopeValue('component', 'BRK-17', record)).toBe('BRK-17');
   });
 });

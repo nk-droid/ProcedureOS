@@ -61,7 +61,7 @@ Whether the importer reads this page as ADF or storage format, the clause headin
 ### 2. Jira project and fields
 
 1. Create a **company-managed** project with the key `NSQ` and the name "Northstar Supplier Quality (SYNTHETIC)". Any template whose workflow has To Do and Done works, for example Kanban.
-2. Create these custom fields (Settings → Issues → Custom fields) and add them to the NSQ screens. Use the field type **Labels** for ID and state fields, so that JQL can match them exactly with `=` and no options need to be created [VERIFY: SPK-03 Q02].
+2. Create these custom fields (Settings → Issues → Custom fields), each with **exactly** the name below (same capitals, spaces and hyphen; one field per name, no duplicates) and add them to the NSQ screens. Use the field type **Labels** for ID and state fields, so that JQL can match them exactly with `=` and no options need to be created [VERIFY: SPK-03 Q02].
 
    | Field name                    | Type       | Needed for the story           |
    | ----------------------------- | ---------- | ------------------------------ |
@@ -88,7 +88,7 @@ Whether the importer reads this page as ADF or storage format, the clause headin
    | POS Effectiveness Method      | Labels     | optional (also in description) |
    | POS Effectiveness Window Days | Number     | optional (also in description) |
 
-3. Note each field's ID (`customfield_NNNNN`): open the field's menu in the custom field list, or call `GET https://<your-site>.atlassian.net/rest/api/3/field`. The register binding needs them.
+3. You do not need the field IDs (`customfield_NNNNN`): ProcedureOS reads the site's field list (`GET /rest/api/3/field`) as the signed-in user and finds each field by its exact name, and the project by the key `NSQ`. It caches the answer for 10 minutes. A name that is missing, misspelled or used by two fields, or a project key other than `NSQ`, makes the register unknown for that run (route CONTEXT_REVIEW) and names the field in the decision trace. Fix the name and start the run again.
 
 ### 3. Import the records
 
@@ -123,6 +123,8 @@ In Jira issue search, these must return exactly the listed issues:
 - `project = NSQ AND "POS Record Type" in ("NCR", "INCOMING_INSPECTION") AND "POS Supplier Site ID" = "SUP-ACME-SITE-01" AND "POS Component ID" = "BRK-17"` → INSP-311 and NCR-204.
 - `project = NSQ AND "POS Record Type" = "CAPA" AND issue in linkedIssues("<Jira key of NCR-204>")` → CAPA-88.
 - `labels = pos-demo-northstar` → all 11 issues.
+
+**Pre-record check:** open QR-101 in the ProcedureOS workspace and see "LIVE · Jira direct" with NCR-204 found (route ENHANCED); if not, a field name above is wrong or duplicated.
 
 ### 6. SOP v1.1 (change story, Tier 1b)
 

@@ -16,6 +16,8 @@ import type { ContextAdapter, FieldMappingSetV1 } from '@procedureos/extension-s
 import { JiraRegisterError } from '../../ports/jira-register.port.js';
 import type { JiraIssue, JiraPrincipal, JiraRegisterPort } from '../../ports/jira-register.port.js';
 import { JqlTemplateError, renderJqlTemplate } from './jql-template.js';
+import { SiteResolutionError } from './site-resolver.js';
+import type { SiteResolver } from './site-resolver.js';
 
 /**
  * `adapter:jira-scoped-quality@1.0.0` (S05 design §5.6; S05-DR-070 – -078). AUTHORITATIVE: it
@@ -51,6 +53,18 @@ export type JiraRegisterAdapterConfig = {
   /** `fm:` sets by ref. */
   readonly fieldMappings: Readonly<Record<string, FieldMappingSetV1>>;
   readonly sleep?: (ms: number) => Promise<void>;
+  /**
+   * Resolves the register's logical field keys and project key to the site's IDs per call. When
+   * set, templates, mappings and bindings name logical keys; `projectKey` is the project of the
+   * binding's placeholder ID.
+   */
+  /** Canonical form of a record's scope value (e.g. a revision qualified by its component). */
+  readonly scopeValue?: (
+    dimension: string,
+    value: string,
+    recordValues: Readonly<Record<string, string | null>>,
+  ) => string;
+  readonly site?: { readonly resolver: SiteResolver; readonly projectKey: string };
 };
 
 type Completeness = AdapterResult['completeness'];
@@ -160,6 +174,13 @@ export class JiraRegisterAdapter implements ContextAdapter {
       const value = single(at(issue.fields, spec.fieldId));
       scopeValues[dim] = typeof value === 'string' && value.length <= 512 ? value : null;
     }
+    const canonical = this.#config.scopeValue;
+    if (canonical !== undefined) {
+      const raw = { ...scopeValues };
+      for (const [dim, value] of Object.entries(raw)) {
+        if (value !== null) scopeValues[dim] = canonical(dim, value, raw).slice(0, 512);
+      }
+    }
     return {
       objectKey: issueKey(issue.id),
       displayKey: issue.key,
@@ -204,20 +225,66 @@ export class JiraRegisterAdapter implements ContextAdapter {
     query: Extract<AdapterQuery, { op: 'SEARCH' }>,
     finish: Finish,
   ): Promise<AdapterResult> {
-    const { binding } = query;
-    const template = Object.hasOwn(this.#config.templates, binding.jqlTemplateRef)
-      ? this.#config.templates[binding.jqlTemplateRef]
+    const declared = query.binding;
+    const template = Object.hasOwn(this.#config.templates, declared.jqlTemplateRef)
+      ? this.#config.templates[declared.jqlTemplateRef]
       : undefined;
-    const mapping = this.#mapping(binding);
-    if (template === undefined || mapping === undefined) {
+    const declaredMapping = this.#mapping(declared);
+    if (template === undefined || declaredMapping === undefined) {
       return finish({ outcome: 'UNSUPPORTED_SOURCE' });
+    }
+    let binding = declared;
+    let mapping = declaredMapping;
+    let fieldIds = this.#config.fieldIds;
+    const site = this.#config.site;
+    if (site !== undefined) {
+      const head = (path: string) => path.split('.')[0] ?? '';
+      const need = new Set([
+        ...[...template.matchAll(/\{f\.([a-zA-Z][a-zA-Z0-9]{0,63})\}/g)].map((m) => m[1] ?? ''),
+        ...Object.values(declaredMapping.fields).map((f) => head(f.path)),
+        ...Object.values(declared.scopeFieldBindings).map((b) => b.fieldId),
+      ]);
+      let resolved;
+      try {
+        resolved = await site.resolver.resolve(ctx.tenantId, principal, {
+          fields: [...need].sort(),
+          projectKeys: [site.projectKey],
+        });
+      } catch (error) {
+        if (error instanceof SiteResolutionError) {
+          return finish({ outcome: 'UNSUPPORTED_SOURCE', unsupportedFields: [...error.fields] });
+        }
+        return finish({ outcome: outcomeOf(error) });
+      }
+      const physicalOf = (id: string) => resolved.fieldIds[id] ?? id;
+      const projectId = resolved.projectIds[site.projectKey];
+      fieldIds = resolved.fieldIds;
+      binding = {
+        ...declared,
+        projectIds: projectId === undefined ? declared.projectIds : [projectId],
+        scopeFieldBindings: Object.fromEntries(
+          Object.entries(declared.scopeFieldBindings).map(([dim, b]) => [
+            dim,
+            { ...b, fieldId: physicalOf(b.fieldId) },
+          ]),
+        ),
+      };
+      mapping = {
+        ...declaredMapping,
+        fields: Object.fromEntries(
+          Object.entries(declaredMapping.fields).map(([name, f]) => {
+            const [first = '', ...rest] = f.path.split('.');
+            return [name, { ...f, path: [physicalOf(first), ...rest].join('.') }];
+          }),
+        ),
+      };
     }
     const { findingKey = [], ...scope } = query.boundValues;
     let jql: string;
     try {
       jql = `${renderJqlTemplate(template, {
         projectIds: binding.projectIds,
-        fieldIds: this.#config.fieldIds,
+        fieldIds,
         scope,
         findingKeys: findingKey,
       })} ORDER BY id ASC`;

@@ -3,6 +3,7 @@ import type { GatewayCall, JiraClient } from '@procedureos/atlassian-gateway';
 import type { Instant, TrustedContext } from '@procedureos/contracts';
 import { JiraRegisterError } from '../../ports/jira-register.port.js';
 import type { JiraIssue, JiraPrincipal, JiraRegisterPort } from '../../ports/jira-register.port.js';
+import type { SiteSource } from './site-resolver.js';
 
 /** The register scope an approved background (APP) read runs under (S15-DR-015). */
 type RegisterScope = NonNullable<GatewayCall['registerScope']>;
@@ -11,7 +12,10 @@ export type GatewayJiraRegisterDeps = {
   /** The S15 gateway's Jira client for one call (`composeJiraClients`). */
   readonly jira: (
     call: GatewayCall,
-  ) => Pick<JiraClient, 'searchJqlPage' | 'getMyPermissions' | 'getFields' | 'getIssue'>;
+  ) => Pick<
+    JiraClient,
+    'searchJqlPage' | 'getMyPermissions' | 'getFields' | 'getIssue' | 'getProject'
+  >;
   /** The invoking request's trusted context; `undefined` outside a request. */
   readonly context: () => TrustedContext | undefined;
   /** The admin-approved scope of the running background read; APP calls fail closed without it. */
@@ -80,7 +84,7 @@ function toIssue(issue: GatewayIssue): JiraIssue {
  * rendered from a registered template. Issue security schemes are not readable through the
  * gateway yet, so they report `UNKNOWN` (the adapter then marks security `UNVERIFIED`).
  */
-export function gatewayJiraRegisterPort(deps: GatewayJiraRegisterDeps): JiraRegisterPort {
+function gatewayRunner(deps: GatewayJiraRegisterDeps) {
   const callFor = (principal: JiraPrincipal, deadline?: Instant): GatewayCall => {
     const ctx = deps.context();
     if (ctx === undefined) throw new JiraRegisterError('SOURCE_ACCESS_DENIED');
@@ -121,6 +125,29 @@ export function gatewayJiraRegisterPort(deps: GatewayJiraRegisterDeps): JiraRegi
     }
   };
 
+  return run;
+}
+
+/** Field list and project lookup as the principal, for the site resolver (`createSiteResolver`). */
+export function gatewaySiteSource(deps: GatewayJiraRegisterDeps): SiteSource {
+  const run = gatewayRunner(deps);
+  return {
+    fieldList: (principal) =>
+      run(principal, undefined, async (client) => (await client.getFields()).fields),
+    projectId: (principal, key) =>
+      run(principal, undefined, async (client) => {
+        try {
+          return (await client.getProject(key)).project.id;
+        } catch (error) {
+          if (isNotFound(error)) return null;
+          throw error;
+        }
+      }),
+  };
+}
+
+export function gatewayJiraRegisterPort(deps: GatewayJiraRegisterDeps): JiraRegisterPort {
+  const run = gatewayRunner(deps);
   return {
     search: (principal, request, deadline) =>
       run(principal, deadline, async (client) => {
