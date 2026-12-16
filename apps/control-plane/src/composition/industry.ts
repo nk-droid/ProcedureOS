@@ -11,6 +11,7 @@ import type { CompileCatalog } from '../modules/compiler/index.js';
  * resolves imports against.
  */
 export {
+  EvidenceContractDefinition as ManufacturingEvidenceContract,
   GRAPH_DISCOVERY_ADAPTER,
   QUALITY_CONTEXT_PROFILE,
   QUALITY_REGISTER_BINDINGS,

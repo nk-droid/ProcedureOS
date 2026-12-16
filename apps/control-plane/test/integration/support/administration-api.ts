@@ -335,6 +335,9 @@ export async function startAdministrationApi(
           ids,
           authorization,
           compiler: compiler.service,
+          ...(options.execution.catalog === undefined
+            ? {}
+            : { catalog: options.execution.catalog }),
           ...(options.execution.context === undefined
             ? {}
             : { context: options.execution.context }),

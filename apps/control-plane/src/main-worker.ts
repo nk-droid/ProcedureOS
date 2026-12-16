@@ -124,12 +124,13 @@ async function main(): Promise<void> {
     factsLoaders: [executionFactsLoader(new RuntimeQueryRepository())],
   });
   const context = composeContext({ db, clock, ids, audit });
+  const catalog = manufacturingCompileCatalog();
   const compiler = composeCompiler({
     db,
     clock,
     ids,
     factSchemas: context.registry,
-    catalog: manufacturingCompileCatalog(),
+    catalog,
   });
   const execution = composeExecution({
     db,
@@ -139,6 +140,7 @@ async function main(): Promise<void> {
     authorization,
     compiler: compiler.service,
     context: context.resolver,
+    catalog,
   });
   // The tasks, crons and consumers every role composes; the scheduler, runner and publisher
   // share them.

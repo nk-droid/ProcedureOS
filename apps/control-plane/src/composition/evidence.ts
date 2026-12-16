@@ -11,15 +11,22 @@ import type {
 } from '@procedureos/contracts';
 import type { EvidenceLookup } from '@procedureos/contracts/work';
 import type { RuntimeQueryRepository, RuntimeStateRepository } from '../modules/runtime/index.js';
+import { DomainRejection } from '@procedureos/kernel';
+import { fromPackageContract, fromPdlContract } from '../modules/evidence/index.js';
 import type {
+  EvidenceContractSource,
   EvidenceRepository,
   EvidenceRunReader,
   EvidenceRunView,
+  PackageEvidenceContract,
+  PdlEvidenceContract,
 } from '../modules/evidence/index.js';
+import type { CompileCatalog } from '../modules/compiler/index.js';
+import { ManufacturingEvidenceContract } from './industry.js';
 import type { QualificationEvidenceSource } from '../modules/qualification/index.js';
 import type { ExecObligation } from '@procedureos/runtime-core';
 
-type LoadedRun = NonNullable<Awaited<ReturnType<RuntimeStateRepository['findState']>>>;
+export type LoadedRun = NonNullable<Awaited<ReturnType<RuntimeStateRepository['findState']>>>;
 
 const isOpen = (o: ExecObligation): boolean =>
   (o.status === 'ACTIVE' || o.status === 'REQUIRES_REVIEW') &&
@@ -62,7 +69,11 @@ function executionFacts(loaded: LoadedRun): ExecutionFacts {
   };
 }
 
-function view(loaded: LoadedRun, obligation: ExecObligation): EvidenceRunView {
+function view(
+  loaded: LoadedRun,
+  obligation: ExecObligation,
+  scope: Readonly<Record<string, string>>,
+): EvidenceRunView {
   const { run } = loaded.state;
   const stepIds = loaded.state.steps
     .filter((s) => obligation.nodeId !== null && s.nodeId === obligation.nodeId)
@@ -105,7 +116,7 @@ function view(loaded: LoadedRun, obligation: ExecObligation): EvidenceRunView {
     decisionRevision: run.revisions.decision,
     obligationRevision: run.revisions.obligation,
     requesterAccountId: loaded.header.requesterAccountId,
-    scopeDimensions: scopeDimensions(loaded),
+    scopeDimensions: { ...scopeDimensions(loaded), ...scope },
     obligation: obligationView,
   };
 }
@@ -128,7 +139,14 @@ export function composeEvidenceRunReader(deps: {
   readonly state: RuntimeStateRepository;
   readonly reads: RuntimeQueryRepository;
   readonly assignees?: StepAssignees;
+  /**
+   * The run's qualification scope by dimension (`supplier`, `supplierSite`, ...), as its pinned
+   * version binds the dimensions to its inputs; evidence claims are matched against it.
+   */
+  readonly runScope?: (tx: Tx, loaded: LoadedRun) => Promise<Readonly<Record<string, string>>>;
 }): EvidenceRunReader {
+  const scopeOf = (tx: Tx, loaded: LoadedRun) =>
+    deps.runScope === undefined ? Promise.resolve({}) : deps.runScope(tx, loaded);
   return {
     async authzFacts(tx, ctx, target) {
       if (!(await deps.reads.runExists(tx, ctx.tenantId, target.runId))) return null;
@@ -161,11 +179,13 @@ export function composeEvidenceRunReader(deps: {
       const loaded = await deps.state.findState(tx, runId);
       if (loaded === null) return null;
       const { revisions } = loaded.state.run;
+      const open = loaded.state.obligations.filter(isOpen);
+      const scope = open.length === 0 ? {} : await scopeOf(tx, loaded);
       return {
         executionRevision: revisions.execution,
         decisionRevision: revisions.decision,
         obligationRevision: revisions.obligation,
-        open: loaded.state.obligations.filter(isOpen).map((o) => view(loaded, o)),
+        open: open.map((o) => view(loaded, o, scope)),
         resolved: loaded.state.obligations
           .filter((o) => !isOpen(o) && o.activationState === 'ACTIVATED_BY_CURRENT_DECISION')
           .map((o) => ({ obligationId: o.obligationId, obligationKey: o.key, status: o.status })),
@@ -174,7 +194,9 @@ export function composeEvidenceRunReader(deps: {
     async getObligation(tx, _tenantId, runId, obligationId: PrefixedId<'obl'>) {
       const loaded = await deps.state.findState(tx, runId);
       const obligation = loaded?.state.obligations.find((o) => o.obligationId === obligationId);
-      return loaded === null || obligation === undefined ? null : view(loaded, obligation);
+      return loaded === null || obligation === undefined
+        ? null
+        : view(loaded, obligation, await scopeOf(tx, loaded));
     },
   };
 }
@@ -277,6 +299,56 @@ export function qualificationEvidenceBundle(repo: EvidenceRepository): Qualifica
         earliestExpiry:
           expiries.length === 0 ? null : (new Date(Math.min(...expiries)).toISOString() as Instant),
       };
+    },
+  };
+}
+
+/** The parts of a pinned IR that name its evidence contracts (S06 IR `evidenceContracts`, `dependencies`). */
+type IrEvidence = {
+  readonly evidenceContracts?: readonly {
+    readonly ref?: unknown;
+    readonly normalized?: unknown;
+  }[];
+  readonly dependencies?: {
+    readonly refs?: readonly {
+      readonly ref?: unknown;
+      readonly kind?: unknown;
+      readonly contentHash?: unknown;
+      readonly origin?: unknown;
+    }[];
+  };
+};
+
+const PACKAGE_ORIGIN = /^PACKAGE:(.+)@(\d+\.\d+\.\d+)$/;
+
+/**
+ * S12's contract source (IF-32) over the published artifact: a contract the version declares
+ * inline comes from its IR; one it imports comes from the installed package the IR's dependency
+ * names, and must hash to what the version pinned at publication (a changed package fails
+ * closed). S12 registers what this returns on first use, so it is read once per tenant and ref.
+ */
+export function evidenceContractSource(deps: {
+  readonly artifacts: {
+    pinnedArtifact(tx: Tx, versionId: PrefixedId<'pv'>): Promise<{ readonly ir: unknown }>;
+  };
+  readonly catalog?: CompileCatalog;
+}): EvidenceContractSource {
+  return {
+    async load(tx, _tenantId, procedureVersionId, ref) {
+      const ir = (await deps.artifacts.pinnedArtifact(tx, procedureVersionId)).ir as IrEvidence;
+      const inline = ir.evidenceContracts?.find((c) => c.ref === ref);
+      if (inline !== undefined) return fromPdlContract(inline.normalized as PdlEvidenceContract);
+      const pinned = ir.dependencies?.refs?.find((r) => r.ref === ref && r.kind === 'evidence');
+      const origin = typeof pinned?.origin === 'string' ? PACKAGE_ORIGIN.exec(pinned.origin) : null;
+      if (pinned === undefined || origin?.[1] === undefined || origin[2] === undefined) return null;
+      const installed = deps.catalog?.package(origin[1], origin[2])?.exports.evidenceContracts;
+      const resolved = installed?.[ref];
+      if (resolved === undefined) return null;
+      if (resolved.hash !== pinned.contentHash) {
+        throw new DomainRejection('EVIDENCE_INVALID', { reason: 'CONTRACT_HASH_MISMATCH' });
+      }
+      const authored = ManufacturingEvidenceContract.parse(resolved.content);
+      return fromPackageContract(authored as PackageEvidenceContract);
     },
   };
 }

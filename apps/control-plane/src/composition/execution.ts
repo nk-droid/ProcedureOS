@@ -5,6 +5,7 @@ import { ExplanationService } from '../modules/context/index.js';
 import type { ContextQueryDeps, ContextResolver, ViewerAccess } from '../modules/context/index.js';
 import { EvidenceGateAdapter, EvidenceRepository } from '../modules/evidence/index.js';
 import type { EvidenceModuleDeps } from '../modules/evidence/index.js';
+import type { CompileCatalog } from '../modules/compiler/index.js';
 import type { CompilerPort } from '../modules/procedure/index.js';
 import { createVersionReader, createVersionSelector } from '../modules/procedure/index.js';
 import type { QualificationModuleDeps } from '../modules/qualification/index.js';
@@ -13,10 +14,11 @@ import { createWorkRepos } from '../modules/work/index.js';
 import type { ApprovalRuntime, RoleMappingResolverPort } from '../modules/work/index.js';
 import {
   composeEvidenceRunReader,
+  evidenceContractSource,
   evidenceLookup,
   qualificationEvidenceBundle,
 } from './evidence.js';
-import type { StepAssignees } from './evidence.js';
+import type { LoadedRun, StepAssignees } from './evidence.js';
 import { decisionRecordReader } from './decision-records.js';
 import { scopeDimensionsOf } from './industry.js';
 import { qualificationGateway, qualificationPorts } from './qualification.js';
@@ -44,6 +46,11 @@ export type ExecutionCompositionDeps = {
    * and object reads as `UNAVAILABLE`, so explanations disclose no fact values (fail closed).
    */
   readonly viewer?: ViewerAccess;
+  /**
+   * The installed packages (the compile catalog): S12 reads the evidence contracts a version
+   * imports from here. Without it only contracts a version declares inline are served.
+   */
+  readonly catalog?: CompileCatalog;
 };
 
 /** No viewer re-check is composed: every source and object is `UNAVAILABLE`. */
@@ -97,6 +104,25 @@ function boundScopeValues(
   }
   return values;
 }
+
+/** A run's inputs by name (`inputs.<name>` variables), as plain strings where they are strings. */
+function inputValues(loaded: LoadedRun): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const variable of Object.values(loaded.state.variables)) {
+    const value = variable.value;
+    if (!variable.key.startsWith('inputs.') || value === null) continue;
+    if (value.t === 'string' || value.t === 'enum')
+      out[variable.key.slice('inputs.'.length)] = value.v;
+  }
+  return out;
+}
+
+const stringValues = (values: Readonly<Record<string, unknown>>): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(values).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== '',
+    ),
+  );
 
 /**
  * The execution path of a process (SEQ-04–SEQ-08): S09's version reader feeds S10's IR source,
@@ -204,6 +230,10 @@ export function composeExecution(deps: ExecutionCompositionDeps): ComposedExecut
         state: runtime.repo,
         reads: runtime.reads,
         assignees,
+        runScope: async (tx, loaded) => {
+          const { ir } = await versions.pinnedArtifact(tx, loaded.state.run.procedureVersionId);
+          return stringValues(boundScopeValues(ir, inputValues(loaded)));
+        },
       });
       const qualification =
         runtime.control === null || runtime.obligations === null
@@ -226,6 +256,10 @@ export function composeExecution(deps: ExecutionCompositionDeps): ComposedExecut
         workQueries: work.queries,
         evidence: {
           repo: evidenceRepo,
+          contracts: evidenceContractSource({
+            artifacts: versions,
+            ...(deps.catalog === undefined ? {} : { catalog: deps.catalog }),
+          }),
           runs,
           holds: NO_RUNTIME_HOLDS,
           authorization: {

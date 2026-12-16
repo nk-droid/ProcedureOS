@@ -268,12 +268,13 @@ async function main(): Promise<void> {
     audit,
     jira: { clients: jira, context: atlassianTokens.currentContext },
   });
+  const catalog = manufacturingCompileCatalog();
   const compiler = composeCompiler({
     db,
     clock,
     ids,
     factSchemas: context.registry,
-    catalog: manufacturingCompileCatalog(),
+    catalog,
   });
   // Execution path (SEQ-04–SEQ-08): S09's version reader is S10's IR source; S11's gateway, S12's
   // evidence gate and S13's qualification gateway are S10's ports; S05 resolves its checkpoints.
@@ -285,6 +286,7 @@ async function main(): Promise<void> {
     authorization,
     compiler: compiler.service,
     context: context.resolver,
+    catalog,
   });
   logger.info(
     { boundPorts: execution.work.ports.bound, missingPorts: execution.work.ports.missing },
