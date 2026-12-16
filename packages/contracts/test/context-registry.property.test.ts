@@ -49,7 +49,6 @@ const parts = {
     adapter('fixture-quality', 'AUTHORITATIVE'),
   ],
   sources: [source('qualityFindingRegister'), source('correctiveActionRegister')],
-  contracts: [],
 };
 
 describe('buildRegistrySnapshot', () => {

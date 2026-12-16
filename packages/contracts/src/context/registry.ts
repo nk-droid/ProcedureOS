@@ -1,26 +1,18 @@
 import { z } from 'zod';
 import { canonicalize } from '../canonical-json.js';
-import { DataOrigin } from '../enums.js';
 import { sha256Of } from '../hash.js';
 import type { Sha256 } from '../hash.js';
 import { AdapterCapabilities } from './adapter.js';
-import { ContextContractV1 } from './contract.js';
 import { ContextAdapterKind, ContextObjectType, FactSchemaOrigin } from './enums.js';
 import { FactSchemaV1 } from './fact-schema.js';
-import {
-  zCctId,
-  zContextRef,
-  zFactName,
-  zFieldMappingRef,
-  zJqlTemplateRef,
-  zSourceKey,
-} from './ids.js';
+import { zContextRef, zFactName, zFieldMappingRef, zJqlTemplateRef, zSourceKey } from './ids.js';
 import { zSha256 } from './scope.js';
 
 /**
  * The registry export the compiler compiles against (S05-DR-047; IF-14 for S06): fact schemas,
- * adapter capability declarations, source declarations and published contracts, in a canonical
- * order, with the JCS hash of the document. Identical registries export identical bytes.
+ * adapter capability declarations and source declarations, in a canonical order, with the JCS
+ * hash of the document. Identical registries export identical bytes. Registered contracts are not
+ * part of it: publishing one procedure must not change what another compiles against.
  */
 
 /** A logical source a profile declares (P-05-09), e.g. `qualityFindingRegister`. */
@@ -55,22 +47,11 @@ export const RegistryFactSchemaEntry = z.strictObject({
 });
 export type RegistryFactSchemaEntry = z.output<typeof RegistryFactSchemaEntry>;
 
-export const RegistryContractEntry = z.strictObject({
-  ref: zContextRef('context-contract'),
-  id: zCctId,
-  hash: zSha256,
-  dataOrigin: DataOrigin,
-  body: ContextContractV1,
-});
-export type RegistryContractEntry = z.output<typeof RegistryContractEntry>;
-
 export const ContextRegistrySnapshotV1 = z.strictObject({
   schemaVersion: z.literal(1),
   factSchemas: z.array(RegistryFactSchemaEntry).max(500),
   adapters: z.array(RegisteredAdapter).max(100),
   sources: z.array(ContextSourceDeclaration).max(200),
-  /** Published (non-sandbox) contracts; sandbox drafts are not addressable by ref. */
-  contracts: z.array(RegistryContractEntry).max(5000),
 });
 export type ContextRegistrySnapshotV1 = z.output<typeof ContextRegistrySnapshotV1>;
 
@@ -97,14 +78,12 @@ export function buildRegistrySnapshot(parts: {
   readonly factSchemas: readonly RegistryFactSchemaEntry[];
   readonly adapters: readonly RegisteredAdapter[];
   readonly sources: readonly ContextSourceDeclaration[];
-  readonly contracts: readonly RegistryContractEntry[];
 }): ExportedRegistrySnapshot {
   const snapshot: ContextRegistrySnapshotV1 = {
     schemaVersion: 1,
     factSchemas: [...parts.factSchemas].sort(byKey((s) => s.ref)),
     adapters: [...parts.adapters].sort(byKey((a) => a.ref)),
     sources: [...parts.sources].sort(byKey((s) => `${s.key}\u0000${s.adapterRef}`)),
-    contracts: [...parts.contracts].sort(byKey((c) => `${c.ref}\u0000${c.hash}`)),
   };
   const canonical = canonicalize(snapshot);
   return { snapshot, canonical, hash: sha256Of(canonical) };
