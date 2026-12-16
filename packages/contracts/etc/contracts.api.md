@@ -6908,6 +6908,7 @@ export const EVIDENCE_COMMANDS: {
         }, z.core.$strict>;
         readonly result: z.ZodObject<{
             assessmentId: z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>;
+            runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
             acceptance: z.ZodEnum<{
                 PENDING: "PENDING";
                 ACCEPTED: "ACCEPTED";
@@ -6961,6 +6962,7 @@ export const EVIDENCE_COMMANDS: {
         }, z.core.$strict>;
         readonly result: z.ZodObject<{
             assessmentId: z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>;
+            runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
             method: z.ZodEnum<{
                 SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
                 HUMAN_ATTESTED: "HUMAN_ATTESTED";
@@ -15776,6 +15778,7 @@ export type RecordEvidenceAssessmentPayload = z.output<typeof RecordEvidenceAsse
 // @public (undocumented)
 export const RecordEvidenceAssessmentResult: z.ZodObject<{
     assessmentId: z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>;
+    runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
     acceptance: z.ZodEnum<{
         PENDING: "PENDING";
         ACCEPTED: "ACCEPTED";
@@ -16434,6 +16437,7 @@ export type RequestEvidenceVerificationPayload = z.output<typeof RequestEvidence
 // @public (undocumented)
 export const RequestEvidenceVerificationResult: z.ZodObject<{
     assessmentId: z.ZodType<`eva_${string}`, string, z.core.$ZodTypeInternals<`eva_${string}`, string>>;
+    runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
     method: z.ZodEnum<{
         SUBMITTED_UNVERIFIED: "SUBMITTED_UNVERIFIED";
         HUMAN_ATTESTED: "HUMAN_ATTESTED";

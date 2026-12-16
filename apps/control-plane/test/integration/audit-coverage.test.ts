@@ -163,9 +163,9 @@ type AuditExpectation = {
   /** At least this many `TRANSITION` rows. */
   readonly transitions: number;
   /**
-   * The `COMMAND` row's target: the arranged run, the run the result names, or (when the command
-   * names only a step or an evidence version) that one as the row's subject or aggregate, with
-   * the run on its `TRANSITION` row.
+   * The `COMMAND` row's target: the arranged run, the run the result names, a step as the row's
+   * subject (the run on its `TRANSITION` row), or an evidence version as the row's aggregate with
+   * the arranged run on both the `COMMAND` and the `TRANSITION` row.
    */
   readonly run: 'ARRANGED' | 'RESULT' | 'STEP_SUBJECT' | 'EVIDENCE_AGGREGATE';
 };
@@ -1376,12 +1376,11 @@ async function auditDetail(
   const command = commandRows[0];
   const byStep = expectation.run === 'STEP_SUBJECT';
   const byEvidence = expectation.run === 'EVIDENCE_AGGREGATE';
-  const runId =
-    byStep || byEvidence
-      ? null
-      : expectation.run === 'ARRANGED'
-        ? arranged.runId
-        : String(response.body.result?.['runId']);
+  const runId = byStep
+    ? null
+    : expectation.run === 'ARRANGED' || byEvidence
+      ? arranged.runId
+      : String(response.body.result?.['runId']);
   expect(command).toMatchObject({
     action: name,
     command: name,
@@ -1396,6 +1395,7 @@ async function auditDetail(
   }
   if (byEvidence) {
     expect(command).toMatchObject({
+      execution_id: arranged.runId,
       aggregate_type: 'evidence',
       aggregate_id: arranged.payload['evidenceId'],
     });

@@ -44,6 +44,8 @@ export function requestEvidenceVerificationCommand(deps: RequestEvidenceVerifica
     permission: 'evidence.assess',
     readPermission: 'execution.read',
     auditPayload: VerificationAudit,
+    // The `COMMAND` row names the run, not only the evidence aggregate (AUD-003).
+    auditRefs: (_payload, result) => ({ executionId: result.runId }),
 
     // The same `EVIDENCE` facts as the assessment: `evidence.assess` is granted by the contract's
     // reviewer role, which only the facts carry.
@@ -184,7 +186,12 @@ export function requestEvidenceVerificationCommand(deps: RequestEvidenceVerifica
         ...(record.namespace === null ? {} : { namespace: record.namespace }),
       });
       return {
-        result: { assessmentId: assessed.id, method, outcome: result.outcome },
+        result: {
+          assessmentId: assessed.id,
+          runId: record.run_id as RequestEvidenceVerificationResult['runId'],
+          method,
+          outcome: result.outcome,
+        },
         revisions: {},
       };
     },

@@ -55,6 +55,8 @@ export function recordEvidenceAssessmentCommand(deps: RecordEvidenceAssessmentDe
     permission: 'evidence.assess',
     readPermission: 'execution.read',
     auditPayload: AssessmentAudit,
+    // The `COMMAND` row names the run, not only the evidence aggregate (AUD-003).
+    auditRefs: (_payload, result) => ({ executionId: result.runId }),
 
     resource: (tx, payload, ctx) => evidenceResource(deps.repo, tx, ctx, payload.evidenceId),
 
@@ -248,6 +250,7 @@ export function recordEvidenceAssessmentCommand(deps: RecordEvidenceAssessmentDe
       return {
         result: {
           assessmentId: assessed.id,
+          runId: record.run_id as RecordEvidenceAssessmentResult['runId'],
           acceptance: payload.acceptance,
           checks,
           method: 'HUMAN_ATTESTED',

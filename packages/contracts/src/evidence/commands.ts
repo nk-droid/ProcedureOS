@@ -81,6 +81,8 @@ export type RecordEvidenceAssessmentPayload = z.output<typeof RecordEvidenceAsse
 
 export const RecordEvidenceAssessmentResult = z.strictObject({
   assessmentId: zId('eva'),
+  /** The run the evidence belongs to; it names the run on the command's audit row (AUD-003). */
+  runId: zId('run'),
   acceptance: EvidenceAcceptance,
   checks: EvidenceChecks,
   method: EvidenceVerificationMethod,
@@ -99,6 +101,8 @@ export type RequestEvidenceVerificationPayload = z.output<
 
 export const RequestEvidenceVerificationResult = z.strictObject({
   assessmentId: zId('eva'),
+  /** The run the evidence belongs to; it names the run on the command's audit row (AUD-003). */
+  runId: zId('run'),
   method: EvidenceVerificationMethod,
   outcome: z.enum(['CONFIRMED', 'CONTRADICTED', 'NOT_FOUND', 'UNABLE']),
 });
