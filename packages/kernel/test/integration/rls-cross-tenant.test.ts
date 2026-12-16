@@ -456,6 +456,27 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
     }),
   },
   {
+    table: 'public.subject_mappings',
+    parents: tenantRow,
+    row: (n) => {
+      const id = ids.next('smp');
+      return {
+        id,
+        lineage_id: id,
+        canonical_kind: 'SUPPLIER_SITE',
+        canonical_id: `SUP-${String(n)}`,
+        external_system: 'JIRA',
+        external_ref_type: 'JIRA_FIELD_VALUE',
+        external_value: `SUP-${String(n)}`,
+        external_value_norm: `SUP-${String(n)}`,
+        mapping_method: 'STABLE_ID_EXACT',
+        proposed_by: 'user:557058:admin',
+        proposed_at: new Date(),
+        valid_from: new Date(),
+      };
+    },
+  },
+  {
     table: 'public.kernel_test_rls_ref',
     row: (n) => ({ id: `ref_${String(n)}`, label: `row ${String(n)}` }),
     roles: ['pos_app', 'pos_analytics_ro'],

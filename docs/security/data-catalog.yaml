@@ -2038,6 +2038,175 @@ tables:
     classification: CONFIDENTIAL
     mutability: M
     tenantScoped: true
+    columns:
+      - name: id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: tenant_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: lineage_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: version
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: supersedes_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: canonical_kind
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: canonical_id # supplier, site or component code
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: external_system
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: external_ref_type
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: external_field_key
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: external_value # S05 design §3.4; values are not logged
+        classification: INTERNAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: external_value_norm
+        classification: INTERNAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: mapping_method
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: suggested_by
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: similarity
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: rationale # free text
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: proposed_by # accountId or app/job principal
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: proposed_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: reviewed_by # accountId
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: reviewed_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: valid_from
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: valid_until
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: status
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: conflict_status
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: data_origin
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: namespace
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: created_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: updated_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
   - table: context_objects # RESTRICTED handling for objects sourced from restricted records
     schema: public
     owner: S05

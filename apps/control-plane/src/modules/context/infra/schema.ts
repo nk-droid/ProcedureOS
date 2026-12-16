@@ -1,8 +1,18 @@
-import type { DataOrigin, FactSchemaOrigin } from '@procedureos/contracts';
+import type {
+  CanonicalKind,
+  DataOrigin,
+  ExternalRefType,
+  FactSchemaOrigin,
+  MappingConflictStatus,
+  MappingExternalSystem,
+  MappingMethod,
+  MappingSuggester,
+  SubjectMappingStatus,
+} from '@procedureos/contracts';
 import type { ColumnType } from 'kysely';
 
 /**
- * Kysely types for the context tables (migration 0018, S05 design §3.2–3.3). `jsonb` columns are
+ * Kysely types for the context tables (migrations 0018–0019, S05 design §3.2–3.4). `jsonb` columns are
  * written as JSON text and read as `unknown`; the registry validates what it reads. Insert-only
  * tables type every column's update as `never`.
  */
@@ -45,7 +55,44 @@ export type ContextContractsTable = {
   created_at: ColumnType<Date, Date, never>;
 };
 
+/** Updatable by pos_app (column grants, S05-DR-174). */
+type Mutable<T> = ColumnType<T, T | undefined, T>;
+type FixedDate = ColumnType<Date, Date, never>;
+
+export type SubjectMappingsTable = {
+  id: Fixed<string>;
+  tenant_id: Fixed<string>;
+  lineage_id: Fixed<string>;
+  version: Fixed<number>;
+  supersedes_id: FixedDefault<string | null>;
+  canonical_kind: Fixed<CanonicalKind>;
+  canonical_id: Fixed<string>;
+  external_system: Fixed<MappingExternalSystem>;
+  external_ref_type: Fixed<ExternalRefType>;
+  external_field_key: FixedDefault<string | null>;
+  external_value: Fixed<string>;
+  external_value_norm: Fixed<string>;
+  mapping_method: Fixed<MappingMethod>;
+  suggested_by: FixedDefault<MappingSuggester | null>;
+  /** numeric(4,3): node-postgres returns a string. */
+  similarity: ColumnType<string | null, number | null | undefined, never>;
+  rationale: FixedDefault<string | null>;
+  proposed_by: Fixed<string>;
+  proposed_at: FixedDate;
+  reviewed_by: FixedDefault<string | null>;
+  reviewed_at: ColumnType<Date | null, Date | null | undefined, never>;
+  valid_from: FixedDate;
+  valid_until: ColumnType<Date | null, Date | null | undefined, Date | null>;
+  status: Mutable<SubjectMappingStatus>;
+  conflict_status: Mutable<MappingConflictStatus>;
+  data_origin: FixedDefault<DataOrigin>;
+  namespace: FixedDefault<string | null>;
+  created_at: FixedDate;
+  updated_at: ColumnType<Date, Date, Date>;
+};
+
 export type ContextTables = {
   fact_schemas: FactSchemasTable;
   context_contracts: ContextContractsTable;
+  subject_mappings: SubjectMappingsTable;
 };

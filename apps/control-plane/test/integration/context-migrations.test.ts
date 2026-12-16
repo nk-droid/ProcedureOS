@@ -17,15 +17,17 @@ import type {
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 /**
- * T05-005 (and T05-007 when it lands): the context tables. Forced RLS keeps tenants apart
- * (INV-01); the registry tables are insert-only for pos_app (class I); CHECKs repeat the stored
+ * T05-005 and T05-007: the context tables. Forced RLS keeps tenants apart (INV-01); the registry
+ * tables are insert-only and subject mappings update only status and interval columns for
+ * pos_app (S05-DR-174); CHECKs repeat the stored
  * invariants (S05-DR-031, -039, -049); the partial unique indexes separate published contracts
  * from sandbox drafts (design §3.3); the data catalog classifies every column; the migrations
  * re-run without changing anything.
  */
 const MIGRATIONS = join(repoRoot(), 'apps/control-plane/migrations');
-const CONTEXT_MIGRATIONS = ['0018_context_registry'] as const;
-const TABLES = ['context_contracts', 'fact_schemas'] as const;
+const CONTEXT_MIGRATIONS = ['0018_context_registry', '0019_context_mapping'] as const;
+const REGISTRY_TABLES = ['context_contracts', 'fact_schemas'] as const;
+const TABLES = ['context_contracts', 'fact_schemas', 'subject_mappings'] as const;
 const HASH_A = `sha256:${'a'.repeat(64)}`;
 const HASH_B = `sha256:${'b'.repeat(64)}`;
 
@@ -104,6 +106,29 @@ const contractRow = (tenantId: string, overrides: Record<string, unknown> = {}) 
   ...overrides,
 });
 
+const VALID_FROM = new Date('2026-12-10T00:00:00.000Z');
+
+const mappingRow = (tenantId: string, overrides: Record<string, unknown> = {}) => {
+  const id = ids.next('smp');
+  return {
+    id,
+    tenant_id: tenantId,
+    lineage_id: id,
+    canonical_kind: 'SUPPLIER_SITE',
+    canonical_id: 'SUP-ACME-SITE-01',
+    external_system: 'JIRA',
+    external_ref_type: 'JIRA_FIELD_VALUE',
+    external_field_key: 'customfield_10042',
+    external_value: 'SUP-ACME-SITE-01 ',
+    external_value_norm: 'SUP-ACME-SITE-01',
+    mapping_method: 'STABLE_ID_EXACT',
+    proposed_by: 'user:557058:proposer',
+    proposed_at: VALID_FROM,
+    valid_from: VALID_FROM,
+    ...overrides,
+  };
+};
+
 const tenantRow = (tenant: TenantId): CrossTenantParent => ({
   table: 'public.tenants',
   row: {
@@ -140,6 +165,11 @@ const HARNESS: readonly CrossTenantTable[] = [
           contract_hash: `sha256:${String(n).padStart(64, '0')}`,
         }),
       ),
+  },
+  {
+    table: 'public.subject_mappings',
+    parents: (tenant) => [tenantRow(tenant)],
+    row: (n, tenant) => strip(mappingRow(tenant, { canonical_id: `SUP-${String(n)}` })),
   },
 ];
 
@@ -195,8 +225,8 @@ describe('pos_app privileges', () => {
       `UPDATE public.fact_schemas SET body_hash = ${lit(HASH_B)}`,
       `UPDATE public.context_contracts SET contract_hash = ${lit(HASH_B)}`,
       `UPDATE public.context_contracts SET registered_for = '{}'`,
-      ...TABLES.map((table) => `DELETE FROM public.${table}`),
-      ...TABLES.map((table) => `TRUNCATE public.${table}`),
+      ...REGISTRY_TABLES.map((table) => `DELETE FROM public.${table}`),
+      ...REGISTRY_TABLES.map((table) => `TRUNCATE public.${table}`),
     ];
     const codes = await Promise.all(
       refused.map((statement) =>
@@ -211,9 +241,11 @@ describe('pos_app privileges', () => {
     const mutability = await tdb.postgres.sql<{ relname: string; mutability: string }>(
       `SELECT relname, obj_description(oid, 'pg_class') AS mutability FROM pg_class
         WHERE relnamespace = 'public'::regnamespace AND relname = ANY($1) ORDER BY relname`,
-      [TABLES],
+      [REGISTRY_TABLES],
     );
-    expect(mutability.map((m) => m.mutability)).toEqual(TABLES.map(() => 'pos:mutability=I'));
+    expect(mutability.map((m) => m.mutability)).toEqual(
+      REGISTRY_TABLES.map(() => 'pos:mutability=I'),
+    );
   });
 
   it('inserts through RLS for its own tenant only', async () => {
@@ -400,6 +432,127 @@ describe('context_contracts', () => {
   });
 });
 
+describe('subject_mappings', () => {
+  it('lets pos_app change only status, conflict status and the interval end', async () => {
+    const row = mappingRow(tenantA);
+    await insert('subject_mappings', row);
+    const refused = [
+      `UPDATE public.subject_mappings SET canonical_id = 'SUP-OTHER'`,
+      `UPDATE public.subject_mappings SET external_value = 'SUP-OTHER'`,
+      `UPDATE public.subject_mappings SET mapping_method = 'REVIEWED_MAPPING'`,
+      `UPDATE public.subject_mappings SET rationale = 'Changed after the fact.'`,
+      `UPDATE public.subject_mappings SET valid_from = now()`,
+      `UPDATE public.subject_mappings SET reviewed_by = 'user:557058:reviewer'`,
+      `UPDATE public.subject_mappings SET version = 2`,
+      `DELETE FROM public.subject_mappings`,
+    ];
+    const codes = await Promise.all(
+      refused.map((statement) =>
+        asTenant(tenantA, statement).then(
+          () => 'allowed',
+          (error: unknown) => (error as { code?: string }).code,
+        ),
+      ),
+    );
+    expect(codes).toEqual(refused.map(() => '42501'));
+    expect(
+      await asTenant(
+        tenantA,
+        `UPDATE public.subject_mappings SET status = 'SUPERSEDED', conflict_status = 'CONFLICT_DETECTED',
+           valid_until = '2026-12-20T00:00:00Z', updated_at = now() WHERE id = ${lit(row.id)}
+         RETURNING id`,
+      ),
+    ).toEqual([{ id: row.id }]);
+  });
+
+  it.each([
+    ['an empty interval', { valid_until: VALID_FROM }, 'interval_ck'],
+    [
+      'an interval that ends before it starts',
+      { valid_until: new Date('2026-12-01T00:00:00Z') },
+      'interval_ck',
+    ],
+    [
+      'a normalized value that is not the trimmed value',
+      { external_value_norm: 'sup-acme-site-01' },
+      'norm_ck',
+    ],
+    ['a blank value', { external_value: '   ', external_value_norm: '' }, 'norm_ck'],
+    ['an unknown kind', { canonical_kind: 'VENDOR' }, 'kind_ck'],
+    ['a canonical id with spaces', { canonical_id: 'SUP ACME' }, 'canonical_id_ck'],
+    [
+      'a field key that is not a Jira field',
+      { external_field_key: 'Supplier Site' },
+      'field_key_ck',
+    ],
+    ['an unknown method', { mapping_method: 'FUZZY' }, 'method_ck'],
+    ['a short rationale', { rationale: 'ok' }, 'rationale_ck'],
+    [
+      'a reviewed mapping in force without a reviewer',
+      { mapping_method: 'REVIEWED_MAPPING', rationale: 'Matches the supplier master.' },
+      'review_ck',
+    ],
+    ['a reviewer without a time', { reviewed_by: 'user:557058:reviewer' }, 'reviewed_pair_ck'],
+    ['a similarity outside candidates', { similarity: 0.9 }, 'similarity_candidate_ck'],
+    ['a later version without a predecessor', { version: 2 }, 'lineage_start_ck'],
+  ])('rejects %s', async (_label, overrides, check) => {
+    await expect(insert('subject_mappings', mappingRow(tenantA, overrides))).rejects.toMatchObject({
+      code: '23514',
+      constraint: `subject_mappings_${check}`,
+    });
+  });
+
+  it('keeps versions in their lineage and tenant', async () => {
+    const first = mappingRow(tenantA);
+    await insert('subject_mappings', first);
+    const next = mappingRow(tenantA, {
+      lineage_id: first.id,
+      version: 2,
+      supersedes_id: first.id,
+      canonical_id: 'SUP-ACME-SITE-02',
+    });
+    await expect(insert('subject_mappings', next)).resolves.toEqual([]);
+    await expect(
+      insert(
+        'subject_mappings',
+        mappingRow(tenantA, { lineage_id: first.id, version: 2, supersedes_id: first.id }),
+      ),
+    ).rejects.toMatchObject({ code: '23505', constraint: 'subject_mappings_lineage_version_key' });
+    await expect(
+      insert(
+        'subject_mappings',
+        mappingRow(tenantB, { lineage_id: first.id, version: 3, supersedes_id: next.id }),
+      ),
+    ).rejects.toMatchObject({ code: '23503' });
+  });
+
+  it('keeps one establishing mapping in force per value and subject (ux_smp_active_exact)', async () => {
+    await insert('subject_mappings', mappingRow(tenantA));
+    await expect(insert('subject_mappings', mappingRow(tenantA))).rejects.toMatchObject({
+      code: '23505',
+      constraint: 'ux_smp_active_exact',
+    });
+    const candidate = {
+      mapping_method: 'UNREVIEWED_CANDIDATE',
+      suggested_by: 'FUZZY_MATCH',
+      similarity: 0.82,
+    };
+    await insert('subject_mappings', mappingRow(tenantA, candidate));
+    await insert('subject_mappings', mappingRow(tenantA, candidate));
+    await insert('subject_mappings', mappingRow(tenantA, { status: 'SUPERSEDED' }));
+    await insert('subject_mappings', mappingRow(tenantA, { canonical_kind: 'SUPPLIER' }));
+    await insert('subject_mappings', mappingRow(tenantA, { canonical_id: 'SUP-ACME-SITE-02' }));
+    await insert(
+      'subject_mappings',
+      mappingRow(tenantA, {
+        mapping_method: 'REVIEWED_MAPPING',
+        status: 'PENDING_REVIEW',
+        rationale: 'The site code on the finding is the supplier master code.',
+      }),
+    );
+  });
+});
+
 describe('data catalog', () => {
   it('classifies every column of the context tables', async () => {
     const catalog = loadDataCatalog();
@@ -416,7 +569,7 @@ describe('data catalog', () => {
     for (const table of TABLES) {
       expect(catalog.tables.find((t) => t.table === table)).toMatchObject({
         owner: 'S05',
-        mutability: 'I',
+        mutability: table === 'subject_mappings' ? 'M' : 'I',
       });
     }
   });
@@ -443,6 +596,7 @@ describe('migrations', () => {
   it('re-run without changing definitions or rows', async () => {
     await insert('fact_schemas', schemaRow(tenantA));
     await insert('context_contracts', contractRow(tenantA));
+    await insert('subject_mappings', mappingRow(tenantA));
     const before = await definitions();
     expect(before).toHaveLength(TABLES.length);
     const rows = () =>
