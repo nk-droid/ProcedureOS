@@ -401,3 +401,81 @@ body {
   list-style: none;
   columns: 2 220px;
 }
+
+/* Lists of records and cards (sources, procedures, executions). */
+.pos-list,
+.pos-clauses {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pos-source,
+.pos-clause,
+.pos-card {
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--ds-border, #dcdfe4);
+  border-radius: 3px;
+}
+
+.pos-source__title,
+.pos-clause__title {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.pos-source__meta,
+.pos-clause__path {
+  margin: 0;
+  color: var(--ds-text-subtle, #44546f);
+  font-weight: 400;
+}
+
+.pos-clause__text {
+  margin: 4px 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pos-clause__cites {
+  margin: 0;
+}
+
+.pos-clause[data-cited='true'],
+.pos-clause:has(.pos-clause__cites) {
+  border-inline-start: 4px solid var(--ds-border-information, #1d7afc);
+}
+
+.pos-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.pos-table th,
+.pos-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ds-border, #dcdfe4);
+  text-align: start;
+  vertical-align: top;
+}
+
+.pos-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--ds-border, #dcdfe4);
+}
+
+.pos-tab[aria-selected='true'] {
+  border-bottom: 2px solid var(--ds-border-selected, #0c66e4);
+  font-weight: 600;
+}
+
+.pos-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}

@@ -1,5 +1,42 @@
 import type {
   AddRoleMappingMemberPayload,
+  CompilationResultView,
+  ExecutionSummary,
+  ExecutionView,
+  GetCompilationResultParams,
+  GetExecutionObligationsParams,
+  GetExecutionObligationsResult,
+  GetExecutionParams,
+  GetExecutionTimelineParams,
+  GetExecutionTimelineResult,
+  GetProcedureParams,
+  GetRejectedAttemptsResult as GetRejectedAttemptsResultSchema,
+  GetRequiredEvidenceParams,
+  GetRequiredEvidenceResult,
+  GetSourceClausesParams,
+  GetSourceParams,
+  GetSourceResult,
+  GetSourceSnapshotParams,
+  GetSourceSnapshotResult,
+  ImportSourceInput,
+  ImportSourceResult,
+  ListExecutionsParams,
+  ListProceduresParams,
+  ListSourcesParams,
+  PermissionFilteredExplanation,
+  ProcedureView,
+  PublishProcedureVersionPayload,
+  PublishProcedureVersionResult,
+  RecordProcedureReviewPayload,
+  RecordProcedureReviewResult,
+  SourceClauseItem,
+  SourceSummary,
+  StartExecutionPayload,
+  StartExecutionResult,
+  SubmitProcedureForReviewPayload,
+  SubmitProcedureForReviewResult,
+  ValidateProcedurePayload,
+  ValidateProcedureResult,
   AddRoleMappingMemberResult,
   AdminHealthOverview,
   ArchiveRoleMappingPayload,
@@ -41,11 +78,18 @@ import type {
   UpdateTenantSettingsPayload,
   UpdateTenantSettingsResult,
 } from '@procedureos/contracts';
+import type {
+  GetDecisionExplanationParams,
+  ListProcedureVersionsParams,
+  ListProcedureVersionsResult,
+} from './proposedQueries.js';
 
 /**
  * Typed operations the UI calls, keyed by query/command name. Types come from the owners'
  * contracts; add an entry when an owner publishes a query or command the UI uses.
  */
+type GetRejectedAttemptsResult = ReturnType<typeof GetRejectedAttemptsResultSchema.parse>;
+
 export type QueryCatalog = {
   getSystemStatus: { params: Record<string, never>; result: SystemStatus };
   getMyCapabilities: { params: GetMyCapabilitiesParams; result: GetMyCapabilitiesResult };
@@ -60,6 +104,34 @@ export type QueryCatalog = {
   listDeadLetterItems: { params: ListDeadLetterItemsParams; result: Page<DeadLetterItemView> };
   getInstallationDetails: { params: Record<string, never>; result: InstallationDetails };
   getAdminHealthOverview: { params: Record<string, never>; result: AdminHealthOverview };
+  // S04 sources (`procedure.read`).
+  listSources: { params: ListSourcesParams; result: Page<SourceSummary> };
+  getSource: { params: GetSourceParams; result: GetSourceResult };
+  getSourceSnapshot: { params: GetSourceSnapshotParams; result: GetSourceSnapshotResult };
+  getSourceClauses: { params: GetSourceClausesParams; result: Page<SourceClauseItem> };
+  // S09 catalog and S06 compilation.
+  listProcedures: { params: ListProceduresParams; result: Page<ProcedureView> };
+  getProcedure: { params: GetProcedureParams; result: ProcedureView };
+  getCompilationResult: { params: GetCompilationResultParams; result: CompilationResultView };
+  // S10 runtime, S12 evidence and audit.
+  listExecutions: { params: ListExecutionsParams; result: Page<ExecutionSummary> };
+  getExecution: { params: GetExecutionParams; result: ExecutionView };
+  getExecutionObligations: {
+    params: GetExecutionObligationsParams;
+    result: GetExecutionObligationsResult;
+  };
+  getRequiredEvidence: { params: GetRequiredEvidenceParams; result: GetRequiredEvidenceResult };
+  getExecutionTimeline: { params: GetExecutionTimelineParams; result: GetExecutionTimelineResult };
+  getRejectedAttempts: { params: GetExecutionParams; result: GetRejectedAttemptsResult };
+  // Proposed owner queries (see proposedQueries.ts): not served by the control plane yet.
+  listProcedureVersions: {
+    params: ListProcedureVersionsParams;
+    result: ListProcedureVersionsResult;
+  };
+  getDecisionExplanation: {
+    params: GetDecisionExplanationParams;
+    result: PermissionFilteredExplanation;
+  };
 };
 export type QueryName = keyof QueryCatalog;
 export type QueryParams<Q extends QueryName> = QueryCatalog[Q]['params'];
@@ -92,6 +164,21 @@ export type CommandCatalog = {
   };
   replayDeadLetterItem: { payload: ReplayDeadLetterItemPayload; result: DeadLetterItemChange };
   discardDeadLetterItem: { payload: DiscardDeadLetterItemPayload; result: DeadLetterItemChange };
+  importSource: { payload: ImportSourceInput; result: ImportSourceResult };
+  validateProcedure: { payload: ValidateProcedurePayload; result: ValidateProcedureResult };
+  submitProcedureForReview: {
+    payload: SubmitProcedureForReviewPayload;
+    result: SubmitProcedureForReviewResult;
+  };
+  recordProcedureReview: {
+    payload: RecordProcedureReviewPayload;
+    result: RecordProcedureReviewResult;
+  };
+  publishProcedureVersion: {
+    payload: PublishProcedureVersionPayload;
+    result: PublishProcedureVersionResult;
+  };
+  startExecution: { payload: StartExecutionPayload; result: StartExecutionResult };
 };
 export type CommandName = keyof CommandCatalog;
 export type CommandPayload<C extends CommandName> = CommandCatalog[C]['payload'];
