@@ -293,9 +293,11 @@ export class CommandBus {
       if (joined !== undefined && (isRetryable(error) || signal?.aborted === true)) throw error;
       const rejection = this.#classify(error, progress.stage, signal, preflight);
       const target = commandTarget(progress.resource, rejection.request?.expected ?? []);
+      const payloadSchema =
+        command === UNKNOWN_COMMAND ? undefined : this.#options.registry.get(command)?.payload;
       await this.#rejections.record(
         ctx,
-        { command, rejection, target },
+        { command, rejection, target, ...(payloadSchema === undefined ? {} : { payloadSchema }) },
         joined === undefined ? {} : { tx: joined },
       );
       span.set({

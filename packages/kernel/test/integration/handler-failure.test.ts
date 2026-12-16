@@ -58,7 +58,7 @@ const writeThenFail = defineCommand({
         throw new Error('handler bug');
       case 'domain':
         throw new DomainRejection('PRECONDITION_FAILED', {
-          fieldErrors: [{ path: 'failure', code: 'CUSTOM:NOT_NOW', message: 'not now' }],
+          fieldErrors: [{ path: 'payload.failure', code: 'CUSTOM:NOT_NOW', message: 'not now' }],
           reason: 'NOT_NOW',
         });
       case 'deadline':
@@ -173,7 +173,7 @@ describe('a handler that throws after writing (S02-AC-015)', () => {
     expect(row).toMatchObject({
       result: 'REJECTED',
       error_code: 'PRECONDITION_FAILED',
-      field_errors: [{ path: 'failure', code: 'CUSTOM:NOT_NOW' }],
+      field_errors: [{ path: 'payload.failure', code: 'CUSTOM:NOT_NOW' }],
     });
   });
 

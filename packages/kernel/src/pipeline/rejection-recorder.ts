@@ -13,12 +13,14 @@ import type {
   TrustedContext,
   Tx,
 } from '@procedureos/contracts';
+import type { z } from 'zod';
 import type { KernelAuditWriter } from '../audit/writer.js';
 import type { Secret } from '../config/secret.js';
 import { withSavepoint } from '../db/tx.js';
 import type { Database } from '../db/tx.js';
 import type { KernelOutboxWriter } from '../outbox/writer.js';
 import { principalHash } from '../telemetry/principal-hash.js';
+import { recordedFieldErrors } from './recorded-field-errors.js';
 import type { PipelineStage, StageRejection } from './rejection.js';
 import type { CommandTarget } from './target.js';
 
@@ -70,13 +72,16 @@ export type CommandRejection = {
   readonly rejection: StageRejection;
   /** The command's resource or first `expected` aggregate, when known. */
   readonly target: CommandTarget | undefined;
+  /** The command's payload schema, which recorded field-error paths are masked against. */
+  readonly payloadSchema?: z.core.$ZodType;
 };
 
 /**
  * Records refused commands (AUD-004, S02-DR-026) after the command's transaction rolled back: a
  * `REJECTION` audit row and a `CommandRejected` event in a new short transaction, or, for joined
  * dispatch, in a savepoint of the caller's transaction. Only paths, codes and identifiers are
- * recorded, never payload values. S2 rate-limit rejections are aggregated by the HTTP layer and
+ * recorded, never payload values: field-error paths name only keys the schema declares, a key the
+ * client chose being `*` (`recordedFieldErrors`). S2 rate-limit rejections are aggregated by the HTTP layer and
  * not recorded here. Recording never throws: a failed write is reported and the caller's response
  * stays as it was (E-16).
  */
@@ -113,7 +118,7 @@ export class RejectionRecorder {
   }
 
   async #write(tx: Tx, ctx: TrustedContext, refused: CommandRejection): Promise<void> {
-    const { rejection, target, command } = refused;
+    const { rejection, target, command, payloadSchema } = refused;
     const { stage, code } = rejection;
     const request = rejection.request;
     const occurredAt = this.#options.clock.now();
@@ -127,7 +132,7 @@ export class RejectionRecorder {
       ...(target === undefined ? {} : { aggregate: target }),
       ...(rejection.fieldErrors.length === 0
         ? {}
-        : { fieldErrors: rejection.fieldErrors.map(({ path, code }) => ({ path, code })) }),
+        : { fieldErrors: recordedFieldErrors(rejection.fieldErrors, payloadSchema) }),
       ...(rejection.authz === undefined ? {} : { authz: rejection.authz }),
       occurredAt,
     });

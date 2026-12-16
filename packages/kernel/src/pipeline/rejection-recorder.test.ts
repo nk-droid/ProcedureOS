@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { CommandRejected } from '@procedureos/contracts';
 import type { OutboxEventInput, Sha256, Tx } from '@procedureos/contracts';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import type { RejectionAuditInput } from '../audit/writer.js';
 import { Secret } from '../config/secret.js';
 import type { TxOptions } from '../db/tx.js';
@@ -60,11 +61,22 @@ function recorder(failWith?: Error): { recorder: RejectionRecorder } & Recorded 
   return { recorder: instance, ...recorded };
 }
 
+const payloadSchema = z.strictObject({
+  title: z.string().max(5),
+  labels: z.record(z.string(), z.string().max(5)),
+});
+
 const rejected = (stage: PipelineStage, target?: CommandTarget) => ({
   command: 'publishProcedure',
+  payloadSchema,
   rejection: new StageRejection(stage, stage === 'S4' ? 'VALIDATION_FAILED' : 'FORBIDDEN', {
     fieldErrors:
-      stage === 'S4' ? [{ path: 'title', code: 'TOO_BIG', message: 'canary-value' }] : [],
+      stage === 'S4'
+        ? [
+            { path: 'payload.title', code: 'TOO_BIG', message: 'canary-value' },
+            { path: 'payload.labels.canary-key', code: 'TOO_BIG', message: 'canary-value' },
+          ]
+        : [],
     request: {
       command: 'publishProcedure',
       commandId: ids.next('cor').slice(4),
@@ -92,7 +104,11 @@ describe('RejectionRecorder', () => {
         result: 'REJECTED',
         requestHash: HASH,
         aggregate: { type: 'procedure', id: procedure },
-        fieldErrors: [{ path: 'title', code: 'TOO_BIG' }],
+        // Paths and codes only; the client's own key is masked (S02-DR-026).
+        fieldErrors: [
+          { path: 'payload.title', code: 'TOO_BIG' },
+          { path: 'payload.labels.*', code: 'TOO_BIG' },
+        ],
         occurredAt: NOW,
       }),
     ]);

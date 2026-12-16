@@ -112,7 +112,8 @@ describe('a rejected command', () => {
     expect(audits[0]?.field_errors).toEqual(
       expect.arrayContaining([
         { path: 'payload.title', code: 'TOO_BIG' },
-        { path: 'payload.CANARY', code: 'UNRECOGNIZED_KEY' },
+        // The unknown key is the client's text: recorded as `*` (S02-DR-026).
+        { path: 'payload.*', code: 'UNRECOGNIZED_KEY' },
       ]),
     );
 

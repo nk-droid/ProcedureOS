@@ -22,6 +22,7 @@ import { CommandBus } from '../pipeline/command-bus.js';
 import type { CommandBusOptions, CommandOutcome, TxRetryReason } from '../pipeline/command-bus.js';
 import { defineCommand, isAuthenticatedOnly } from '../pipeline/define-command.js';
 import type { CommandSpec, StrictPayload } from '../pipeline/define-command.js';
+import { recordedFieldErrors } from '../pipeline/recorded-field-errors.js';
 import { StageRejection } from '../pipeline/rejection.js';
 import type { PipelineStage } from '../pipeline/rejection.js';
 import { CommandRegistry } from '../pipeline/registry.js';
@@ -548,8 +549,8 @@ class Matrix {
     assert.equal(row.payload, null, 'a REJECTION row carries no payload (AUD-004)');
     assert.deepEqual(
       row.field_errors ?? [],
-      rejection.fieldErrors.map(({ path, code: c }) => ({ path, code: c })),
-      'field errors as paths and codes only',
+      recordedFieldErrors(rejection.fieldErrors, this.definition.payload),
+      'field errors as paths and codes only, client-chosen keys masked',
     );
     assert.deepEqual(
       trace.outbox.map((r) => r.event_type),
