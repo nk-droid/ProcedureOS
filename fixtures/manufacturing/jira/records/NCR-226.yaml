@@ -1,0 +1,17 @@
+# Jira register record (S19 design §3.6, T19-016). SYNTHETIC — Northstar demo.
+fixtureKey: NCR-226
+summary: 'NCR-226 Burr on BRK-17 rev C, supplier recorded as Acme Industrial (SYNTHETIC — Northstar demo)'
+jiraStatus: To Do
+labels: [pos-demo-northstar, pos-fx-ncr-226]
+fields:
+  recordType: 'NCR'
+  receivingPlantId: 'NS-PLANT-02'
+  componentId: 'BRK-17'
+  componentRevision: 'C'
+  supplierDisplayText: 'Acme Industrial'
+  severity: 'MINOR'
+  nonWaivable: 'false'
+  dispositionState: 'OPEN'
+  containmentState: 'NOT_STARTED'
+description: >-
+  Burr found on BRK-17 revision C at Northstar Plant 02. The supplier was recorded only as the free text "Acme Industrial" with no supplier ID or site, so the finding cannot be matched to a scope without review.

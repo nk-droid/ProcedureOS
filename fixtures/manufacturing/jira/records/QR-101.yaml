@@ -1,0 +1,15 @@
+# Jira register record (S19 design §3.6, T19-016). SYNTHETIC — Northstar demo.
+fixtureKey: QR-101
+summary: 'QR-101 Qualify Acme Site A for BRK-17 rev C at Plant 01 (SYNTHETIC — Northstar demo)'
+jiraStatus: To Do
+labels: [pos-demo-northstar, pos-fx-qr-101]
+fields:
+  recordType: 'QUALIFICATION_REQUEST'
+  supplierId: 'SUP-ACME'
+  supplierSiteId: 'SUP-ACME-SITE-01'
+  receivingPlantId: 'NS-PLANT-01'
+  componentId: 'BRK-17'
+  componentRevision: 'C'
+  declaredCriticality: 'medium'
+description: >-
+  Procurement asks to qualify Acme Site A to supply mounting bracket BRK-17 revision C to Northstar Plant 01. An open non-conformance on this exact part and site is linked (NCR-204).

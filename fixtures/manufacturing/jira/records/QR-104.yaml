@@ -1,0 +1,15 @@
+# Jira register record (S19 design §3.6, T19-016). SYNTHETIC — Northstar demo.
+fixtureKey: QR-104
+summary: 'QR-104 Qualify Acme Site B for BRK-17 rev C at Plant 01 (SYNTHETIC — Northstar demo)'
+jiraStatus: To Do
+labels: [pos-demo-northstar, pos-fx-qr-104]
+fields:
+  recordType: 'QUALIFICATION_REQUEST'
+  supplierId: 'SUP-ACME'
+  supplierSiteId: 'SUP-ACME-SITE-02'
+  receivingPlantId: 'NS-PLANT-01'
+  componentId: 'BRK-17'
+  componentRevision: 'C'
+  declaredCriticality: 'medium'
+description: >-
+  Qualification for Acme Site B. The linked NCR-204 was raised against Acme Site A, so it does not apply to this site.

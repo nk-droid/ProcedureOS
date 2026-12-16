@@ -1,0 +1,21 @@
+# Jira register record (S19 design §3.6, T19-016). SYNTHETIC — Northstar demo.
+fixtureKey: CAPA-88
+summary: 'CAPA-88 Fixture tooling replacement for BRK-17 bore (SYNTHETIC — Northstar demo)'
+jiraStatus: Done
+labels: [pos-demo-northstar, pos-fx-capa-88]
+fields:
+  recordType: 'CAPA'
+  supplierId: 'SUP-ACME'
+  supplierSiteId: 'SUP-ACME-SITE-01'
+  componentId: 'BRK-17'
+  componentRevision: 'C'
+  correctiveActionState: 'IMPLEMENTED'
+  effectivenessState: 'PENDING_VERIFICATION'
+  rootCauseHypothesis: 'Worn locating pin in the boring fixture at Acme Site A shifted the bore position.'
+  containmentActions: 'Quarantine of lot LOT-2611-047 at Plant 01 and 100% sort of stock at Acme Site A.'
+  correctiveActions: 'Boring fixture tooling replaced and first parts measured.'
+  preventiveActions: 'Locating pins added to the preventive maintenance plan with a wear gauge check.'
+  effectivenessMethod: 'REINSPECTION'
+  effectivenessWindowDays: 30
+description: >-
+  Corrective action for NCR-204. The Jira issue is Done because the tooling was replaced, but effectiveness is not verified yet: re-inspection of the next lots over a 30-day window is pending. Jira Done does not mean the action was effective.

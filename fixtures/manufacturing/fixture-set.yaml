@@ -27,3 +27,7 @@ files:
         clauseMap: sources/confluence/sop-sq-001/clause-map.v1.0.yaml
   jira:
     project: jira/project.yaml
+    links: jira/links.yaml
+    jql: jira/jql.yaml
+    applicability: jira/applicability-matrix.yaml
+    csv: jira/import/nsq-records.csv

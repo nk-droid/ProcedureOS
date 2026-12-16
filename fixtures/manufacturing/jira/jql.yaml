@@ -1,0 +1,29 @@
+# Register queries bound to the Northstar scopes, with the records each must return (T19-015/016).
+# `pnpm seed validate` evaluates the registered templates offline against records/ and links.yaml.
+# Graph discovery is out of R1 (PRG-DEC-02): linked findings outside a query's result, such as
+# NCR-219 for QR-101 or NCR-226 for QR-105, reach S05 through the request's issue links.
+schemaVersion: 1
+projectKey: NSQ
+queries:
+  - {
+      key: QF-SCOPE-A,
+      template: qualityFindingRegister,
+      scope: SCOPE-A,
+      expect: [INSP-311, NCR-204],
+    }
+  - { key: QF-SCOPE-B, template: qualityFindingRegister, scope: SCOPE-B, expect: [] }
+  - {
+      key: QF-SCOPE-C,
+      template: qualityFindingRegister,
+      scope: SCOPE-C,
+      expect: [INSP-311, NCR-204],
+    }
+  - { key: QF-SCOPE-D, template: qualityFindingRegister, scope: SCOPE-D, expect: [] }
+  - {
+      key: QF-SCOPE-E,
+      template: qualityFindingRegister,
+      scope: SCOPE-E,
+      expect: [INSP-311, NCR-204],
+    }
+  - { key: CA-NCR-204, template: correctiveActionRegister, finding: NCR-204, expect: [CAPA-88] }
+  - { key: CA-NCR-219, template: correctiveActionRegister, finding: NCR-219, expect: [] }

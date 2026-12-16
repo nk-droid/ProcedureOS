@@ -1,0 +1,33 @@
+# Expected finding applicability per scope (S19 design §3.6 matrix, S19-AC-009/011). SYNTHETIC.
+# Reference rule (QLF-004, design §3.4.2): APPLICABLE iff supplier, site, component and revision
+# all equal the scope's; NOT_APPLICABLE with the first differing dimension in that order;
+# UNRESOLVED (IDENTITY_UNRESOLVED) iff a dimension is unmapped and no resolved one differs.
+# Receiving plant and batch are references, not dimensions. NCR-226 has no supplier or site ID,
+# so it is UNRESOLVED wherever its component and revision match, and excluded where they differ.
+schemaVersion: 1
+rule: restriction-policy:finding-applicability@1.0.0
+matrix:
+  INSP-311:
+    SCOPE-A: APPLICABLE
+    SCOPE-B: NOT_APPLICABLE/SITE_MISMATCH
+    SCOPE-C: NOT_APPLICABLE/REVISION_MISMATCH
+    SCOPE-D: NOT_APPLICABLE/COMPONENT_MISMATCH
+    SCOPE-E: APPLICABLE
+  NCR-204:
+    SCOPE-A: APPLICABLE
+    SCOPE-B: NOT_APPLICABLE/SITE_MISMATCH
+    SCOPE-C: NOT_APPLICABLE/REVISION_MISMATCH
+    SCOPE-D: NOT_APPLICABLE/COMPONENT_MISMATCH
+    SCOPE-E: APPLICABLE
+  NCR-219:
+    SCOPE-A: NOT_APPLICABLE/SUPPLIER_MISMATCH
+    SCOPE-B: NOT_APPLICABLE/SUPPLIER_MISMATCH
+    SCOPE-C: NOT_APPLICABLE/SUPPLIER_MISMATCH
+    SCOPE-D: NOT_APPLICABLE/SUPPLIER_MISMATCH
+    SCOPE-E: NOT_APPLICABLE/SUPPLIER_MISMATCH
+  NCR-226:
+    SCOPE-A: UNRESOLVED/IDENTITY_UNRESOLVED
+    SCOPE-B: UNRESOLVED/IDENTITY_UNRESOLVED
+    SCOPE-C: NOT_APPLICABLE/REVISION_MISMATCH
+    SCOPE-D: NOT_APPLICABLE/COMPONENT_MISMATCH
+    SCOPE-E: UNRESOLVED/IDENTITY_UNRESOLVED

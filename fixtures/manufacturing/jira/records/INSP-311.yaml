@@ -1,0 +1,18 @@
+# Jira register record (S19 design §3.6, T19-016). SYNTHETIC — Northstar demo.
+fixtureKey: INSP-311
+summary: 'INSP-311 Lot LOT-2611-047 failed bore Ø check at receiving (SYNTHETIC — Northstar demo)'
+jiraStatus: To Do
+labels: [pos-demo-northstar, pos-fx-insp-311]
+fields:
+  recordType: 'INCOMING_INSPECTION'
+  supplierId: 'SUP-ACME'
+  supplierSiteId: 'SUP-ACME-SITE-01'
+  receivingPlantId: 'NS-PLANT-01'
+  componentId: 'BRK-17'
+  componentRevision: 'C'
+  supplierDisplayText: 'Acme Site A'
+  batchIds: 'LOT-2611-047'
+  severity: 'MAJOR'
+  dispositionState: 'CLOSED'
+description: >-
+  Receiving inspection at Northstar Plant 01 measured the bore diameter of BRK-17 revision C parts from lot LOT-2611-047 outside tolerance. The inspection is closed; the nonconformance is tracked as NCR-204.

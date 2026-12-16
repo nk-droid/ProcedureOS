@@ -1,0 +1,19 @@
+# Jira register record (S19 design §3.6, T19-016). SYNTHETIC — Northstar demo.
+fixtureKey: NCR-219
+summary: 'NCR-219 BRK-17 rev C bore Ø out of tolerance, Acma (SYNTHETIC — Northstar demo)'
+jiraStatus: To Do
+labels: [pos-demo-northstar, pos-fx-ncr-219]
+fields:
+  recordType: 'NCR'
+  supplierId: 'SUP-ACMA'
+  supplierSiteId: 'SUP-ACMA-SITE-01'
+  receivingPlantId: 'NS-PLANT-01'
+  componentId: 'BRK-17'
+  componentRevision: 'C'
+  supplierDisplayText: 'Acma Site A'
+  severity: 'MAJOR'
+  nonWaivable: 'false'
+  dispositionState: 'OPEN'
+  containmentState: 'IN_PROGRESS'
+description: >-
+  Same part and defect as NCR-204, but from a different supplier with a look-alike name, Acma Precision Castings. It does not apply to Acme.

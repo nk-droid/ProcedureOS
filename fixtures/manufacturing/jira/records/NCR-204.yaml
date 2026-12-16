@@ -1,0 +1,20 @@
+# Jira register record (S19 design §3.6, T19-016). SYNTHETIC — Northstar demo.
+fixtureKey: NCR-204
+summary: 'NCR-204 BRK-17 rev C bore Ø out of tolerance (SYNTHETIC — Northstar demo)'
+jiraStatus: To Do
+labels: [pos-demo-northstar, pos-fx-ncr-204]
+fields:
+  recordType: 'NCR'
+  supplierId: 'SUP-ACME'
+  supplierSiteId: 'SUP-ACME-SITE-01'
+  receivingPlantId: 'NS-PLANT-01'
+  componentId: 'BRK-17'
+  componentRevision: 'C'
+  supplierDisplayText: 'Acme Site A'
+  batchIds: 'LOT-2611-047'
+  severity: 'MAJOR'
+  nonWaivable: 'false'
+  dispositionState: 'OPEN'
+  containmentState: 'IN_PROGRESS'
+description: >-
+  Bore diameter of BRK-17 revision C from Acme Site A is out of tolerance in lot LOT-2611-047, received at Northstar Plant 01. Suspect stock is being contained. Corrective action: CAPA-88.

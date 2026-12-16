@@ -1,0 +1,14 @@
+# Jira issue links between the Northstar records (S19 design §3.6, T19-016). SYNTHETIC.
+# R1 creates them by hand after the CSV import. `Relates` exists on every
+# site; `Cause` may not exist on a site; then use `fallbackType` (see docs/DEMO-FIXTURES.md).
+schemaVersion: 1
+links:
+  - { from: QR-101, type: Relates, to: NCR-204 }
+  - { from: QR-101, type: Relates, to: NCR-219 }
+  - { from: QR-102, type: Relates, to: NCR-204 }
+  - { from: QR-103, type: Relates, to: NCR-204 }
+  - { from: QR-103, type: Relates, to: NCR-219 }
+  - { from: QR-104, type: Relates, to: NCR-204 }
+  - { from: QR-105, type: Relates, to: NCR-226 }
+  - { from: INSP-311, type: Cause, fallbackType: Relates, to: NCR-204 }
+  - { from: NCR-204, type: Relates, to: CAPA-88 }
