@@ -177,3 +177,65 @@ export function codes(output: CompileOutput): string[] {
 export function withEdges(edges: readonly Record<string, unknown>[]): Record<string, unknown> {
   return procedure({ transitions: edges });
 }
+
+type Item = Record<string, unknown>;
+
+export const CONTAINMENT = 'evidence:scoped-containment@1.0.0';
+
+/** An inline evidence contract for containment records. */
+export function containmentContract(methods: string[] = ['HUMAN_ATTESTED'], verifiers?: string[]) {
+  return {
+    key: 'scoped-containment',
+    version: '1.0.0',
+    title: 'Containment record',
+    evidenceTypes: ['document_reference'],
+    fields: { summary: { type: 'string' } },
+    acceptableVerificationMethods: methods,
+    ...(verifiers === undefined ? {} : { verifiers }),
+    applicability: { scopeDimensions: [], subjectRevisionRequired: false },
+  };
+}
+
+/**
+ * The reference procedure with the SRS §8.5 containment obligation: the ENHANCED route activates
+ * `containment`, satisfied by collecting containment evidence before the restricted end.
+ */
+export function qualification(overrides: Item = {}): Item {
+  const base = procedure();
+  const rules = base['decisionRules'] as Item;
+  return {
+    ...base,
+    evidenceContracts: [containmentContract()],
+    obligations: {
+      containment: {
+        applicability: 'activated_by_rule',
+        node: 'collectContainment',
+        evidenceContract: CONTAINMENT,
+      },
+    },
+    decisionRules: {
+      ...rules,
+      rules: (rules['rules'] as Item[]).map((rule) =>
+        rule['id'] === 'applicableQualityRisk' ? { ...rule, activate: ['containment'] } : rule,
+      ),
+    },
+    steps: [
+      ...(base['steps'] as Item[]),
+      {
+        id: 'collectContainment',
+        type: 'evidence_collection',
+        name: 'Collect containment',
+        assignment: { role: 'quality' },
+        evidence: [{ contract: CONTAINMENT, requiredWhen: { obligation: 'containment' } }],
+      },
+    ],
+    transitions: [
+      ...(base['transitions'] as Item[]).map((edge) =>
+        edge['id'] === 't06' ? { ...edge, to: 'collectContainment' } : edge,
+      ),
+      { id: 't08', from: 'collectContainment', to: 'enhanced', on: 'COMPLETED' },
+      { id: 't09', from: 'collectContainment', to: 'held', on: 'FAILED' },
+    ],
+    ...overrides,
+  };
+}

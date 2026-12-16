@@ -13,6 +13,7 @@ import {
 import { analyzeDataflow } from '../analyses/dataflow.js';
 import { analyzeDecisions, type DecisionSummary } from '../analyses/decisions.js';
 import { analyzeEvidence } from '../analyses/evidence.js';
+import { analyzeObligations } from '../analyses/obligations.js';
 import { analyzeRuleSet } from '../analyses/rule-sets.js';
 import { analyzeStructure } from '../analyses/structural.js';
 import { buildCfg, type Cfg } from '../cfg/graph.js';
@@ -189,9 +190,16 @@ const dataflowStage: Stage = (state) => {
 };
 
 const policyStage: Stage = (state) => {
-  const { model, resolution } = state;
+  const { model, resolution, cfg, sourceMap } = state;
   if (model === undefined || resolution === undefined) return { state, diagnostics: [] };
-  return { state, diagnostics: analyzeEvidence(model, resolution, state.sourceMap) };
+  const diagnostics = analyzeEvidence(model, resolution, sourceMap);
+  if (cfg !== undefined) {
+    const input = { model, cfg, expressions: state.expressions };
+    diagnostics.push(
+      ...analyzeObligations(sourceMap === undefined ? input : { ...input, sourceMap }),
+    );
+  }
+  return { state, diagnostics };
 };
 
 const decisionsStage: Stage = (state) => {

@@ -325,6 +325,72 @@ const rows = [
     fix: 'Move the requirement to a task or evidence node, or declare a verifier for the contract.',
     suppressible: false,
   },
+  {
+    code: 'OBLIGATION_UNDECLARED',
+    severity: 'ERROR',
+    stage: 'RESOLVE',
+    requirementRefs: ['CDR-007'],
+    message: 'Obligation "{obligation}" is not declared.',
+    fix: 'Declare "{obligation}" under obligations or fix the ID.',
+    suppressible: false,
+  },
+  {
+    code: 'OBLIGATION_UNSATISFIABLE',
+    severity: 'ERROR',
+    stage: 'POLICY',
+    requirementRefs: ['CDR-019', 'S06-DR-047'],
+    message: 'Obligation "{obligation}" cannot be satisfied by node "{node}": {reason}.',
+    fix: 'Make "{node}" reachable from every activation point and able to satisfy the obligation.',
+    suppressible: false,
+  },
+  {
+    code: 'SUCCESS_PATH_SKIPS_OBLIGATION',
+    severity: 'ERROR',
+    stage: 'POLICY',
+    requirementRefs: ['CDR-019', 'S06-DR-047'],
+    message:
+      'The path {path} reaches a success end without satisfying obligation "{obligation}" at "{node}".',
+    fix: 'Route that path through "{node}".',
+    suppressible: false,
+  },
+  {
+    code: 'CONDITIONAL_EVIDENCE_MISMATCH',
+    severity: 'ERROR',
+    stage: 'POLICY',
+    requirementRefs: ['CDR-010', 'S06-DR-048'],
+    message:
+      'Node "{node}" always requires {contract}, but obligation "{obligation}" is conditional and some paths reach the node without activating it.',
+    fix: 'Set "requiredWhen: {obligation: {obligation}}" on the requirement.',
+    suppressible: false,
+  },
+  {
+    code: 'OBLIGATION_LIFECYCLE_INVALID',
+    severity: 'ERROR',
+    stage: 'POLICY',
+    requirementRefs: ['QLF-013'],
+    message: 'Qualification-condition obligation "{obligation}" lacks {missing}.',
+    fix: 'Add {missing} to obligation "{obligation}".',
+    suppressible: false,
+  },
+  {
+    code: 'OBLIGATION_NEVER_ACTIVATED',
+    severity: 'WARNING',
+    stage: 'POLICY',
+    requirementRefs: ['CDR-007'],
+    message: 'Obligation "{obligation}" is activated by rule, but no rule outcome activates it.',
+    fix: 'List "{obligation}" in the activate list of a rule, or remove it.',
+    suppressible: true,
+  },
+  {
+    code: 'UNSAFE_WAIVER_NON_WAIVABLE',
+    severity: 'ERROR',
+    stage: 'POLICY',
+    requirementRefs: ['CMP-010'],
+    message:
+      'Exception "{exception}" permits waiving obligation "{obligation}", which is not waivable.',
+    fix: 'Remove "{obligation}" from the waiver of "{exception}".',
+    suppressible: false,
+  },
 ] as const satisfies readonly DiagnosticDefinition[];
 
 export type CompilerDiagnosticCode = (typeof rows)[number]['code'];
