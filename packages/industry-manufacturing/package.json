@@ -18,10 +18,14 @@
     "build": "tsc -b tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint --max-warnings 0 .",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
   },
   "dependencies": {
     "@procedureos/contracts": "workspace:*",
-    "@procedureos/extension-sdk": "workspace:*"
+    "@procedureos/extension-sdk": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "yaml": "2.9.1"
   }
 }

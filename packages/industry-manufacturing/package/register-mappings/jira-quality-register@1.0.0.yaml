@@ -1,0 +1,215 @@
+# Register mapping profile register-mapping:jira-quality-register@1.0.0 (S19 design §3.4.5, T19-015).
+#
+# Logical fields of the Jira quality register, consumed by the S05 register adapter
+# (adapter:jira-scoped-quality@1.0.0) and the S13 finding mapper. Physical field IDs are resolved
+# per site at setup and recorded in the fixture manifest; the logical mapping is the same for
+# every provisioning mechanism. Which mechanisms work on a site (Forge app fields, entity
+# properties or admin-created custom fields) is not yet confirmed [VERIFY: SPK-03 Q02, Q05].
+# R1 uses ADMIN_FIELDS, created by hand (PRG-DEC-02).
+#
+# Jira workflow status is never an input to a quality-context fact (QLF-005, ACC-016): a status
+# category may imply at most `correctiveActionState=IMPLEMENTED` (S13-DR-015), and effectiveness
+# comes only from its own field.
+#
+# JQL template grammar (rendered only by registered templates, S05-DR-071):
+#   {projectKey}        the bound project, as a JQL string literal
+#   {f.<logicalKey>}    the field reference: cf[<n>] for customfield_<n>, else the system field ID
+#   {scope.<dimension>} the external value of a scope dimension, as an escaped JQL string literal
+#   {findingKey}        the issue key of a finding, as a JQL string literal
+# The adapter appends `ORDER BY id ASC`, so templates carry no ORDER BY.
+kind: register-mapping
+key: jira-quality-register
+version: 1.0.0
+adapter: adapter:jira-scoped-quality@1.0.0
+domainFieldMappings: fm:jira-quality-register@1.0.0
+provisioning:
+  mechanisms: [APP_FIELDS, ENTITY_PROPERTIES, ADMIN_FIELDS]
+  r1: ADMIN_FIELDS
+fields:
+  recordType:
+    label: POS Record Type
+    adminFieldType: LABELS
+    valueType: ENUM
+    values: [QUALIFICATION_REQUEST, NCR, INCOMING_INSPECTION, CAPA, SUPPLIER_PROFILE]
+    target: routing
+    required: true
+    recordTypes: [QUALIFICATION_REQUEST, NCR, INCOMING_INSPECTION, CAPA]
+  supplierId:
+    label: POS Supplier ID
+    adminFieldType: LABELS
+    valueType: CANONICAL_ID
+    target: scope
+    scopeDimension: supplier
+    required: true
+    recordTypes: [QUALIFICATION_REQUEST, NCR, INCOMING_INSPECTION, CAPA]
+  supplierSiteId:
+    label: POS Supplier Site ID
+    adminFieldType: LABELS
+    valueType: CANONICAL_ID
+    target: scope
+    scopeDimension: supplierSite
+    required: true
+    recordTypes: [QUALIFICATION_REQUEST, NCR, INCOMING_INSPECTION, CAPA]
+  receivingPlantId:
+    label: POS Receiving Plant ID
+    adminFieldType: LABELS
+    valueType: CANONICAL_ID
+    target: scope
+    scopeDimension: receivingPlant
+    required: true
+    recordTypes: [QUALIFICATION_REQUEST, NCR, INCOMING_INSPECTION]
+  componentId:
+    label: POS Component ID
+    adminFieldType: LABELS
+    valueType: CANONICAL_ID
+    target: scope
+    scopeDimension: component
+    required: true
+    recordTypes: [QUALIFICATION_REQUEST, NCR, INCOMING_INSPECTION, CAPA]
+  componentRevision:
+    label: POS Component Revision
+    adminFieldType: LABELS
+    valueType: CANONICAL_ID
+    target: scope
+    scopeDimension: revision
+    required: true
+    recordTypes: [QUALIFICATION_REQUEST, NCR, INCOMING_INSPECTION, CAPA]
+  supplierDisplayText:
+    label: POS Supplier Display Text
+    adminFieldType: TEXT
+    valueType: TEXT
+    # Free text only ever yields an UNREVIEWED_CANDIDATE mapping (CDR-002).
+    target: candidateMapping
+    required: false
+    recordTypes: [NCR, INCOMING_INSPECTION]
+  batchIds:
+    label: POS Batch IDs
+    adminFieldType: LABELS
+    valueType: ID_LIST
+    target: findingReference
+    required: false
+    recordTypes: [NCR, INCOMING_INSPECTION]
+  severity:
+    label: POS Severity
+    adminFieldType: LABELS
+    valueType: ENUM
+    values: [MINOR, MAJOR, CRITICAL]
+    target: fact
+    required: true
+    recordTypes: [NCR, INCOMING_INSPECTION]
+  nonWaivable:
+    label: POS Non-Waivable
+    adminFieldType: LABELS
+    valueType: BOOLEAN
+    values: ['true', 'false']
+    target: fact
+    required: true
+    recordTypes: [NCR]
+  dispositionState:
+    label: POS Disposition State
+    adminFieldType: LABELS
+    valueType: ENUM
+    values: [OPEN, DISPOSITIONED, CLOSED]
+    target: fact
+    required: true
+    recordTypes: [NCR, INCOMING_INSPECTION]
+  containmentState:
+    label: POS Containment State
+    adminFieldType: LABELS
+    valueType: ENUM
+    values: [NOT_STARTED, IN_PROGRESS, CONTAINED, FAILED]
+    target: fact
+    required: true
+    recordTypes: [NCR]
+  correctiveActionState:
+    label: POS Corrective Action State
+    adminFieldType: LABELS
+    valueType: ENUM
+    values: [NOT_STARTED, IN_PROGRESS, IMPLEMENTED]
+    target: fact
+    required: true
+    recordTypes: [CAPA]
+  effectivenessState:
+    label: POS Effectiveness State
+    adminFieldType: LABELS
+    valueType: ENUM
+    values: [NOT_REQUIRED, PENDING_VERIFICATION, VERIFIED_EFFECTIVE, VERIFIED_INEFFECTIVE]
+    target: fact
+    required: true
+    recordTypes: [CAPA]
+  declaredCriticality:
+    label: POS Declared Criticality
+    adminFieldType: LABELS
+    valueType: ENUM
+    values: [low, medium, high, critical]
+    target: input
+    required: true
+    recordTypes: [QUALIFICATION_REQUEST]
+  supersedesRequestRef:
+    label: POS Supersedes Request
+    adminFieldType: TEXT
+    valueType: ISSUE_KEY
+    target: requalification
+    required: false
+    recordTypes: [QUALIFICATION_REQUEST]
+  # CAPA record fields (MFG-007, S19-AC-004). Optional in R1: without these fields the text
+  # stays in the issue description.
+  rootCauseHypothesis:
+    label: POS Root Cause Hypothesis
+    adminFieldType: PARAGRAPH
+    valueType: TEXT
+    target: capaRecord
+    required: false
+    recordTypes: [CAPA]
+  containmentActions:
+    label: POS Containment Actions
+    adminFieldType: PARAGRAPH
+    valueType: TEXT
+    target: capaRecord
+    required: false
+    recordTypes: [CAPA]
+  correctiveActions:
+    label: POS Corrective Actions
+    adminFieldType: PARAGRAPH
+    valueType: TEXT
+    target: capaRecord
+    required: false
+    recordTypes: [CAPA]
+  preventiveActions:
+    label: POS Preventive Actions
+    adminFieldType: PARAGRAPH
+    valueType: TEXT
+    target: capaRecord
+    required: false
+    recordTypes: [CAPA]
+  effectivenessMethod:
+    label: POS Effectiveness Method
+    adminFieldType: LABELS
+    valueType: ENUM
+    values: [DATA_REVIEW, REINSPECTION, PROCESS_AUDIT, OTHER]
+    target: capaRecord
+    required: false
+    recordTypes: [CAPA]
+  effectivenessWindowDays:
+    label: POS Effectiveness Window Days
+    adminFieldType: NUMBER
+    valueType: INTEGER
+    target: capaRecord
+    required: false
+    recordTypes: [CAPA]
+statusPolicy:
+  usedForFacts: false
+  rules:
+    - recordTypes: [CAPA]
+      statusCategory: done
+      atMost: { field: correctiveActionState, value: IMPLEMENTED }
+jqlTemplates:
+  qualityFindingRegister:
+    recordTypes: [NCR, INCOMING_INSPECTION]
+    template: >-
+      project = {projectKey} AND {f.recordType} in ("NCR", "INCOMING_INSPECTION")
+      AND {f.supplierSiteId} = {scope.supplierSite} AND {f.componentId} = {scope.component}
+  correctiveActionRegister:
+    recordTypes: [CAPA]
+    template: >-
+      project = {projectKey} AND {f.recordType} = "CAPA" AND issue in linkedIssues({findingKey})
