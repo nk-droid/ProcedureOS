@@ -28,6 +28,8 @@ const STARTER = '557058:starter-0002';
 const STRANGER = '557058:stranger-0003';
 const VIEWER = '557058:viewer-0005';
 const OTHER_ADMIN = '557058:admin-0004';
+const PARTICIPANT = '557058:participant-0006';
+const BYSTANDER = '557058:bystander-0007';
 const ISSUE_ID = '10101';
 const ids = new UlidGenerator();
 
@@ -64,7 +66,7 @@ const runs: IssueLinkRunReader = {
         requesterAccountId: STARTER,
         initiatorAccountId: STARTER,
         ownerAccountIds: [],
-        participantAccountIds: [STARTER],
+        participantAccountIds: [STARTER, PARTICIPANT],
         procedureOwnerAccountIds: [],
         policies: {},
       },
@@ -112,13 +114,15 @@ async function setUpSite(s: ScriptedSite, adminId: string): Promise<Caller> {
 beforeEach(async () => {
   runId = ids.next('run');
   hiddenRunId = ids.next('run');
-  browsable = new Set([VIEWER, STARTER]);
+  browsable = new Set([VIEWER, STARTER, PARTICIPANT, BYSTANDER]);
   site = api.site();
   otherSite = api.site();
   for (const [accountId, name] of [
     [STARTER, 'Sam Starter'],
     [STRANGER, 'Sue Stranger'],
     [VIEWER, 'Val Viewer'],
+    [PARTICIPANT, 'Pat Participant'],
+    [BYSTANDER, 'Bo Bystander'],
   ] as const) {
     site.accounts.set(accountId, name);
   }
@@ -129,6 +133,14 @@ beforeEach(async () => {
     ok(
       await api.command(admin, 'assignRole', {
         roleKey: 'OPERATIONS_MANAGER',
+        principal: { type: 'USER', id },
+      }),
+    );
+  }
+  for (const id of [PARTICIPANT, BYSTANDER]) {
+    ok(
+      await api.command(admin, 'assignRole', {
+        roleKey: 'PARTICIPANT',
         principal: { type: 'USER', id },
       }),
     );
@@ -196,6 +208,17 @@ describe('getIssueLinks', () => {
     browsable.delete(VIEWER);
     const noBrowse = ok(await issueLinks(viewer)) as { links: { viewerAccess: string }[] };
     expect(noBrowse.links[0]?.viewerAccess).toBe('ACCESS_LIMITED');
+  });
+
+  it("shows a participant-only user the runs they take part in, and nothing of other people's runs", async () => {
+    ok(await link(starter));
+    const participant = { site, accountId: PARTICIPANT, userToken: true } as const;
+    const bystander = { site, accountId: BYSTANDER, userToken: true } as const;
+    const seen = ok(await issueLinks(participant)) as { links: { runId: string }[] };
+    expect(seen.links.map((l) => l.runId)).toEqual([runId]);
+    // Same role, not a participant of the run: the gate passes and no run is listed, with no count.
+    const none = ok(await issueLinks(bystander)) as { links: unknown[] };
+    expect(none.links).toEqual([]);
   });
 
   it('gives a stranger nothing and omits runs the viewer may not read', async () => {

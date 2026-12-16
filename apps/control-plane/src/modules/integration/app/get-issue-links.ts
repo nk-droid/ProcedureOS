@@ -8,7 +8,13 @@ import { issueLinkView } from './views.js';
 const SPEC = INTEGRATION_QUERIES.getIssueLinks;
 
 const REGISTER = 'register';
-const RUN_REGISTER = (loadedAt: Instant): ResolvedResource => ({
+/**
+ * The register is a gate, not a read: the viewer is listed as its owner and participant so that
+ * owner- and participant-scoped `execution.read` grants (a run's participant or approver, S03
+ * permission catalog) pass it, and the per-run check below decides what they see. A viewer
+ * without any `execution.read` grant is still denied.
+ */
+const RUN_REGISTER = (loadedAt: Instant, viewer: readonly string[]): ResolvedResource => ({
   ref: { kind: 'EXECUTION', id: REGISTER },
   facts: {
     kind: 'EXECUTION',
@@ -20,8 +26,8 @@ const RUN_REGISTER = (loadedAt: Instant): ResolvedResource => ({
       versionId: REGISTER,
       requesterAccountId: '',
       initiatorAccountId: '',
-      ownerAccountIds: [],
-      participantAccountIds: [],
+      ownerAccountIds: viewer,
+      participantAccountIds: viewer,
       procedureOwnerAccountIds: [],
       policies: {},
     },
@@ -42,9 +48,15 @@ export function getIssueLinksQuery(deps: IssueLinkModuleDeps) {
     result: SPEC.result,
     permission: SPEC.permission,
     readPermission: SPEC.permission,
-    // The tenant's run register, as S10's `listExecutions` reads it: `ANY` grants pass here, and
-    // the per-run `execution.read` check below decides what the viewer sees.
-    resource: (_tx, _params, ctx) => Promise.resolve(RUN_REGISTER(ctx.receivedAt)),
+    // Any `execution.read` grant passes the gate (S15 design §7.4: `execution.read` per run, as a
+    // filter); the per-run check below decides what the viewer sees.
+    resource: (_tx, _params, ctx) =>
+      Promise.resolve(
+        RUN_REGISTER(
+          ctx.receivedAt,
+          ctx.principal.type === 'USER' ? [ctx.principal.accountId] : [],
+        ),
+      ),
     async handler({ trusted, tx }, { jiraIssueId }) {
       const candidates = await deps.links.liveLinksByIssue(tx, trusted.tenantId, jiraIssueId);
       const readable = [];
