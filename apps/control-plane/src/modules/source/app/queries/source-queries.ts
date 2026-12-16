@@ -16,13 +16,14 @@ import {
 } from '@procedureos/contracts';
 import type {
   ClauseSpan,
+  Instant,
   SourceBlock,
   TenantId,
   Tx,
   ResolveSpanResult as SpanResult,
 } from '@procedureos/contracts';
 import { DomainRejection, KernelError, defineQuery, fieldError } from '@procedureos/kernel';
-import type { QueryContext } from '@procedureos/kernel';
+import type { QueryContext, ResolvedResource } from '@procedureos/kernel';
 import {
   findClause,
   findSnapshot,
@@ -60,6 +61,26 @@ export type SourceQueryDeps = {
 
 const SNAPSHOTS_SHOWN = 50;
 
+/**
+ * What a source read is authorized against (S03-DR-051): no procedure in particular, so only a
+ * tenant-wide `procedure.read` grant admits it, as for the procedure catalog (`listProcedures`).
+ * The viewer re-check then decides each source (S04-DR-131).
+ */
+const SOURCE_REGISTER_ID = 'catalog';
+
+function sourceRegister(loadedAt: Instant): ResolvedResource {
+  return {
+    ref: { kind: 'PROCEDURE', id: SOURCE_REGISTER_ID },
+    facts: {
+      kind: 'PROCEDURE',
+      procedureId: SOURCE_REGISTER_ID,
+      ownerAccountIds: [],
+      loadedAt,
+      loadedBy: 'source',
+    },
+  };
+}
+
 function readable(
   ctx: QueryContext,
   viewer: SourceQueryDeps['viewer'],
@@ -88,6 +109,7 @@ export function listSourcesQuery(deps: SourceQueryDeps) {
     kind: 'LIST',
     result: SourceSummary,
     permission: 'procedure.read',
+    resource: (_tx, _params, ctx) => Promise.resolve(sourceRegister(ctx.receivedAt)),
     sort: { keys: [], direction: 'asc' },
     cursorKey: (item) => [item.sourceId],
 
@@ -132,6 +154,7 @@ export function getSourceQuery(deps: SourceQueryDeps) {
     kind: 'GET',
     result: GetSourceResult,
     permission: 'procedure.read',
+    resource: (_tx, _params, ctx) => Promise.resolve(sourceRegister(ctx.receivedAt)),
 
     async handler(ctx, { sourceId }) {
       const tenantId = ctx.trusted.tenantId;
@@ -183,6 +206,7 @@ export function getSourceSnapshotQuery(deps: SourceQueryDeps) {
     kind: 'GET',
     result: GetSourceSnapshotResult,
     permission: 'procedure.read',
+    resource: (_tx, _params, ctx) => Promise.resolve(sourceRegister(ctx.receivedAt)),
 
     async handler(ctx, { snapshotId, includeBlocks }) {
       const tenantId = ctx.trusted.tenantId;
@@ -203,6 +227,7 @@ export function getSourceClausesQuery(deps: SourceQueryDeps) {
     kind: 'LIST',
     result: SourceClauseItem,
     permission: 'procedure.read',
+    resource: (_tx, _params, ctx) => Promise.resolve(sourceRegister(ctx.receivedAt)),
     sort: { keys: [], direction: 'asc' },
     cursorKey: (item) => ['seq' in item ? item.seq : 0],
 
@@ -294,6 +319,7 @@ export function resolveSpanQuery(deps: SourceQueryDeps) {
     kind: 'GET',
     result: ResolveSpanResult,
     permission: 'procedure.read',
+    resource: (_tx, _params, ctx) => Promise.resolve(sourceRegister(ctx.receivedAt)),
 
     async handler(ctx, { clauseId, charStart, charEnd }) {
       const tenantId = ctx.trusted.tenantId;

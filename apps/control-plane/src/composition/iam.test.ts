@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { getSystemStatusQuery } from '../kernel/queries/get-system-status.js';
 import { getMyCapabilitiesQuery, previewRoleMappingQuery } from '../modules/iam/index.js';
+import { sourceQueries } from '../modules/source/index.js';
 import {
   authzTelemetry,
   capabilitiesTelemetry,
@@ -251,6 +252,23 @@ describe('checkRegistrationConformance (S03-DR-051, S03-AC-029)', () => {
       checkRegistrationConformance({
         commands: new CommandRegistry().seal(),
         queries: apiQueries().seal(),
+      });
+    }).not.toThrow();
+  });
+
+  it('passes the source reads, which name the catalog as their resource', () => {
+    const registry = apiQueries();
+    const source = sourceQueries({
+      viewer: { canRead: () => Promise.reject(new Error('no viewer in this test')) },
+      blobs: () => {
+        throw new Error('no blobs in this test');
+      },
+    });
+    for (const query of source) registry.register(query);
+    expect(() => {
+      checkRegistrationConformance({
+        commands: new CommandRegistry().seal(),
+        queries: registry.seal(),
       });
     }).not.toThrow();
   });
