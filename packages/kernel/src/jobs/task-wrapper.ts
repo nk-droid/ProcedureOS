@@ -129,7 +129,10 @@ export type JobAttemptResult = JobAttempt & {
 export type JobHooks = {
   readonly onAttemptStarted?: (attempt: JobAttempt) => void;
   readonly onAttemptFinished?: (result: JobAttemptResult) => void;
-  /** A stored job the wrapper cannot run (no kernel envelope, wrong scope): a code defect. */
+  /**
+   * A code defect: a stored job the wrapper cannot run (no kernel envelope, wrong scope), or a
+   * statement a violated invariant refused (`pg.rls_violation` for a write naming another tenant).
+   */
   readonly onInvariant?: (invariant: string) => void;
 };
 
@@ -189,6 +192,8 @@ type Classified = {
   readonly errorCode: string;
   /** For the `SYSTEM` audit row, which takes catalog codes only. */
   readonly auditCode: ErrorCode;
+  /** The invariant a statement violated, e.g. `pg.rls_violation`. */
+  readonly invariant?: string;
 };
 
 /** The Graphile task for `definition`. */
@@ -286,6 +291,8 @@ async function runTraced(
   }
 
   const classified = classify(failure);
+  const { invariant } = classified;
+  if (invariant !== undefined) safely(() => deps.hooks?.onInvariant?.(invariant));
   const dead = classified.errorClass === 'PERMANENT' || meta.attempt >= meta.maxAttempts;
   const failedAt = deps.clock.now();
   try {
@@ -558,7 +565,12 @@ function classify(error: unknown): Classified {
       auditCode: error.code,
     };
   }
-  const { code } = mapPgError(error);
+  const { code, invariant } = mapPgError(error);
+  // A statement refused for a violated invariant, e.g. a write for another tenant under RLS
+  // (S02-AC-022), is refused again on every retry.
+  if (invariant !== undefined) {
+    return { errorClass: 'PERMANENT', errorCode: code, auditCode: code, invariant };
+  }
   return { errorClass: 'TRANSIENT', errorCode: code, auditCode: code };
 }
 

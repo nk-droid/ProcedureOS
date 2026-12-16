@@ -89,6 +89,23 @@ const tasks = new TaskRegistry()
     ),
   )
   .register(
+    task(
+      'retry.foreign',
+      'TENANT',
+      (ctx, p) => {
+        seen(p.label, ctx.attempt);
+        // A row for another tenant: RLS refuses it, and will on every retry.
+        return ctx.withTenantTx(async (tx) => {
+          await txClient(tx).query(
+            'INSERT INTO public.it_retry_notes (tenant_id, note) VALUES ($1, $2)',
+            [ids.next('tnt'), p.label],
+          );
+        });
+      },
+      { maxAttempts: 5 },
+    ),
+  )
+  .register(
     task('retry.platform', 'PLATFORM', (ctx, p) => {
       seen(p.label, ctx.attempt);
       return Promise.reject(new PermanentError('CONFLICT', 'never heals'));
@@ -121,6 +138,12 @@ const tasks = new TaskRegistry()
   .seal();
 const scheduler = new FlakyScheduler({ tasks, ids });
 
+/** A tenant table for `retry.foreign`. */
+const NOTES_SQL = `
+  CREATE TABLE public.it_retry_notes (tenant_id text NOT NULL, note text NOT NULL);
+  SELECT kernel.apply_tenant_rls('public.it_retry_notes');
+  SELECT kernel.apply_mutable('public.it_retry_notes');`;
+
 const context = () =>
   trustedContext({ tenantId: tenant, correlationId: ids.next('cor'), causationId: 'cmd_retry' });
 
@@ -152,7 +175,7 @@ const outcome = (jobKey: string, wanted: string, count = 1) =>
   );
 
 beforeAll(async () => {
-  tdb = await createTestDatabase();
+  tdb = await createTestDatabase({ setupSql: [NOTES_SQL] });
   jobs = await startRunner(tdb.postgres, tdb.db, tasks, { scheduler });
 });
 
@@ -257,6 +280,20 @@ describe('logical retries (S02-DR-087)', () => {
       "SELECT error_code FROM kernel.audit_events WHERE principal_ref = 'SYSTEM_JOB:perm-1'",
     );
     expect(audit).toEqual({ error_code: 'VALIDATION_FAILED' });
+  });
+
+  it('dead-letters a write refused for a violated invariant on the first attempt (S02-AC-022)', async () => {
+    await schedule('retry.foreign', 'foreign', 'foreign-1');
+    const [dead] = await outcome('foreign-1', 'DEAD_LETTERED');
+    expect(attempts.get('foreign')).toEqual([1]);
+    expect(dead).toMatchObject({
+      attempt: 1,
+      maxAttempts: 5,
+      errorClass: 'PERMANENT',
+      errorCode: 'INTERNAL_ERROR',
+    });
+    expect(jobs.log.invariants).toContain('pg.rls_violation');
+    expect(await tdb.postgres.sql('SELECT * FROM public.it_retry_notes')).toEqual([]);
   });
 
   it('dead-letters platform jobs on a kernel transaction and reports the audit event', async () => {
