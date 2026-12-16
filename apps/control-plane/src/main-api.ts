@@ -9,6 +9,8 @@ import {
   SystemClock,
   UlidGenerator,
   loadConfigOrExit,
+  meteredCommandHooks,
+  meteredQueryHooks,
   startTracing,
 } from '@procedureos/kernel';
 import { Registry, collectDefaultMetrics } from 'prom-client';
@@ -37,8 +39,10 @@ import {
   apiShutdownTelemetry,
   SHUTDOWN_MARGIN_MS,
   drain,
+  meteredDispatcher,
   processShutdown,
   shutdownReadinessCheck,
+  usageMeter,
 } from './composition/lifecycle.js';
 import { CompositionError } from './composition/ports.js';
 import { composeQueries, queryTelemetry } from './composition/queries.js';
@@ -259,6 +263,9 @@ async function main(): Promise<void> {
   };
   // S9 calls, counted by result (S02 design §8.2); commands and queries share the binding.
   const authz = meteredAuthz(authorization.authz, late);
+  // Per-tenant commands, queries, audit rows and request bytes, logged as `tenant.usage` every
+  // 60 s (S02-DR-126).
+  const usage = usageMeter(clock, logger);
 
   const build = { version: config.POS_VERSION, buildSha: config.POS_BUILD_SHA };
   const queries = composeQueries({
@@ -277,7 +284,7 @@ async function main(): Promise<void> {
     clock,
     onInvariant,
     onIdentityFieldsIgnored,
-    hooks: queryTelemetry(late, logger),
+    hooks: meteredQueryHooks(queryTelemetry(late, logger), usage),
     adminOverview: { onProviderFailed: adminOverviewTelemetry(logger) },
   });
   const commandBus = composeCommands({
@@ -291,7 +298,7 @@ async function main(): Promise<void> {
     clock,
     ids,
     pseudonymSalt: config.TELEMETRY_PSEUDONYM_SALT,
-    hooks: commandTelemetry(late, logger, onInvariant),
+    hooks: meteredCommandHooks(commandTelemetry(late, logger, onInvariant), usage),
     onIdentityFieldsIgnored,
   });
   // S03-DR-051: refuse to start while any registration breaks the principal policy, and while an
@@ -336,8 +343,8 @@ async function main(): Promise<void> {
     build,
     fitVerifier,
     contextBuilder,
-    commands: atlassianTokens.scoped(commandBus.dispatcher),
-    queries: atlassianTokens.scoped(queries.dispatcher),
+    commands: atlassianTokens.scoped(meteredDispatcher(commandBus.dispatcher, usage)),
+    queries: atlassianTokens.scoped(meteredDispatcher(queries.dispatcher, usage)),
     events,
     pseudonymize: telemetryPseudonyms(config.TELEMETRY_PSEUDONYM_SALT),
     lag,
@@ -357,6 +364,13 @@ async function main(): Promise<void> {
           lag.stop();
           atlassianTokens.leases.clear();
           return drain(app, API_DRAIN_MS);
+        },
+      },
+      {
+        name: 'usage',
+        run: () => {
+          usage.stop();
+          return Promise.resolve();
         },
       },
       { name: 'admin', run: () => admin.close() },
@@ -388,6 +402,7 @@ async function main(): Promise<void> {
   await authorization.policyChanges.start();
   // Changed flags are evicted on `pos_flags` likewise; the 30 s TTL bounds staleness meanwhile.
   await flags.changes.start();
+  usage.start();
   await admin.listen({
     host: '0.0.0.0',
     port: config.POS_ADMIN_PORT,

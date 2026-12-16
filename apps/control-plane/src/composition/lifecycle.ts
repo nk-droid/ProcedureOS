@@ -1,14 +1,12 @@
-import { GracefulShutdown, UsageMeter } from '@procedureos/kernel';
-import type {
-  JobHooks,
-  OutboxPublisherHooks,
-  ShutdownEvent,
-  ShutdownStep,
-  TenantUsage,
-} from '@procedureos/kernel';
+import { GracefulShutdown, UsageMeter, logTenantUsage } from '@procedureos/kernel';
+import type { ShutdownEvent, ShutdownStep, UsageRecorder } from '@procedureos/kernel';
 import type { Clock } from '@procedureos/contracts';
 import type { ReadinessCheck } from '../kernel/http/admin-server.js';
+import type { RouteDispatcher } from '../kernel/http/dispatch.js';
 import type { JobLogger } from './jobs.js';
+
+// The kernel's metering of job attempts and published events (T02-042).
+export { meteredJobHooks, meteredOutboxHooks } from '@procedureos/kernel';
 
 /**
  * Process lifecycle for both roles (T02-037; S02 design §5.12): the SIGTERM sequence with its logs,
@@ -123,36 +121,28 @@ export async function drain(app: DrainableServer, drainMs: number): Promise<void
 }
 
 /** Usage meter whose flushes are `tenant.usage` logs, never metric labels (S02-DR-126). */
-export function usageMeter(clock: Clock, logger: JobLogger): UsageMeter {
-  return new UsageMeter({
-    clock,
-    onFlush: (usage: readonly TenantUsage[]) => {
-      for (const tenant of usage) logger.info({ ...tenant }, 'tenant.usage');
-    },
-  });
+export function usageMeter(clock: Clock, logger: Pick<JobLogger, 'info'>): UsageMeter {
+  return new UsageMeter({ clock, onFlush: logTenantUsage(logger) });
 }
 
-/** `hooks` that also count each tenant job attempt in `usage`. */
-export function meteredJobHooks<H extends JobHooks>(hooks: H, usage: UsageMeter): H {
+/**
+ * `dispatcher` that also counts, for the tenant of each bound request, the bytes of the body it
+ * dispatches (`bytesIn`, S02-DR-126): the accepted JSON value as serialized, i.e. without the
+ * client's insignificant whitespace. The route has read and checked the body by then; a request
+ * refused before dispatch (S1, an unknown name, an oversized body) counts nothing.
+ */
+export function meteredDispatcher(
+  dispatcher: RouteDispatcher,
+  usage: UsageRecorder,
+): RouteDispatcher {
   return {
-    ...hooks,
-    onAttemptStarted: (attempt) => {
-      hooks.onAttemptStarted?.(attempt);
-      if (attempt.tenantId !== null) usage.record(attempt.tenantId, 'jobs');
-    },
-  };
-}
-
-/** `hooks` that also count each published outbox event in `usage`. */
-export function meteredOutboxHooks(
-  hooks: OutboxPublisherHooks,
-  usage: UsageMeter,
-): OutboxPublisherHooks {
-  return {
-    ...hooks,
-    onBatch: (batch) => {
-      hooks.onBatch?.(batch);
-      for (const event of batch.published) usage.record(event.tenantId, 'outboxEvents');
+    describe: (name) => dispatcher.describe(name),
+    dispatch: (input) => {
+      if (input.built.bound && input.body !== undefined) {
+        const bytes = Buffer.byteLength(JSON.stringify(input.body), 'utf8');
+        usage.record(input.built.context.tenantId, 'bytesIn', bytes);
+      }
+      return dispatcher.dispatch(input);
     },
   };
 }

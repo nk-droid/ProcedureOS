@@ -5,11 +5,16 @@ import type {
   PublishedEvent,
   ShutdownEvent,
 } from '@procedureos/kernel';
-import { FixedClock } from '@procedureos/kernel/testing';
+import { FixedClock, trustedContext } from '@procedureos/kernel/testing';
+import type { FastifyBaseLogger } from 'fastify';
 import { describe, expect, it } from 'vitest';
+import type { BuiltContext } from '../kernel/fit/context-builder.js';
+import { TokenVault } from '../kernel/fit/token-vault.js';
+import type { DispatchInput, RouteDispatcher } from '../kernel/http/dispatch.js';
 import {
   apiShutdownTelemetry,
   drain,
+  meteredDispatcher,
   meteredJobHooks,
   meteredOutboxHooks,
   shutdownLog,
@@ -193,5 +198,59 @@ describe('usage (S02-DR-126)', () => {
       from: '2026-12-11T09:00:00.000Z',
       to: '2026-12-11T09:01:00.000Z',
     });
+  });
+});
+
+describe('meteredDispatcher (S02-DR-126)', () => {
+  const input = (built: BuiltContext, body: unknown): DispatchInput => ({
+    name: 'createProcedure',
+    built,
+    body,
+    correlationId: 'cor_01JF0000000000000000000011',
+    signal: new AbortController().signal,
+    log: {} as FastifyBaseLogger,
+  });
+
+  it('counts the dispatched body bytes of bound requests for their tenant', async () => {
+    const { lines, logger } = recorder();
+    const clock = new FixedClock('2026-12-11T09:00:00.000Z');
+    const usage = usageMeter(clock, logger);
+    const dispatched: DispatchInput[] = [];
+    const inner: RouteDispatcher = {
+      describe: () => ({ tenantBinding: 'REQUIRED' }),
+      dispatch: (request) => {
+        dispatched.push(request);
+        return Promise.resolve({ status: 200, body: {} });
+      },
+    };
+    const metered = meteredDispatcher(inner, usage);
+    expect(metered.describe('createProcedure')).toEqual({ tenantBinding: 'REQUIRED' });
+
+    const context = trustedContext({ tenantId: TENANT });
+    const bound: BuiltContext = { bound: true, context, tokens: TokenVault.empty() };
+    const unbound = {
+      bound: false,
+      context: { ...context, tenantId: null },
+      tokens: TokenVault.empty(),
+    } as unknown as BuiltContext;
+    // 'é' is two bytes; whitespace the client sent is not counted.
+    await metered.dispatch(input(bound, { payload: { title: 'é' } }));
+    await metered.dispatch(input(bound, undefined));
+    await metered.dispatch(input(unbound, { payload: { title: 'x' } }));
+    expect(dispatched).toHaveLength(3);
+
+    clock.advance(60_000);
+    usage.flush();
+    expect(lines).toEqual([
+      {
+        level: 'info',
+        event: 'tenant.usage',
+        fields: expect.objectContaining({
+          tenantId: TENANT,
+          bytesIn: Buffer.byteLength('{"payload":{"title":"é"}}'),
+          commands: 0,
+        }) as object,
+      },
+    ]);
   });
 });
