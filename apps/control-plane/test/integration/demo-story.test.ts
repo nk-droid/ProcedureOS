@@ -19,7 +19,7 @@ import {
   scopedQualityContract,
   stubAdapter,
 } from '../../src/modules/context/__tests__/fixtures/scoped-quality.js';
-import { JiraRegisterAdapter } from '../../src/modules/context/index.js';
+import { JiraRegisterAdapter, JiraViewerAccess } from '../../src/modules/context/index.js';
 import { NORTHSTAR_SOP_ADF } from '../../src/modules/source/__tests__/fixtures/northstar-sop.js';
 import type { JiraRegisterPort } from '../../src/modules/context/index.js';
 import type { JiraIssue } from '../../src/modules/context/ports/jira-register.port.js';
@@ -183,7 +183,11 @@ beforeAll(async () => {
   api = await startAdministrationApi(tdb, {
     now: NOW,
     factSchemas: context.registry,
-    execution: { catalog: manufacturingCatalog(), context: context.resolver },
+    execution: {
+      catalog: manufacturingCatalog(),
+      context: context.resolver,
+      viewer: new JiraViewerAccess(jira),
+    },
   });
   const site = api.site();
   // SOP-SQ-001 v1.0 as ADF: the importer reads ADF (the storage fallback is not wired).
@@ -251,6 +255,7 @@ const story: {
   versionId?: string;
   candidateHash?: string;
   runId?: string;
+  decisionId?: string | undefined;
 } = {};
 
 describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
@@ -341,11 +346,12 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
     );
     expect(started).toMatchObject({ state: 'RUNNING', versionId: story.versionId });
     story.runId = String(started['runId']);
-    const [decision] = await sql<{ route: string; snapshot_id: string }>(
-      `SELECT route, snapshot_id FROM decision_evaluations WHERE run_id = $1`,
+    const [decision] = await sql<{ id: string; route: string; snapshot_id: string }>(
+      `SELECT id, route, snapshot_id FROM decision_evaluations WHERE run_id = $1`,
       [story.runId],
     );
     expect(decision?.route).toBe('ENHANCED');
+    story.decisionId = decision?.id;
     const snapshot = await context.resolver.getSnapshot(
       trustedContext({ tenantId, principal: { type: 'USER', accountId: U1 } }),
       String(decision?.snapshot_id) as `css_${string}`,
@@ -355,6 +361,20 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
     expect(fields['applicableUnresolvedFinding']?.value).toBe(true);
     expect(fields['sourceFindingIds']?.value).toEqual(['jira:issue:10204']);
     expect((await stepOf(story.runId, 'collectContainment')).state).toBe('ASSIGNED');
+  });
+
+  it('explains the ENHANCED decision: NCR-204 → applicableQualityRisk → containment (SEQ-05)', async () => {
+    const explained = ok(
+      await api.query(caller(U1), 'getDecisionExplanation', { decisionId: story.decisionId }),
+    );
+    const chains = explained['chains'] as {
+      obligation: { requiredActionKey: string };
+      rule: { ruleId: string };
+      facts: unknown[];
+    }[];
+    const containment = chains.find((c) => c.obligation.requiredActionKey === 'containment');
+    expect(containment?.rule.ruleId).toBe('applicableQualityRisk');
+    expect(JSON.stringify(containment?.facts)).toContain('applicableUnresolvedFinding');
   });
 
   it('routes a run whose scope does not resolve to CONTEXT_REVIEW (SEQ-06)', async () => {

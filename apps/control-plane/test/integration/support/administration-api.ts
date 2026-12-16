@@ -30,13 +30,19 @@ import { Registry } from 'prom-client';
 import type { AdminOverviewDeps } from '../../../src/composition/admin-overview.js';
 import type { AuditQueryDeps } from '../../../src/modules/audit/index.js';
 import type { EvidenceModuleDeps } from '../../../src/modules/evidence/index.js';
-import type { ContextQueryDeps, ContextResolver } from '../../../src/modules/context/index.js';
+import type {
+  ContextQueryDeps,
+  ContextResolver,
+  ViewerAccess,
+} from '../../../src/modules/context/index.js';
 import type { CompileCatalog } from '../../../src/modules/compiler/index.js';
 import type { IssueLinkModuleDeps } from '../../../src/modules/integration/index.js';
 import type { ProcedureModuleDeps } from '../../../src/modules/procedure/index.js';
 import { registerProcessCommands } from '../../../src/composition/command-registry.js';
 import { composeCompiler } from '../../../src/composition/compiler.js';
+import { executionFactsLoader } from '../../../src/composition/decision-records.js';
 import { composeExecution } from '../../../src/composition/execution.js';
+import { RuntimeQueryRepository } from '../../../src/modules/runtime/index.js';
 import { composeProcedurePorts } from '../../../src/composition/procedure.js';
 import type {
   ComposedCompiler,
@@ -276,6 +282,8 @@ export async function startAdministrationApi(
       readonly catalog?: CompileCatalog;
       /** S05 IF-15; without it a run with a context contract blocks. */
       readonly context?: Pick<ContextResolver, 'resolve'>;
+      /** The viewer's Jira access for decision explanations; default: unavailable. */
+      readonly viewer?: ViewerAccess;
     };
   },
 ): Promise<AdministrationApi> {
@@ -302,6 +310,9 @@ export async function startAdministrationApi(
     db: tdb.db,
     clock,
     jira,
+    ...(options.execution === undefined
+      ? {}
+      : { factsLoaders: [executionFactsLoader(new RuntimeQueryRepository())] }),
     continuations: {
       audit: new KernelAuditReader({ cursors: new CursorCodec(cursorKeys, clock) }),
       commands,
@@ -327,12 +338,18 @@ export async function startAdministrationApi(
           ...(options.execution.context === undefined
             ? {}
             : { context: options.execution.context }),
+          ...(options.execution.viewer === undefined ? {} : { viewer: options.execution.viewer }),
         });
   const procedure =
     options.procedure ??
     (execution === null
       ? undefined
-      : composeProcedurePorts({ compiler: compiler.service, authorization }));
+      : composeProcedurePorts({
+          compiler: compiler.service,
+          authorization,
+          versions: execution.versions,
+          diff: compiler.service,
+        }));
   // The runtime over its own scheduler and tasks, as `composeTasks` composes it.
   const runtimeTasks = new TaskRegistry();
   const runtimePorts = execution?.runtimePorts ?? options.runtime;
@@ -358,6 +375,7 @@ export async function startAdministrationApi(
           reader: new KernelAuditReader({ cursors: new CursorCodec(cursorKeys, clock) }),
         });
   const evidence = bound?.evidence ?? options.evidence;
+  const contextQueries = options.context ?? bound?.context;
   const auditQueries =
     bound?.auditQueries ??
     (options.auditRuns === undefined
@@ -424,7 +442,7 @@ export async function startAdministrationApi(
     ...(options.adminOverview === undefined ? {} : { adminOverview: options.adminOverview }),
     ...(runtime === null ? {} : { runtime: { state: runtime.repo, reads: runtime.reads } }),
     ...(procedure === undefined ? {} : { procedure }),
-    ...(options.context === undefined ? {} : { context: options.context }),
+    ...(contextQueries === undefined ? {} : { context: contextQueries }),
     ...(evidence === undefined ? {} : { evidence }),
     ...(options.integration === undefined
       ? {}

@@ -14,7 +14,9 @@ import { Registry, collectDefaultMetrics } from 'prom-client';
 import { COMMAND_EVENTS } from './composition/commands.js';
 import { composeCompiler } from './composition/compiler.js';
 import { composeContext } from './composition/context.js';
+import { executionFactsLoader } from './composition/decision-records.js';
 import { composeExecution } from './composition/execution.js';
+import { RuntimeQueryRepository } from './modules/runtime/index.js';
 import { composeAuthorization } from './composition/iam.js';
 import { deliveryTelemetry } from './composition/delivery.js';
 import { jobTelemetry } from './composition/jobs.js';
@@ -115,7 +117,11 @@ async function main(): Promise<void> {
   // The runtime's tasks advance runs into human steps, so the worker composes the same execution
   // ports as `api` (S09 IR source, S11 gateway over S03's cached role mappings, S12, S13, S05).
   // No Jira clients: group refreshes happen in `api`.
-  const authorization = composeAuthorization({ db, clock });
+  const authorization = composeAuthorization({
+    db,
+    clock,
+    factsLoaders: [executionFactsLoader(new RuntimeQueryRepository())],
+  });
   const context = composeContext({ db, clock, ids, audit });
   const compiler = composeCompiler({ db, clock, ids, factSchemas: context.registry });
   const execution = composeExecution({

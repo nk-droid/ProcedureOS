@@ -23,7 +23,9 @@ import {
 import { registerProcessCommands } from './composition/command-registry.js';
 import { composeCompiler } from './composition/compiler.js';
 import { composeContext } from './composition/context.js';
+import { executionFactsLoader } from './composition/decision-records.js';
 import { composeExecution } from './composition/execution.js';
+import { RuntimeQueryRepository } from './modules/runtime/index.js';
 import { composeProcedurePorts } from './composition/procedure.js';
 import { composeSource } from './composition/source.js';
 import { COMMAND_EVENTS, commandTelemetry, composeCommands } from './composition/commands.js';
@@ -238,6 +240,8 @@ async function main(): Promise<void> {
     clock,
     // The directory adds accounts and refreshes groups through the gateway (T03-015).
     jira,
+    // S10's run facts, so PARTICIPATING `execution.*` grants are judged (IF-28).
+    factsLoaders: [executionFactsLoader(new RuntimeQueryRepository())],
     continuations: { audit: auditReader, commands },
     onDecision: authzTelemetry(metrics),
     onCapabilities: capabilitiesTelemetry(metrics),
@@ -250,7 +254,6 @@ async function main(): Promise<void> {
   // and a no-holds query. No signer: signing is cut for R1.
   const context = composeContext({ db, clock, ids, audit });
   const compiler = composeCompiler({ db, clock, ids, factSchemas: context.registry });
-  const procedure = composeProcedurePorts({ compiler: compiler.service, authorization });
   // Execution path (SEQ-04–SEQ-08): S09's version reader is S10's IR source; S11's gateway, S12's
   // evidence gate and S13's qualification gateway are S10's ports; S05 resolves its checkpoints.
   const execution = composeExecution({
@@ -266,6 +269,12 @@ async function main(): Promise<void> {
     { boundPorts: execution.work.ports.bound, missingPorts: execution.work.ports.missing },
     'work.ports.report',
   );
+  const procedure = composeProcedurePorts({
+    compiler: compiler.service,
+    authorization,
+    versions: execution.versions,
+    diff: compiler.service,
+  });
   // The worker's tasks (composeTasks): jobs scheduled by a command run there, and dead-letter
   // items are replayed here (T02-035). The runtime (S10) composes over that scheduler with the
   // execution ports; S11, S12 and S13 then bind to its control service and read models.
@@ -341,6 +350,7 @@ async function main(): Promise<void> {
     source: source.queries,
     ...(runtime === null ? {} : { runtime: { state: runtime.repo, reads: runtime.reads } }),
     ...(bound === null ? {} : { evidence: bound.evidence, auditQueries: bound.auditQueries }),
+    ...(bound?.context === undefined ? {} : { context: bound.context }),
     procedure,
   });
   const commandBus = composeCommands({

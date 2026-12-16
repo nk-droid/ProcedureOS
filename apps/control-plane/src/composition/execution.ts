@@ -1,7 +1,8 @@
 import type { Clock, Environment, IdGenerator } from '@procedureos/contracts';
 import type { Database, KernelAuditReader } from '@procedureos/kernel';
 import type { AuditQueryDeps } from '../modules/audit/index.js';
-import type { ContextResolver } from '../modules/context/index.js';
+import { ExplanationService } from '../modules/context/index.js';
+import type { ContextQueryDeps, ContextResolver, ViewerAccess } from '../modules/context/index.js';
 import { EvidenceGateAdapter, EvidenceRepository } from '../modules/evidence/index.js';
 import type { EvidenceModuleDeps } from '../modules/evidence/index.js';
 import type { CompilerPort } from '../modules/procedure/index.js';
@@ -16,6 +17,7 @@ import {
   qualificationEvidenceBundle,
 } from './evidence.js';
 import type { StepAssignees } from './evidence.js';
+import { decisionRecordReader } from './decision-records.js';
 import { scopeDimensionsOf } from './industry.js';
 import { qualificationGateway, qualificationPorts } from './qualification.js';
 import { NO_RUNTIME_HOLDS, runtimeContextPort } from './runtime.js';
@@ -37,6 +39,21 @@ export type ExecutionCompositionDeps = {
   readonly compiler: Pick<CompilerPort, 'getCompiledIr'>;
   /** S05 IF-15; without it a run with a context contract blocks (fail closed). */
   readonly context?: Pick<ContextResolver, 'resolve'>;
+  /**
+   * The viewer's own Jira access for decision explanations (S05-DR-123). Without it every source
+   * and object reads as `UNAVAILABLE`, so explanations disclose no fact values (fail closed).
+   */
+  readonly viewer?: ViewerAccess;
+};
+
+/** No viewer re-check is composed: every source and object is `UNAVAILABLE`. */
+const UNAVAILABLE_VIEWER: ViewerAccess = {
+  sources: (_ctx, sources) =>
+    Promise.resolve(Object.fromEntries(sources.map((s) => [s.sourceKey, 'UNAVAILABLE' as const]))),
+  objects: (_ctx, keys) =>
+    Promise.resolve(
+      Object.fromEntries(keys.map((key) => [key, { visibility: 'UNAVAILABLE' as const }])),
+    ),
 };
 
 /** What the runtime's commands, tasks and controlled actions hand to the other modules. */
@@ -49,6 +66,8 @@ export type BoundExecution = {
   readonly auditQueries: AuditQueryDeps;
   /** `recordQualificationDecision`'s ports (S13); absent while S10's control is not composed. */
   readonly qualification: QualificationModuleDeps | undefined;
+  /** `getDecisionExplanation` (S05) over S10's decision records; absent without the IR source. */
+  readonly context: ContextQueryDeps | undefined;
 };
 
 export type ComposedExecution = {
@@ -151,6 +170,28 @@ export function composeExecution(deps: ExecutionCompositionDeps): ComposedExecut
     },
   };
 
+  const explanations = (runtime: ComposedRuntime): ContextQueryDeps | undefined => {
+    if (runtime.obligations === null) return undefined;
+    const decisions = decisionRecordReader({
+      db: deps.db,
+      decisions: runtime.decisions,
+      obligations: runtime.obligations,
+      repo: runtime.repo,
+    });
+    return {
+      explanations: new ExplanationService({
+        db: deps.db,
+        clock: deps.clock,
+        authz: deps.authorization.authz,
+        decisions,
+        viewer: deps.viewer ?? UNAVAILABLE_VIEWER,
+        runs: runtime.reads,
+      }),
+      decisions,
+      runs: runtime.reads,
+    };
+  };
+
   return {
     versions,
     work,
@@ -194,6 +235,7 @@ export function composeExecution(deps: ExecutionCompositionDeps): ComposedExecut
         },
         auditQueries: { reader: audit.reader, runs },
         qualification,
+        context: explanations(runtime),
       };
     },
   };

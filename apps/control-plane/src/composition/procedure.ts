@@ -94,9 +94,14 @@ export function procedureAuthorization(
 export function composeProcedurePorts(deps: {
   readonly compiler: ProcedureModuleDeps['compiler'];
   readonly authorization: Pick<ComposedAuthorization, 'roleMappings'>;
+  /** IF-25 and IF-22 for `getProcedureVersionDiff`; without them it is unavailable. */
+  readonly versions?: ProcedureModuleDeps['versions'];
+  readonly diff?: ProcedureModuleDeps['diff'];
 }): ProcedureModuleDeps {
   return {
     ...(deps.compiler === undefined ? {} : { compiler: deps.compiler }),
+    ...(deps.versions === undefined ? {} : { versions: deps.versions }),
+    ...(deps.diff === undefined ? {} : { diff: deps.diff }),
     ledger: snapshotLedger,
     authorization: procedureAuthorization(deps.authorization),
     holds: noHolds,
