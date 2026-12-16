@@ -4159,6 +4159,14 @@ entries:
     spikes:
       - SPK-03
     status: OPEN
+  - id: vf_c8a08df6b0a1
+    spec: S02
+    file: apps/control-plane/src/modules/source/__tests__/fakes/fake-confluence.ts
+    section: code
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
   - id: vf_08d083009f14
     spec: S02
     file: apps/control-plane/src/modules/source/__tests__/fixtures/northstar-sop.ts
@@ -4178,6 +4186,14 @@ entries:
   - id: vf_95b76c44238f
     spec: S02
     file: apps/control-plane/src/modules/source/domain/normalize/storage-xhtml.ts
+    section: code
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_494703973600
+    spec: S02
+    file: apps/control-plane/src/modules/source/ports/confluence-source.port.ts
     section: code
     text: "[VERIFY: SPK-03]"
     spikes:
