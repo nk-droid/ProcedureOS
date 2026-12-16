@@ -1,0 +1,53 @@
+# First-article inspection for the scoped component revision (SOP-SQ-001 v1.1, clause SQ-3.3).
+# Shape: S12 EvidenceContractDefinitionV1 (IF-32). R1 has no form (forms are cut, PRG-DEC-02): the
+# evidence is a structured value with the inspection report attached as a document reference.
+schemaVersion: '1'
+ref: evidence:first-article-inspection@1.1.0
+title: { en: First-article inspection }
+description:
+  en: First-article dimensional inspection report for the exact component revision received at the receiving plant, in addition to receiving inspection.
+assurance: HIGH
+acceptedTypes: [structured_value, document_reference]
+fields:
+  supplierId: { type: string, required: true }
+  supplierSiteId: { type: string, required: true }
+  receivingPlantId: { type: string, required: true }
+  componentId: { type: string, required: true }
+  componentRevision: { type: string, required: true }
+  inspectionReportRef: { type: document_ref, required: true }
+  drawingNumber: { type: string, required: true }
+  drawingRevision: { type: string, required: true }
+  checklistRevision: { type: string, required: true }
+  gaugeCalibrationRefs:
+    type: array
+    required: true
+    minItems: 1
+    maxItems: 20
+    items: { type: string }
+  inspectedAt: { type: datetime, required: true }
+  inspectionResult: { type: enum, required: true, values: [CONFORMING], const: CONFORMING }
+scopeBinding:
+  dimensions:
+    - { dimension: supplier, claimFrom: fields.supplierId }
+    - { dimension: supplierSite, claimFrom: fields.supplierSiteId }
+    - { dimension: receivingPlant, claimFrom: fields.receivingPlantId }
+    - { dimension: component, claimFrom: fields.componentId }
+    - { dimension: revision, claimFrom: fields.componentRevision }
+  match: EXACT
+verification:
+  acceptableMethods: [HUMAN_ATTESTED]
+  autoAcceptOnSourceConfirmed: false
+  reviewerAuthority:
+    roleBinding: role-mapping:supplier-quality
+    permission: evidence.assess
+    independence: NOT_SUBMITTER_NOT_REQUESTER
+freshness:
+  observedAtField: fields.inspectedAt
+  maxAgeSeconds: 2592000 # 30 days at qualification_decision
+  reverifyAtCheckpoints: [qualification_decision]
+constraints:
+  - id: inspectedBeforeEvaluation
+    kind: NOT_AFTER
+    field: fields.inspectedAt
+    ref: evaluationTime
+    description: The inspection took place at or before the evaluation time.

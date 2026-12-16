@@ -87,8 +87,8 @@ clauses:
           elementKey: firstArticleInspection,
           pdlPath: /obligations/firstArticleInspection,
         }
-      - { kind: RULE, elementKey: firstArticleScope }
-      - { kind: NODE, elementKey: collectFirstArticleInspection }
+      - { kind: RULE, elementKey: applicableQualityRisk }
+      - { kind: NODE, elementKey: inspectFirstArticle }
     artifacts: ['evidence:first-article-inspection@1.1.0']
   - clause: SQ-4.1
     anchor: id:SQ-4.1

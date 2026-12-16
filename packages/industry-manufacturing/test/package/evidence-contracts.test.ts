@@ -14,7 +14,7 @@ const CLAUSE_MAP = fileURLToPath(
 );
 const raw = Object.fromEntries(
   readdirSync(DIR)
-    .filter((f) => f.endsWith('.yaml'))
+    .filter((f) => f.endsWith('@1.0.0.yaml'))
     .map((f) => [`evidence:${f.replace(/\.yaml$/, '')}`, parse(readFileSync(DIR + f, 'utf8'))]),
 ) as Record<string, unknown>;
 const contracts = Object.fromEntries(
@@ -261,5 +261,25 @@ describe('evidence contracts v1.0 (T19-005)', () => {
     expect(
       assess(c, accepted({ ...disposition, namedQualityOwnerAccountId: 'persona-u3' }), CTX),
     ).toMatchObject({ outcome: 'EVIDENCE_INVALID', reasons: ['ownerIsSupplierQuality'] });
+  });
+});
+
+describe('first-article inspection contract v1.1.0 (T19-024)', () => {
+  it('parses in the S12 definition shape and binds the exact scope', () => {
+    const file = readdirSync(DIR).find((f) => f.startsWith('first-article-inspection@1.1.0'));
+    expect(file).toBeDefined();
+    const def = EvidenceContractDefinition.parse(parse(readFileSync(DIR + String(file), 'utf8')));
+    expect(def.ref).toBe('evidence:first-article-inspection@1.1.0');
+    expect(def.scopeBinding.match).toBe('EXACT');
+    expect(def.scopeBinding.dimensions.map((d) => d.dimension)).toEqual([
+      'supplier',
+      'supplierSite',
+      'receivingPlant',
+      'component',
+      'revision',
+    ]);
+    for (const field of ['drawingRevision', 'checklistRevision', 'gaugeCalibrationRefs']) {
+      expect(Object.keys(def.fields)).toContain(field);
+    }
   });
 });
