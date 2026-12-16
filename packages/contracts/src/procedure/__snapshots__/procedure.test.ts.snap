@@ -1,0 +1,981 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`JSON Schema snapshot (T09-001) > AbandonProcedureDraftPayload keeps its shape 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "draftId": {
+      "maxLength": 32,
+      "type": "string",
+    },
+  },
+  "required": [
+    "draftId",
+  ],
+  "type": "object",
+}
+`;
+
+exports[`JSON Schema snapshot (T09-001) > ArchiveProcedurePayload keeps its shape 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "procedureId": {
+      "maxLength": 32,
+      "type": "string",
+    },
+  },
+  "required": [
+    "procedureId",
+  ],
+  "type": "object",
+}
+`;
+
+exports[`JSON Schema snapshot (T09-001) > CreateProcedureDraftPayload keeps its shape 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "baseVersionId": {
+      "maxLength": 32,
+      "type": "string",
+    },
+    "document": {},
+    "origin": {
+      "enum": [
+        "MANUAL",
+        "TEMPLATE",
+        "EXTRACTION",
+        "CHANGE_REVIEW",
+        "NEW_VERSION",
+        "AGENT_DRAFT",
+        "IMPORT",
+      ],
+      "type": "string",
+    },
+    "originRef": {
+      "maxLength": 64,
+      "minLength": 1,
+      "type": "string",
+    },
+    "procedureId": {
+      "maxLength": 32,
+      "type": "string",
+    },
+    "yamlText": {
+      "maxLength": 2097152,
+      "type": "string",
+    },
+  },
+  "required": [
+    "procedureId",
+    "origin",
+  ],
+  "type": "object",
+}
+`;
+
+exports[`JSON Schema snapshot (T09-001) > CreateProcedurePayload keeps its shape 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "criticality": {
+      "enum": [
+        "LOW",
+        "STANDARD",
+        "HIGH",
+        "CRITICAL",
+      ],
+      "type": "string",
+    },
+    "department": {
+      "maxLength": 100,
+      "minLength": 1,
+      "type": "string",
+    },
+    "description": {
+      "maxLength": 4000,
+      "minLength": 0,
+      "type": "string",
+    },
+    "domain": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "type": "string",
+    },
+    "key": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*){0,7}$",
+      "type": "string",
+    },
+    "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string",
+    },
+    "ownerAccountId": {
+      "maxLength": 128,
+      "minLength": 1,
+      "type": "string",
+    },
+    "policyOverrides": {
+      "additionalProperties": false,
+      "properties": {
+        "gates": {
+          "additionalProperties": false,
+          "properties": {
+            "sourceDrift": {
+              "enum": [
+                "OFF",
+                "WARN",
+                "BLOCK",
+              ],
+              "type": "string",
+            },
+            "tests": {
+              "additionalProperties": false,
+              "properties": {
+                "minBranchCoverage": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number",
+                },
+                "minNodeCoverage": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number",
+                },
+                "minimumTests": {
+                  "maximum": 10000,
+                  "minimum": 0,
+                  "type": "integer",
+                },
+                "requireAllPass": {
+                  "type": "boolean",
+                },
+                "requiredFixtureClasses": {
+                  "items": {
+                    "enum": [
+                      "KNOWN_STANDARD",
+                      "KNOWN_ADVERSE",
+                      "UNKNOWN",
+                      "STALE",
+                      "CONFLICT",
+                      "OUT_OF_SCOPE",
+                      "NON_WAIVABLE_BLOCKER",
+                      "FAILURE_INJECTION",
+                      "REGRESSION",
+                      "CUSTOM",
+                    ],
+                    "type": "string",
+                  },
+                  "maxItems": 10,
+                  "type": "array",
+                },
+              },
+              "type": "object",
+            },
+          },
+          "type": "object",
+        },
+        "review": {
+          "additionalProperties": false,
+          "properties": {
+            "materialChangeSecondReviewer": {
+              "type": "boolean",
+            },
+            "minApprovals": {
+              "maximum": 10,
+              "minimum": 1,
+              "type": "integer",
+            },
+            "publisherMayBeContributor": {
+              "type": "boolean",
+            },
+            "requireIndependentReviewer": {
+              "type": "boolean",
+            },
+            "requiredReviewerRoleKeys": {
+              "items": {
+                "maxLength": 128,
+                "pattern": "^[a-z][a-zA-Z0-9]*(?:[._:-][a-zA-Z0-9]+)*$",
+                "type": "string",
+              },
+              "maxItems": 10,
+              "type": "array",
+            },
+            "reviewExpiryDays": {
+              "maximum": 365,
+              "minimum": 1,
+              "type": "integer",
+            },
+          },
+          "type": "object",
+        },
+      },
+      "type": "object",
+    },
+    "processArea": {
+      "maxLength": 100,
+      "minLength": 1,
+      "type": "string",
+    },
+    "templateRef": {
+      "maxLength": 200,
+      "minLength": 1,
+      "pattern": "^template:[a-z][a-z0-9.-]*@\\d+\\.\\d+\\.\\d+$",
+      "type": "string",
+    },
+  },
+  "required": [
+    "key",
+    "name",
+  ],
+  "type": "object",
+}
+`;
+
+exports[`JSON Schema snapshot (T09-001) > GateResult keeps its shape 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "details": {
+      "additionalProperties": {},
+      "propertyNames": {
+        "maxLength": 64,
+        "type": "string",
+      },
+      "type": "object",
+    },
+    "evaluatedAt": {
+      "maxLength": 24,
+      "type": "string",
+    },
+    "gate": {
+      "enum": [
+        "GATE_DIAGNOSTICS_ERRORS",
+        "GATE_TESTS_FAILING",
+        "GATE_TESTS_STALE",
+        "GATE_TESTS_MISSING_FIXTURE_CLASS",
+        "GATE_TESTS_BELOW_MINIMUM",
+        "GATE_COVERAGE_BELOW_MIN",
+        "GATE_UNRESOLVED_MATERIAL_CLAUSES",
+        "GATE_APPROVALS_INSUFFICIENT",
+        "GATE_CHANGES_REQUESTED",
+        "GATE_DEPENDENCY_UNRESOLVED",
+        "GATE_DEPENDENCY_NOT_PUBLISHED",
+        "GATE_CANDIDATE_HASH_MISMATCH",
+        "GATE_BASE_VERSION_OUTDATED",
+        "GATE_EFFECTIVITY_INVALID",
+        "GATE_IR_SCHEMA_UNSUPPORTED",
+        "GATE_SOD_PUBLISHER_CONTRIBUTOR",
+        "GATE_SOURCE_DRIFT",
+      ],
+      "type": "string",
+    },
+    "status": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "WARN",
+        "UNKNOWN",
+      ],
+      "type": "string",
+    },
+  },
+  "required": [
+    "gate",
+    "status",
+    "details",
+    "evaluatedAt",
+  ],
+  "type": "object",
+}
+`;
+
+exports[`JSON Schema snapshot (T09-001) > ListProceduresParams keeps its shape 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "domain": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "type": "string",
+    },
+    "ownerAccountId": {
+      "maxLength": 128,
+      "minLength": 1,
+      "type": "string",
+    },
+    "status": {
+      "enum": [
+        "ACTIVE",
+        "ARCHIVED",
+      ],
+      "type": "string",
+    },
+    "text": {
+      "maxLength": 200,
+      "minLength": 2,
+      "type": "string",
+    },
+  },
+  "type": "object",
+}
+`;
+
+exports[`JSON Schema snapshot (T09-001) > PublicationGatePolicy keeps its shape 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "sourceDrift": {
+      "enum": [
+        "OFF",
+        "WARN",
+        "BLOCK",
+      ],
+      "type": "string",
+    },
+    "tests": {
+      "additionalProperties": false,
+      "properties": {
+        "minBranchCoverage": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number",
+        },
+        "minNodeCoverage": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number",
+        },
+        "minimumTests": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer",
+        },
+        "requireAllPass": {
+          "type": "boolean",
+        },
+        "requiredFixtureClasses": {
+          "items": {
+            "enum": [
+              "KNOWN_STANDARD",
+              "KNOWN_ADVERSE",
+              "UNKNOWN",
+              "STALE",
+              "CONFLICT",
+              "OUT_OF_SCOPE",
+              "NON_WAIVABLE_BLOCKER",
+              "FAILURE_INJECTION",
+              "REGRESSION",
+              "CUSTOM",
+            ],
+            "type": "string",
+          },
+          "maxItems": 10,
+          "type": "array",
+        },
+      },
+      "required": [
+        "requireAllPass",
+        "minimumTests",
+        "requiredFixtureClasses",
+      ],
+      "type": "object",
+    },
+  },
+  "required": [
+    "tests",
+  ],
+  "type": "object",
+}
+`;
+
+exports[`JSON Schema snapshot (T09-001) > PublishProcedureVersionPayload keeps its shape 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "candidateHash": {
+      "maxLength": 71,
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "type": "string",
+    },
+    "versionId": {
+      "maxLength": 32,
+      "type": "string",
+    },
+  },
+  "required": [
+    "versionId",
+    "candidateHash",
+  ],
+  "type": "object",
+}
+`;
+
+exports[`JSON Schema snapshot (T09-001) > RecordProcedureReviewPayload keeps its shape 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "annotations": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "anchor": {
+            "additionalProperties": false,
+            "properties": {
+              "clauseId": {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string",
+              },
+              "jsonPointer": {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string",
+              },
+              "nodeId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string",
+              },
+            },
+            "type": "object",
+          },
+          "severity": {
+            "enum": [
+              "COMMENT",
+              "CONCERN",
+              "BLOCKING",
+            ],
+            "type": "string",
+          },
+          "text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [
+          "anchor",
+          "text",
+          "severity",
+        ],
+        "type": "object",
+      },
+      "maxItems": 500,
+      "type": "array",
+    },
+    "candidateHash": {
+      "maxLength": 71,
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "type": "string",
+    },
+    "outcome": {
+      "enum": [
+        "APPROVE",
+        "REJECT",
+        "REQUEST_CHANGES",
+      ],
+      "type": "string",
+    },
+    "rationale": {
+      "maxLength": 4000,
+      "minLength": 0,
+      "type": "string",
+    },
+    "versionId": {
+      "maxLength": 32,
+      "type": "string",
+    },
+  },
+  "required": [
+    "versionId",
+    "candidateHash",
+    "outcome",
+  ],
+  "type": "object",
+}
+`;
+
+exports[`JSON Schema snapshot (T09-001) > ReviewPolicy keeps its shape 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "materialChangeSecondReviewer": {
+      "type": "boolean",
+    },
+    "minApprovals": {
+      "maximum": 10,
+      "minimum": 1,
+      "type": "integer",
+    },
+    "publisherMayBeContributor": {
+      "type": "boolean",
+    },
+    "requireIndependentReviewer": {
+      "type": "boolean",
+    },
+    "requiredReviewerRoleKeys": {
+      "items": {
+        "maxLength": 128,
+        "pattern": "^[a-z][a-zA-Z0-9]*(?:[._:-][a-zA-Z0-9]+)*$",
+        "type": "string",
+      },
+      "maxItems": 10,
+      "type": "array",
+    },
+    "reviewExpiryDays": {
+      "maximum": 365,
+      "minimum": 1,
+      "type": "integer",
+    },
+  },
+  "required": [
+    "minApprovals",
+    "requireIndependentReviewer",
+    "requiredReviewerRoleKeys",
+    "publisherMayBeContributor",
+  ],
+  "type": "object",
+}
+`;
+
+exports[`JSON Schema snapshot (T09-001) > SaveProcedureDraftPayload keeps its shape 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "document": {},
+    "draftId": {
+      "maxLength": 32,
+      "type": "string",
+    },
+    "editSessionId": {
+      "maxLength": 64,
+      "minLength": 1,
+      "type": "string",
+    },
+    "saveKind": {
+      "enum": [
+        "AUTOSAVE",
+        "EXPLICIT",
+        "CHECKPOINT",
+        "MERGE",
+        "RECOVERY",
+        "SYSTEM",
+      ],
+      "type": "string",
+    },
+    "sourceSnapshotIds": {
+      "items": {
+        "maxLength": 32,
+        "type": "string",
+      },
+      "maxItems": 100,
+      "type": "array",
+    },
+    "yamlText": {
+      "maxLength": 2097152,
+      "type": "string",
+    },
+    "yamlValid": {
+      "type": "boolean",
+    },
+  },
+  "required": [
+    "draftId",
+    "document",
+    "saveKind",
+  ],
+  "type": "object",
+}
+`;
+
+exports[`JSON Schema snapshot (T09-001) > SubmitProcedureForReviewPayload keeps its shape 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "applicability": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "ALL_SCOPES",
+              "type": "string",
+            },
+          },
+          "required": [
+            "kind",
+          ],
+          "type": "object",
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "constraints": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "anyOf": {
+                    "items": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "type": "array",
+                  },
+                  "dimension": {
+                    "maxLength": 128,
+                    "pattern": "^[a-z][a-zA-Z0-9]*(?:[._:-][a-zA-Z0-9]+)*$",
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "dimension",
+                  "anyOf",
+                ],
+                "type": "object",
+              },
+              "maxItems": 10,
+              "minItems": 1,
+              "type": "array",
+            },
+            "kind": {
+              "const": "DIMENSIONS",
+              "type": "string",
+            },
+            "scopeKind": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string",
+            },
+          },
+          "required": [
+            "kind",
+            "constraints",
+          ],
+          "type": "object",
+        },
+      ],
+    },
+    "changeReviewId": {
+      "maxLength": 32,
+      "type": "string",
+    },
+    "draftId": {
+      "maxLength": 32,
+      "type": "string",
+    },
+    "effectivity": {
+      "additionalProperties": false,
+      "properties": {
+        "effectiveFrom": {
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "mode": {
+                  "const": "AT_PUBLICATION",
+                  "type": "string",
+                },
+              },
+              "required": [
+                "mode",
+              ],
+              "type": "object",
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "maxLength": 24,
+                  "type": "string",
+                },
+                "mode": {
+                  "const": "FIXED",
+                  "type": "string",
+                },
+              },
+              "required": [
+                "mode",
+                "at",
+              ],
+              "type": "object",
+            },
+          ],
+        },
+        "effectiveUntil": {
+          "maxLength": 24,
+          "type": "string",
+        },
+      },
+      "required": [
+        "effectiveFrom",
+      ],
+      "type": "object",
+    },
+    "releaseNotes": {
+      "maxLength": 20000,
+      "minLength": 1,
+      "type": "string",
+    },
+    "requestedReviewerAccountIds": {
+      "items": {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string",
+      },
+      "maxItems": 10,
+      "type": "array",
+    },
+    "semver": {
+      "maxLength": 32,
+      "minLength": 5,
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$",
+      "type": "string",
+    },
+  },
+  "required": [
+    "draftId",
+    "semver",
+    "releaseNotes",
+    "effectivity",
+    "applicability",
+  ],
+  "type": "object",
+}
+`;
+
+exports[`JSON Schema snapshot (T09-001) > SuspendProcedureVersionPayload keeps its shape 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "placeHoldOnActiveExecutions": {
+      "type": "boolean",
+    },
+    "reason": {
+      "maxLength": 2000,
+      "minLength": 10,
+      "type": "string",
+    },
+    "severity": {
+      "enum": [
+        "STANDARD",
+        "EMERGENCY",
+      ],
+      "type": "string",
+    },
+    "versionId": {
+      "maxLength": 32,
+      "type": "string",
+    },
+  },
+  "required": [
+    "versionId",
+    "reason",
+  ],
+  "type": "object",
+}
+`;
+
+exports[`JSON Schema snapshot (T09-001) > UpdateProcedureMetadataPayload keeps its shape 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "criticality": {
+      "enum": [
+        "LOW",
+        "STANDARD",
+        "HIGH",
+        "CRITICAL",
+      ],
+      "type": "string",
+    },
+    "department": {
+      "anyOf": [
+        {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
+    "description": {
+      "anyOf": [
+        {
+          "maxLength": 4000,
+          "minLength": 0,
+          "type": "string",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
+    "domain": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "type": "string",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
+    "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string",
+    },
+    "ownerAccountId": {
+      "maxLength": 128,
+      "minLength": 1,
+      "type": "string",
+    },
+    "policyOverrides": {
+      "additionalProperties": false,
+      "properties": {
+        "gates": {
+          "additionalProperties": false,
+          "properties": {
+            "sourceDrift": {
+              "enum": [
+                "OFF",
+                "WARN",
+                "BLOCK",
+              ],
+              "type": "string",
+            },
+            "tests": {
+              "additionalProperties": false,
+              "properties": {
+                "minBranchCoverage": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number",
+                },
+                "minNodeCoverage": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number",
+                },
+                "minimumTests": {
+                  "maximum": 10000,
+                  "minimum": 0,
+                  "type": "integer",
+                },
+                "requireAllPass": {
+                  "type": "boolean",
+                },
+                "requiredFixtureClasses": {
+                  "items": {
+                    "enum": [
+                      "KNOWN_STANDARD",
+                      "KNOWN_ADVERSE",
+                      "UNKNOWN",
+                      "STALE",
+                      "CONFLICT",
+                      "OUT_OF_SCOPE",
+                      "NON_WAIVABLE_BLOCKER",
+                      "FAILURE_INJECTION",
+                      "REGRESSION",
+                      "CUSTOM",
+                    ],
+                    "type": "string",
+                  },
+                  "maxItems": 10,
+                  "type": "array",
+                },
+              },
+              "type": "object",
+            },
+          },
+          "type": "object",
+        },
+        "review": {
+          "additionalProperties": false,
+          "properties": {
+            "materialChangeSecondReviewer": {
+              "type": "boolean",
+            },
+            "minApprovals": {
+              "maximum": 10,
+              "minimum": 1,
+              "type": "integer",
+            },
+            "publisherMayBeContributor": {
+              "type": "boolean",
+            },
+            "requireIndependentReviewer": {
+              "type": "boolean",
+            },
+            "requiredReviewerRoleKeys": {
+              "items": {
+                "maxLength": 128,
+                "pattern": "^[a-z][a-zA-Z0-9]*(?:[._:-][a-zA-Z0-9]+)*$",
+                "type": "string",
+              },
+              "maxItems": 10,
+              "type": "array",
+            },
+            "reviewExpiryDays": {
+              "maximum": 365,
+              "minimum": 1,
+              "type": "integer",
+            },
+          },
+          "type": "object",
+        },
+      },
+      "type": "object",
+    },
+    "procedureId": {
+      "maxLength": 32,
+      "type": "string",
+    },
+    "processArea": {
+      "anyOf": [
+        {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
+  },
+  "required": [
+    "procedureId",
+  ],
+  "type": "object",
+}
+`;
