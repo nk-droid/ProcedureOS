@@ -72,7 +72,7 @@ S01-DR-025 defines these required checks for `ci.yml` (on every PR and every pus
 | `ci / unit`           | `pnpm test`                                                           |
 | `ci / integration`    | `pnpm test:integration`                                               |
 | `ci / migrations`     | `pnpm db:check` (role bootstrap twice runs in CI; runner is IF-04)    |
-| `ci / build`          | `pnpm build`                                                          |
+| `ci / build`          | `pnpm build`, then `pnpm no-eval` (bundle scan, S06-DR-034)           |
 | `ci / forge-lint`     | `pnpm forge:guards env` and `pnpm forge:lint` (may need login)        |
 | `ci / contract-check` | `pnpm contract-check` (placeholder until IF-46)                       |
 | `ci / api-report`     | `pnpm turbo run api-report`; accept a change with `api-report:update` |

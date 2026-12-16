@@ -23,7 +23,8 @@
     "build:browser": "esbuild src/index.ts --bundle --format=esm --platform=browser --target=es2022 --conditions=@procedureos/source --minify --legal-comments=none --log-level=warning --outfile=dist/browser/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint --max-warnings 0 .",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "no-eval": "tsx ../../tools/dev/src/check-no-eval.ts dist"
   },
   "dependencies": {
     "@procedureos/contracts": "workspace:*",

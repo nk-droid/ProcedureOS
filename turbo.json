@@ -27,6 +27,7 @@
       "passThroughEnv": ["POS_LIVE", "POS_LIVE_*"]
     },
     "api-report": { "dependsOn": ["build"], "outputs": [] },
+    "no-eval": { "dependsOn": ["build"], "outputs": [] },
     "dev": { "cache": false, "persistent": true }
   }
 }
