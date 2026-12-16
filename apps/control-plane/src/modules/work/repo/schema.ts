@@ -1,7 +1,7 @@
 import type { ColumnType } from 'kysely';
 
 /**
- * Kysely shapes of the work tables (migration `0026_work_core`, S11 design §3). JSON columns are
+ * Kysely shapes of the work tables (migration `0028_work_core`, S11 design §3). JSON columns are
  * written as JSON text: `pg` would send a JavaScript array as a Postgres array.
  */
 type Json = ColumnType<unknown, string, string>;
