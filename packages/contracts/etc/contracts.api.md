@@ -2361,6 +2361,176 @@ export function commandRejectedAggregate(tenantId: TenantId, target?: {
 // @public (undocumented)
 export type CommandRejectionStage = (typeof COMMAND_REJECTION_STAGES)[number];
 
+// @public (undocumented)
+export const CompilationOutcome: z.ZodEnum<{
+    FAILED: "FAILED";
+    SUCCEEDED: "SUCCEEDED";
+}>;
+
+// @public (undocumented)
+export type CompilationOutcome = z.output<typeof CompilationOutcome>;
+
+// @public (undocumented)
+export const CompilationResultView: z.ZodObject<{
+    compilationId: z.ZodType<`cmp_${string}`, string, z.core.$ZodTypeInternals<`cmp_${string}`, string>>;
+    procedureId: z.ZodNullable<z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>>;
+    draftId: z.ZodNullable<z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>>;
+    draftRevision: z.ZodNullable<z.ZodInt>;
+    purpose: z.ZodEnum<{
+        DRAFT: "DRAFT";
+        PUBLICATION: "PUBLICATION";
+        TEST: "TEST";
+        EXTRACTION_CANDIDATE: "EXTRACTION_CANDIDATE";
+    }>;
+    status: z.ZodEnum<{
+        FAILED: "FAILED";
+        SUCCEEDED: "SUCCEEDED";
+    }>;
+    counts: z.ZodObject<{
+        error: z.ZodInt;
+        warning: z.ZodInt;
+        info: z.ZodInt;
+        hint: z.ZodInt;
+    }, z.core.$strict>;
+    hashes: z.ZodObject<{
+        sourceHash: z.ZodNullable<z.ZodString>;
+        semanticHash: z.ZodNullable<z.ZodString>;
+        irHash: z.ZodNullable<z.ZodString>;
+        artifactHash: z.ZodNullable<z.ZodString>;
+    }, z.core.$strict>;
+    compilerVersion: z.ZodString;
+    irVersion: z.ZodNullable<z.ZodString>;
+    durationMs: z.ZodInt;
+    createdAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    semanticBoundaryNotice: z.ZodLiteral<"pos.compiler.semanticBoundary">;
+    deduplicated: z.ZodBoolean;
+    diagnostics: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        code: z.ZodString;
+        severity: z.ZodEnum<{
+            ERROR: "ERROR";
+            WARNING: "WARNING";
+            INFO: "INFO";
+            HINT: "HINT";
+        }>;
+        stage: z.ZodString;
+        message: z.ZodString;
+        pointer: z.ZodString;
+        fixHint: z.ZodNullable<z.ZodString>;
+        docsAnchor: z.ZodString;
+    }, z.core.$strict>>>;
+    ir: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    diagnosticsTotal: z.ZodInt;
+    diagnosticsTruncated: z.ZodBoolean;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type CompilationResultView = z.output<typeof CompilationResultView>;
+
+// @public (undocumented)
+export const CompilationSummary: z.ZodObject<{
+    compilationId: z.ZodType<`cmp_${string}`, string, z.core.$ZodTypeInternals<`cmp_${string}`, string>>;
+    procedureId: z.ZodNullable<z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>>;
+    draftId: z.ZodNullable<z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>>;
+    draftRevision: z.ZodNullable<z.ZodInt>;
+    purpose: z.ZodEnum<{
+        DRAFT: "DRAFT";
+        PUBLICATION: "PUBLICATION";
+        TEST: "TEST";
+        EXTRACTION_CANDIDATE: "EXTRACTION_CANDIDATE";
+    }>;
+    status: z.ZodEnum<{
+        FAILED: "FAILED";
+        SUCCEEDED: "SUCCEEDED";
+    }>;
+    counts: z.ZodObject<{
+        error: z.ZodInt;
+        warning: z.ZodInt;
+        info: z.ZodInt;
+        hint: z.ZodInt;
+    }, z.core.$strict>;
+    hashes: z.ZodObject<{
+        sourceHash: z.ZodNullable<z.ZodString>;
+        semanticHash: z.ZodNullable<z.ZodString>;
+        irHash: z.ZodNullable<z.ZodString>;
+        artifactHash: z.ZodNullable<z.ZodString>;
+    }, z.core.$strict>;
+    compilerVersion: z.ZodString;
+    irVersion: z.ZodNullable<z.ZodString>;
+    durationMs: z.ZodInt;
+    createdAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    semanticBoundaryNotice: z.ZodLiteral<"pos.compiler.semanticBoundary">;
+    deduplicated: z.ZodBoolean;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type CompilationSummary = z.output<typeof CompilationSummary>;
+
+// @public (undocumented)
+export const CompilePurpose: z.ZodEnum<{
+    DRAFT: "DRAFT";
+    PUBLICATION: "PUBLICATION";
+    TEST: "TEST";
+    EXTRACTION_CANDIDATE: "EXTRACTION_CANDIDATE";
+}>;
+
+// @public (undocumented)
+export type CompilePurpose = z.output<typeof CompilePurpose>;
+
+// @public
+export const COMPILER_DIAGNOSTICS_PAGE = 200;
+
+// @public (undocumented)
+export const COMPILER_EVENTS: readonly [EventDefinition<"DraftCompiled", z.ZodObject<{
+draftId: z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>;
+compilationId: z.ZodType<`cmp_${string}`, string, z.core.$ZodTypeInternals<`cmp_${string}`, string>>;
+errorCount: z.ZodInt;
+hash: z.ZodNullable<z.ZodString>;
+draftRevision: z.ZodInt;
+procedureId: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
+purpose: z.ZodEnum<{
+DRAFT: "DRAFT";
+EXTRACTION_CANDIDATE: "EXTRACTION_CANDIDATE";
+}>;
+status: z.ZodEnum<{
+FAILED: "FAILED";
+SUCCEEDED: "SUCCEEDED";
+}>;
+warningCount: z.ZodInt;
+semanticHash: z.ZodNullable<z.ZodString>;
+compilerVersion: z.ZodString;
+extractionRunId: z.ZodNullable<z.ZodType<`exr_${string}`, string, z.core.$ZodTypeInternals<`exr_${string}`, string>>>;
+}, z.core.$strict>>];
+
+// @public
+export const CompilerDiagnosticView: z.ZodObject<{
+    code: z.ZodString;
+    severity: z.ZodEnum<{
+        ERROR: "ERROR";
+        WARNING: "WARNING";
+        INFO: "INFO";
+        HINT: "HINT";
+    }>;
+    stage: z.ZodString;
+    message: z.ZodString;
+    pointer: z.ZodString;
+    fixHint: z.ZodNullable<z.ZodString>;
+    docsAnchor: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type CompilerDiagnosticView = z.output<typeof CompilerDiagnosticView>;
+
+// @public (undocumented)
+export const CompilerSeverity: z.ZodEnum<{
+    ERROR: "ERROR";
+    WARNING: "WARNING";
+    INFO: "INFO";
+    HINT: "HINT";
+}>;
+
+// @public (undocumented)
+export type CompilerSeverity = z.output<typeof CompilerSeverity>;
+
 // @public
 export const CompleteStepPayload: z.ZodObject<{
     runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
@@ -4732,6 +4902,51 @@ export const DeviationStatus: z.ZodEnum<{
 // @public (undocumented)
 export type DeviationStatus = z.infer<typeof DeviationStatus>;
 
+// @public (undocumented)
+export const DiagnosticCatalogEntry: z.ZodObject<{
+    code: z.ZodString;
+    severity: z.ZodEnum<{
+        ERROR: "ERROR";
+        WARNING: "WARNING";
+        INFO: "INFO";
+        HINT: "HINT";
+    }>;
+    stage: z.ZodString;
+    suppressible: z.ZodBoolean;
+    requirementRefs: z.ZodArray<z.ZodString>;
+    messageKey: z.ZodString;
+    defaultMessage: z.ZodString;
+    fixHint: z.ZodNullable<z.ZodString>;
+    docsAnchor: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DiagnosticCatalogEntry = z.output<typeof DiagnosticCatalogEntry>;
+
+// @public (undocumented)
+export const DiagnosticCatalogView: z.ZodObject<{
+    compilerVersion: z.ZodString;
+    entries: z.ZodArray<z.ZodObject<{
+        code: z.ZodString;
+        severity: z.ZodEnum<{
+            ERROR: "ERROR";
+            WARNING: "WARNING";
+            INFO: "INFO";
+            HINT: "HINT";
+        }>;
+        stage: z.ZodString;
+        suppressible: z.ZodBoolean;
+        requirementRefs: z.ZodArray<z.ZodString>;
+        messageKey: z.ZodString;
+        defaultMessage: z.ZodString;
+        fixHint: z.ZodNullable<z.ZodString>;
+        docsAnchor: z.ZodString;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DiagnosticCatalogView = z.output<typeof DiagnosticCatalogView>;
+
 // @public
 export const DiagnosticSeverity: z.ZodEnum<{
     ERROR: "ERROR";
@@ -5069,6 +5284,28 @@ export const DRAFT_REVISION_KINDS: readonly ["EXPLICIT", "CHECKPOINT", "MERGE", 
 
 // @public (undocumented)
 export const DRAFT_STATUSES: readonly ["OPEN", "LOCKED_IN_REVIEW", "CLOSED_PUBLISHED", "ABANDONED"];
+
+// @public
+export const DraftCompiled: EventDefinition<"DraftCompiled", z.ZodObject<{
+draftId: z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>;
+compilationId: z.ZodType<`cmp_${string}`, string, z.core.$ZodTypeInternals<`cmp_${string}`, string>>;
+errorCount: z.ZodInt;
+hash: z.ZodNullable<z.ZodString>;
+draftRevision: z.ZodInt;
+procedureId: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
+purpose: z.ZodEnum<{
+DRAFT: "DRAFT";
+EXTRACTION_CANDIDATE: "EXTRACTION_CANDIDATE";
+}>;
+status: z.ZodEnum<{
+FAILED: "FAILED";
+SUCCEEDED: "SUCCEEDED";
+}>;
+warningCount: z.ZodInt;
+semanticHash: z.ZodNullable<z.ZodString>;
+compilerVersion: z.ZodString;
+extractionRunId: z.ZodNullable<z.ZodType<`exr_${string}`, string, z.core.$ZodTypeInternals<`exr_${string}`, string>>>;
+}, z.core.$strict>>;
 
 // @public (undocumented)
 export const DraftContributor: z.ZodObject<{
@@ -7295,6 +7532,24 @@ export const GetBackgroundJobHealthParams: z.ZodObject<{}, z.core.$strict>;
 
 // @public (undocumented)
 export type GetBackgroundJobHealthParams = z.output<typeof GetBackgroundJobHealthParams>;
+
+// @public (undocumented)
+export const GetCompilationResultParams: z.ZodObject<{
+    compilationId: z.ZodType<`cmp_${string}`, string, z.core.$ZodTypeInternals<`cmp_${string}`, string>>;
+    include: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+        ir: "ir";
+        diagnostics: "diagnostics";
+    }>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetCompilationResultParams = z.output<typeof GetCompilationResultParams>;
+
+// @public (undocumented)
+export const GetDiagnosticCatalogParams: z.ZodObject<{}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetDiagnosticCatalogParams = z.output<typeof GetDiagnosticCatalogParams>;
 
 // @public
 export const GetEligibleVersionPreviewParams: z.ZodObject<{
@@ -17425,6 +17680,72 @@ export type UpdateTenantSettingsResult = z.output<typeof UpdateTenantSettingsRes
 
 // @public
 export function validateContextDeclaration(value: unknown): ContextIssue[];
+
+// @public (undocumented)
+export const ValidateProcedurePayload: z.ZodObject<{
+    draftId: z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>;
+    expectedDraftRevision: z.ZodInt;
+    options: z.ZodOptional<z.ZodObject<{
+        features: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ValidateProcedurePayload = z.output<typeof ValidateProcedurePayload>;
+
+// @public (undocumented)
+export const ValidateProcedureResult: z.ZodObject<{
+    compilationId: z.ZodType<`cmp_${string}`, string, z.core.$ZodTypeInternals<`cmp_${string}`, string>>;
+    procedureId: z.ZodNullable<z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>>;
+    draftId: z.ZodNullable<z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>>;
+    draftRevision: z.ZodNullable<z.ZodInt>;
+    purpose: z.ZodEnum<{
+        DRAFT: "DRAFT";
+        PUBLICATION: "PUBLICATION";
+        TEST: "TEST";
+        EXTRACTION_CANDIDATE: "EXTRACTION_CANDIDATE";
+    }>;
+    status: z.ZodEnum<{
+        FAILED: "FAILED";
+        SUCCEEDED: "SUCCEEDED";
+    }>;
+    counts: z.ZodObject<{
+        error: z.ZodInt;
+        warning: z.ZodInt;
+        info: z.ZodInt;
+        hint: z.ZodInt;
+    }, z.core.$strict>;
+    hashes: z.ZodObject<{
+        sourceHash: z.ZodNullable<z.ZodString>;
+        semanticHash: z.ZodNullable<z.ZodString>;
+        irHash: z.ZodNullable<z.ZodString>;
+        artifactHash: z.ZodNullable<z.ZodString>;
+    }, z.core.$strict>;
+    compilerVersion: z.ZodString;
+    irVersion: z.ZodNullable<z.ZodString>;
+    durationMs: z.ZodInt;
+    createdAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    semanticBoundaryNotice: z.ZodLiteral<"pos.compiler.semanticBoundary">;
+    deduplicated: z.ZodBoolean;
+    diagnostics: z.ZodArray<z.ZodObject<{
+        code: z.ZodString;
+        severity: z.ZodEnum<{
+            ERROR: "ERROR";
+            WARNING: "WARNING";
+            INFO: "INFO";
+            HINT: "HINT";
+        }>;
+        stage: z.ZodString;
+        message: z.ZodString;
+        pointer: z.ZodString;
+        fixHint: z.ZodNullable<z.ZodString>;
+        docsAnchor: z.ZodString;
+    }, z.core.$strict>>;
+    diagnosticsTotal: z.ZodInt;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ValidateProcedureResult = z.output<typeof ValidateProcedureResult>;
 
 // @public
 export const VerificationStatus: z.ZodEnum<{
