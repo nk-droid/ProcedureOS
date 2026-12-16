@@ -21,3 +21,30 @@ export type {
 } from './types/env.js';
 export { DEFAULT_MAX_AUTO_TRANSITIONS } from './types/env.js';
 export { createRuntimeEnv, listIdSource, sequentialIdSource } from './env/env.js';
+export {
+  EXECUTION_TRANSITIONS,
+  isTerminalExecutionState,
+  resolveExecutionTransition,
+} from './machine/execution.js';
+export type {
+  ExecutionGuardFacts,
+  ExecutionTransition,
+  ExecutionTrigger,
+  TransitionResolution,
+} from './machine/execution.js';
+export {
+  STEP_COMMAND_TRIGGERS,
+  STEP_TRANSITIONS,
+  isTerminalStepState,
+  resolveStepTransition,
+  stepWaivable,
+} from './machine/step.js';
+export type {
+  EvidenceGateSummary,
+  StepGuardFacts,
+  StepTransition,
+  StepTrigger,
+} from './machine/step.js';
+export { GUARD_FACT_MISSING } from './machine/guards.js';
+export type { GuardFailure, GuardOutcome } from './machine/guards.js';
+export { deriveExecutionState } from './machine/derive.js';
