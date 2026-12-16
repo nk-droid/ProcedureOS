@@ -35,6 +35,7 @@ export { zSha256, type JsonSchemaDocument } from './source/index.js';
 // Context and procedure both declare SEMVER_PATTERN; the root exposes the stricter context one.
 export { SEMVER_PATTERN } from './context/index.js';
 export * from './runtime/index.js';
+export * from './qualification/index.js';
 // Runtime repeats the procedure key schema; the root exposes the procedure (owner) one.
 export { zProcedureKey } from './procedure/index.js';
 export * from './evidence/index.js';

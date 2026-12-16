@@ -55,6 +55,11 @@
       "@procedureos/source": "./src/procedure/index.ts",
       "types": "./dist/procedure/index.d.ts",
       "import": "./dist/procedure/index.js"
+    },
+    "./qualification": {
+      "@procedureos/source": "./src/qualification/index.ts",
+      "types": "./dist/qualification/index.d.ts",
+      "import": "./dist/qualification/index.js"
     }
   },
   "files": [
