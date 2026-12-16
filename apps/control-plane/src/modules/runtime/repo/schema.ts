@@ -3,8 +3,8 @@ import type { ColumnType } from 'kysely';
 /**
  * Kysely shapes of the runtime tables the state repository reads and writes (migration
  * `0022_runtime_tables`, S10 design §3). JSON columns are written as JSON text: `pg` would send a
- * JavaScript array as a Postgres array. Decisions, checkpoints and timers get their repositories
- * with the units that write them (T10-006 onwards).
+ * JavaScript array as a Postgres array. Decisions and checkpoints get their repositories with the
+ * units that write them (T10-006 onwards).
  */
 type Json = ColumnType<unknown, string, string>;
 type JsonNullable = ColumnType<unknown, string | null, string | null>;
@@ -132,7 +132,25 @@ export type ExecutionObligationsTable = {
   revision: Big;
 };
 
+export type RuntimeTimersTable = {
+  id: Fixed<string>;
+  tenant_id: Fixed<string>;
+  run_id: Fixed<string>;
+  step_id: Fixed<string | null>;
+  kind: Fixed<string>;
+  fire_at: ColumnType<Date, Date | string, Date | string>;
+  status: ColumnType<string, string | undefined, string>;
+  job_key: Fixed<string>;
+  payload: ColumnType<unknown, string | undefined, string>;
+  fired_at: StampNullable;
+  cancelled_reason: string | null;
+  created_at: Stamp;
+  updated_at: Stamp;
+  revision: Big;
+};
+
 export type RuntimeTables = {
+  runtime_timers: RuntimeTimersTable;
   execution_runs: ExecutionRunsTable;
   execution_variables: ExecutionVariablesTable;
   step_executions: StepExecutionsTable;

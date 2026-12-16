@@ -182,6 +182,24 @@ export class RuntimeStateRepository {
     };
   }
 
+  /**
+   * Runs flagged `needs_advance` that an advance can move (not paused, terminal or draft), oldest
+   * update first; the recovery sweep re-enqueues them (S10-DR-083).
+   */
+  async listNeedingAdvance(tx: Tx, tenantId: TenantId, limit: number): Promise<RunId[]> {
+    const rows = await db(tx)
+      .selectFrom('execution_runs')
+      .select('id')
+      .where('tenant_id', '=', tenantId)
+      .where('needs_advance', '=', true)
+      .where('state', 'in', ['READY', 'RUNNING', 'WAITING', 'BLOCKED'])
+      .orderBy('updated_at')
+      .orderBy('id')
+      .limit(limit)
+      .execute();
+    return rows.map((row) => row.id as RunId);
+  }
+
   async insertRun(tx: Tx, header: RunHeader, run: ExecRun): Promise<void> {
     await this.#runs.insert(tx, {
       id: run.runId,
