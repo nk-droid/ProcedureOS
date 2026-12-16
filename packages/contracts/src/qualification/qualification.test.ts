@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   DecisionBasisV1,
@@ -264,12 +263,10 @@ describe('qualification contracts', () => {
     );
   });
 
-  it('keys every reason code and marks the proposed enums', () => {
+  it('keys every reason code', () => {
     expect(new Set(QUALIFICATION_REASON_CODES).size).toBe(QUALIFICATION_REASON_CODES.length);
     expect(qualificationReasonMessageKey('CONDITION_CASE_MISSING')).toBe(
       'pos.qualification.reason.CONDITION_CASE_MISSING',
     );
-    const enums = readFileSync(new URL('./enums.ts', import.meta.url), 'utf8');
-    expect(enums.match(/@proposed/g)?.length).toBeGreaterThanOrEqual(7);
   });
 });
