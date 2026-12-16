@@ -105,6 +105,30 @@ const snapshotRow = (tenant: TenantId, n: number, id: string) => ({
   data_origin: 'SYNTHETIC',
 });
 
+const HASH = `sha256:${'0'.repeat(64)}`;
+const AT = '2026-12-10T12:00:00.000Z';
+/** S10 runtime run columns (0019_runtime_tables); child tables reference the tenant's run. */
+const runColumns = () => ({
+  procedure_id: 'prc_01JF0000000000000000000001',
+  procedure_key: 'incoming-inspection',
+  procedure_version_id: 'pv_01JF0000000000000000000001',
+  version_label: '1.0.0',
+  artifact_hash: HASH,
+  initiated_by: JSON.stringify({ type: 'SYSTEM_JOB' }),
+  initiating_surface: 'UI_GLOBAL_PAGE',
+  inputs_hash: HASH,
+  data_origin: 'SYNTHETIC',
+  correlation_id: ids.next('cor'),
+});
+const runIdOf = (tenant: TenantId) => `run_${tenant.slice(4)}`;
+const runParents = (tenant: TenantId): readonly CrossTenantParent[] => [
+  ...tenantRow(tenant),
+  {
+    table: 'public.execution_runs',
+    row: { id: runIdOf(tenant), tenant_id: tenant, ...runColumns() },
+  },
+];
+
 const TENANT_TABLES: readonly CrossTenantTable[] = [
   {
     // Append-only; pos_kernel's kernel_all policy reads every tenant by design, so it is not probed.
@@ -473,6 +497,120 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
         proposed_by: 'user:557058:admin',
         proposed_at: new Date(),
         valid_from: new Date(),
+      };
+    },
+  },
+  {
+    table: 'public.execution_runs',
+    parents: tenantRow,
+    row: () => ({ id: ids.next('run'), ...runColumns() }),
+  },
+  {
+    table: 'public.execution_variables',
+    parents: runParents,
+    row: (n, tenant) => ({
+      run_id: runIdOf(tenant),
+      key: `var${String(n)}`,
+      version: 1,
+      value_hash: HASH,
+      sensitivity: 'INTERNAL',
+      source: 'INPUT',
+    }),
+  },
+  {
+    table: 'public.step_executions',
+    parents: runParents,
+    row: (n, tenant) => ({
+      id: ids.next('stp'),
+      run_id: runIdOf(tenant),
+      node_id: 'inspectBatch',
+      node_type: 'human_task',
+      token_key: `main${String(n)}`,
+      data_origin: 'SYNTHETIC',
+    }),
+  },
+  {
+    table: 'public.decision_evaluations',
+    parents: runParents,
+    row: (n, tenant) => ({
+      id: ids.next('dec'),
+      run_id: runIdOf(tenant),
+      evaluation_kind: 'CONTEXT_RULES',
+      checkpoint_attempt_key: `attempt-${String(n)}`,
+      execution_revision: 1,
+      decision_revision: n,
+      obligation_revision: n,
+      procedure_version_id: 'pv_01JF0000000000000000000001',
+      artifact_hash: HASH,
+      rules_hash: HASH,
+      rule_set_provenance: JSON.stringify({ provenance: 'source-clause:x' }),
+      inputs: '[]',
+      material_inputs_hash: HASH,
+      evaluation_time: AT,
+      principal: JSON.stringify({ type: 'SYSTEM_JOB' }),
+      rule_results: '[]',
+      matched_rule_ids: [],
+      route: 'STANDARD',
+      reason_codes: [],
+      permitted_dispositions: [],
+      activated_obligations: '[]',
+      runtime_core_version: '0.1.0',
+      evaluation_hash: HASH,
+      data_origin: 'SYNTHETIC',
+    }),
+  },
+  {
+    table: 'public.execution_obligations',
+    parents: runParents,
+    row: (n, tenant) => ({
+      id: ids.next('obl'),
+      run_id: runIdOf(tenant),
+      obligation_key: 'supplierCertificate',
+      instance_seq: n,
+      lifecycle: 'EXECUTION_GATE',
+      applicability: 'ALWAYS',
+      activated_by_decision_id: 'dec_01JF0000000000000000000001',
+      activated_at: AT,
+      activated_obligation_revision: 1,
+      activating_facts: JSON.stringify({}),
+      governing_source: JSON.stringify({}),
+      waivable: false,
+      reuse_policy: 'NEVER',
+      current_decision_id: 'dec_01JF0000000000000000000001',
+      status_changed_at: AT,
+    }),
+  },
+  {
+    table: 'public.execution_checkpoints',
+    parents: runParents,
+    row: (_n, tenant) => ({
+      id: ids.next('chk'),
+      run_id: runIdOf(tenant),
+      kind: 'RUN_START',
+      causation_id: ids.next('cor'),
+      sources: '[]',
+      checked_at: AT,
+      freshness_ok: true,
+      coverage_ok: true,
+      block_codes: [],
+      outcome: 'NOT_APPLICABLE',
+      holds_evaluated: '[]',
+      principal: JSON.stringify({ type: 'SYSTEM_JOB' }),
+      consistency: JSON.stringify({ externalLock: 'NONE', adapterLimits: [] }),
+      data_origin: 'SYNTHETIC',
+    }),
+  },
+  {
+    table: 'public.runtime_timers',
+    parents: runParents,
+    row: (_n, tenant) => {
+      const id = ids.next('tmr');
+      return {
+        id,
+        run_id: runIdOf(tenant),
+        kind: 'RECONCILE',
+        fire_at: AT,
+        job_key: `rt:tmr:${id}`,
       };
     },
   },
