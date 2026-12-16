@@ -161,6 +161,29 @@ async function createdMapping(world: World): Promise<string> {
   return String(created['roleMappingId']);
 }
 
+/** The administrator also owns procedures: `PROCEDURE_OWNER` carries `procedure.create`. */
+async function procedureOwning(world: World): Promise<void> {
+  await claimed(world);
+  ok(
+    await api.command(world.admin, 'assignRole', {
+      roleKey: 'PROCEDURE_OWNER',
+      principal: { type: 'USER', id: ADMIN },
+    }),
+  );
+  api.expirePolicyCache();
+}
+
+async function createdProcedure(world: World): Promise<string> {
+  await procedureOwning(world);
+  const created = ok(
+    await api.command(world.admin, 'createProcedure', {
+      key: 'coverage.procedure',
+      name: 'Coverage procedure',
+    }),
+  );
+  return String(created['procedureId']);
+}
+
 /** Every command `registerProcessCommands` registers, arranged for one success. */
 const fixtures: Readonly<Record<string, Fixture>> = {
   setFeatureFlag: {
@@ -268,6 +291,32 @@ const fixtures: Readonly<Record<string, Fixture>> = {
             revision: Number(view['revision']),
           },
         ],
+      };
+    },
+  },
+  createProcedure: {
+    async arrange(world) {
+      await procedureOwning(world);
+      return { payload: { key: 'coverage.procedure', name: 'Coverage procedure' } };
+    },
+  },
+  updateProcedureMetadata: {
+    denied: 'NOT_FOUND',
+    async arrange(world) {
+      const id = await createdProcedure(world);
+      return {
+        payload: { procedureId: id, name: 'Coverage procedure (renamed)' },
+        expected: [{ aggregate: 'procedure', id, revision: 1 }],
+      };
+    },
+  },
+  archiveProcedure: {
+    denied: 'NOT_FOUND',
+    async arrange(world) {
+      const id = await createdProcedure(world);
+      return {
+        payload: { procedureId: id },
+        expected: [{ aggregate: 'procedure', id, revision: 1 }],
       };
     },
   },

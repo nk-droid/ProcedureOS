@@ -1,6 +1,7 @@
 import {
   CommandRejected,
   IAM_EVENTS,
+  PROCEDURE_EVENTS,
   TENANCY_EVENTS,
   buildEventRegistry,
 } from '@procedureos/contracts';
@@ -31,6 +32,7 @@ export const COMMAND_EVENTS = buildEventRegistry([
   CommandRejected,
   ...TENANCY_EVENTS,
   ...IAM_EVENTS,
+  ...PROCEDURE_EVENTS,
 ]);
 
 export type CommandCompositionDeps = {

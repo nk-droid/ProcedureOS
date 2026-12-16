@@ -118,7 +118,12 @@ export type AdministrationApi = {
     payload: Record<string, unknown>,
     extra?: Record<string, unknown>,
   ): Promise<ApiResponse>;
-  query(caller: Caller, name: string, params: Record<string, unknown>): Promise<ApiResponse>;
+  query(
+    caller: Caller,
+    name: string,
+    params: Record<string, unknown>,
+    page?: { cursor?: string; limit?: number },
+  ): Promise<ApiResponse>;
   /** Lets the policy cache's 5 s TTL lapse, so the next check reads the latest version. */
   expirePolicyCache(): void;
   stop(): Promise<void>;
@@ -377,8 +382,13 @@ export async function startAdministrationApi(
         ...extra,
       });
     },
-    query(caller, name, params) {
-      return post(caller, `/v1/query/${name}`, { query: name, schemaVersion: '1', params });
+    query(caller, name, params, page) {
+      return post(caller, `/v1/query/${name}`, {
+        query: name,
+        schemaVersion: '1',
+        params,
+        ...(page === undefined ? {} : { page }),
+      });
     },
     expirePolicyCache() {
       clock.advance(6_000);

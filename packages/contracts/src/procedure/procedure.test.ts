@@ -8,6 +8,7 @@ import {
   CreateProcedurePayload,
   DEFAULT_GATE_POLICY,
   DEFAULT_REVIEW_POLICY,
+  GetProcedureParams,
   GateResult,
   ListProceduresParams,
   PROCEDURE_EVENTS,
@@ -176,5 +177,14 @@ describe('policies and gates', () => {
 describe('events', () => {
   it('registers under producer S09 without clashes', () => {
     expect(buildEventRegistry(PROCEDURE_EVENTS).size).toBe(PROCEDURE_EVENTS.length);
+  });
+});
+
+describe('getProcedure params', () => {
+  it('takes exactly one of the id and the key', () => {
+    expect(GetProcedureParams.safeParse({ procedureId: PRC }).success).toBe(true);
+    expect(GetProcedureParams.safeParse({ key: 'a.b' }).success).toBe(true);
+    expect(GetProcedureParams.safeParse({}).success).toBe(false);
+    expect(GetProcedureParams.safeParse({ key: 'a.b', procedureId: PRC }).success).toBe(false);
   });
 });

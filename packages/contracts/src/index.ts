@@ -31,3 +31,5 @@ export * from './experience/index.js';
 export * from './context/index.js';
 // Both modules declare these; the root exposes the source ones. Each module keeps its own on its subpath.
 export { zSha256, type JsonSchemaDocument } from './source/index.js';
+// Context and procedure both declare SEMVER_PATTERN; the root exposes the stricter context one.
+export { SEMVER_PATTERN } from './context/index.js';

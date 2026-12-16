@@ -103,10 +103,16 @@ export const ProcedureView = z.strictObject({
 });
 export type ProcedureView = z.output<typeof ProcedureView>;
 
-export const GetProcedureParams = z.strictObject({
-  procedureId: zId('prc').optional(),
-  key: zProcedureKey.optional(),
-});
+/** Exactly one of the two names the procedure. */
+export const GetProcedureParams = z
+  .strictObject({
+    procedureId: zId('prc').optional(),
+    key: zProcedureKey.optional(),
+  })
+  .refine(
+    (params) => (params.procedureId === undefined) !== (params.key === undefined),
+    'Provide exactly one of procedureId or key',
+  );
 export type GetProcedureParams = z.output<typeof GetProcedureParams>;
 
 /** Filters AND together; `text` is a trigram match on the name. */

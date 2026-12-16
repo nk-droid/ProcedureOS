@@ -2,6 +2,7 @@ import { featureFlagLock, setFeatureFlagCommand } from '@procedureos/kernel';
 import type { AggregateLockRegistry, CommandRegistry, FlagRegistry } from '@procedureos/kernel';
 import { registerAdministrationCommands } from './administration.js';
 import type { AdministrationCommandDeps } from './administration.js';
+import { registerProcedureCommands } from '../modules/procedure/index.js';
 import { registerDeadLetterCommands } from './dead-letters.js';
 import type { DeadLetterCommandDeps } from './dead-letters.js';
 
@@ -27,5 +28,6 @@ export function registerProcessCommands(
   locks.register(featureFlagLock);
   registry.register(setFeatureFlagCommand({ flags: deps.flags, payloads: deps.payloads }));
   registerDeadLetterCommands(registry, locks, { scheduler: deps.scheduler });
+  registerProcedureCommands(registry, locks);
   return registerAdministrationCommands(registry, locks, deps).seal();
 }

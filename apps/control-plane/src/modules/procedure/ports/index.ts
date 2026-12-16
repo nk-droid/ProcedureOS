@@ -14,3 +14,5 @@ export type { CoverageLedgerQuery } from './coverage-ledger.js';
 export type { AuthorizationPort, SodDecision } from './authorization.js';
 export type { HoldQuery, OperationalHoldView } from './hold-query.js';
 export type { ArtifactSigner } from './artifact-signer.js';
+export type { TemplateCatalog } from './templates.js';
+export type { PolicyDefaults, TenantPolicyDefaults } from './tenant-defaults.js';

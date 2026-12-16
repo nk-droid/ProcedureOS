@@ -40,6 +40,7 @@ import type {
   PrincipalSearchSource,
   RoleMappingResolver,
 } from '../modules/iam/index.js';
+import { registerProcedureQueries } from '../modules/procedure/index.js';
 import {
   getAdminHealthOverviewQuery,
   getInstallationDetailsQuery,
@@ -107,8 +108,9 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
     .register(getInstallationDetailsQuery())
     .register(
       getAdminHealthOverviewQuery(composeAdminOverview({ ...deps.adminOverview, db: deps.db })),
-    )
-    .seal();
+    );
+  registerProcedureQueries(registry);
+  registry.seal();
   const bus = new QueryBus({
     registry,
     db: deps.db,

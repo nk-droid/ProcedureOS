@@ -17,3 +17,13 @@ export type {
   SemanticDiffPort,
   SodDecision,
 } from './ports/index.js';
+export { registerProcedureCommands, registerProcedureQueries } from './app/register.js';
+export type { ProcedureModuleDeps } from './app/register.js';
+export { PROCEDURE_LOCK } from './app/catalog.js';
+export {
+  weakenedPaths,
+  effectivePolicies,
+  BUILT_IN_POLICY_DEFAULTS,
+} from './domain/review-policy.js';
+export type { PolicyDefaults, TenantPolicyDefaults } from './ports/tenant-defaults.js';
+export type { TemplateCatalog } from './ports/templates.js';
