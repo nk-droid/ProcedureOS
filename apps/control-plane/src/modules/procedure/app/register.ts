@@ -1,4 +1,5 @@
 import type { AggregateLockRegistry, CommandRegistry, QueryRegistry } from '@procedureos/kernel';
+import type { AuthorizationPort } from '../ports/authorization.js';
 import type { CompilerPort } from '../ports/compiler.js';
 import type { CoverageLedgerQuery } from '../ports/coverage-ledger.js';
 import type { TemplateCatalog } from '../ports/templates.js';
@@ -6,6 +7,8 @@ import type { TenantPolicyDefaults } from '../ports/tenant-defaults.js';
 import { PROCEDURE_LOCK } from './catalog.js';
 import { DRAFT_LOCK } from './draft-support.js';
 import { VERSION_LOCK } from './version-support.js';
+import { recordProcedureReviewCommand } from './commands/record-procedure-review.js';
+import { withdrawProcedureSubmissionCommand } from './commands/withdraw-procedure-submission.js';
 import { submitProcedureForReviewCommand } from './commands/submit-procedure-for-review.js';
 import { abandonProcedureDraftCommand } from './commands/abandon-procedure-draft.js';
 import { createProcedureDraftCommand } from './commands/create-procedure-draft.js';
@@ -23,6 +26,8 @@ export type ProcedureModuleDeps = {
   readonly compiler?: CompilerPort;
   /** S04 (IF-13). Without it a submission is `DEPENDENCY_UNAVAILABLE`. */
   readonly ledger?: CoverageLedgerQuery;
+  /** S03 (IF-09): role lookups for `requiredReviewerRoleKeys`. */
+  readonly authorization?: AuthorizationPort;
   readonly templates?: TemplateCatalog;
 };
 
@@ -49,7 +54,9 @@ export function registerProcedureCommands(
         ledger: deps.ledger,
         defaults: deps.defaults,
       }),
-    );
+    )
+    .register(recordProcedureReviewCommand({ authorization: deps.authorization }))
+    .register(withdrawProcedureSubmissionCommand());
 }
 
 /** Registers the catalog queries. */

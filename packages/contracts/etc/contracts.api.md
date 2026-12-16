@@ -17466,6 +17466,16 @@ export const WithdrawProcedureSubmissionPayload: z.ZodObject<{
 export type WithdrawProcedureSubmissionPayload = z.output<typeof WithdrawProcedureSubmissionPayload>;
 
 // @public (undocumented)
+export const WithdrawProcedureSubmissionResult: z.ZodObject<{
+    versionId: z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>;
+    draftId: z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>;
+    state: z.ZodLiteral<"DRAFT">;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type WithdrawProcedureSubmissionResult = z.output<typeof WithdrawProcedureSubmissionResult>;
+
+// @public (undocumented)
 export const zAccountId: z.ZodString;
 
 // @public

@@ -369,7 +369,11 @@ export async function writeReviewStatus(
   tenantId: TenantId,
   id: string,
   revision: number,
-  change: { readonly status: 'DECIDED' | 'WITHDRAWN'; readonly approvalId?: string },
+  change: {
+    readonly status: 'DECIDED' | 'WITHDRAWN';
+    readonly approvalId?: string;
+    readonly annotations?: readonly unknown[];
+  },
   now: Instant,
 ): Promise<boolean> {
   const result = await db(tx)
@@ -377,6 +381,9 @@ export async function writeReviewStatus(
     .set({
       status: change.status,
       ...(change.approvalId === undefined ? {} : { decision_approval_id: change.approvalId }),
+      ...(change.annotations === undefined
+        ? {}
+        : { annotations: JSON.stringify(change.annotations) }),
       updated_at: now,
       revision: String(revision + 1),
     })

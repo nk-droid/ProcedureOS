@@ -199,6 +199,32 @@ async function createdDraft(world: World): Promise<{ procedureId: string; draftI
   return { procedureId, draftId: String(draft['draftId']) };
 }
 
+const SUBMISSION = {
+  semver: '1.0.0',
+  releaseNotes: 'First release',
+  effectivity: { effectiveFrom: { mode: 'AT_PUBLICATION' } },
+  applicability: { kind: 'ALL_SCOPES' },
+};
+
+/** The administrator's candidate, submitted for review. */
+async function submittedCandidate(
+  world: World,
+): Promise<{ versionId: string; candidateHash: string }> {
+  const { draftId } = await createdDraft(world);
+  const submitted = ok(
+    await api.command(
+      world.admin,
+      'submitProcedureForReview',
+      { draftId, ...SUBMISSION },
+      { expected: [{ aggregate: 'procedure_draft', id: draftId, revision: 1 }] },
+    ),
+  );
+  return {
+    versionId: String(submitted['versionId']),
+    candidateHash: String(submitted['candidateHash']),
+  };
+}
+
 /** Every command `registerProcessCommands` registers, arranged for one success. */
 const fixtures: Readonly<Record<string, Fixture>> = {
   importSource: {
@@ -395,6 +421,60 @@ const fixtures: Readonly<Record<string, Fixture>> = {
           applicability: { kind: 'ALL_SCOPES' },
         },
         expected: [{ aggregate: 'procedure_draft', id: draftId, revision: 1 }],
+      };
+    },
+  },
+  withdrawProcedureSubmission: {
+    denied: 'NOT_FOUND',
+    async arrange(world) {
+      const { versionId } = await submittedCandidate(world);
+      return { payload: { versionId } };
+    },
+  },
+  recordProcedureReview: {
+    // The member owns the procedure and submits it; the administrator reviews it.
+    async arrange(world) {
+      await claimed(world);
+      for (const [roleKey, id] of [
+        ['PROCEDURE_OWNER', MEMBER],
+        ['PROCEDURE_AUTHOR', MEMBER],
+        ['PROCEDURE_REVIEWER', ADMIN],
+      ] as const) {
+        ok(
+          await api.command(world.admin, 'assignRole', {
+            roleKey,
+            principal: { type: 'USER', id },
+          }),
+        );
+      }
+      api.expirePolicyCache();
+      const created = ok(
+        await api.command(world.member, 'createProcedure', {
+          key: 'coverage.reviewed',
+          name: 'Coverage reviewed',
+        }),
+      );
+      const draft = ok(
+        await api.command(world.member, 'createProcedureDraft', {
+          procedureId: created['procedureId'],
+          origin: 'MANUAL',
+        }),
+      );
+      const draftId = String(draft['draftId']);
+      const submitted = ok(
+        await api.command(
+          world.member,
+          'submitProcedureForReview',
+          { draftId, ...SUBMISSION },
+          { expected: [{ aggregate: 'procedure_draft', id: draftId, revision: 1 }] },
+        ),
+      );
+      return {
+        payload: {
+          versionId: submitted['versionId'],
+          candidateHash: submitted['candidateHash'],
+          outcome: 'APPROVE',
+        },
       };
     },
   },

@@ -76,6 +76,13 @@ export type WithdrawProcedureSubmissionPayload = z.output<
   typeof WithdrawProcedureSubmissionPayload
 >;
 
+export const WithdrawProcedureSubmissionResult = z.strictObject({
+  versionId: zId('pv'),
+  draftId: zId('drf'),
+  state: z.literal('DRAFT'),
+});
+export type WithdrawProcedureSubmissionResult = z.output<typeof WithdrawProcedureSubmissionResult>;
+
 export const RecordProcedureReviewPayload = z.strictObject({
   versionId: zId('pv'),
   candidateHash: zHashString,
