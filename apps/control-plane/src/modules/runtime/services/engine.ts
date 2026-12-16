@@ -6,7 +6,7 @@ import type {
   OutboxWriter,
   Tx,
 } from '@procedureos/contracts';
-import { DomainRejection } from '@procedureos/kernel';
+import { DomainRejection, fieldError } from '@procedureos/kernel';
 import { PDL_EVALUATOR, createRuntimeEnv, reduce } from '@procedureos/runtime-core';
 import type {
   ReduceOk,
@@ -32,7 +32,26 @@ export type RuntimeEngineDeps = {
 
 /** A core rejection as the command pipeline reports it (S10-DR-064). */
 export function rejection(r: RuntimeRejection): DomainRejection {
+  if (r.obligationKeys !== undefined && r.obligationKeys.length > 0) {
+    return obligationsUnsatisfied(r.obligationKeys, r.detail);
+  }
   return new DomainRejection(r.code, r.detail === undefined ? {} : { reason: r.detail });
+}
+
+/**
+ * `OBLIGATION_UNSATISFIED` naming the open obligations (SEQ-07): the client sees each key as a
+ * field error under `obligations`, the log the reason.
+ */
+export function obligationsUnsatisfied(
+  keys: readonly string[],
+  reason = 'CUSTOM:PREREQUISITE_OBLIGATIONS_OPEN',
+): DomainRejection {
+  return new DomainRejection('OBLIGATION_UNSATISFIED', {
+    reason: `${reason}:${keys.join(',')}`,
+    fieldErrors: keys
+      .slice(0, 50)
+      .map((key) => fieldError(['obligations', key], 'CUSTOM:OBLIGATION_UNSATISFIED')),
+  });
 }
 
 /**

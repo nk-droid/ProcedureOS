@@ -26,12 +26,13 @@ import {
   isTerminalExecutionState,
   isTerminalObligationStatus,
   isTerminalStepState,
+  missingPrerequisites,
 } from '@procedureos/runtime-core';
-import type { ExecObligation, RuntimeIr } from '@procedureos/runtime-core';
 import type { RuntimeDecisionRepository } from '../repo/decision-repository.js';
 import type { LoadedRun, RuntimeStateRepository } from '../repo/state-repository.js';
 import type { CheckpointService } from './checkpoint.js';
 import type { RuntimeEngine } from './engine.js';
+import { obligationsUnsatisfied } from './engine.js';
 import type { PinnedIr, RuntimeIrCache } from './ir-cache.js';
 import { findStep, humanStepView } from './views.js';
 
@@ -50,20 +51,6 @@ export type RuntimeControlDeps = {
 };
 
 type Locked = { readonly loaded: LoadedRun; readonly pinned: PinnedIr };
-
-/** Nodes from which `target` is reachable, `target` excluded: the work upstream of an action. */
-function upstreamOf(ir: RuntimeIr, target: string): ReadonlySet<string> {
-  const into = new Map<string, string[]>();
-  for (const edge of ir.edges) into.set(edge.to, [...(into.get(edge.to) ?? []), edge.from]);
-  const seen = new Set<string>();
-  const queue = [...(into.get(target) ?? [])];
-  for (let node = queue.shift(); node !== undefined; node = queue.shift()) {
-    if (seen.has(node) || node === target) continue;
-    seen.add(node);
-    queue.push(...(into.get(node) ?? []));
-  }
-  return seen;
-}
 
 const principalOf = (ctx: TrustedContext): ExecutionPrincipalRef => {
   if (ctx.principal.type !== 'USER') {
@@ -222,18 +209,15 @@ export class RuntimeControl implements RuntimeControlService {
     if (runBlocks.length > 0) {
       throw new DomainRejection('OBLIGATION_UNSATISFIED', { reason: codes(runBlocks) });
     }
-    const upstream = step === undefined ? null : upstreamOf(pinned.ir, step.nodeId);
-    const blocking = state.obligations.filter(
-      (o) =>
-        o.status === 'REQUIRES_REVIEW' ||
-        (o.lifecycle === 'EXECUTION_GATE' &&
-          o.status === 'ACTIVE' &&
-          (upstream === null || gatesNode(o, upstream))),
+    // SEQ-07: the gates the action waits for; a run-level action waits for every gate.
+    const node = step === undefined ? undefined : pinned.ir.nodes.find((n) => n.id === step.nodeId);
+    const missing = missingPrerequisites(
+      pinned.ir,
+      state.obligations,
+      node ?? { id: '', controlledAction: 'QUALIFICATION_DECISION' },
     );
-    if (blocking.length > 0) {
-      throw new DomainRejection('OBLIGATION_UNSATISFIED', {
-        reason: blocking.map((o) => o.key).join(','),
-      });
+    if (missing.length > 0) {
+      throw obligationsUnsatisfied([...new Set(missing.map((o) => o.key))]);
     }
     // After the obligations: acting ahead of the graph reports what is missing (demo step 5).
     if (step !== undefined && (isTerminalStepState(step.state) || step.state === 'LOCKED')) {
@@ -398,10 +382,6 @@ export class RuntimeControl implements RuntimeControlService {
 }
 
 const codes = (reasons: readonly BlockReason[]) => reasons.map((r) => r.code).join(',');
-
-/** A gate obligation on a node upstream of the action, or on no node at all (run-level). */
-const gatesNode = (o: ExecObligation, upstream: ReadonlySet<string>) =>
-  o.nodeId === null || upstream.has(o.nodeId);
 
 function transition(after: LoadedRun, stepId: string): StepTransitionResult {
   const step = findStep(after, stepId);
