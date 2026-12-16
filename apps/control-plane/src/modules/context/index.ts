@@ -42,3 +42,15 @@ export {
 } from './adapters/jira-register/adapter.js';
 export type { JiraRegisterAdapterConfig } from './adapters/jira-register/adapter.js';
 export type { JiraRegisterPort } from './ports/jira-register.port.js';
+export { ExplanationService } from './explain/explanation.service.js';
+export type { ExplanationServiceDeps } from './explain/explanation.service.js';
+export type {
+  DecisionChainView,
+  DecisionId,
+  DecisionRecordReader,
+  DecisionTraceView,
+  RunContextStatus,
+  RunId,
+} from './ports/decision-record-reader.port.js';
+export type { ViewerAccess, ViewerObject, ViewerVisibility } from './ports/viewer-access.port.js';
+export { JiraViewerAccess } from './adapters/jira-register/viewer-access.js';
