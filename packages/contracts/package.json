@@ -41,6 +41,11 @@
       "types": "./dist/evidence/index.d.ts",
       "import": "./dist/evidence/index.js"
     },
+    "./work": {
+      "@procedureos/source": "./src/work/index.ts",
+      "types": "./dist/work/index.d.ts",
+      "import": "./dist/work/index.js"
+    },
     "./validation": {
       "@procedureos/source": "./src/validation/index.ts",
       "types": "./dist/validation/index.d.ts",
