@@ -56,6 +56,16 @@ export function decision(input: {
   };
 }
 
+/** The reference package's `qualityReview` node config, as the compiler emits it. */
+export const QUALITY_REVIEW_CONFIG = {
+  approverRole: 'qualityReviewer',
+  mode: 'SINGLE',
+  quorum: null,
+  sod: { forbidRequester: true, forbidPerformersOf: ['collectContainment'] },
+  form: null,
+  requireCommentOn: ['REJECT', 'REQUEST_CHANGES'],
+} as const;
+
 /** A running run asked for by `requester` (if any) and initiated by `initiator` (else an app). */
 export function runOf(who: { readonly requester?: string; readonly initiator?: string }) {
   return {
@@ -94,7 +104,7 @@ export function approvalStep(overrides: Partial<HumanStepView> = {}): HumanStepV
     node: {
       title: { key: 'pos.fixture.qualityReview.title' },
       assignment: null,
-      approval: { approverRole: 'qualityReviewer' },
+      approval: QUALITY_REVIEW_CONFIG,
       completion: { kind: 'approval' },
       outputs: [],
     },

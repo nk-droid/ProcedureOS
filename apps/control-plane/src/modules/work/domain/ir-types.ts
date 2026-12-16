@@ -18,6 +18,8 @@ export type IrHumanNode = {
   /** Type-specific configuration (`approverRole`, `mode`, `sod`, `form`, ...). */
   readonly config?: Readonly<Record<string, unknown>> | null;
   readonly due?: string | null;
+  /** The node's revalidation checkpoint, e.g. `CONTROLLED_APPROVAL`. */
+  readonly checkpoint?: string | null;
 };
 
 export type IrRole = { readonly key: string; readonly mappingKey: string };
@@ -42,4 +44,6 @@ export type HumanIrContext = {
   }[];
   /** The node as the pinned IR has it; used when the step view does not carry the policy. */
   readonly node?: IrHumanNode;
+  /** IR `checkpoints`: revalidation kinds and the nodes they cover (none listed: every node). */
+  readonly checkpoints?: readonly { readonly kind: string; readonly nodes: readonly string[] }[];
 };

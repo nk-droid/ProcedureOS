@@ -131,13 +131,39 @@ const toRecord = (row: Row): ApprovalRecordRecord => ({
   decidedAt: formatInstant(row.decided_at),
 });
 
+/** The decision unique index refused a second decision by the same actor (S11-DR-028). */
+export class DuplicateApprovalDecision extends Error {
+  constructor() {
+    super('the actor already decided this step at this decision revision');
+    this.name = 'DuplicateApprovalDecision';
+  }
+}
+
+const DECISION_KEY = 'approval_records_decision_key';
+
+const isDuplicateDecision = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  (error as { code?: unknown }).code === '23505' &&
+  (error as { constraint?: unknown }).constraint === DECISION_KEY;
+
 /**
  * `approval_records` (design §3.4, insert-only). The unique index on
  * `(step, actor, decision revision, kind, seq)` turns a double decision into a constraint
  * violation the command maps to `ALREADY_DECIDED`.
  */
 export class ApprovalRecordsRepository {
+  /** Throws {@link DuplicateApprovalDecision} when the decision unique index refuses the row. */
   async insert(tx: Tx, tenantId: TenantId, record: NewApprovalRecord): Promise<void> {
+    try {
+      await this.#insert(tx, tenantId, record);
+    } catch (error) {
+      if (isDuplicateDecision(error)) throw new DuplicateApprovalDecision();
+      throw error;
+    }
+  }
+
+  async #insert(tx: Tx, tenantId: TenantId, record: NewApprovalRecord): Promise<void> {
     await db(tx)
       .insertInto('approval_records')
       .values({

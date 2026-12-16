@@ -34,6 +34,7 @@ export class FakeIrContext implements IrContextSource {
     evidencePerformerSoleApproval: 'FORBIDDEN',
   };
   obligations: HumanIrContext['obligations'] = [];
+  checkpoints: HumanIrContext['checkpoints'] = [];
   /** Failure to inject: the source throws it on `load`. */
   failure: Error | undefined;
 
@@ -51,6 +52,7 @@ export class FakeIrContext implements IrContextSource {
       roles: this.roles,
       policies: this.policies,
       obligations: this.obligations,
+      ...(this.checkpoints === undefined ? {} : { checkpoints: this.checkpoints }),
       forms:
         form === undefined
           ? []

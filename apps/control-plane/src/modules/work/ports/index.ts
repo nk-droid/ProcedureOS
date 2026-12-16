@@ -8,7 +8,8 @@ import type {
   TenantId,
   Tx,
 } from '@procedureos/contracts';
-import type { HumanStepView } from '@procedureos/contracts';
+import type { HumanStepView, RuntimeControlService } from '@procedureos/contracts';
+import type { EvidenceLookup } from '@procedureos/contracts/work';
 import type { HumanIrContext } from '../domain/ir-types.js';
 
 /**
@@ -33,4 +34,26 @@ export type WorkGatewayDeps = {
   readonly iam: Pick<AuthorizationService, 'authorize'>;
   readonly ir: IrContextSource;
   readonly roles: RoleMappingLookup;
+};
+
+/**
+ * The S10 operations `decideApproval` calls (IF-28/IF-29). `getStepView` must take no lock: the
+ * command reads the step before `runCheckpoint`, whose own transaction locks the run.
+ */
+export type ApprovalRuntime = Pick<
+  RuntimeControlService,
+  'getStepView' | 'runCheckpoint' | 'assertControlledAction' | 'applyApprovalOutcome'
+>;
+
+/**
+ * What `decideApproval` needs. The S10, S12 and IR ports are optional until their owners deliver
+ * them; without one the command fails closed with `DEPENDENCY_UNAVAILABLE`.
+ */
+export type DecideApprovalDeps = {
+  /** For the decision-time re-authorization inside the transaction (S11-DR-024). */
+  readonly iam: Pick<AuthorizationService, 'authorize'>;
+  readonly runtime?: ApprovalRuntime | undefined;
+  readonly ir?: IrContextSource | undefined;
+  /** S12 (IF-32): evidence refs and the submitters of covered evidence. */
+  readonly evidence?: EvidenceLookup | undefined;
 };

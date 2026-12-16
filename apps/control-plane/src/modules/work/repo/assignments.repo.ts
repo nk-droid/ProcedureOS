@@ -225,6 +225,45 @@ export class AssignmentsRepository {
   }
 
   /** Closes every open row of a step with a terminal status; returns how many closed. */
+  /**
+   * Completes the open slot assignment the decider holds, or the slot's open pool (which the
+   * decider claims as it completes it). Another user's assignment is left for the step closure to
+   * cancel (`RESOLVED_BY_OTHERS`). Returns the completed assignment's ID, or `null`.
+   */
+  async completeSlot(
+    tx: Tx,
+    tenantId: TenantId,
+    stepId: string,
+    slotKey: string,
+    accountId: string,
+  ): Promise<PrefixedId<'asg'> | null> {
+    const now = new Date(this.#clock.now());
+    const row = await db(tx)
+      .updateTable('assignments')
+      .set((eb) => ({
+        status: 'COMPLETED',
+        claimed_by_account_id: eb.fn.coalesce('claimed_by_account_id', eb.val(accountId)),
+        claimed_at: eb.fn.coalesce('claimed_at', eb.val(now)),
+        closed_at: now,
+        closed_reason: 'COMPLETED',
+        updated_at: now,
+        revision: eb('revision', '+', eb.lit(1).$castTo<string>()),
+      }))
+      .where('tenant_id', '=', tenantId)
+      .where('step_id', '=', stepId)
+      .where('slot_key', '=', slotKey)
+      .where('status', 'in', OPEN)
+      .where((eb) =>
+        eb.or([
+          eb('status', '=', 'POOL_OPEN'),
+          eb(eb.fn.coalesce('claimed_by_account_id', 'assignee_account_id'), '=', accountId),
+        ]),
+      )
+      .returning('id')
+      .executeTakeFirst();
+    return row === undefined ? null : (row.id as PrefixedId<'asg'>);
+  }
+
   async closeOpenForStep(
     tx: Tx,
     tenantId: TenantId,

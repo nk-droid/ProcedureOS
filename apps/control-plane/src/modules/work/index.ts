@@ -2,13 +2,21 @@
  * Module `work` public service interface (S00 §6). Owner: S11.
  * Other modules may import ONLY this file (R-DEP-01).
  *
- * R1 demo cut (PRG-DEC-02): the runtime-facing gateway (IF-31) with its ports. Approval
- * aggregation, SoD fact assembly and `decideApproval` follow (T11-006/007/013).
+ * R1 demo cut (PRG-DEC-02): the runtime-facing gateway (IF-31) with its ports, and
+ * `decideApproval` (T11-013) with SINGLE aggregation (T11-006) and SoD facts for S03 (T11-007).
  */
+export { registerWorkCommands } from './app/register.js';
+export type { WorkCommandDeps } from './app/register.js';
 export { WorkHumanTaskGateway } from './gateway/human-task-gateway.js';
 export { createWorkRepos } from './gateway/repos.js';
 export type { WorkRepos } from './gateway/repos.js';
-export type { IrContextSource, RoleMappingLookup, WorkGatewayDeps } from './ports/index.js';
+export type {
+  ApprovalRuntime,
+  DecideApprovalDeps,
+  IrContextSource,
+  RoleMappingLookup,
+  WorkGatewayDeps,
+} from './ports/index.js';
 export type {
   HumanIrContext,
   IrAssignment,
