@@ -157,6 +157,7 @@ export default tseslint.config(
       'packages/kernel/src/**',
       'packages/extension-sdk/src/**',
       'packages/contracts/src/ports.ts',
+      'packages/contracts/src/runtime/ports.ts',
     ],
     rules: { '@typescript-eslint/consistent-type-definitions': 'off' },
   },

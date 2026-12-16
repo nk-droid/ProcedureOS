@@ -31,6 +31,11 @@
       "types": "./dist/context/index.d.ts",
       "import": "./dist/context/index.js"
     },
+    "./runtime": {
+      "@procedureos/source": "./src/runtime/index.ts",
+      "types": "./dist/runtime/index.d.ts",
+      "import": "./dist/runtime/index.js"
+    },
     "./validation": {
       "@procedureos/source": "./src/validation/index.ts",
       "types": "./dist/validation/index.d.ts",
