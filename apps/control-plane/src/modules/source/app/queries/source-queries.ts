@@ -1,5 +1,7 @@
 import { decodeJsonBody } from '@procedureos/atlassian-gateway';
 import {
+  DiffSourceSnapshotsParams,
+  DiffSourceSnapshotsResult,
   GetSourceClausesParams,
   GetSourceParams,
   GetSourceResult,
@@ -17,6 +19,7 @@ import {
 import type {
   ClauseSpan,
   Instant,
+  SnpId,
   SourceBlock,
   TenantId,
   Tx,
@@ -34,6 +37,7 @@ import {
   listSnapshotsOf,
   listSources,
 } from '../../infra/source-repository.js';
+import { diffClauses } from '../../domain/match/diff.js';
 import type { ClauseRow, SnapshotRow, SourceRow } from '../../infra/source-repository.js';
 import type { SnapshotBlobStore } from '../../ports/snapshot-blob.port.js';
 import type { ViewerAccessService } from '../viewer-access.js';
@@ -249,6 +253,77 @@ export function getSourceClausesQuery(deps: SourceQueryDeps) {
   });
 }
 
+const DIFF_PAGE = 500;
+
+/** Every clause of a snapshot, in order. */
+async function allClauses(tx: Tx, tenantId: TenantId, snapshotId: string): Promise<ClauseRow[]> {
+  const rows: ClauseRow[] = [];
+  for (;;) {
+    const page = await listClauses(tx, tenantId, snapshotId, {
+      afterSeq: rows.at(-1)?.seq,
+      limit: DIFF_PAGE,
+    });
+    rows.push(...page);
+    if (page.length < DIFF_PAGE) return rows;
+  }
+}
+
+/**
+ * `diffSourceSnapshots` (S04 design §4.2, T04-016): the advisory clause-level diff between two
+ * snapshots of one source, computed from the stored clauses (`diffClauses`). Both snapshots must
+ * belong to the same source, else `VALIDATION_FAILED`; a viewer who cannot read the page gets a
+ * restricted item. Entries carry anchors and IDs, never clause text.
+ */
+export function diffSourceSnapshotsQuery(deps: SourceQueryDeps) {
+  return defineQuery({
+    name: 'diffSourceSnapshots',
+    params: DiffSourceSnapshotsParams,
+    kind: 'GET',
+    result: DiffSourceSnapshotsResult,
+    permission: 'procedure.read',
+    resource: (_tx, _params, ctx) => Promise.resolve(sourceRegister(ctx.receivedAt)),
+
+    async handler(ctx, { fromSnapshotId, toSnapshotId }) {
+      const tenantId = ctx.trusted.tenantId;
+      const from = await snapshotOf(ctx.tx, tenantId, fromSnapshotId);
+      const to = await snapshotOf(ctx.tx, tenantId, toSnapshotId);
+      if (from.source_id !== to.source_id) {
+        throw new DomainRejection('VALIDATION_FAILED', {
+          fieldErrors: [
+            fieldError(['params', 'toSnapshotId'], SOURCE_FIELD_ERROR_CODES.SNAPSHOTS_DIFFER),
+          ],
+          reason: 'SNAPSHOTS_OF_DIFFERENT_SOURCES',
+        });
+      }
+      const source = await sourceOf(ctx.tx, tenantId, to.source_id);
+      if (!(await readable(ctx, deps.viewer, source))) return restricted(to.id);
+      const asDiff = (row: ClauseRow) => ({
+        id: row.id,
+        seq: row.seq,
+        anchor: row.anchor,
+        lineageKey: row.lineage_key,
+        headingPath: row.heading_path,
+        text: row.text ?? '',
+        contentHash: row.content_hash,
+        looseHash: row.loose_hash,
+      });
+      const { summary, entries } = diffClauses(
+        (await allClauses(ctx.tx, tenantId, from.id)).map(asDiff),
+        (await allClauses(ctx.tx, tenantId, to.id)).map(asDiff),
+      );
+      return {
+        advisory: true as const,
+        fromSnapshotId: from.id as SnpId,
+        toSnapshotId: to.id as SnpId,
+        fromVersion: from.source_version,
+        toVersion: to.source_version,
+        summary,
+        entries: [...entries],
+      };
+    },
+  });
+}
+
 const isHighSurrogate = (code: number) => code >= 0xd800 && code <= 0xdbff;
 const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff;
 
@@ -340,5 +415,6 @@ export function sourceQueries(deps: SourceQueryDeps) {
     getSourceSnapshotQuery(deps),
     getSourceClausesQuery(deps),
     resolveSpanQuery(deps),
+    diffSourceSnapshotsQuery(deps),
   ] as const;
 }

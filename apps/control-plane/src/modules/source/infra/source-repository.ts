@@ -296,6 +296,8 @@ export type KnownVersionAdvance = {
   readonly version: number;
   readonly editedAt: Instant;
   readonly now: Instant;
+  /** How the version was seen; an import by default. */
+  readonly via?: 'IMPORT' | 'MANUAL_REFRESH';
 };
 
 /**
@@ -321,9 +323,9 @@ export async function advanceKnownVersion(
       latest_known_version: advance.version,
       latest_known_edited_at: advance.editedAt,
       latest_known_detected_at: advance.now,
-      latest_known_observed_via: 'IMPORT',
+      latest_known_observed_via: advance.via ?? 'IMPORT',
       last_check_at: advance.now,
-      last_check_via: 'IMPORT',
+      last_check_via: advance.via ?? 'IMPORT',
       last_successful_check_at: advance.now,
       updated_at: advance.now,
       revision: Number(prior.revision) + 1,
@@ -333,6 +335,40 @@ export async function advanceKnownVersion(
     .where('latest_known_version', '<', advance.version)
     .execute();
   return { priorVersion: prior.latest_known_version };
+}
+
+/** Records a successful check that found nothing newer (S04 design §5.5). */
+export async function recordCheck(
+  tx: Tx,
+  tenantId: TenantId,
+  check: {
+    readonly sourceId: string;
+    readonly via: 'MANUAL_REFRESH';
+    readonly now: Instant;
+    readonly nextCheckAt: Instant;
+  },
+): Promise<void> {
+  const prior = await db(tx)
+    .selectFrom('source_sync_state')
+    .select('revision')
+    .where('tenant_id', '=', tenantId)
+    .where('source_id', '=', check.sourceId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (prior === undefined) return;
+  await db(tx)
+    .updateTable('source_sync_state')
+    .set({
+      last_check_at: check.now,
+      last_check_via: check.via,
+      last_successful_check_at: check.now,
+      next_check_at: check.nextCheckAt,
+      updated_at: check.now,
+      revision: Number(prior.revision) + 1,
+    })
+    .where('tenant_id', '=', tenantId)
+    .where('source_id', '=', check.sourceId)
+    .execute();
 }
 
 export type SourceListFilter = {

@@ -87,7 +87,7 @@ export type SourceSiteDirectory = {
 };
 
 export type ImportSourceDeps = {
-  readonly confluence: Pick<ConfluenceSourcePort, 'getPageForImport'>;
+  readonly confluence: Pick<ConfluenceSourcePort, 'getPageForImport' | 'getPageVersionMetadata'>;
   /** The blob store over the command's transaction. */
   readonly blobs: (tx: Tx) => SnapshotBlobStore;
   readonly sites: SourceSiteDirectory;
@@ -352,6 +352,145 @@ async function recordSync(
 }
 
 /**
+ * The import itself, shared by `importSource` and `refreshSource` (T04-020): the page is read as
+ * the invoking user and written in the caller's transaction.
+ */
+export async function importPage(
+  ctx: HandlerContext,
+  deps: ImportSourceDeps,
+  payload: ImportSourceInput,
+): Promise<HandlerResult<Result>> {
+  const tenantId = ctx.trusted.tenantId;
+  const pageId = await pageIdOf(ctx, payload.source, deps.sites);
+  const override = payload.clauseIdPattern;
+  if (override !== undefined) matcherFor(override);
+
+  const page = await viaGateway(() =>
+    deps.confluence.getPageForImport(ctx.trusted, 'USER', pageId, { representation: 'ADF' }),
+  );
+  checkPage(page, payload.expectedVersion);
+
+  const known = await findSourceByExternalId(ctx.tx, tenantId, 'CONFLUENCE_PAGE', page.pageId);
+  if (known !== null) {
+    const existing = await findSnapshotByVersion(
+      ctx.tx,
+      tenantId,
+      known.id,
+      page.version,
+      NORMALIZER_VERSION,
+    );
+    if (existing !== null) return alreadyImported(existing);
+  }
+  const snapshot = build(page, matcherFor(override ?? known?.clause_id_pattern));
+  const siteUrl = await deps.sites.siteUrl(ctx.tx, tenantId);
+  const snapshotId = ctx.ids.nextAt('snp', ctx.now);
+
+  // The source row, created with this snapshot as current (the pointer's FK is deferred) or
+  // locked; a concurrent first import makes the insert a no-op and this one waits for it.
+  const created =
+    known === null &&
+    (await insertSourceIfAbsent(ctx.tx, {
+      id: ctx.ids.nextAt('src', ctx.now),
+      tenant_id: tenantId,
+      source_type: 'CONFLUENCE_PAGE',
+      external_id: page.pageId,
+      confluence_space_id: page.spaceId,
+      url: webUrlOf(page, siteUrl),
+      title: page.title.slice(0, 1000),
+      current_snapshot_id: snapshotId,
+      latest_imported_version: page.version,
+      clause_id_pattern: override ?? null,
+      data_origin: 'LIVE',
+      created_by_account_id: accountIdOf(ctx),
+      created_at: ctx.now,
+      updated_at: ctx.now,
+    }));
+  const source = await findSourceByExternalId(ctx.tx, tenantId, 'CONFLUENCE_PAGE', page.pageId);
+  if (source === null) throw new DomainRejection('NOT_FOUND', { reason: 'SOURCE_VANISHED' });
+  const locked = await ctx.lock(SOURCE_AGGREGATE, source.id);
+  if (!created) {
+    const raced = await findSnapshotByVersion(
+      ctx.tx,
+      tenantId,
+      source.id,
+      page.version,
+      NORMALIZER_VERSION,
+    );
+    if (raced !== null) return alreadyImported(raced);
+  }
+
+  const imported: Imported = {
+    source: created ? null : source,
+    sourceId: source.id,
+    snapshotId,
+    page,
+    snapshot,
+    siteUrl,
+  };
+  const predecessor = await writeSnapshot(ctx, deps, imported);
+  const revision = created ? locked.revision : locked.revision + 1;
+  await recordSync(ctx, imported.source, { id: source.id, revision }, page);
+  if (!created) {
+    const latest = source.latest_imported_version;
+    await updateSourceAfterImport(ctx.tx, tenantId, {
+      id: source.id,
+      revision,
+      now: ctx.now,
+      title: page.title.slice(0, 1000),
+      url: webUrlOf(page, siteUrl),
+      spaceId: page.spaceId,
+      ...(latest === null || page.version >= latest
+        ? { current: { snapshotId, version: page.version } }
+        : {}),
+      ...(override === undefined ? {} : { clauseIdPattern: override }),
+    });
+  }
+
+  ctx.emit({
+    eventType: SourceImported.type,
+    schemaVersion: SourceImported.schemaVersion,
+    aggregate: { type: SOURCE_AGGREGATE, id: source.id, revision },
+    data: {
+      sourceId: source.id,
+      snapshotId,
+      sourceVersion: page.version,
+      sourceType: 'CONFLUENCE_PAGE',
+      contentHash: snapshot.contentHash,
+      clauseCount: snapshot.clauses.length,
+      normalizerVersion: NORMALIZER_VERSION,
+      segmenterVersion: SEGMENTER_VERSION,
+      ...(predecessor === null ? {} : { predecessorSnapshotId: predecessor }),
+      ...(payload.procedureId === undefined ? {} : { procedureId: payload.procedureId }),
+    },
+  });
+  ctx.audit({
+    kind: 'TRANSITION',
+    action: SOURCE_IMPORTED_AUDIT_ACTION,
+    aggregate: { type: SOURCE_AGGREGATE, id: source.id, revision },
+    before: created ? null : { state: source.status, revision: locked.revision },
+    after: { state: source.status, revision, hash: snapshot.contentHash },
+    payload: {
+      sourceId: source.id,
+      snapshotId,
+      sourceVersion: page.version,
+      contentHash: snapshot.contentHash,
+    },
+  });
+  return {
+    result: {
+      sourceId: source.id as SrcId,
+      snapshotId: snapshotId,
+      sourceVersion: page.version,
+      alreadyImported: false,
+      contentHash: snapshot.contentHash,
+      clauseCount: snapshot.clauses.length,
+      warnings: [...snapshot.warnings],
+    },
+    revisions: { [`${SOURCE_AGGREGATE}:${source.id}`]: revision },
+  };
+}
+
+/**
  * `importSource` (S04 design §4.1, §5.4; T04-008): imports a published Confluence page as the
  * invoking user. Users only (agents and the app are refused and audited at S5, S04-AC-004);
  * `source.import`. The page is fetched with the user's own access, so a page they cannot read is
@@ -374,134 +513,7 @@ export function importSourceCommand(deps: ImportSourceDeps) {
     auditPayload: ImportSourceCommandAudit,
 
     async handler(ctx, payload): Promise<HandlerResult<Result>> {
-      const tenantId = ctx.trusted.tenantId;
-      const pageId = await pageIdOf(ctx, payload.source, deps.sites);
-      const override = payload.clauseIdPattern;
-      if (override !== undefined) matcherFor(override);
-
-      const page = await viaGateway(() =>
-        deps.confluence.getPageForImport(ctx.trusted, 'USER', pageId, { representation: 'ADF' }),
-      );
-      checkPage(page, payload.expectedVersion);
-
-      const known = await findSourceByExternalId(ctx.tx, tenantId, 'CONFLUENCE_PAGE', page.pageId);
-      if (known !== null) {
-        const existing = await findSnapshotByVersion(
-          ctx.tx,
-          tenantId,
-          known.id,
-          page.version,
-          NORMALIZER_VERSION,
-        );
-        if (existing !== null) return alreadyImported(existing);
-      }
-      const snapshot = build(page, matcherFor(override ?? known?.clause_id_pattern));
-      const siteUrl = await deps.sites.siteUrl(ctx.tx, tenantId);
-      const snapshotId = ctx.ids.nextAt('snp', ctx.now);
-
-      // The source row, created with this snapshot as current (the pointer's FK is deferred) or
-      // locked; a concurrent first import makes the insert a no-op and this one waits for it.
-      const created =
-        known === null &&
-        (await insertSourceIfAbsent(ctx.tx, {
-          id: ctx.ids.nextAt('src', ctx.now),
-          tenant_id: tenantId,
-          source_type: 'CONFLUENCE_PAGE',
-          external_id: page.pageId,
-          confluence_space_id: page.spaceId,
-          url: webUrlOf(page, siteUrl),
-          title: page.title.slice(0, 1000),
-          current_snapshot_id: snapshotId,
-          latest_imported_version: page.version,
-          clause_id_pattern: override ?? null,
-          data_origin: 'LIVE',
-          created_by_account_id: accountIdOf(ctx),
-          created_at: ctx.now,
-          updated_at: ctx.now,
-        }));
-      const source = await findSourceByExternalId(ctx.tx, tenantId, 'CONFLUENCE_PAGE', page.pageId);
-      if (source === null) throw new DomainRejection('NOT_FOUND', { reason: 'SOURCE_VANISHED' });
-      const locked = await ctx.lock(SOURCE_AGGREGATE, source.id);
-      if (!created) {
-        const raced = await findSnapshotByVersion(
-          ctx.tx,
-          tenantId,
-          source.id,
-          page.version,
-          NORMALIZER_VERSION,
-        );
-        if (raced !== null) return alreadyImported(raced);
-      }
-
-      const imported: Imported = {
-        source: created ? null : source,
-        sourceId: source.id,
-        snapshotId,
-        page,
-        snapshot,
-        siteUrl,
-      };
-      const predecessor = await writeSnapshot(ctx, deps, imported);
-      const revision = created ? locked.revision : locked.revision + 1;
-      await recordSync(ctx, imported.source, { id: source.id, revision }, page);
-      if (!created) {
-        const latest = source.latest_imported_version;
-        await updateSourceAfterImport(ctx.tx, tenantId, {
-          id: source.id,
-          revision,
-          now: ctx.now,
-          title: page.title.slice(0, 1000),
-          url: webUrlOf(page, siteUrl),
-          spaceId: page.spaceId,
-          ...(latest === null || page.version >= latest
-            ? { current: { snapshotId, version: page.version } }
-            : {}),
-          ...(override === undefined ? {} : { clauseIdPattern: override }),
-        });
-      }
-
-      ctx.emit({
-        eventType: SourceImported.type,
-        schemaVersion: SourceImported.schemaVersion,
-        aggregate: { type: SOURCE_AGGREGATE, id: source.id, revision },
-        data: {
-          sourceId: source.id,
-          snapshotId,
-          sourceVersion: page.version,
-          sourceType: 'CONFLUENCE_PAGE',
-          contentHash: snapshot.contentHash,
-          clauseCount: snapshot.clauses.length,
-          normalizerVersion: NORMALIZER_VERSION,
-          segmenterVersion: SEGMENTER_VERSION,
-          ...(predecessor === null ? {} : { predecessorSnapshotId: predecessor }),
-          ...(payload.procedureId === undefined ? {} : { procedureId: payload.procedureId }),
-        },
-      });
-      ctx.audit({
-        kind: 'TRANSITION',
-        action: SOURCE_IMPORTED_AUDIT_ACTION,
-        aggregate: { type: SOURCE_AGGREGATE, id: source.id, revision },
-        before: created ? null : { state: source.status, revision: locked.revision },
-        after: { state: source.status, revision, hash: snapshot.contentHash },
-        payload: {
-          sourceId: source.id,
-          snapshotId,
-          sourceVersion: page.version,
-          contentHash: snapshot.contentHash,
-        },
-      });
-      return {
-        result: {
-          sourceId: source.id as SrcId,
-          snapshotId: snapshotId,
-          sourceVersion: page.version,
-          alreadyImported: false,
-          contentHash: snapshot.contentHash,
-          clauseCount: snapshot.clauses.length,
-          warnings: [...snapshot.warnings],
-        },
-        revisions: { [`${SOURCE_AGGREGATE}:${source.id}`]: revision },
-      };
+      return importPage(ctx, deps, payload);
     },
   });
 }

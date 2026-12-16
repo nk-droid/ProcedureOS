@@ -2,7 +2,14 @@ import { z } from 'zod';
 import { DataOrigin } from '../enums.js';
 import { zInstant } from '../validation/index.js';
 import { SourceBlock, SourceBodyFormat, zComponentVersion } from './block-model.js';
-import { ClauseView, RestrictedItem, ResolvedSpan, zClauseAnchor, zLineageKey } from './clause.js';
+import {
+  ClauseView,
+  RestrictedItem,
+  ResolvedSpan,
+  SourceDiff,
+  zClauseAnchor,
+  zLineageKey,
+} from './clause.js';
 import { zSnpId, zSrcId } from './ids.js';
 import { SOURCE_LIMITS, SOURCE_PAGE_SIZE } from './limits.js';
 import { SnapshotStorageMode, SnapshotWarning, zSha256 } from './snapshot.js';
@@ -122,3 +129,13 @@ export type SourceClauseItem = z.infer<typeof SourceClauseItem>;
 
 export const ResolveSpanResult = z.union([ResolvedSpan, RestrictedItem]);
 export type ResolveSpanResult = z.infer<typeof ResolveSpanResult>;
+
+/** Two snapshots of one source; the diff is advisory and runs from `fromSnapshotId` to `toSnapshotId`. */
+export const DiffSourceSnapshotsParams = z.strictObject({
+  fromSnapshotId: zSnpId,
+  toSnapshotId: zSnpId,
+});
+export type DiffSourceSnapshotsParams = z.infer<typeof DiffSourceSnapshotsParams>;
+
+export const DiffSourceSnapshotsResult = z.union([SourceDiff, RestrictedItem]);
+export type DiffSourceSnapshotsResult = z.infer<typeof DiffSourceSnapshotsResult>;

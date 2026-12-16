@@ -33,6 +33,7 @@ import type { TestDatabase, TestPostgres } from '@procedureos/kernel/testing';
 import { FakeConfluenceSource } from '../../../src/modules/source/__tests__/fakes/fake-confluence.js';
 import { ContentAddressedSnapshotStore } from '../../../src/modules/source/adapters/snapshot-blob.store.js';
 import { importSourceCommand } from '../../../src/modules/source/app/commands/import-source.js';
+import { refreshSourceCommand } from '../../../src/modules/source/app/commands/refresh-source.js';
 import { sourceQueries } from '../../../src/modules/source/app/queries/source-queries.js';
 import { ViewerAccessService } from '../../../src/modules/source/app/viewer-access.js';
 import { PgObjectStore } from '../../../src/modules/source/infra/pg-object-store.js';
@@ -57,7 +58,11 @@ export type SourceHarness = {
   readonly sites: Map<string, string>;
   readonly commands: CommandBus;
   readonly queries: QueryBus;
-  run(ctx: TrustedContext, payload: Record<string, unknown>): Promise<CommandOutcome>;
+  run(
+    ctx: TrustedContext,
+    payload: Record<string, unknown>,
+    command?: 'importSource' | 'refreshSource',
+  ): Promise<CommandOutcome>;
   query(
     ctx: TrustedContext,
     name: string,
@@ -110,7 +115,10 @@ export async function startSourceHarness(
 ): Promise<SourceHarness> {
   const tdb = await createTestDatabase();
   const clock = new FixedClock(NOW);
-  const authz = new FakeAuthorizationService().allow('source.import').allow('procedure.read');
+  const authz = new FakeAuthorizationService()
+    .allow('source.import')
+    .allow('source.refresh')
+    .allow('procedure.read');
   const flags = new FakeFlagReader();
   const integrityFailures: string[] = [];
   const sites = new Map<string, string>();
@@ -119,15 +127,17 @@ export async function startSourceHarness(
     new ContentAddressedSnapshotStore(new PgObjectStore(tx), {
       inc: ({ kind }) => integrityFailures.push(kind),
     });
+  const importDeps = {
+    confluence,
+    blobs,
+    sites: {
+      siteUrl: (_tx: Tx, tenantId: TenantId) => Promise.resolve(sites.get(tenantId) ?? null),
+    },
+    payloads,
+  };
   const registry = new CommandRegistry()
-    .register(
-      importSourceCommand({
-        confluence,
-        blobs,
-        sites: { siteUrl: (_tx, tenantId) => Promise.resolve(sites.get(tenantId) ?? null) },
-        payloads,
-      }),
-    )
+    .register(importSourceCommand(importDeps))
+    .register(refreshSourceCommand(importDeps))
     .seal();
   const locks = new AggregateLockRegistry();
   locks.register(sourceLock);
@@ -172,10 +182,10 @@ export async function startSourceHarness(
     sites,
     commands,
     queries,
-    run(ctx, payload) {
+    run(ctx, payload, command = 'importSource') {
       keys += 1;
       const envelope: CommandEnvelope = {
-        command: 'importSource',
+        command,
         schemaVersion: '1',
         commandId: ids.next('cor').slice(4),
         idempotencyKey: `source-key-${String(keys).padStart(6, '0')}`,

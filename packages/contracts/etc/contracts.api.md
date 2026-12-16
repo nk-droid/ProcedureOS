@@ -5496,6 +5496,65 @@ export const DiffClass: z.ZodEnum<{
 // @public (undocumented)
 export type DiffClass = z.infer<typeof DiffClass>;
 
+// @public
+export const DiffSourceSnapshotsParams: z.ZodObject<{
+    fromSnapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+    toSnapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DiffSourceSnapshotsParams = z.infer<typeof DiffSourceSnapshotsParams>;
+
+// @public (undocumented)
+export const DiffSourceSnapshotsResult: z.ZodUnion<readonly [z.ZodObject<{
+    advisory: z.ZodLiteral<true>;
+    fromSnapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+    toSnapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+    fromVersion: z.ZodNumber;
+    toVersion: z.ZodNumber;
+    summary: z.ZodRecord<z.ZodEnum<{
+        EDITORIAL: "EDITORIAL";
+        UNCHANGED: "UNCHANGED";
+        ADDED: "ADDED";
+        REMOVED: "REMOVED";
+        MODIFIED: "MODIFIED";
+        SPLIT: "SPLIT";
+        MERGED: "MERGED";
+        MOVED: "MOVED";
+        MODIFIED_MOVED: "MODIFIED_MOVED";
+    }>, z.ZodNumber>;
+    entries: z.ZodArray<z.ZodObject<{
+        kind: z.ZodEnum<{
+            EDITORIAL: "EDITORIAL";
+            UNCHANGED: "UNCHANGED";
+            ADDED: "ADDED";
+            REMOVED: "REMOVED";
+            MODIFIED: "MODIFIED";
+            SPLIT: "SPLIT";
+            MERGED: "MERGED";
+            MOVED: "MOVED";
+            MODIFIED_MOVED: "MODIFIED_MOVED";
+        }>;
+        fromClauseId: z.ZodOptional<z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>>;
+        toClauseIds: z.ZodOptional<z.ZodArray<z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>>>;
+        fromAnchor: z.ZodOptional<z.ZodString>;
+        toAnchor: z.ZodOptional<z.ZodString>;
+        lineageKey: z.ZodString;
+        similarity: z.ZodOptional<z.ZodNumber>;
+        textChange: z.ZodOptional<z.ZodEnum<{
+            NONE: "NONE";
+            FORMAT_ONLY: "FORMAT_ONLY";
+            WORDING: "WORDING";
+        }>>;
+    }, z.core.$strict>>;
+}, z.core.$strict>, z.ZodObject<{
+    id: z.ZodString;
+    restricted: z.ZodLiteral<true>;
+}, z.core.$strict>]>;
+
+// @public (undocumented)
+export type DiffSourceSnapshotsResult = z.infer<typeof DiffSourceSnapshotsResult>;
+
 // @public (undocumented)
 export const DimensionResolution: z.ZodObject<{
     dimension: z.ZodString;
@@ -19514,6 +19573,7 @@ export const SOURCE_FIELD_ERROR_CODES: {
     readonly RATIONALE_REQUIRED: "CUSTOM:RATIONALE_REQUIRED";
     readonly ELEMENT_KEY_INVALID: "CUSTOM:ELEMENT_KEY_INVALID";
     readonly TOO_MANY_TARGETS: "CUSTOM:TOO_MANY_TARGETS";
+    readonly SNAPSHOTS_DIFFER: "CUSTOM:SNAPSHOTS_DIFFER";
 };
 
 // @public (undocumented)

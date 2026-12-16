@@ -9,7 +9,7 @@ import type { CompilerModuleDeps } from '../modules/compiler/index.js';
 import { registerProcedureCommands } from '../modules/procedure/index.js';
 import { registerQualificationCommands } from '../modules/qualification/index.js';
 import type { QualificationModuleDeps } from '../modules/qualification/index.js';
-import { importSourceCommand, sourceLock } from '../modules/source/index.js';
+import { importSourceCommand, refreshSourceCommand, sourceLock } from '../modules/source/index.js';
 import { registerWorkCommands } from '../modules/work/index.js';
 import type { WorkCommandDeps } from '../modules/work/index.js';
 import type { ProcedureModuleDeps } from '../modules/procedure/index.js';
@@ -75,6 +75,7 @@ export function registerProcessCommands(
   }
   locks.register(sourceLock);
   registry.register(importSourceCommand({ ...deps.source, payloads: deps.payloads }));
+  registry.register(refreshSourceCommand({ ...deps.source, payloads: deps.payloads }));
   for (const lock of deps.runtime?.locks ?? []) locks.register(lock);
   for (const command of deps.runtime?.commands ?? []) registry.register(command);
   if (deps.work !== undefined) registerWorkCommands(registry, deps.work);

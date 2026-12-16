@@ -4,9 +4,12 @@
  */
 export { importSourceCommand, MATCHER_VERSION } from './app/commands/import-source.js';
 export type { ImportSourceDeps, SourceSiteDirectory } from './app/commands/import-source.js';
+export { refreshSourceCommand } from './app/commands/refresh-source.js';
+export type { RefreshSourceDeps } from './app/commands/refresh-source.js';
 export {
   getSourceClausesQuery,
   getSourceQuery,
+  diffSourceSnapshotsQuery,
   getSourceSnapshotQuery,
   listSourcesQuery,
   resolveSpanQuery,
