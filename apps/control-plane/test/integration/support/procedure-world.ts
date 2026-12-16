@@ -148,3 +148,60 @@ export const errorOf = (response: ApiResponse) => response.body.error;
 export const expected = (aggregate: string, id: unknown, revision: number) => ({
   expected: [{ aggregate, id, revision }],
 });
+
+/** A procedure of the owner with one draft of the author, holding a one-step document. */
+export async function draftedProcedure(world: World, key = 'supplier.qualification') {
+  const created = ok(
+    await world.api.command(world.user(OWNER), 'createProcedure', {
+      key,
+      name: `Procedure ${key}`,
+    }),
+  );
+  const procedureId = created['procedureId'] as string;
+  const draft = ok(
+    await world.api.command(world.user(AUTHOR), 'createProcedureDraft', {
+      procedureId,
+      origin: 'MANUAL',
+      document: { schemaVersion: '1.1', key, steps: [{ id: 'one' }] },
+    }),
+  );
+  return { procedureId, key, draftId: draft['draftId'] as string };
+}
+
+export const submitPayload = (draftId: string, extra: Record<string, unknown> = {}) => ({
+  draftId,
+  semver: '1.0.0',
+  releaseNotes: 'First release',
+  effectivity: { effectiveFrom: { mode: 'AT_PUBLICATION' } },
+  applicability: { kind: 'ALL_SCOPES' },
+  ...extra,
+});
+
+export const submit = (
+  world: World,
+  draftId: string,
+  revision = 1,
+  extra: Record<string, unknown> = {},
+  caller: Caller = world.user(OWNER),
+) =>
+  world.api.command(
+    caller,
+    'submitProcedureForReview',
+    submitPayload(draftId, extra),
+    expected('procedure_draft', draftId, revision),
+  );
+
+/** A candidate `IN_REVIEW`, submitted by the owner. */
+export async function submittedVersion(
+  world: World,
+  key = 'supplier.qualification',
+  extra: Record<string, unknown> = {},
+) {
+  const drafted = await draftedProcedure(world, key);
+  const result = ok(await submit(world, drafted.draftId, 1, extra));
+  return {
+    ...drafted,
+    versionId: result['versionId'] as string,
+    candidateHash: result['candidateHash'] as string,
+  };
+}

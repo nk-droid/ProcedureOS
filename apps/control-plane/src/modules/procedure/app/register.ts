@@ -5,6 +5,8 @@ import type { TemplateCatalog } from '../ports/templates.js';
 import type { TenantPolicyDefaults } from '../ports/tenant-defaults.js';
 import { PROCEDURE_LOCK } from './catalog.js';
 import { DRAFT_LOCK } from './draft-support.js';
+import { VERSION_LOCK } from './version-support.js';
+import { submitProcedureForReviewCommand } from './commands/submit-procedure-for-review.js';
 import { abandonProcedureDraftCommand } from './commands/abandon-procedure-draft.js';
 import { createProcedureDraftCommand } from './commands/create-procedure-draft.js';
 import { saveProcedureDraftCommand } from './commands/save-procedure-draft.js';
@@ -32,6 +34,7 @@ export function registerProcedureCommands(
 ): CommandRegistry {
   locks.register(PROCEDURE_LOCK);
   locks.register(DRAFT_LOCK);
+  locks.register(VERSION_LOCK);
   const defaults = deps.defaults === undefined ? {} : { defaults: deps.defaults };
   return registry
     .register(createProcedureCommand(defaults))
@@ -39,7 +42,14 @@ export function registerProcedureCommands(
     .register(archiveProcedureCommand())
     .register(createProcedureDraftCommand())
     .register(saveProcedureDraftCommand())
-    .register(abandonProcedureDraftCommand());
+    .register(abandonProcedureDraftCommand())
+    .register(
+      submitProcedureForReviewCommand({
+        compiler: deps.compiler,
+        ledger: deps.ledger,
+        defaults: deps.defaults,
+      }),
+    );
 }
 
 /** Registers the catalog queries. */

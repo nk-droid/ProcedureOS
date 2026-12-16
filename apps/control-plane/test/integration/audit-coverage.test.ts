@@ -18,6 +18,7 @@ import type { TestDatabase } from '@procedureos/kernel/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { startAdministrationApi } from './support/administration-api.js';
+import { emptyLedger, fakeCompiler } from './support/procedure-world.js';
 import type {
   AdministrationApi,
   ApiResponse,
@@ -77,7 +78,12 @@ let api: AdministrationApi;
 
 beforeAll(async () => {
   tdb = await createTestDatabase();
-  api = await startAdministrationApi(tdb, { now: NOW, tasks, flagDefinitions });
+  api = await startAdministrationApi(tdb, {
+    now: NOW,
+    tasks,
+    flagDefinitions,
+    procedure: { compiler: fakeCompiler(), ledger: emptyLedger },
+  });
   // Gated commands run with their flag on; their S6 check turns it off for one tenant.
   for (const name of api.commands.names()) {
     const flag = api.commands.get(name)?.flag;
@@ -372,6 +378,22 @@ const fixtures: Readonly<Record<string, Fixture>> = {
       const { draftId } = await createdDraft(world);
       return {
         payload: { draftId },
+        expected: [{ aggregate: 'procedure_draft', id: draftId, revision: 1 }],
+      };
+    },
+  },
+  submitProcedureForReview: {
+    denied: 'NOT_FOUND',
+    async arrange(world) {
+      const { draftId } = await createdDraft(world);
+      return {
+        payload: {
+          draftId,
+          semver: '1.0.0',
+          releaseNotes: 'First release',
+          effectivity: { effectiveFrom: { mode: 'AT_PUBLICATION' } },
+          applicability: { kind: 'ALL_SCOPES' },
+        },
         expected: [{ aggregate: 'procedure_draft', id: draftId, revision: 1 }],
       };
     },
