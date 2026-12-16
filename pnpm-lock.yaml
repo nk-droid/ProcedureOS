@@ -411,6 +411,9 @@ importers:
       '@procedureos/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@procedureos/industry-manufacturing':
+        specifier: workspace:*
+        version: link:../../packages/industry-manufacturing
       yaml:
         specifier: 2.9.1
         version: 2.9.1
