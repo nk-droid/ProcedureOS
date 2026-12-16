@@ -8,7 +8,7 @@ import {
   type SchemaContent,
 } from '@procedureos/compiler';
 import { DomainRejection } from '@procedureos/kernel';
-import type { FactSchemaSource } from '../ports.js';
+import type { CompileCatalog, FactSchemaSource } from '../ports.js';
 
 /**
  * The environment builder (S06 design §5.3.2; T06-034 folded into T06-036, R1 cut): one pass of
@@ -41,6 +41,7 @@ export async function buildEnvironment(
   tenantId: TenantId,
   document: unknown,
   factSchemas: FactSchemaSource | undefined,
+  catalog?: CompileCatalog,
 ): Promise<BuiltEnvironment> {
   const request = collectReferences(document);
   const found = new Map<string, Resolved<SchemaContent>>();
@@ -57,9 +58,20 @@ export async function buildEnvironment(
   }
   const environment = createResolutionEnvironment(request, {
     factSchema: (ref) => found.get(ref) ?? null,
+    ...(catalog === undefined
+      ? {}
+      : {
+          package: (name, version) => catalog.package(name, version),
+          action: (ref) => catalog.action(ref),
+        }),
   });
-  const answered = [...found.entries()]
-    .map(([ref, resolved]) => [ref, resolved.hash] as const)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return { environment, digest: sha256Canonical({ factSchemas: answered }) };
+  const sorted = <T>(entries: [string, T][]) =>
+    entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const answered = sorted([...found.entries()].map(([ref, r]) => [ref, r.hash]));
+  if (catalog === undefined) {
+    return { environment, digest: sha256Canonical({ factSchemas: answered }) };
+  }
+  const packages = sorted(environment.packages.map((p) => [`${p.name}@${p.version}`, p.integrity]));
+  const actions = sorted(Object.entries(environment.actions).map(([ref, r]) => [ref, r.hash]));
+  return { environment, digest: sha256Canonical({ factSchemas: answered, packages, actions }) };
 }

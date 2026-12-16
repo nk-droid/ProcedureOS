@@ -1,4 +1,5 @@
 import type { FactSchemaV1, Instant, TenantId, Tx } from '@procedureos/contracts';
+import type { ActionContent, Resolved, ResolvedPackage } from '@procedureos/compiler';
 import type { ResolvedResource } from '@procedureos/kernel';
 
 /**
@@ -28,4 +29,14 @@ export type DraftDocumentReader = {
     draftId: string,
     loadedAt: Instant,
   ): Promise<DraftDocument | null>;
+};
+
+/**
+ * Installed industry packages and action descriptors the compiler resolves imports and
+ * `action:` refs against (S06 §5.3.2). Static for the process: R1 installs packages with the
+ * deployment, not per tenant (T19-001 replaces this with the tenant's package lock).
+ */
+export type CompileCatalog = {
+  package(name: string, version: string): ResolvedPackage | null;
+  action(ref: string): Resolved<ActionContent> | null;
 };

@@ -2,6 +2,7 @@ import type { Clock, IdGenerator } from '@procedureos/contracts';
 import type { Database } from '@procedureos/kernel';
 import { CompilerService } from '../modules/compiler/index.js';
 import type {
+  CompileCatalog,
   CompileTelemetry,
   CompilerModuleDeps,
   FactSchemaSource,
@@ -13,6 +14,8 @@ export type CompilerCompositionDeps = {
   readonly ids: IdGenerator;
   /** IF-14: `composeContext(...).registry`. */
   readonly factSchemas?: FactSchemaSource;
+  /** Installed industry packages and action descriptors (S19 T19-001; absent in R1 deploys). */
+  readonly catalog?: CompileCatalog;
   readonly onCompiled?: (event: CompileTelemetry) => void;
 };
 
@@ -33,6 +36,7 @@ export function composeCompiler(deps: CompilerCompositionDeps): ComposedCompiler
     clock: deps.clock,
     ids: deps.ids,
     ...(deps.factSchemas === undefined ? {} : { factSchemas: deps.factSchemas }),
+    ...(deps.catalog === undefined ? {} : { catalog: deps.catalog }),
     ...(deps.onCompiled === undefined ? {} : { onCompiled: deps.onCompiled }),
   });
   return { service, module: { service } };

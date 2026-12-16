@@ -13,4 +13,9 @@ export type {
 export { registerCompilerCommands, registerCompilerQueries } from './app/register.js';
 export type { CompilerModuleDeps } from './app/register.js';
 export { DIAGNOSTIC_CATALOG } from './app/queries/get-diagnostic-catalog.js';
-export type { DraftDocument, DraftDocumentReader, FactSchemaSource } from './ports.js';
+export type {
+  CompileCatalog,
+  DraftDocument,
+  DraftDocumentReader,
+  FactSchemaSource,
+} from './ports.js';

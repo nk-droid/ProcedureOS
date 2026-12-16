@@ -36,7 +36,7 @@ import {
   type StoredCompilation,
   type StoredDependency,
 } from '../infra/compilation-results.js';
-import type { FactSchemaSource } from '../ports.js';
+import type { CompileCatalog, FactSchemaSource } from '../ports.js';
 import { diffStoredIRs } from './diff-service.js';
 import { buildEnvironment } from './environment-builder.js';
 
@@ -60,6 +60,8 @@ export type CompilerServiceDeps = {
   readonly ids: IdGenerator;
   /** IF-14 (S05). Without it every `schema:` ref stays unresolved. */
   readonly factSchemas?: FactSchemaSource;
+  /** Installed packages and action descriptors; without it imports stay unresolved. */
+  readonly catalog?: CompileCatalog;
   /** Metrics and logs; never document content (design §8). */
   readonly onCompiled?: (event: CompileTelemetry) => void;
   /** Milliseconds for stage timings; `performance.now` by default. */
@@ -166,7 +168,13 @@ export class CompilerService implements CompilerPort, SemanticDiffPort {
     const timer = this.#deps.timer ?? (() => performance.now());
     const started = timer();
     const { text, value } = textOf(request.document);
-    const built = await buildEnvironment(tx, ctx.tenantId, value, this.#deps.factSchemas);
+    const built = await buildEnvironment(
+      tx,
+      ctx.tenantId,
+      value,
+      this.#deps.factSchemas,
+      this.#deps.catalog,
+    );
     const options: CompilerOptions = {
       ...OPTIONS_BY_PURPOSE[request.purpose],
       features: [...new Set(request.features ?? [])].sort(),
