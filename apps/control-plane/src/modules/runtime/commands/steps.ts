@@ -87,6 +87,12 @@ const byOf = (trusted: TrustedContext) => {
   return { type: 'USER', accountId: trusted.principal.accountId } as const;
 };
 
+/** S11's assignment reference, carried when it is an `asg_` id the result schema accepts. */
+function assignmentOf(ref: string | null) {
+  const parsed = RUNTIME_COMMANDS.startStep.result.shape.assignmentId.safeParse(ref);
+  return parsed.success && parsed.data !== undefined ? { assignmentId: parsed.data } : {};
+}
+
 /** `startStep` (S6): S11 checks the actor; the core checks state, run and revision. */
 export function startStepCommand(deps: StepCommandDeps) {
   return defineCommand({
@@ -122,7 +128,7 @@ export function startStepCommand(deps: StepCommandDeps) {
         result: {
           stepId: step.stepId,
           state: started.state,
-          ...(started.assignmentRef === null ? {} : { assignmentId: started.assignmentRef }),
+          ...assignmentOf(started.assignmentRef),
         },
         revisions: stepRevisions(after, started),
       };
