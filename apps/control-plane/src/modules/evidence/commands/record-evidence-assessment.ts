@@ -14,8 +14,15 @@ import { scopeHashOf } from '../domain/gate.js';
 import { checkSchema } from '../domain/intake-checks.js';
 import { evaluateObligationGate } from '../gate/evidence-gate.adapter.js';
 import type { EvidenceAuthorization, EvidenceRunReader } from '../ports/index.js';
-import type { EvidenceRepository, RecordRow } from '../repo/evidence.repo.js';
-import { EVIDENCE_AGGREGATE_TYPE, accountIdOf, assessmentRow, evidenceInvalid } from './support.js';
+import type { EvidenceRepository } from '../repo/evidence.repo.js';
+import {
+  EVIDENCE_AGGREGATE_TYPE,
+  accountIdOf,
+  assessmentRow,
+  evidenceInvalid,
+  evidenceResource,
+  submitterOf,
+} from './support.js';
 
 export type RecordEvidenceAssessmentDeps = {
   readonly repo: EvidenceRepository;
@@ -32,10 +39,6 @@ const AssessmentAudit = z.object({
 });
 
 const roleKeyOf = (binding: string): string => binding.slice('role-mapping:'.length);
-const submitterOf = (row: RecordRow): string | null => {
-  const by = row.submitted_by as { accountId?: unknown } | null;
-  return typeof by?.accountId === 'string' ? by.accountId : null;
-};
 
 /**
  * `recordEvidenceAssessment` (S12 design §4.1, T12-016): a reviewer attests evidence. The reviewer
@@ -53,31 +56,7 @@ export function recordEvidenceAssessmentCommand(deps: RecordEvidenceAssessmentDe
     readPermission: 'execution.read',
     auditPayload: AssessmentAudit,
 
-    async resource(tx, payload, ctx) {
-      const record = await deps.repo.findRecord(tx, ctx.tenantId, payload.evidenceId);
-      if (record === null) return null;
-      const contract = await deps.repo.findContractById(tx, ctx.tenantId, record.contract_id);
-      const latest = (await deps.repo.latestAssessments(tx, ctx.tenantId, [record.id])).get(
-        record.id,
-      );
-      return {
-        ref: { kind: 'EVIDENCE', id: record.id },
-        facts: {
-          kind: 'EVIDENCE',
-          evidenceId: record.id,
-          submittedByAccountId: submitterOf(record) ?? '',
-          ...(contract?.definition.verification.reviewerAuthority === undefined
-            ? {}
-            : {
-                reviewerRoleBinding: contract.definition.verification.reviewerAuthority.roleBinding,
-              }),
-          acceptance: (latest?.acceptance ?? 'PENDING') as
-            'PENDING' | 'ACCEPTED' | 'REJECTED' | 'INVALIDATED',
-          loadedAt: ctx.receivedAt,
-          loadedBy: 'evidence',
-        },
-      };
-    },
+    resource: (tx, payload, ctx) => evidenceResource(deps.repo, tx, ctx, payload.evidenceId),
 
     async handler(ctx, payload): Promise<HandlerResult<RecordEvidenceAssessmentResult>> {
       const { tx, trusted, now } = ctx;

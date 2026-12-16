@@ -12,7 +12,7 @@ import { scopeHashOf } from '../domain/gate.js';
 import { evaluateObligationGate } from '../gate/evidence-gate.adapter.js';
 import type { EvidenceRunReader, EvidenceVerifierRegistry } from '../ports/index.js';
 import type { EvidenceRepository } from '../repo/evidence.repo.js';
-import { EVIDENCE_AGGREGATE_TYPE, assessmentRow } from './support.js';
+import { EVIDENCE_AGGREGATE_TYPE, assessmentRow, evidenceResource } from './support.js';
 
 export type RequestEvidenceVerificationDeps = {
   readonly repo: EvidenceRepository;
@@ -45,10 +45,9 @@ export function requestEvidenceVerificationCommand(deps: RequestEvidenceVerifica
     readPermission: 'execution.read',
     auditPayload: VerificationAudit,
 
-    async resource(tx, payload, ctx) {
-      const record = await deps.repo.findRecord(tx, ctx.tenantId, payload.evidenceId);
-      return record === null ? null : { ref: { kind: 'EVIDENCE', id: record.id } };
-    },
+    // The same `EVIDENCE` facts as the assessment: `evidence.assess` is granted by the contract's
+    // reviewer role, which only the facts carry.
+    resource: (tx, payload, ctx) => evidenceResource(deps.repo, tx, ctx, payload.evidenceId),
 
     async handler(ctx, payload): Promise<HandlerResult<RequestEvidenceVerificationResult>> {
       const { tx, trusted } = ctx;

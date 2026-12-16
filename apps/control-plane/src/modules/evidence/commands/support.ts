@@ -7,11 +7,17 @@ import type {
   Instant,
   PrefixedId,
   TrustedContext,
+  Tx,
 } from '@procedureos/contracts';
 import { DomainRejection, fieldError } from '@procedureos/kernel';
-import type { HandlerContext } from '@procedureos/kernel';
+import type { HandlerContext, ResolvedResource } from '@procedureos/kernel';
 import type { EvidenceContractSource } from '../ports/index.js';
-import type { EvidenceRepository, NewAssessment, StoredContract } from '../repo/evidence.repo.js';
+import type {
+  EvidenceRepository,
+  NewAssessment,
+  RecordRow,
+  StoredContract,
+} from '../repo/evidence.repo.js';
 
 export const EVIDENCE_AGGREGATE_TYPE = 'evidence';
 
@@ -147,4 +153,43 @@ export async function resolveContract(
     correlationId: trusted.correlationId,
     firstProcedureVersionId: procedureVersionId,
   });
+}
+
+/** The account that submitted the evidence version, when a user did. */
+export const submitterOf = (row: RecordRow): string | null => {
+  const by = row.submitted_by as { accountId?: unknown } | null;
+  return typeof by?.accountId === 'string' ? by.accountId : null;
+};
+
+/**
+ * S8's resource for a command on one evidence version: the submitter, the contract's reviewer
+ * role binding and the latest acceptance, as the `evidence.assess` grant reads them.
+ */
+export async function evidenceResource(
+  repo: EvidenceRepository,
+  tx: Tx,
+  ctx: TrustedContext,
+  evidenceId: string,
+): Promise<ResolvedResource | null> {
+  const record = await repo.findRecord(tx, ctx.tenantId, evidenceId);
+  if (record === null) return null;
+  const contract = await repo.findContractById(tx, ctx.tenantId, record.contract_id);
+  const latest = (await repo.latestAssessments(tx, ctx.tenantId, [record.id])).get(record.id);
+  return {
+    ref: { kind: 'EVIDENCE', id: record.id },
+    facts: {
+      kind: 'EVIDENCE',
+      evidenceId: record.id,
+      submittedByAccountId: submitterOf(record) ?? '',
+      ...(contract?.definition.verification.reviewerAuthority === undefined
+        ? {}
+        : {
+            reviewerRoleBinding: contract.definition.verification.reviewerAuthority.roleBinding,
+          }),
+      acceptance: (latest?.acceptance ?? 'PENDING') as
+        'PENDING' | 'ACCEPTED' | 'REJECTED' | 'INVALIDATED',
+      loadedAt: ctx.receivedAt,
+      loadedBy: 'evidence',
+    },
+  };
 }
