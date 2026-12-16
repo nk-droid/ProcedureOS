@@ -6,6 +6,7 @@ import type {
   EvidenceGateResult,
   HumanActivationResult,
   PrefixedId,
+  RuntimeTypedValue,
   StepState,
 } from '@procedureos/contracts';
 import { blockReason, mergeBlockReasons, withoutCodes } from '../blocks/reasons.js';
@@ -213,7 +214,20 @@ export function completeStep(w: Work, input: Input<'COMPLETE_STEP'>): RuntimeRej
     };
     satisfy(w, linked, by, guards.scopeVersionId);
   }
-  for (const [name, value] of Object.entries(input.outputs)) {
+  writeOutputs(w, step, node, input.outputs);
+  closeHuman(w, done, 'COMPLETED');
+  follow(w, done);
+  return null;
+}
+
+/** A completed node's outputs as variables `<nodeId>.<name>` (`nodes.<id>.output.<name>`). */
+function writeOutputs(
+  w: Work,
+  step: ExecStep,
+  node: RuntimeNode,
+  outputs: Readonly<Record<string, RuntimeTypedValue>>,
+): void {
+  for (const [name, value] of Object.entries(outputs)) {
     const key = `${node.id}.${name}`;
     const prior = w.variables[key];
     const valueHash = sha256Canonical(value);
@@ -229,9 +243,6 @@ export function completeStep(w: Work, input: Input<'COMPLETE_STEP'>): RuntimeRej
       decisionId: w.run.currentDecisionId,
     };
   }
-  closeHuman(w, done, 'COMPLETED');
-  follow(w, done);
-  return null;
 }
 
 /** The clearance was computed against the run as it is now (S10-DR-050). */
@@ -301,10 +312,14 @@ export function controlledStepCompleted(
   if (!clearanceCurrent(w, input.clearance, step)) return reject('DECISION_SUPERSEDED');
   if (!input.check.allowed) return reject(input.check.code ?? 'DISPOSITION_NOT_PERMITTED');
   const outcome = input.outcome;
+  const result = outcome.kind === 'QUALIFICATION_DECISION' ? outcome.disposition : outcome.status;
+  // A service-action node routes on `SUCCEEDED` and reads the disposition from its output.
+  const token =
+    !node.outcomes.includes(result) && node.outcomes.includes('SUCCEEDED') ? 'SUCCEEDED' : result;
   const done: ExecStep = {
     ...step,
     state: 'COMPLETED',
-    outcome: outcome.kind === 'QUALIFICATION_DECISION' ? outcome.disposition : outcome.status,
+    outcome: token,
     completedAt: w.now,
     completedBy: input.by,
     completionBasis: basisOf(w, {
@@ -315,6 +330,12 @@ export function controlledStepCompleted(
     }),
   };
   w.putStep(done, 'CONTROLLED_STEP_COMPLETED');
+  if (outcome.kind === 'QUALIFICATION_DECISION') {
+    writeOutputs(w, step, node, {
+      disposition: { t: 'enum', v: outcome.disposition },
+      qualificationRecordId: { t: 'string', v: outcome.qualificationRecordId },
+    });
+  }
   const ack = w.run.finalDecisionAck;
   if (outcome.kind === 'QUALIFICATION_DECISION') {
     const external = input.check.externalApplication;

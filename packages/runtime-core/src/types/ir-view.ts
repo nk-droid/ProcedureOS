@@ -37,6 +37,16 @@ export type RuntimeNode = {
   readonly decisionMode: DecisionMode | null;
   /** The role the node's work is assigned to; the responsible role of its block reasons. */
   readonly assignmentRole: string | null;
+  /** `validation` nodes: the checks that decide `VALID` / `INVALID`. */
+  readonly checks?: readonly RuntimeCheck[];
+};
+
+/** One validation check; a failing or unknown blocking check makes the node `INVALID`. */
+export type RuntimeCheck = {
+  readonly id: string;
+  readonly when: RuntimeExpr;
+  /** `severity: error` (the default); warnings never fail the node. */
+  readonly blocking: boolean;
 };
 
 export type RuntimeEdge = {

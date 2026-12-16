@@ -116,6 +116,17 @@ function guardTruth(w: Work, edge: RuntimeEdge): GuardTruth {
   return result.tri ?? 'UNKNOWN';
 }
 
+/** `VALID` when every blocking check is TRUE; FALSE or UNKNOWN is `INVALID` (fail closed). */
+function validationOutcome(w: Work, node: RuntimeNode): 'VALID' | 'INVALID' {
+  const bindings = w.bindings();
+  for (const check of node.checks ?? []) {
+    if (!check.blocking) continue;
+    const result = w.env.evaluator.evaluate(check.when, bindings, { evaluationTime: w.now });
+    if (!result.ok || result.tri !== 'TRUE') return 'INVALID';
+  }
+  return 'VALID';
+}
+
 /** Blocks `step` with `reasons` (S13); `true` when anything changed. */
 export function blockStep(w: Work, step: ExecStep, reasons: readonly BlockReason[]): boolean {
   const resumeState =
@@ -165,9 +176,10 @@ function autoAdvance(w: Work, step: ExecStep, node: RuntimeNode): boolean {
     if (done !== null) arrive(w, edge, done);
     return done !== null;
   }
-  const edge = chooseEdge(w.ir, node, null, (e) => guardTruth(w, e));
+  const outcome = node.type === 'validation' ? validationOutcome(w, node) : null;
+  const edge = chooseEdge(w.ir, node, outcome, (e) => guardTruth(w, e));
   if (edge === null) return unrouted();
-  const done = complete(w, step, edge.on === 'GUARD' ? null : edge.on);
+  const done = complete(w, step, outcome ?? (edge.on === 'GUARD' ? null : edge.on));
   if (done !== null) arrive(w, edge, done);
   return done !== null;
 }

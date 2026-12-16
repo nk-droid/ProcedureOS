@@ -149,6 +149,23 @@ export class Work {
       fields[variable.key.slice(dot + 1)] = variable.value ?? { t: 'null' };
       roots.set(root, fields);
     }
+    // Node outputs as the PDL reads them: `nodes.<id>.output.<name>`.
+    const outputs = new Map<string, Record<string, RuntimeTypedValue>>();
+    for (const variable of Object.values(this.variables)) {
+      if (variable.source !== 'NODE_OUTPUT') continue;
+      const dot = variable.key.indexOf('.');
+      if (dot <= 0) continue;
+      const output = outputs.get(variable.key.slice(0, dot)) ?? {};
+      output[variable.key.slice(dot + 1)] = variable.value ?? { t: 'null' };
+      outputs.set(variable.key.slice(0, dot), output);
+    }
+    if (outputs.size > 0 && !roots.has('nodes')) {
+      const nodes: Record<string, RuntimeTypedValue> = {};
+      for (const [nodeId, output] of outputs) {
+        nodes[nodeId] = { t: 'object', v: { output: { t: 'object', v: output } } };
+      }
+      roots.set('nodes', nodes);
+    }
     return new Map([...roots].map(([root, v]) => [root, { t: 'object', v }]));
   }
 

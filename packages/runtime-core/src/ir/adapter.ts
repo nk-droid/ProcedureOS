@@ -4,6 +4,7 @@ import type { ExprNode, ExprType } from '@procedureos/pdl';
 import { z } from 'zod';
 import type { RuntimeExpr } from '../types/env.js';
 import type {
+  RuntimeCheck,
   RuntimeEdge,
   RuntimeIr,
   RuntimeNode,
@@ -204,8 +205,31 @@ function nodeOf(node: IrIn['nodes'][number]): RuntimeNode {
           : 'CONDITIONS'
         : null,
     assignmentRole: node.assignment?.role ?? null,
+    ...(node.type === 'validation' ? { checks: checksOf(node.config['checks']) } : {}),
   };
 }
+
+const Check = z.looseObject({ id: z.string().min(1), when: Expr, severity: z.string().optional() });
+
+/** Unreadable checks fail closed: a check that cannot be read never passes. */
+function checksOf(raw: unknown): RuntimeCheck[] {
+  const parsed = z.array(Check).safeParse(raw ?? []);
+  if (!parsed.success) {
+    return [{ id: 'unreadable', when: FALSE_EXPR, blocking: true }];
+  }
+  return parsed.data.map((c) => ({
+    id: c.id,
+    when: expr(c.when),
+    blocking: (c.severity ?? 'error') === 'error',
+  }));
+}
+
+const FALSE_EXPR: RuntimeExpr = {
+  src: 'false',
+  refs: [],
+  ast: { k: 'lit', t: 'boolean', v: false },
+  type: { kind: 'tribool', nullable: false } as unknown as ExprType,
+};
 
 function rulesOf(ir: IrIn): RuntimeRuleSet | null {
   const set = ir.decisionRules;
