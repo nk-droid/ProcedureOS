@@ -5,6 +5,7 @@ import {
   optionsHash as hashOptions,
   type CompileOutput,
   type CompilerOptions,
+  type SemanticDiff,
   type StageName,
 } from '@procedureos/compiler';
 import { sha256Canonical } from '@procedureos/contracts';
@@ -20,7 +21,12 @@ import type {
 } from '@procedureos/contracts';
 import { parsePdl, type Diagnostic } from '@procedureos/pdl';
 import type { Database } from '@procedureos/kernel';
-import type { CompilationView, CompileResult, CompilerPort } from '../../procedure/index.js';
+import type {
+  CompilationView,
+  CompileResult,
+  CompilerPort,
+  SemanticDiffPort,
+} from '../../procedure/index.js';
 import {
   insertCompilation,
   readCompilation,
@@ -28,6 +34,7 @@ import {
   type StoredDependency,
 } from '../infra/compilation-results.js';
 import type { FactSchemaSource } from '../ports.js';
+import { diffStoredIRs } from './diff-service.js';
 import { buildEnvironment } from './environment-builder.js';
 
 /**
@@ -139,7 +146,7 @@ function textOf(document: unknown): { readonly text: string; readonly value: unk
   return { text: document, value: parsed.ok ? parsed.value : undefined };
 }
 
-export class CompilerService implements CompilerPort {
+export class CompilerService implements CompilerPort, SemanticDiffPort {
   readonly #deps: CompilerServiceDeps;
 
   constructor(deps: CompilerServiceDeps) {
@@ -255,6 +262,15 @@ export class CompilerService implements CompilerPort {
 
   supportedIrSchemaVersions(): readonly string[] {
     return [IR_VERSION];
+  }
+
+  /** IF-22 for S09 and S14: the semantic diff of two stored IRs of one procedure. */
+  diff(
+    _ctx: TrustedContext,
+    left: { readonly irHash: string; readonly ir: unknown },
+    right: { readonly irHash: string; readonly ir: unknown },
+  ): Promise<SemanticDiff> {
+    return Promise.resolve(diffStoredIRs(left, right));
   }
 }
 
