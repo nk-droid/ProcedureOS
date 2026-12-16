@@ -1,0 +1,19 @@
+# Finding applicability reference rule (QLF-004, S19 design §3.4.2, clause SQ-4.3.1).
+# Content only: S05 and S13 evaluate it. The fact derivation it feeds is in §3.4.2.
+schemaVersion: 1
+ref: restriction-policy:finding-applicability@1.0.0
+title: Finding applicability
+# Dimensions in evaluation order. A finding is APPLICABLE when every dimension equals the scope's
+# (a stable ID or a reviewed mapping). It is NOT_APPLICABLE when a resolved dimension differs; the
+# reason is the first differing dimension in this order. Otherwise it is UNRESOLVED.
+dimensions:
+  - { dimension: supplier, findingField: supplierId, mismatchReason: SUPPLIER_MISMATCH }
+  - { dimension: supplierSite, findingField: supplierSiteId, mismatchReason: SITE_MISMATCH }
+  - { dimension: component, findingField: componentId, mismatchReason: COMPONENT_MISMATCH }
+  - { dimension: revision, findingField: componentRevision, mismatchReason: REVISION_MISMATCH }
+resolvingMappingMethods: [STABLE_ID_EXACT, REVIEWED_MAPPING]
+unresolvedReason: IDENTITY_UNRESOLVED
+# Recorded with the finding but not applicability dimensions in v1.0.0.
+references: [receivingPlant, batch]
+# Jira status and status category never decide applicability or a domain state (QLF-005).
+statusIsInput: false

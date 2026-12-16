@@ -197,8 +197,8 @@ clauses:
           pdlPath: /obligations/independentQuality,
         }
       - { kind: OBLIGATION, elementKey: complianceReview, pdlPath: /obligations/complianceReview }
-      - { kind: NODE, elementKey: splitReviews }
-      - { kind: NODE, elementKey: joinReviews }
+      - { kind: NODE, elementKey: qualityReview }
+      - { kind: NODE, elementKey: complianceReview }
     artifacts: ['evidence:quality-review@1.0.0', 'evidence:compliance-review@1.0.0']
   - clause: SQ-5.3
     anchor: id:SQ-5.3

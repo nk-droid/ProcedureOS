@@ -1,0 +1,498 @@
+# Reference procedure v1.0.0 (S19 design §5.1–§5.3, SRS §8.5). SYNTHETIC sample policy: the
+# 120-second freshness and the 7-day restricted validity are not recommendations or rules.
+# Provenance anchors are the S04 anchors of SOP-SQ-001 v1.0 (fixtures/.../clause-map.v1.0.yaml).
+#
+# R1 cut (PRG-DEC-02): the compiler has no loop policies and no parallel branches yet, so the
+# graph is acyclic and the two reviews run one after the other. A REQUEST_CHANGES ends the run at
+# endCorrectionLimitReached (correction limit 0); a context or hold review may re-evaluate once.
+schemaVersion: '1.1'
+key: manufacturing.scoped-supplier-qualification
+releaseVersion: 1.0.0
+name: Scoped Supplier Qualification
+description: >-
+  Qualifies one supplier site for one component revision at one receiving plant, using the
+  quality findings and corrective actions that apply to exactly that scope.
+domain: manufacturing
+
+imports:
+  - package: procedureos.manufacturing.supplier-quality
+    version: 1.0.0
+    integrity: resolved-and-recorded-at-publication
+
+inputs:
+  qualificationRequestKey: { type: string, required: true, label: Qualification request }
+  supplierId: { type: string, required: true, label: Supplier }
+  supplierSiteId: { type: string, required: true, label: Supplier site }
+  receivingPlantId: { type: string, required: true, label: Receiving plant }
+  componentId: { type: string, required: true, label: Component }
+  componentRevision: { type: string, required: true, label: Component revision }
+  declaredCriticality:
+    type: enum
+    values: [low, medium, high, critical]
+    required: true
+    label: Declared criticality
+
+evaluationContext:
+  evaluationTime: { type: datetime_utc, source: trusted_runtime_per_evaluation }
+  retryAndReplay: reuse_recorded_evaluation_time
+
+qualificationScope:
+  kind: component_revision
+  bindings:
+    supplier: inputs.supplierId
+    supplierSite: inputs.supplierSiteId
+    receivingPlant: inputs.receivingPlantId
+    component: inputs.componentId
+    revision: inputs.componentRevision
+  missingDimension: require_identity_review
+  broadening: explicit_reviewed_scope_version_only
+
+roles:
+  procurementOwner: { binding: 'role-mapping:procurement', label: Procurement requester }
+  qualityReviewer: { binding: 'role-mapping:supplier-quality', label: Supplier quality reviewer }
+  complianceReviewer: { binding: 'role-mapping:compliance', label: Compliance reviewer }
+  financeApprover: { binding: 'role-mapping:finance-approvers', label: Finance approver }
+  controlOwner:
+    binding: 'role-mapping:qualification-control-owner'
+    label: Qualification control owner
+
+policies:
+  approvalAuthority:
+    requesterSelfApproval: forbidden
+    evidencePerformerSoleApproval: forbidden
+    authorPublisherSeparation: required
+  activatedObligations:
+    retirement: explicit_authorized_disposition
+    preserveOriginalDecision: true
+    defaultLifecycle: execution_gate
+  separationOfDuties:
+    - id: restrictedDispositionIndependentOfQualityReviewer
+      kind: distinct_performers
+      nodes: [qualityReview, approveRestrictedDisposition]
+
+contextContract:
+  version: 1.0.0
+  discovery: 'adapter:teamwork-graph-supported-relations@1.0.0'
+  authoritativeRecords: 'adapter:jira-scoped-quality@1.0.0'
+  identityMapping: reviewed_stable_ids
+  requiredSources: [qualityFindingRegister, correctiveActionRegister]
+  requiredFacts:
+    - scopeResolved
+    - applicableUnresolvedFinding
+    - requiredEffectivenessUnverified
+    - nonWaivableBlocker
+  requiredCoverage: COMPLETE_WITHIN_DECLARED_SCOPE
+  maxAgeSeconds: 120
+  onIncomplete: context_review_and_hold
+  onConflict: context_review_and_hold
+  noResultsMeansClear: false
+  negativeFactRule: approved_coverage_and_source_verification
+
+contextFacts:
+  qualityContext:
+    type: 'schema:scoped-quality-context@1.0.0'
+    fields:
+      state: { type: enum, values: [known, unknown, stale, conflict] }
+      scopeResolved: { type: nullable_boolean }
+      applicableUnresolvedFinding: { type: nullable_boolean }
+      requiredEffectivenessUnverified: { type: nullable_boolean }
+      nonWaivableBlocker: { type: nullable_boolean }
+      sourceFindingIds: { type: array_of_string, nullable: true }
+      snapshotId: { type: string }
+      scopeVersion: { type: string, nullable: true }
+
+# First match in declared order. A rule whose guard is UNKNOWN (a null fact) does not fall through:
+# onUnknown sends it to CONTEXT_REVIEW without dispositions (CDR-005).
+decisionRules:
+  evaluation: first_match_in_declared_order
+  provenance: ['source-clause:id:SQ-4.2']
+  routeClasses:
+    STANDARD: proceed
+    ENHANCED: proceed
+    CONTEXT_REVIEW: review
+    HOLD: hold
+  rules:
+    - id: unresolvedContext
+      when: "qualityContext.state != 'known' or qualityContext.scopeResolved != true"
+      route: CONTEXT_REVIEW
+      permittedDispositions: []
+      onUnknown: { route: CONTEXT_REVIEW, permittedDispositions: [] }
+      provenance: ['source-clause:id:SQ-4.2', 'source-clause:id:SQ-4.3.1']
+    - id: nonWaivableQualityBlock
+      when: 'qualityContext.nonWaivableBlocker == true'
+      route: HOLD
+      permittedDispositions: []
+      onUnknown: { route: CONTEXT_REVIEW, permittedDispositions: [] }
+      provenance: ['source-clause:id:SQ-4.4']
+    - id: applicableQualityRisk
+      when: 'qualityContext.applicableUnresolvedFinding == true or qualityContext.requiredEffectivenessUnverified == true'
+      route: ENHANCED
+      permittedDispositions: [QUALIFIED_WITH_RESTRICTIONS]
+      activate:
+        [
+          containment,
+          independentQuality,
+          complianceReview,
+          restrictedDisposition,
+          effectivenessFollowUp,
+        ]
+      onUnknown: { route: CONTEXT_REVIEW, permittedDispositions: [] }
+      provenance:
+        - 'source-clause:id:SQ-4.3'
+        - 'source-clause:id:SQ-4.3.1'
+        - 'source-clause:id:SQ-4.5'
+        - 'source-clause:id:SQ-4.6'
+    - id: verifiedOrdinaryContext
+      when: 'qualityContext.applicableUnresolvedFinding == false and qualityContext.requiredEffectivenessUnverified == false and qualityContext.nonWaivableBlocker == false'
+      route: STANDARD
+      permittedDispositions: [QUALIFIED]
+      onUnknown: { route: CONTEXT_REVIEW, permittedDispositions: [] }
+      provenance: ['source-clause:id:SQ-6.4']
+  otherwise: { route: CONTEXT_REVIEW, permittedDispositions: [] }
+  output:
+    name: qualityDecision
+    type: 'schema:qualification-route@1.0.0'
+    fields:
+      [route, reasonCodes, matchedRuleIds, permittedDispositions, obligationRevision, decisionId]
+
+obligations:
+  supplierIdentity:
+    applicability: always
+    evidenceContract: 'evidence:supplier-identity@1.0.0'
+    node: collectSupplierIdentity
+    provenance: ['source-clause:id:SQ-3.1', 'source-clause:id:SQ-3.2']
+  financeApproval:
+    applicability: always_before_qualification
+    approvalRole: financeApprover
+    node: financeApproval
+    provenance: ['source-clause:id:SQ-6.1']
+  containment:
+    applicability: activated_by_rule
+    evidenceContract: 'evidence:scoped-containment@1.0.0'
+    node: collectContainment
+    provenance: ['source-clause:id:SQ-4.5', 'source-clause:id:SQ-5.1']
+  independentQuality:
+    applicability: activated_by_rule
+    approvalRole: qualityReviewer
+    evidenceContract: 'evidence:quality-review@1.0.0'
+    node: qualityReview
+    provenance: ['source-clause:id:SQ-5.2']
+  complianceReview:
+    applicability: activated_by_rule
+    approvalRole: complianceReviewer
+    evidenceContract: 'evidence:compliance-review@1.0.0'
+    node: complianceReview
+    provenance: ['source-clause:id:SQ-5.2']
+  restrictedDisposition:
+    applicability: activated_by_rule
+    approvalRole: controlOwner
+    evidenceContract: 'evidence:restricted-disposition@1.0.0'
+    node: approveRestrictedDisposition
+    provenance: ['source-clause:id:SQ-5.3']
+  effectivenessFollowUp:
+    applicability: activated_by_rule
+    lifecycle: qualification_condition
+    node: recordQualificationDecision
+    owner: controlOwner
+    dueWithin: P7D
+    breachPolicy: hold_qualification
+    description: >-
+      Attached by the decision action to the current qualification and the linked CAPA case.
+      Completion needs the linked case, its owner and due date; verification stays open.
+    provenance: ['source-clause:id:SQ-5.4']
+
+restrictionPolicy:
+  version: 1.0.0
+  permittedUse: pilot_supply_only
+  requireReceivingInspection: true
+  requireNamedQualityOwner: true
+  maximumValidityDays: 7
+  timeBasis: authorized_disposition_effective_from
+  sampleEffectiveFrom: trusted_final_decision_time
+  renewal: explicit_authorized_new_disposition_only
+  unresolvedFindingsRemainVisible: true
+  effectivenessFollowUp:
+    lifecycle: qualification_condition
+    attachedTo: current_qualification_and_linked_capa_case
+    owner: controlOwner
+    linkedCaseRequiredBeforeCompletion: true
+    verificationRequiredForUnrestrictedUpgrade: true
+
+revalidationCheckpoints:
+  - run_start
+  - controlled_approval
+  - qualification_decision
+  - external_application_if_configured
+onMaterialContextChange:
+  action: hold_affected_controlled_transition
+  retainPriorEvidenceAndDecisions: true
+  replan: authorized_policy_disposition
+
+decisionAuthority:
+  mode: INTERNAL_RECORD
+  action: 'action:qualification.recordScopedDecision@1.0.0'
+  requires:
+    - current_scope_and_decision_revision
+    - all_applicable_execution_gate_obligations_satisfied
+    - no_effective_blocking_hold
+    - disposition_permitted_by_approved_policy
+  externalEffectClaim: none
+
+completion:
+  requireAllApplicableExecutionGateObligations: true
+  requireFinalDecisionAcknowledgment: true
+  requireLinkedOngoingConditionsWithOwnerAndDueDate: true
+  fullQualificationOutcome: QUALIFIED
+  restrictedQualificationOutcome: QUALIFIED_WITH_RESTRICTIONS
+  exceptionGrantsQualification: false
+  retainOpenFindingAndFollowUp: true
+
+changeResponsePolicy:
+  version: 1.0.0
+  unassessedMaterialDrift: hold_affected_final_decision
+  continuation: explicit_authorized_disposition
+  completedHistory: preserve
+  currentQualification: separate_impact_review
+  migration: approved_plan_bound_to_exact_revisions
+
+exceptions:
+  evidenceNotProvided:
+    classification: EXCEPTION
+    severity: major
+    handler: endRejected
+    raiseDeviation: true
+    label: Required evidence was not provided
+
+steps:
+  - id: start
+    type: start
+    name: Start from the qualification request
+    initiatorRoles: [procurementOwner]
+  - id: resolveScope
+    type: validation
+    name: Resolve the qualification scope
+    checks:
+      - id: scopeDimensionsPresent
+        when: "inputs.supplierId != '' and inputs.supplierSiteId != '' and inputs.receivingPlantId != '' and inputs.componentId != '' and inputs.componentRevision != ''"
+        message: Every scope dimension needs a value.
+        severity: error
+  - id: scopeIdentityReview
+    type: human_task
+    name: Review the scope identity
+    assignment: { role: controlOwner }
+    outcomes: [RESOLVED, CANNOT_RESOLVE]
+  - id: evaluateQualityContext
+    type: decision
+    name: Evaluate the quality context
+    evaluate: decisionRules
+    checkpoint: run_start
+  - id: contextReview
+    type: human_task
+    name: Review the unresolved quality context
+    instructions: Resolve identities or coverage at the source. This review cannot assert facts.
+    assignment: { role: controlOwner }
+    outcomes: [REEVALUATE, CLOSE_UNRESOLVED]
+  - id: qualityHoldReview
+    type: human_task
+    name: Review the quality hold
+    assignment: { role: controlOwner }
+    outcomes: [REEVALUATE, CLOSE_ON_HOLD]
+  - id: reevaluateQualityContext
+    type: decision
+    name: Re-evaluate the quality context
+    evaluate: decisionRules
+  - id: collectContainment
+    type: evidence_collection
+    name: Collect containment evidence
+    assignment: { role: procurementOwner }
+    evidence:
+      - contract: 'evidence:scoped-containment@1.0.0'
+        requiredWhen: { obligation: containment }
+    onFailure: { raise: evidenceNotProvided }
+    provenance: ['source-clause:id:SQ-5.1']
+  - id: qualityReview
+    type: approval
+    name: Independent quality review
+    approverRole: qualityReviewer
+    controlled: true
+    checkpoint: controlled_approval
+    sod: { forbidRequester: true, forbidPerformersOf: [collectContainment] }
+    requireCommentOn: [REJECT, REQUEST_CHANGES]
+    evidence:
+      - contract: 'evidence:quality-review@1.0.0'
+        requiredWhen: { obligation: independentQuality }
+    provenance: ['source-clause:id:SQ-5.2']
+  - id: complianceReview
+    type: approval
+    name: Compliance review
+    approverRole: complianceReviewer
+    controlled: true
+    checkpoint: controlled_approval
+    sod: { forbidRequester: true }
+    requireCommentOn: [REJECT, REQUEST_CHANGES]
+    evidence:
+      - contract: 'evidence:compliance-review@1.0.0'
+        requiredWhen: { obligation: complianceReview }
+    provenance: ['source-clause:id:SQ-5.2']
+  - id: approveRestrictedDisposition
+    type: approval
+    name: Approve the restricted disposition
+    approverRole: controlOwner
+    controlled: true
+    checkpoint: controlled_approval
+    sod: { forbidRequester: true, forbidPerformersOf: [qualityReview] }
+    requireCommentOn: [REJECT, REQUEST_CHANGES]
+    evidence:
+      - contract: 'evidence:restricted-disposition@1.0.0'
+        requiredWhen: { obligation: restrictedDisposition }
+  - id: collectSupplierIdentity
+    type: evidence_collection
+    name: Collect supplier identity documents
+    assignment: { role: procurementOwner }
+    evidence:
+      - contract: 'evidence:supplier-identity@1.0.0'
+        requiredWhen: always
+    onFailure: { raise: evidenceNotProvided }
+    provenance: ['source-clause:id:SQ-3.1']
+  - id: financeApproval
+    type: approval
+    name: Finance approval
+    approverRole: financeApprover
+    controlled: true
+    checkpoint: controlled_approval
+    sod: { forbidRequester: true }
+    requireCommentOn: [REJECT, REQUEST_CHANGES]
+  - id: recordQualificationDecision
+    type: service_action
+    name: Record the scoped qualification decision
+    action: 'action:qualification.recordScopedDecision@1.0.0'
+    controlled: true
+    checkpoint: qualification_decision
+    inputs:
+      decisionId: qualityDecision.decisionId
+      qualificationRequestKey: inputs.qualificationRequestKey
+    provenance: ['source-clause:id:SQ-6.3']
+  - id: routeRecordedDisposition
+    type: decision
+    name: Route by the recorded disposition
+    evaluate: conditions
+    evaluation: exclusive
+  - id: decisionRevalidationReview
+    type: human_task
+    name: Review a decision that could not be recorded
+    instructions: The context changed, the decision was superseded or a hold is active.
+    assignment: { role: controlOwner }
+    outcomes: [TERMINATE]
+  - id: endQualified
+    type: end
+    name: Qualified
+    outcome: success
+    disposition: QUALIFIED
+  - id: endQualifiedWithRestrictions
+    type: end
+    name: Qualified with restrictions
+    description: Requires the linked effectivenessFollowUp with an owner and a due date.
+    outcome: success
+    disposition: QUALIFIED_WITH_RESTRICTIONS
+  - id: endRejected
+    type: end
+    name: Not qualified (rejected)
+    outcome: exception
+  - id: endContextUnresolved
+    type: end
+    name: Not qualified (context unresolved)
+    outcome: exception
+  - id: endOnHold
+    type: end
+    name: Not qualified (on hold)
+    outcome: exception
+  - id: endScopeUnresolved
+    type: end
+    name: Not qualified (scope unresolved)
+    outcome: exception
+  - id: endCorrectionLimitReached
+    type: end
+    name: Not qualified (correction limit reached)
+    outcome: exception
+
+transitions:
+  - { id: t01, from: start, to: resolveScope }
+  - { id: t02, from: resolveScope, to: evaluateQualityContext, on: VALID }
+  - { id: t03, from: resolveScope, to: scopeIdentityReview, on: INVALID }
+  - { id: t04, from: scopeIdentityReview, to: evaluateQualityContext, on: RESOLVED }
+  - { id: t05, from: scopeIdentityReview, to: endScopeUnresolved, on: CANNOT_RESOLVE }
+  - { id: t06, from: evaluateQualityContext, to: collectSupplierIdentity, on: 'ROUTE:STANDARD' }
+  - { id: t07, from: evaluateQualityContext, to: collectContainment, on: 'ROUTE:ENHANCED' }
+  - { id: t08, from: evaluateQualityContext, to: contextReview, on: 'ROUTE:CONTEXT_REVIEW' }
+  - { id: t09, from: evaluateQualityContext, to: qualityHoldReview, on: 'ROUTE:HOLD' }
+  - { id: t10, from: contextReview, to: reevaluateQualityContext, on: REEVALUATE }
+  - { id: t11, from: contextReview, to: endContextUnresolved, on: CLOSE_UNRESOLVED }
+  - { id: t12, from: qualityHoldReview, to: reevaluateQualityContext, on: REEVALUATE }
+  - { id: t13, from: qualityHoldReview, to: endOnHold, on: CLOSE_ON_HOLD }
+  - { id: t14, from: reevaluateQualityContext, to: collectSupplierIdentity, on: 'ROUTE:STANDARD' }
+  - { id: t15, from: reevaluateQualityContext, to: collectContainment, on: 'ROUTE:ENHANCED' }
+  - {
+      id: t16,
+      from: reevaluateQualityContext,
+      to: endContextUnresolved,
+      on: 'ROUTE:CONTEXT_REVIEW',
+    }
+  - { id: t17, from: reevaluateQualityContext, to: endOnHold, on: 'ROUTE:HOLD' }
+  - { id: t18, from: collectContainment, to: qualityReview, on: COMPLETED }
+  - { id: t19, from: qualityReview, to: complianceReview, on: APPROVE }
+  - { id: t20, from: qualityReview, to: endCorrectionLimitReached, on: REQUEST_CHANGES }
+  - { id: t21, from: qualityReview, to: endRejected, on: REJECT }
+  - { id: t22, from: complianceReview, to: approveRestrictedDisposition, on: APPROVE }
+  - { id: t23, from: complianceReview, to: endCorrectionLimitReached, on: REQUEST_CHANGES }
+  - { id: t24, from: complianceReview, to: endRejected, on: REJECT }
+  - { id: t25, from: approveRestrictedDisposition, to: collectSupplierIdentity, on: APPROVE }
+  - {
+      id: t26,
+      from: approveRestrictedDisposition,
+      to: endCorrectionLimitReached,
+      on: REQUEST_CHANGES,
+    }
+  - { id: t27, from: approveRestrictedDisposition, to: endRejected, on: REJECT }
+  - { id: t28, from: collectSupplierIdentity, to: financeApproval, on: COMPLETED }
+  - { id: t29, from: financeApproval, to: recordQualificationDecision, on: APPROVE }
+  - { id: t30, from: financeApproval, to: endCorrectionLimitReached, on: REQUEST_CHANGES }
+  - { id: t31, from: financeApproval, to: endRejected, on: REJECT }
+  - { id: t32, from: recordQualificationDecision, to: routeRecordedDisposition, on: SUCCEEDED }
+  - { id: t33, from: recordQualificationDecision, to: decisionRevalidationReview, on: FAILED }
+  - id: t34
+    from: routeRecordedDisposition
+    to: endQualifiedWithRestrictions
+    when: "nodes.recordQualificationDecision.output.disposition == 'QUALIFIED_WITH_RESTRICTIONS'"
+  - id: t35
+    from: routeRecordedDisposition
+    to: endQualified
+    when: "nodes.recordQualificationDecision.output.disposition == 'QUALIFIED'"
+  - { id: t36, from: routeRecordedDisposition, to: decisionRevalidationReview, default: true }
+  - { id: t37, from: decisionRevalidationReview, to: endContextUnresolved, on: TERMINATE }
+
+metadata:
+  owner: { role: controlOwner }
+  tags: [manufacturing, supplier-quality, synthetic-sample-policy]
+  origin: MANUAL
+  sourceMap:
+    entries:
+      - { pointer: /qualificationScope, clauses: ['source-clause:id:SQ-1.1'] }
+      - { pointer: /qualificationScope/broadening, clauses: ['source-clause:id:SQ-1.2'] }
+      - { pointer: /roles/procurementOwner, clauses: ['source-clause:id:SQ-2.1'] }
+      - pointer: /roles/qualityReviewer
+        clauses: ['source-clause:id:SQ-2.1', 'source-clause:id:SQ-4.5']
+      - { pointer: /roles/complianceReviewer, clauses: ['source-clause:id:SQ-2.1'] }
+      - { pointer: /roles/controlOwner, clauses: ['source-clause:id:SQ-2.1'] }
+      - { pointer: /roles/financeApprover, clauses: ['source-clause:id:SQ-2.1'] }
+      - { pointer: /policies/approvalAuthority, clauses: ['source-clause:id:SQ-2.2'] }
+      - { pointer: /contextContract/requiredSources, clauses: ['source-clause:id:SQ-4.1'] }
+      - { pointer: /contextContract/maxAgeSeconds, clauses: ['source-clause:id:SQ-4.2'] }
+      - pointer: /contextFacts/qualityContext/fields/applicableUnresolvedFinding
+        clauses: ['source-clause:id:SQ-4.5']
+      - pointer: /contextFacts/qualityContext/fields/requiredEffectivenessUnverified
+        clauses: ['source-clause:id:SQ-4.6']
+      - { pointer: /restrictionPolicy, clauses: ['source-clause:id:SQ-5.3'] }
+      - { pointer: /revalidationCheckpoints, clauses: ['source-clause:id:SQ-6.2'] }
+      - { pointer: /decisionAuthority, clauses: ['source-clause:id:SQ-6.3'] }
+      - pointer: /changeResponsePolicy
+        clauses: ['source-clause:id:SQ-7.1', 'source-clause:id:SQ-7.2']
