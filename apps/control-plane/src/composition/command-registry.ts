@@ -8,6 +8,8 @@ import { registerCompilerCommands } from '../modules/compiler/index.js';
 import type { CompilerModuleDeps } from '../modules/compiler/index.js';
 import { registerProcedureCommands } from '../modules/procedure/index.js';
 import { importSourceCommand, sourceLock } from '../modules/source/index.js';
+import { registerWorkCommands } from '../modules/work/index.js';
+import type { WorkCommandDeps } from '../modules/work/index.js';
 import type { ProcedureModuleDeps } from '../modules/procedure/index.js';
 import { registerDeadLetterCommands } from './dead-letters.js';
 import type { DeadLetterCommandDeps } from './dead-letters.js';
@@ -29,14 +31,16 @@ export type ProcessCommandDeps = DeadLetterCommandDeps &
     readonly evidence?: EvidenceModuleDeps;
     /** The runtime commands whose ports are composed (`composeTasks`), with their locks. */
     readonly runtime?: Pick<ComposedRuntime, 'commands' | 'locks'>;
+    /** `decideApproval` (T11-013), registered once S10's runtime is bound (`composeWork`). */
+    readonly work?: WorkCommandDeps | undefined;
   };
 
 /**
  * Registers every command the `api` process serves, with the aggregate locks they name in
  * `expected`, and seals the registry: the kernel's `setFeatureFlag` (T02-021), the dead-letter
  * commands (T02-035), the administration commands (T03-008, T03-013, T03-016, T03-017),
- * `importSource` (T04-008), `validateProcedure` (T06-036) and the runtime commands whose ports are
- * composed (T10-018, T10-020).
+ * `importSource` (T04-008), `validateProcedure` (T06-036), the runtime commands whose ports are
+ * composed (T10-018, T10-020) and, once S10's runtime is bound, `decideApproval` (T11-013).
  * `main-api.ts` and the integration harness both register through here, so the registry-wide
  * suites (audit coverage, the audit payload catalog check; T02-028) see exactly the commands
  * production serves. Module commands join here as their modules land.
@@ -57,5 +61,6 @@ export function registerProcessCommands(
   registry.register(importSourceCommand({ ...deps.source, payloads: deps.payloads }));
   for (const lock of deps.runtime?.locks ?? []) locks.register(lock);
   for (const command of deps.runtime?.commands ?? []) registry.register(command);
+  if (deps.work !== undefined) registerWorkCommands(registry, deps.work);
   return registerAdministrationCommands(registry, locks, deps).seal();
 }

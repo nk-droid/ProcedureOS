@@ -10,6 +10,7 @@ import {
   TENANCY_EVENTS,
   buildEventRegistry,
 } from '@procedureos/contracts';
+import { WORK_EVENTS } from '@procedureos/contracts/work';
 import type { AuthorizationService, Clock, IdGenerator } from '@procedureos/contracts';
 import {
   AggregateLockRegistry,
@@ -43,6 +44,7 @@ export const COMMAND_EVENTS = buildEventRegistry([
   ...CONTEXT_EVENTS,
   ...SOURCE_EVENTS,
   ...RUNTIME_EVENTS,
+  ...WORK_EVENTS,
 ]);
 
 export type CommandCompositionDeps = {

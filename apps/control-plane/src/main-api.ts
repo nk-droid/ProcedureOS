@@ -57,6 +57,7 @@ import { composeQueries, queryTelemetry } from './composition/queries.js';
 import { composeTasks } from './composition/tasks.js';
 import { createVersionSelector } from './modules/procedure/index.js';
 import { composeTenantResolver, tenancyTelemetry } from './composition/tenancy.js';
+import { composeWork } from './composition/work.js';
 import { ContextBuilder } from './kernel/fit/context-builder.js';
 import { JwksCache } from './kernel/fit/jwks-cache.js';
 import { S01_SURFACES, SurfaceRegistry } from './kernel/fit/surface-registry.js';
@@ -264,6 +265,20 @@ async function main(): Promise<void> {
   const context = composeContext({ db, clock, ids, audit });
   const compiler = composeCompiler({ db, clock, ids, factSchemas: context.registry });
   const procedure = composeProcedurePorts({ compiler: compiler.service, authorization });
+  // Human work (S11, T11-012). The procedure version reader (S09), the runtime control service
+  // (S10) and the evidence lookup (S12) bind here as their owners deliver them; until the runtime
+  // is bound `decideApproval` is not served, and S10 receives `work.gateway`.
+  const work = composeWork({
+    environment: config.environment,
+    clock,
+    ids,
+    authz: authorization.authz,
+    roleMappings: authorization.roleMappings,
+  });
+  logger.info(
+    { boundPorts: work.ports.bound, missingPorts: work.ports.missing },
+    'work.ports.report',
+  );
   // `setFeatureFlag` (T02-021), the dead-letter commands (T02-035), and the role-assignment,
   // bootstrap-claim and tenant-settings commands (T03-008, T03-013, T03-016), which share the
   // directory `authorize` reads. Continuations read the registry only once it is sealed here.
@@ -278,6 +293,7 @@ async function main(): Promise<void> {
     ...(runtime === null ? {} : { runtime }),
     procedure,
     compiler: compiler.module,
+    work: work.commands,
   });
   // Kinds without a facts loader are omitted from capabilities until their modules register one.
   const { loaded, missing } = authorization.factsLoaders;
