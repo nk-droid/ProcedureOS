@@ -13,6 +13,7 @@ import { FixedClock, createTestDatabase, trustedContext } from '@procedureos/ker
 import type { TestDatabase } from '@procedureos/kernel/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { composeContext } from '../../src/composition/context.js';
+import { manufacturingCompileCatalog } from '../../src/composition/industry.js';
 import { executionAuthzFacts } from '../../src/composition/decision-records.js';
 import type { ComposedContext } from '../../src/composition/context.js';
 import { FakeJira } from '../../src/modules/context/__tests__/fakes/fake-jira.js';
@@ -28,7 +29,7 @@ import { createSeedInvoker } from '../../src/scripts/seed-demo.js';
 import { loadSeedTool } from '../../src/scripts/seed-tool.js';
 import { startAdministrationApi } from './support/administration-api.js';
 import type { AdministrationApi, ApiResponse, Caller } from './support/administration-api.js';
-import { manufacturingCatalog, procedureDocument } from './support/manufacturing-package.js';
+import { procedureDocument } from './support/manufacturing-package.js';
 import { contiguousMigrations } from './runtime-migrations-dir.js';
 
 /*
@@ -178,7 +179,7 @@ beforeAll(async () => {
     now: NOW,
     factSchemas: context.registry,
     execution: {
-      catalog: manufacturingCatalog(),
+      catalog: manufacturingCompileCatalog(),
       context: context.resolver,
       viewer: new JiraViewerAccess(jira),
     },

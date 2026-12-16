@@ -6,3 +6,4 @@ export * from './package-loader/evidence-contract.js';
 export * from './package-loader/register-mapping.js';
 export * from './register/jira-quality-register.js';
 export * from './domain/index.js';
+export * from './package-loader/installed-package.js';

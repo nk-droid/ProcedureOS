@@ -22,6 +22,7 @@ import {
 } from './composition/atlassian.js';
 import { registerProcessCommands } from './composition/command-registry.js';
 import { composeCompiler } from './composition/compiler.js';
+import { manufacturingCompileCatalog } from './composition/industry.js';
 import { composeContext } from './composition/context.js';
 import {
   executionAuthzFacts,
@@ -267,7 +268,13 @@ async function main(): Promise<void> {
     audit,
     jira: { clients: jira, context: atlassianTokens.currentContext },
   });
-  const compiler = composeCompiler({ db, clock, ids, factSchemas: context.registry });
+  const compiler = composeCompiler({
+    db,
+    clock,
+    ids,
+    factSchemas: context.registry,
+    catalog: manufacturingCompileCatalog(),
+  });
   // Execution path (SEQ-04–SEQ-08): S09's version reader is S10's IR source; S11's gateway, S12's
   // evidence gate and S13's qualification gateway are S10's ports; S05 resolves its checkpoints.
   const execution = composeExecution({

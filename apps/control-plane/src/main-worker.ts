@@ -13,6 +13,7 @@ import {
 import { Registry, collectDefaultMetrics } from 'prom-client';
 import { COMMAND_EVENTS } from './composition/commands.js';
 import { composeCompiler } from './composition/compiler.js';
+import { manufacturingCompileCatalog } from './composition/industry.js';
 import { composeContext } from './composition/context.js';
 import { executionFactsLoader } from './composition/decision-records.js';
 import { composeExecution } from './composition/execution.js';
@@ -123,7 +124,13 @@ async function main(): Promise<void> {
     factsLoaders: [executionFactsLoader(new RuntimeQueryRepository())],
   });
   const context = composeContext({ db, clock, ids, audit });
-  const compiler = composeCompiler({ db, clock, ids, factSchemas: context.registry });
+  const compiler = composeCompiler({
+    db,
+    clock,
+    ids,
+    factSchemas: context.registry,
+    catalog: manufacturingCompileCatalog(),
+  });
   const execution = composeExecution({
     db,
     environment: config.environment,
