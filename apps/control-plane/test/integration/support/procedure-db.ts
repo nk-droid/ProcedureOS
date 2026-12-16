@@ -143,3 +143,89 @@ export function migrationsThrough(last = '9999'): string {
   }
   return dir;
 }
+
+export const versionRow = (
+  tenantId: string,
+  procedureId: string,
+  draftId: string,
+  overrides: Record<string, unknown> = {},
+) => {
+  const semver = typeof overrides['semver'] === 'string' ? overrides['semver'] : '1.0.0';
+  const [major, minor, patch] = semver.split('.').map(Number);
+  return {
+    id: ids.next('pv'),
+    tenant_id: tenantId,
+    procedure_id: procedureId,
+    procedure_key: 'supplier.qualification',
+    semver,
+    semver_sort: `{${String(major)},${String(minor)},${String(patch)}}`,
+    draft_id: draftId,
+    draft_revision: 3,
+    pdl_document: JSON.stringify({ pdlVersion: '1.0', key: 'supplier.qualification' }),
+    pdl_hash: HASH,
+    pdl_schema_version: '1.0',
+    compilation_id: ids.next('cmp'),
+    ir: JSON.stringify({ irSchemaVersion: '1' }),
+    ir_hash: HASH,
+    ir_schema_version: '1',
+    compiler_version: '1.0.0',
+    compiler_options_hash: HASH,
+    candidate_hash: HASH,
+    release_notes: 'First release',
+    effective_from_mode: 'AT_PUBLICATION',
+    applicability_hash: HASH,
+    review_policy: JSON.stringify({ minApprovals: 1 }),
+    gate_policy: JSON.stringify({ tests: {} }),
+    contributors: JSON.stringify([]),
+    submitted_by: ACTOR,
+    submitted_at: '2026-12-16T10:00:00.000Z',
+    ...overrides,
+  };
+};
+
+export const reviewRow = (
+  tenantId: string,
+  versionId: string,
+  overrides: Record<string, unknown> = {},
+) => ({
+  id: ids.next('prv'),
+  tenant_id: tenantId,
+  version_id: versionId,
+  reviewer_account_id: '557058:reviewer-0002',
+  candidate_hash: HASH,
+  ...overrides,
+});
+
+export const approvalRow = (
+  tenantId: string,
+  versionId: string,
+  reviewId: string,
+  overrides: Record<string, unknown> = {},
+) => ({
+  id: ids.next('pap'),
+  tenant_id: tenantId,
+  version_id: versionId,
+  review_id: reviewId,
+  reviewer_account_id: '557058:reviewer-0002',
+  outcome: 'APPROVE',
+  candidate_hash: HASH,
+  independence: 'INDEPENDENT',
+  counted: true,
+  authz_decision_id: 'aud_1',
+  authz_policy_version: 'apv_1',
+  decided_at: '2026-12-16T11:00:00.000Z',
+  ...overrides,
+});
+
+/** SQL moving a version IN_REVIEW → APPROVED, as the command does. */
+export const approveSql = (id: string) =>
+  `UPDATE public.procedure_versions SET state = 'APPROVED', approved_at = now(), revision = 2
+    WHERE id = ${lit(id)}`;
+
+/** SQL publishing an APPROVED version: every publication column in one statement. */
+export const publishSql = (id: string, extra = '') =>
+  `UPDATE public.procedure_versions SET state = 'PUBLISHED', effective_from = now(),
+     published_at = now(), published_by = ${lit(ACTOR)}, approvals_digest = ${lit(HASH)},
+     test_evidence = '{}', coverage_ledger_digest = ${lit(HASH)}, gate_results = '[]',
+     artifact_manifest = '{}', artifact_hash = ${lit(HASH)}, signature_status = 'UNSIGNED_NO_KEY',
+     revision = 3 ${extra} WHERE id = ${lit(id)}`;
