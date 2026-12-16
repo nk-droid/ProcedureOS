@@ -6,7 +6,6 @@ import type {
   ShutdownEvent,
 } from '@procedureos/kernel';
 import { FixedClock, trustedContext } from '@procedureos/kernel/testing';
-import type { FastifyBaseLogger } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import type { BuiltContext } from '../kernel/fit/context-builder.js';
 import { TokenVault } from '../kernel/fit/token-vault.js';
@@ -208,7 +207,7 @@ describe('meteredDispatcher (S02-DR-126)', () => {
     body,
     correlationId: 'cor_01JF0000000000000000000011',
     signal: new AbortController().signal,
-    log: {} as FastifyBaseLogger,
+    log: {} as DispatchInput['log'],
   });
 
   it('counts the dispatched body bytes of bound requests for their tenant', async () => {
