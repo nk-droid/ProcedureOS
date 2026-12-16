@@ -1874,12 +1874,164 @@ tables:
     classification: CONFIDENTIAL
     mutability: I
     tenantScoped: true
+    columns:
+      - name: id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: tenant_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: schema_ref
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: schema_key
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: schema_version
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: body # FactSchemaV1; field names and enum values, no record data
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: body_hash
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: origin
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: provided_by
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: created_by # accountId or app:<component>
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: created_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
   - table: context_contracts
     schema: public
     owner: S05
     classification: CONFIDENTIAL
     mutability: I
     tenantScoped: true
+    columns:
+      - name: id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: tenant_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: false
+      - name: contract_key
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: contract_version
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: contract_ref
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: contract_hash
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: body # ContextContractV1; default rationales are free text
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: fact_schema_refs
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: adapter_refs
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: registered_for
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: data_origin
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: namespace
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: created_by # accountId or app:<component>
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: created_at
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
   - table: subject_mappings # versioned rows
     schema: public
     owner: S05

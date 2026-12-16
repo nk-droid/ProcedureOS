@@ -1,0 +1,57 @@
+{
+  "ref": "schema:scoped-quality-context@1.0.0",
+  "stateField": "state",
+  "fields": {
+    "state": {
+      "type": "enum",
+      "nullable": false,
+      "values": ["known", "unknown", "stale", "conflict"]
+    },
+    "scopeResolved": {
+      "type": "nullable_boolean",
+      "nullable": true
+    },
+    "applicableUnresolvedFinding": {
+      "type": "nullable_boolean",
+      "nullable": true
+    },
+    "requiredEffectivenessUnverified": {
+      "type": "nullable_boolean",
+      "nullable": true
+    },
+    "nonWaivableBlocker": {
+      "type": "nullable_boolean",
+      "nullable": true
+    },
+    "sourceFindingIds": {
+      "type": "array_of_string",
+      "nullable": true
+    },
+    "snapshotId": {
+      "type": "string",
+      "nullable": false
+    },
+    "scopeVersion": {
+      "type": "string",
+      "nullable": true
+    }
+  },
+  "knownRequires": {
+    "nonNullFields": [
+      "scopeResolved",
+      "applicableUnresolvedFinding",
+      "requiredEffectivenessUnverified",
+      "nonWaivableBlocker"
+    ],
+    "requiredCoverage": "COMPLETE_WITHIN_DECLARED_SCOPE"
+  },
+  "fieldSources": {
+    "scopeResolved": "SCOPE",
+    "applicableUnresolvedFinding": ["qualityFindingRegister"],
+    "requiredEffectivenessUnverified": ["correctiveActionRegister"],
+    "nonWaivableBlocker": ["qualityFindingRegister"],
+    "sourceFindingIds": ["qualityFindingRegister", "correctiveActionRegister"],
+    "snapshotId": "SYSTEM",
+    "scopeVersion": "SCOPE"
+  }
+}

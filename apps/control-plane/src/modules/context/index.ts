@@ -1,5 +1,19 @@
 /**
  * Module `context` public service interface (S00 §6). Owner: S05.
- * Other modules may import ONLY this file (R-DEP-01). Placeholder created by S01 (IF-01).
+ * Other modules may import ONLY this file (R-DEP-01).
  */
-export {};
+export {
+  ContextRegistry,
+  REGISTRY_ACTOR,
+  contextValidationRejection,
+} from './app/context-registry.js';
+export type {
+  ContextRegistryCatalog,
+  ContextRegistryOptions,
+  RegisterContractInput,
+  RegisterFactSchemaInput,
+  RegisteredContract,
+  RegisteredFactSchema,
+} from './app/context-registry.js';
+export type { ContractValidation, RegistryView } from './domain/contract-rules.js';
+export type { RegisteredFor } from './infra/registry-repository.js';
