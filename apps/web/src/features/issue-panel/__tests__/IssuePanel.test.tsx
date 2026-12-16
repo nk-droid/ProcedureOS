@@ -44,17 +44,16 @@ const link = (overrides: Record<string, unknown> = {}) => ({
   createdAt: NOW,
   ...overrides,
 });
-const scopeFacts = [
-  fact(),
-  fact({ path: 'scope.supplierId', value: 'SUP-ACME' }),
-  fact({ path: 'scope.supplierSiteId', value: 'SITE-02' }),
-  fact({ path: 'scope.receivingPlantId', value: 'PLT-1' }),
-  fact({ path: 'scope.componentId', value: 'CMP-77' }),
-  fact({ path: 'scope.componentRevision', value: 'B' }),
-];
+const scopeDimensions = {
+  supplierId: 'SUP-ACME',
+  supplierSiteId: 'SITE-02',
+  receivingPlantId: 'PLT-1',
+  componentId: 'CMP-77',
+  componentRevision: 'B',
+};
 const runRoutes = (extra: Record<string, Answer | ((call: number) => Answer)> = {}) => ({
-  getExecution: okResponse(runView()),
-  getDecisionExplanation: okResponse(explanation(scopeFacts)),
+  getExecution: okResponse(runView({ scopeDimensions })),
+  getDecisionExplanation: okResponse(explanation([fact()])),
   ...extra,
 });
 
@@ -114,11 +113,11 @@ describe('Jira issue panel (T17-030)', () => {
     expect(text(container, '[data-testid="run-blocked"]')).toContain('submit the evidence');
   });
 
-  it('says the scope is not shown when the trace carries none, never a wildcard', async () => {
+  it('says the scope is not shown when the run view carries none, never a wildcard', async () => {
     const { container } = await mount(
       runRoutes({
         getIssueLinks: okResponse({ links: [link()] }),
-        getDecisionExplanation: okResponse(explanation([fact()])),
+        getExecution: okResponse(runView()),
       }),
     );
     await waitFor(() => {

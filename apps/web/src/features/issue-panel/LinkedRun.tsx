@@ -107,7 +107,7 @@ export function LinkedRun({ link }: { link: IssueLinkView }): React.JSX.Element 
         {LABEL_SEP}
         {view.currentDecision?.route ?? <Msg id="pos.execution.header.noRoute" />}
       </p>
-      <ScopeChip values={scopeValues(explanation.data?.result)} />
+      <ScopeChip values={scopeValues(view.scopeDimensions)} />
       <NextAction run={view} />
       {link.issue?.statusName === undefined ? null : (
         <p data-testid="jira-status">

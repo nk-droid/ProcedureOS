@@ -561,6 +561,7 @@
   "pos.execution.header.obligationCounts": "{active} active, {review} need review, {satisfied} satisfied",
   "pos.execution.header.obligations": "Obligations",
   "pos.execution.header.route": "Route",
+  "pos.execution.header.scope": "Scope",
   "pos.execution.header.started": "Started",
   "pos.execution.list.empty": "Start a run from a Jira issue to see it here.",
   "pos.execution.list.empty.title": "No runs yet",

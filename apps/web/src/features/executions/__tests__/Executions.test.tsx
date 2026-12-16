@@ -45,6 +45,35 @@ const text = (container: HTMLElement, selector: string) =>
   container.querySelector(selector)?.textContent ?? '';
 
 describe('Execution workspace first view (T17-021, SEQ-05)', () => {
+  it('shows the run scope from the view in the header, and says so when it has none', async () => {
+    const withScope = await mountShell(
+      path,
+      routes({
+        getExecution: okResponse(
+          runView({
+            scopeDimensions: { supplierSiteId: 'SUP-ACME-SITE-01', componentRevision: 'C' },
+          }),
+        ),
+      }),
+    );
+    await waitFor(() => {
+      expect(
+        text(withScope.container, '[data-testid="run-header"] [data-testid="scope-chip"]'),
+      ).toContain('SUP-ACME-SITE-01');
+    });
+    expect(text(withScope.container, '[data-testid="scope-chip"]')).toContain('C');
+    unmountShell();
+    const without = await mountShell(path, routes());
+    await waitFor(() => {
+      expect(
+        without.container.querySelector('[data-testid="run-header"] [data-testid="scope-chip"]'),
+      ).not.toBeNull();
+    });
+    expect(
+      without.container.querySelector('[data-testid="scope-chip"]')?.getAttribute('data-scope'),
+    ).toBe('none');
+  });
+
   it('shows version, route, context label and the decision trace with freshness and coverage', async () => {
     const { container, requests } = await mountShell(path, routes());
     await waitFor(() => {

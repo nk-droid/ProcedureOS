@@ -16,6 +16,8 @@ import { BlockReasons } from './BlockReasons.js';
 import { DecisionTracePanel } from './DecisionTracePanel.js';
 import { EvidencePanel } from './EvidencePanel.js';
 import { TimelinePanel } from './TimelinePanel.js';
+import { ScopeChip } from '../issue-panel/ScopeChip.js';
+import { scopeValues } from '../issue-panel/scope.js';
 import { contextLabelId } from './contextLabel.js';
 import { TERMINAL_STATES } from './labels.js';
 import { EXECUTION_SLOTS } from './slots.js';
@@ -149,6 +151,12 @@ function RunView({ run, tab }: { run: ExecutionView; tab: Tab }): React.JSX.Elem
           </dt>
           <dd data-testid="header-route">
             {run.currentDecision?.route ?? <Msg id="pos.execution.header.noRoute" />}
+          </dd>
+          <dt>
+            <Msg id="pos.execution.header.scope" />
+          </dt>
+          <dd>
+            <ScopeChip values={scopeValues(run.scopeDimensions)} />
           </dd>
           {run.linkedIssueRef === undefined ? null : (
             <>
