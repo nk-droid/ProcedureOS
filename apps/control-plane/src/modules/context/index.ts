@@ -23,3 +23,22 @@ export { SubjectResolution } from './app/subject-resolution.js';
 export type { StableIdOption } from './app/subject-resolution.js';
 export { externalValuesOf, resolveRows, validAt } from './domain/resolution.js';
 export type { ResolutionRow, ResolveOptions } from './domain/resolution.js';
+export { ContextResolver } from './resolver/resolve.service.js';
+export type {
+  ContextResolverDeps,
+  RegisterBindings,
+  ResolveRequest,
+  ResolverCatalog,
+} from './resolver/resolve.service.js';
+export { SnapshotWriter } from './resolver/snapshot-writer.js';
+export { contextBlockingError } from './domain/blocking.js';
+export type { ContextBlockingCode, ContextBlockingError } from './domain/blocking.js';
+export { interactivePrincipal } from './domain/principal-policy.js';
+export type { EvaluationPrincipal } from './domain/principal-policy.js';
+export { displayCoverage } from './domain/coverage.js';
+export {
+  JIRA_REGISTER_ADAPTER_REF,
+  JiraRegisterAdapter,
+} from './adapters/jira-register/adapter.js';
+export type { JiraRegisterAdapterConfig } from './adapters/jira-register/adapter.js';
+export type { JiraRegisterPort } from './ports/jira-register.port.js';
