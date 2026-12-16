@@ -1,7 +1,8 @@
 import type { StepState } from '@procedureos/contracts';
 import { MAIN_TOKEN } from '../../src/graph/tokens.js';
 import type { RuntimeIr } from '../../src/types/ir-view.js';
-import type { ExecStep } from '../../src/types/state.js';
+import type { ExecRun, ExecStep } from '../../src/types/state.js';
+import { ARTIFACT_HASH } from './reference.js';
 
 /** A step row for `nodeId` with every optional column empty. */
 export function stepRow(
@@ -49,4 +50,30 @@ export function stepsOf(
   return ir.nodes.map((node) =>
     stepRow(ir, node.id, states[node.id] ?? 'LOCKED', { outcome: outcomes[node.id] ?? null }),
   );
+}
+
+/** A `RUNNING` run of the reference procedure with nothing decided yet. */
+export function runRow(overrides: Partial<ExecRun> = {}): ExecRun {
+  return {
+    runId: 'run_01JF0000000000000000000001',
+    procedureId: 'prc_01JF0000000000000000000001',
+    procedureKey: 'supplierQualification',
+    procedureVersionId: 'pv_01JF0000000000000000000001',
+    versionLabel: '1.0.0',
+    artifactHash: ARTIFACT_HASH,
+    state: 'RUNNING',
+    revisions: { execution: 1, context: 0, decision: 0, obligation: 0 },
+    blockReasons: [],
+    pause: null,
+    terminal: null,
+    currentDecisionId: null,
+    currentSnapshotId: null,
+    takenRoutes: {},
+    finalDecisionAck: null,
+    needsAdvance: false,
+    dataOrigin: 'SYNTHETIC',
+    startedAt: null,
+    completedAt: null,
+    ...overrides,
+  };
 }

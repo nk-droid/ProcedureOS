@@ -93,3 +93,15 @@ export {
 } from './graph/traverse.js';
 export type { GuardTruth } from './graph/traverse.js';
 export { deadNodes } from './graph/dead-path.js';
+export {
+  CONTEXT_BLOCK_CODES,
+  DEFAULT_NEXT_ACTION,
+  blockReason,
+  mergeBlockReasons,
+  withoutCodes,
+} from './blocks/reasons.js';
+export type { BlockReasonOptions } from './blocks/reasons.js';
+export { assessFreshness } from './checkpoint/freshness.js';
+export type { FreshnessAssessment } from './checkpoint/freshness.js';
+export { activeGateReason, evaluateCompletion, obligationBlocks } from './completion/evaluate.js';
+export type { CompletionResult } from './completion/evaluate.js';
