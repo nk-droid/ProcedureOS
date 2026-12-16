@@ -3966,6 +3966,102 @@ entries:
     spikes:
       - SPK-03
     status: OPEN
+  - id: vf_15d9dfc6b178
+    spec: S01
+    file: docs/INSTALL-JUDGES.md
+    section: To fill once the host is chosen
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_778513549f3f
+    spec: S01
+    file: docs/INSTALL-JUDGES.md
+    section: 2. Prerequisites
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_950b5bfd0379
+    spec: S01
+    file: docs/INSTALL-JUDGES.md
+    section: 3. Install (Path A)
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_39a513631a97
+    spec: S01
+    file: docs/INSTALL-JUDGES.md
+    section: 15. Known limitations
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_d7b0c9c534ff
+    spec: S01
+    file: docs/INSTALL-JUDGES.md
+    section: 15. Known limitations
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_6b5222dfb8ea
+    spec: S01
+    file: docs/INSTALL-JUDGES.md
+    section: 16. Troubleshooting
+    text: "[VERIFY: SPK-03 Q10]"
+    spikes:
+      - SPK-03
+    status: OPEN
+  - id: vf_d1e88cb27b37
+    spec: S01
+    file: docs/release/r1/official-requirements.md
+    section: Checklist
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_5bb015f286a8
+    spec: S01
+    file: docs/release/r1/official-requirements.md
+    section: Requirements this repository cannot confirm
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_e8e2818ba637
+    spec: S01
+    file: docs/release/r1/official-requirements.md
+    section: Requirements this repository cannot confirm
+    text: "[VERIFY: SPK-05]"
+    spikes:
+      - SPK-05
+    status: OPEN
+  - id: vf_bc3b8d965537
+    spec: S01
+    file: docs/release/r1/official-requirements.md
+    section: Requirements this repository cannot confirm
+    text: "[VERIFY: SPK-02]"
+    spikes:
+      - SPK-02
+    status: OPEN
+  - id: vf_cf3533e92260
+    spec: S01
+    file: docs/release/r1/submission/DEVPOST.md
+    section: "How we built it: Forge"
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_45bd065bc7a0
+    spec: S01
+    file: docs/release/r1/submission/DEVPOST.md
+    section: Challenges
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
   - id: vf_e7774285c065
     spec: S22
     file: docs/security/THREAT-MODEL.md
