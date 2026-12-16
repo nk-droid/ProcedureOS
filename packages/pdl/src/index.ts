@@ -59,3 +59,6 @@ export { EXPR_LIMITS, KEYWORDS, RESERVED_WORDS } from './expr/lexer.js';
 export * from './expr/names.js';
 export * from './expr/parser.js';
 export * from './expr/printer.js';
+export * from './expr/scope.js';
+export * from './expr/typecheck.js';
+export * from './expr/types.js';
