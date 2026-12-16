@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { reduce } from '../../src/reducer.js';
+import { typeRunInputs } from '../../src/run-inputs.js';
 import type { RuntimeIr } from '../../src/types/ir-view.js';
 import { Harness } from '../support/harness.js';
 import { field, referenceIr } from '../support/reference.js';
@@ -244,6 +245,27 @@ describe('reducer flows in memory (T10-014)', () => {
     expect(done.send({ kind: 'ADVANCE' })).toMatchObject({
       ok: false,
       rejection: { code: 'EXECUTION_NOT_ACTIONABLE' },
+    });
+  });
+});
+
+describe('run inputs (T10-018)', () => {
+  it('types declared inputs and refuses undeclared, missing or mistyped ones', () => {
+    const ir = referenceIr();
+    expect(typeRunInputs(ir, { declaredCriticality: 'low', supplierId: 'SUP-1' })).toEqual({
+      ok: true,
+      values: {
+        declaredCriticality: { t: 'enum', v: 'low' },
+        supplierId: { t: 'string', v: 'SUP-1' },
+      },
+    });
+    expect(typeRunInputs(ir, { declaredCriticality: 'huge', extra: 1 })).toEqual({
+      ok: false,
+      errors: [
+        { name: 'extra', code: 'UNDECLARED' },
+        { name: 'declaredCriticality', code: 'TYPE_MISMATCH' },
+        { name: 'supplierId', code: 'REQUIRED' },
+      ],
     });
   });
 });

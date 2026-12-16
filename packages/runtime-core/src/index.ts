@@ -107,3 +107,5 @@ export { activeGateReason, evaluateCompletion, obligationBlocks } from './comple
 export type { CompletionResult } from './completion/evaluate.js';
 export { reduce, startExecution } from './reducer.js';
 export type { StartExecutionInput } from './reducer.js';
+export { PDL_EVALUATOR, typeRunInputs } from './run-inputs.js';
+export type { TypedRunInputs } from './run-inputs.js';
