@@ -332,3 +332,116 @@ describe('Procedure detail (T17-017, SEQ-03)', () => {
     });
   });
 });
+
+describe('Version comparison (Tier 1b, S06 semantic diff through S09)', () => {
+  const V10 = {
+    ...VERSION_DRAFT,
+    state: 'SUPERSEDED',
+    draftId: undefined,
+    draftRevision: undefined,
+    publishedAt: NOW,
+  };
+  const V11 = {
+    ...V10,
+    versionId: uid('pv', '01JPV2'),
+    semver: '1.1.0',
+    state: 'PUBLISHED',
+  };
+  const change = (id: string, diffClass: string, material: boolean, extra = {}) => ({
+    id,
+    class: diffClass,
+    material,
+    detail: `Detail of ${id}`,
+    subject: { kind: 'node', id },
+    path: `/nodes/${id}`,
+    before: null,
+    after: null,
+    materialityReason: 'changes execution semantics',
+    provenance: { from: [], to: ['id:SQ-3.3'] },
+    ...extra,
+  });
+  const side = (releaseVersion: string) => ({
+    key: 'supplier.qualification',
+    releaseVersion,
+    irHash: HASH,
+    semanticHash: HASH,
+  });
+  const DIFF = okResponse({
+    from: side('1.0.0'),
+    to: side('1.1.0'),
+    identical: false,
+    material: true,
+    changes: [
+      change('inspectFirstArticle', 'NODE_ADDED', true),
+      change('evidenceFai', 'EVIDENCE_CHANGED', true, {
+        provenance: { from: ['id:SQ-3.1'], to: ['id:SQ-3.1', 'id:SQ-3.3'] },
+      }),
+      change('startLabel', 'DISPLAY_ONLY', false),
+    ],
+    nodeMapping: [],
+    counts: { NODE_ADDED: 1, EVIDENCE_CHANGED: 1, DISPLAY_ONLY: 1 },
+  });
+
+  it('groups the material changes by class with their source clauses', async () => {
+    const { container, requests } = await mountShell(
+      path,
+      detailRoutes({
+        listProcedureVersions: versionsOf(V11, V10),
+        getProcedureVersionDiff: DIFF,
+      }),
+    );
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="diff-summary"]')).not.toBeNull();
+    });
+    expect(bodyOf(named(requests, 'getProcedureVersionDiff')[0])?.params).toEqual({
+      procedureId: PROCEDURE_ID,
+      fromVersionId: V10.versionId,
+      toVersionId: V11.versionId,
+    });
+    expect(main(container).querySelector('[data-testid="diff-summary"]')?.textContent).toContain(
+      '2 material changes',
+    );
+    const added = find(main(container), '[data-class-group="NODE_ADDED"]');
+    expect(added.textContent).toContain('Step added');
+    expect(added.textContent).toContain('Detail of inspectFirstArticle');
+    expect(find(added, '[data-testid="clauses-after"]').textContent).toBe('id:SQ-3.3');
+    expect(find(added, '[data-testid="clauses-before"]').textContent).toBe('none');
+    const evidence = find(main(container), '[data-class-group="EVIDENCE_CHANGED"]');
+    expect(find(evidence, '[data-testid="clauses-before"]').textContent).toBe('id:SQ-3.1');
+    // A wording-only change is kept apart from the material ones.
+    const rest = find(main(container), '[data-testid="diff-non-material"]');
+    expect(rest.querySelector('[data-class-group="DISPLAY_ONLY"]')).not.toBeNull();
+    expect(
+      [...main(container).querySelectorAll('[data-class-group]')].map((g) =>
+        g.getAttribute('data-class-group'),
+      ),
+    ).toEqual(['NODE_ADDED', 'EVIDENCE_CHANGED', 'DISPLAY_ONLY']);
+  });
+
+  it('asks for a second published version when there is only one', async () => {
+    const { container, requests } = await mountShell(
+      path,
+      detailRoutes({ listProcedureVersions: versionsOf(V11) }),
+    );
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="version-diff"]')).not.toBeNull();
+    });
+    expect(main(container).textContent).toContain('Publish a second version');
+    expect(named(requests, 'getProcedureVersionDiff')).toHaveLength(0);
+  });
+
+  it('shows the not-available state when the diff is not served', async () => {
+    const { container } = await mountShell(
+      path,
+      detailRoutes({
+        listProcedureVersions: versionsOf(V11, V10),
+        getProcedureVersionDiff: errResponse('NOT_FOUND'),
+      }),
+    );
+    await waitFor(() => {
+      expect(
+        main(container).querySelector('[data-testid="version-diff"] [data-pos-region]'),
+      ).not.toBeNull();
+    });
+  });
+});

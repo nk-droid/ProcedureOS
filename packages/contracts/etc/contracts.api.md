@@ -11623,13 +11623,13 @@ export const ListProcedureVersionsResult: z.ZodObject<{
         effectiveFrom: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
         publishedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
         publishedBy: z.ZodOptional<z.ZodString>;
-        draftId: z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>;
-        draftRevision: z.ZodNumber;
-        compilationId: z.ZodType<`cmp_${string}`, string, z.core.$ZodTypeInternals<`cmp_${string}`, string>>;
-        approvals: z.ZodObject<{
+        draftId: z.ZodOptional<z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>>;
+        draftRevision: z.ZodOptional<z.ZodNumber>;
+        compilationId: z.ZodOptional<z.ZodType<`cmp_${string}`, string, z.core.$ZodTypeInternals<`cmp_${string}`, string>>>;
+        approvals: z.ZodOptional<z.ZodObject<{
             counted: z.ZodNumber;
             required: z.ZodNumber;
-        }, z.core.$strict>;
+        }, z.core.$strict>>;
     }, z.core.$strict>>;
 }, z.core.$strict>;
 
@@ -14027,13 +14027,13 @@ export const ProcedureVersionItem: z.ZodObject<{
     effectiveFrom: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
     publishedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
     publishedBy: z.ZodOptional<z.ZodString>;
-    draftId: z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>;
-    draftRevision: z.ZodNumber;
-    compilationId: z.ZodType<`cmp_${string}`, string, z.core.$ZodTypeInternals<`cmp_${string}`, string>>;
-    approvals: z.ZodObject<{
+    draftId: z.ZodOptional<z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>>;
+    draftRevision: z.ZodOptional<z.ZodNumber>;
+    compilationId: z.ZodOptional<z.ZodType<`cmp_${string}`, string, z.core.$ZodTypeInternals<`cmp_${string}`, string>>>;
+    approvals: z.ZodOptional<z.ZodObject<{
         counted: z.ZodNumber;
         required: z.ZodNumber;
-    }, z.core.$strict>;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 
 // @public (undocumented)

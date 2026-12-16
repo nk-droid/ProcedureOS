@@ -27,15 +27,17 @@ export const ProcedureVersionItem = z.strictObject({
   effectiveFrom: zInstant.optional(),
   publishedAt: zInstant.optional(),
   publishedBy: z.string().max(400).optional(),
-  /** The draft the version was submitted from, and the revision it captured. */
-  draftId: zId('drf'),
-  draftRevision: z.number().int().min(0),
-  /** The compilation of that draft revision, for diagnostics and clause provenance. */
-  compilationId: zId('cmp'),
-  approvals: z.strictObject({
-    counted: z.number().int().min(0),
-    required: z.number().int().min(1),
-  }),
+  /** The draft and its revision, while the version is a `DRAFT` that can be checked or resubmitted. */
+  draftId: zId('drf').optional(),
+  draftRevision: z.number().int().min(0).optional(),
+  /** The compilation of the version's draft revision, for diagnostics and clause provenance. */
+  compilationId: zId('cmp').optional(),
+  approvals: z
+    .strictObject({
+      counted: z.number().int().min(0),
+      required: z.number().int().min(1),
+    })
+    .optional(),
 });
 export type ProcedureVersionItem = z.output<typeof ProcedureVersionItem>;
 

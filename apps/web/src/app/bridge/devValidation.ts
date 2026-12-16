@@ -26,6 +26,7 @@ import {
   SystemStatus,
   TenantSettingsView,
   ListProcedureVersionsResult,
+  ProcedureVersionDiffView,
 } from '@procedureos/contracts';
 import type { QueryName } from './operations.js';
 
@@ -77,6 +78,7 @@ const RESULT_SCHEMAS: Readonly<Record<QueryName, Schema>> = {
   getExecutionTimeline: GetExecutionTimelineResult,
   getRejectedAttempts: GetRejectedAttemptsResult,
   listProcedureVersions: ListProcedureVersionsResult,
+  getProcedureVersionDiff: ProcedureVersionDiffView,
   getDecisionExplanation: PermissionFilteredExplanation,
 };
 

@@ -186,8 +186,6 @@ describe('listProcedureVersions', () => {
     expect(items[0]).toMatchObject({
       versionId: second.version.id,
       state: 'IN_REVIEW',
-      draftId: second.draft.id,
-      draftRevision: 3,
       compilationId: second.version.compilation_id,
       irHash: HASH,
       candidateHash: HASH,
@@ -196,6 +194,8 @@ describe('listProcedureVersions', () => {
       approvals: { counted: 0, required: 2 },
     });
     expect(items[0]).not.toHaveProperty('publishedAt');
+    // Only a version returned to DRAFT offers its draft again.
+    expect(items[0]).not.toHaveProperty('draftId');
     expect(items[1]).toMatchObject({
       versionId: first.version.id,
       state: 'PUBLISHED',

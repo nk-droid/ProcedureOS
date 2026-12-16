@@ -80,8 +80,10 @@ import type {
 } from '@procedureos/contracts';
 import type {
   GetDecisionExplanationParams,
+  GetProcedureVersionDiffParams,
   ListProcedureVersionsParams,
   ListProcedureVersionsResult,
+  ProcedureVersionDiffView,
 } from './proposedQueries.js';
 
 /**
@@ -123,10 +125,14 @@ export type QueryCatalog = {
   getRequiredEvidence: { params: GetRequiredEvidenceParams; result: GetRequiredEvidenceResult };
   getExecutionTimeline: { params: GetExecutionTimelineParams; result: GetExecutionTimelineResult };
   getRejectedAttempts: { params: GetExecutionParams; result: GetRejectedAttemptsResult };
-  // Proposed owner queries (see proposedQueries.ts): not served by the control plane yet.
+  // S09 versions and S05 explanation (types re-exported through proposedQueries.ts).
   listProcedureVersions: {
     params: ListProcedureVersionsParams;
     result: ListProcedureVersionsResult;
+  };
+  getProcedureVersionDiff: {
+    params: GetProcedureVersionDiffParams;
+    result: ProcedureVersionDiffView;
   };
   getDecisionExplanation: {
     params: GetDecisionExplanationParams;

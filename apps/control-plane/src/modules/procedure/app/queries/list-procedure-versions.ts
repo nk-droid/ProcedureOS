@@ -26,8 +26,12 @@ export const versionItem = (v: ListedVersion): ProcedureVersionItem => ({
   ...(v.effectiveFrom === null ? {} : { effectiveFrom: formatInstant(v.effectiveFrom) }),
   ...(v.publishedAt === null ? {} : { publishedAt: formatInstant(v.publishedAt) }),
   ...(v.publishedBy === null ? {} : { publishedBy: v.publishedBy.replace(PRINCIPAL_PREFIX, '') }),
-  draftId: v.draftId as ProcedureVersionItem['draftId'],
-  draftRevision: v.draftRevision,
+  ...(v.state === 'DRAFT'
+    ? {
+        draftId: v.draftId as ProcedureVersionItem['draftId'],
+        draftRevision: v.draftRevision,
+      }
+    : {}),
   compilationId: v.compilationId as ProcedureVersionItem['compilationId'],
   approvals: { counted: v.countedApprovals, required: v.minApprovals },
 });

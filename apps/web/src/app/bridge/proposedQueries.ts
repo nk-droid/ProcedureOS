@@ -1,14 +1,18 @@
 /**
- * Owner queries the screens need that the control plane does not serve yet. Each names its owner
- * (design §5.9, PA-17-08); the screens call them through the same typed hooks, tests answer them
- * with harness fakes, and until the owner publishes them the screens show the not-available state.
- * Replace these types with the owner's contract exports when they land.
+ * Owner queries the screens read, with the types the owners publish in `@procedureos/contracts`
+ * (design §5.9, PA-17-08). The screens call them through the same typed hooks and tests answer
+ * them with harness fakes; where a deployment does not serve one yet, the screen shows the
+ * not-available state. `getProcedureVersionDiff` (S09, over S06's semantic diff) needs the stored
+ * IR of published versions to be wired.
  */
 
 /** S09 `listProcedureVersions` (`procedure.read`, IF-25): the versions of one procedure, newest first. */
 export type {
+  GetProcedureVersionDiffParams,
   ListProcedureVersionsParams,
   ListProcedureVersionsResult,
+  ProcedureVersionDiffChange,
+  ProcedureVersionDiffView,
   ProcedureVersionItem,
 } from '@procedureos/contracts';
 

@@ -121,7 +121,12 @@ export const COMMAND_INVALIDATIONS: Readonly<
   validateProcedure: ['getCompilationResult', 'listProcedureVersions'],
   submitProcedureForReview: ['listProcedureVersions', 'getProcedure'],
   recordProcedureReview: ['listProcedureVersions'],
-  publishProcedureVersion: ['listProcedureVersions', 'getProcedure', 'listProcedures'],
+  publishProcedureVersion: [
+    'listProcedureVersions',
+    'getProcedureVersionDiff',
+    'getProcedure',
+    'listProcedures',
+  ],
   startExecution: [...RUN_STATE, 'getIssueProcedureContext'],
   pauseExecution: RUN_STATE,
   resumeExecution: RUN_STATE,

@@ -11,12 +11,12 @@ import { PosTime } from '../../app/ui/PosTime.js';
 import { SEP } from '../../app/ui/Sep.js';
 import { DiagnosticsPanel } from './DiagnosticsPanel.js';
 import { VersionActions } from './VersionActions.js';
+import { VersionDiffPanel } from './VersionDiffPanel.js';
 
 /*
  * Procedure detail (T17-017 thin): the versions with their state, the compile diagnostics of the
- * selected version, and the actions its state allows. Hashes sit under "Technical details". The
- * version diff (v1.0 to v1.1) needs a query for the semantic diff; none is served yet, so the
- * screen has no diff view.
+ * selected version, and the actions its state allows. Hashes sit under "Technical details". Two
+ * published versions can be compared: what changed, by class, with the source clauses behind it.
  */
 
 function VersionCard({
@@ -146,6 +146,7 @@ function Versions({ procedure }: { procedure: ProcedureView }): React.JSX.Elemen
                 ))}
               </ul>
               {shown === undefined ? null : <DiagnosticsPanel key={shown} compilationId={shown} />}
+              <VersionDiffPanel procedureId={procedure.id} items={items} />
             </>
           );
         }}
