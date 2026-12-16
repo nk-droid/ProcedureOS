@@ -33,9 +33,34 @@ export function fullDocument(extra: Record<string, unknown> = {}): Record<string
     name: 'Release a batch',
     description: 'Checks and releases a batch.',
     domain: 'manufacturing',
-    steps: [{ id: 'start' }, { id: 'done' }],
+    steps: [
+      { id: 'start', type: 'start', name: 'Start' },
+      { id: 'done', type: 'end', name: 'Done', outcome: 'success' },
+    ],
     transitions: [{ id: 'e1', from: 'start', to: 'done' }],
-    completion: { when: 'done' },
+    completion: {
+      requireAllApplicableExecutionGateObligations: true,
+      exceptionGrantsQualification: false,
+    },
     ...extra,
   };
+}
+
+/** `count` start nodes with distinct IDs. */
+export function nodes(count: number): Record<string, unknown>[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: `n${String(i)}`,
+    type: 'start',
+    name: 'S',
+  }));
+}
+
+/** `count` transitions with distinct IDs. */
+export function edges(count: number): Record<string, unknown>[] {
+  return Array.from({ length: count }, (_, i) => ({ id: `e${String(i)}`, from: 'a', to: 'b' }));
+}
+
+/** A shallow copy without `keys`. */
+export function without(value: object, ...keys: string[]): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)));
 }

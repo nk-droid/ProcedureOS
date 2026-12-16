@@ -11,6 +11,7 @@ import {
 } from '../common/refs.js';
 import { parseSemver } from '../common/semver.js';
 import { z } from '../common/zod.js';
+import { nearestName } from './suggest.js';
 
 /**
  * Building blocks for the PDL schema (S06 design §4.1, T06-005). Every refinement reports its
@@ -20,6 +21,9 @@ import { z } from '../common/zod.js';
 
 /** The issue parameter that carries the catalogue code of a custom issue. */
 export const PDL_CODE_PARAM = 'pdlCode';
+
+/** Set to `key` when the issue is about an object key rather than its value. */
+export const PDL_PART_PARAM = 'pdlPart';
 
 type Ctx = core.$RefinementCtx;
 type Path = readonly PropertyKey[];
@@ -43,19 +47,23 @@ export function addPdlIssue(
 /** Runs even when a child already failed, so every problem is reported in one pass. */
 const ALWAYS = { when: () => true };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+/** A JSON object (any prototype). */
+export function isJsonObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+const isRecord = isJsonObject;
 
 /** A string with a format check that reports `code`. */
 function formattedString(
   code: PdlDiagnosticCode,
   check: (value: string) => string | null,
+  params: Readonly<Record<string, string>> = {},
 ): z.ZodString {
   return z.string().check(
     z.superRefine<string>((value, ctx) => {
       const problem = check(value);
-      if (problem !== null) addPdlIssue(ctx, code, problem);
+      if (problem !== null) addPdlIssue(ctx, code, problem, [], params);
     }),
   );
 }
@@ -82,8 +90,10 @@ export const DomainSchema = formattedString('INVALID_IDENTIFIER', (value) =>
 );
 
 /** SemVer 2.0.0 without build metadata (S06-DR-010). */
-export const SemVerSchema = formattedString('INVALID_FIELD_TYPE', (value) =>
-  parseSemver(value) === null ? `"${value}" is not a version such as "1.2.0".` : null,
+export const SemVerSchema = formattedString(
+  'INVALID_FIELD_TYPE',
+  (value) => (parseSemver(value) === null ? `"${value}" is not a version such as "1.2.0".` : null),
+  { expected: 'a version such as "1.2.0" (no build metadata)' },
 );
 
 /** `kind:key@x.y.z` of one of `kinds` (S06-DR-011). */
@@ -106,8 +116,10 @@ export function keyRefSchema(kinds: readonly KeyRefKind[]): z.ZodString {
 
 /** A `<prefix>_<ULID>` platform ID (S00 §8.1). */
 export function prefixedIdSchema(prefix: IdPrefix): z.ZodString {
-  return formattedString('INVALID_FIELD_TYPE', (value) =>
-    parseId(value, prefix).ok ? null : `"${value}" is not a ${prefix}_… ID.`,
+  return formattedString(
+    'INVALID_FIELD_TYPE',
+    (value) => (parseId(value, prefix).ok ? null : `"${value}" is not a ${prefix}_… ID.`),
+    { expected: `a ${prefix}_… ID` },
   );
 }
 
@@ -134,16 +146,20 @@ export function checkUnique<T>(
   items: readonly T[],
   key: (item: T) => unknown,
   field: string,
+  namespace = field,
 ): void {
   const seen = new Set<string>();
   items.forEach((item, index) => {
     const id = key(item);
     if (typeof id !== 'string') return;
     if (seen.has(id)) {
-      addPdlIssue(ctx, 'DUPLICATE_IDENTIFIER', `"${id}" is declared more than once.`, [
-        index,
-        field,
-      ]);
+      addPdlIssue(
+        ctx,
+        'DUPLICATE_IDENTIFIER',
+        `"${id}" is declared more than once.`,
+        [index, field],
+        { id, namespace },
+      );
     }
     seen.add(id);
   });
@@ -157,11 +173,17 @@ export function idRecord<T extends ZodType>(value: T, max: number): z.ZodRecord<
       const keys = Object.keys(record);
       for (const key of keys) {
         const problem = identifierProblem(key);
-        if (problem !== null) addPdlIssue(ctx, 'INVALID_IDENTIFIER', problem, [key]);
+        if (problem !== null) {
+          addPdlIssue(ctx, 'INVALID_IDENTIFIER', problem, [key], {
+            value: key,
+            [PDL_PART_PARAM]: 'key',
+          });
+        }
       }
       if (keys.length > max) {
         addPdlIssue(ctx, 'LIMIT_EXCEEDED', `At most ${String(max)} entries are allowed.`, [], {
           limit: max,
+          subject: 'the number of entries',
         });
       }
     }, ALWAYS),
@@ -169,46 +191,49 @@ export function idRecord<T extends ZodType>(value: T, max: number): z.ZodRecord<
 }
 
 /**
- * The `x-` policy of S06-DR-008 for extensible objects: a key outside `shape` is an
- * `UNKNOWN_FIELD` (one issue per key) unless it is an `x-` key, whose value is limited to 64 KiB.
+ * The `x-` policy of S06-DR-008: a key outside `shape` is an `UNKNOWN_FIELD` (one issue per key,
+ * with the nearest defined key as `suggestion`) unless the object is extensible and the key is an
+ * `x-` key, whose value is limited to 64 KiB.
  */
-function checkExtensionKeys(shape: core.$ZodLooseShape) {
+function checkKeys(shape: core.$ZodLooseShape, extensible: boolean) {
   return z.superRefine<Record<string, unknown>>((value, ctx) => {
     if (!isRecord(value)) return;
     for (const key of Object.keys(value)) {
       if (Object.hasOwn(shape, key)) continue;
-      if (!isExtensionKey(key)) {
-        addPdlIssue(
-          ctx,
-          'UNKNOWN_FIELD',
-          `"${key}" is not a known field here. Prefix custom keys with "x-".`,
-          [key],
-          { key },
-        );
-      } else if (utf8ByteLength(JSON.stringify(value[key])) > EXTENSION_VALUE_MAX_BYTES) {
-        addPdlIssue(ctx, 'LIMIT_EXCEEDED', 'An x- value may hold at most 64 KiB.', [key], {
-          limit: EXTENSION_VALUE_MAX_BYTES,
-        });
+      if (extensible && isExtensionKey(key)) {
+        if (utf8ByteLength(JSON.stringify(value[key])) > EXTENSION_VALUE_MAX_BYTES) {
+          addPdlIssue(ctx, 'LIMIT_EXCEEDED', 'An x- value may hold at most 64 KiB.', [key], {
+            limit: '64 KiB',
+            subject: `"${key}"`,
+          });
+        }
+        continue;
       }
+      const suggestion = nearestName(key, Object.keys(shape));
+      addPdlIssue(ctx, 'UNKNOWN_FIELD', `"${key}" is not a known field here.`, [key], {
+        field: key,
+        [PDL_PART_PARAM]: 'key',
+        ...(suggestion === undefined ? {} : { suggestion }),
+      });
     }
   }, ALWAYS);
 }
 
 /**
- * A closed object: keys outside `shape` raise one `unrecognized_keys` issue, which
- * {@link issuePaths} splits into one `UNKNOWN_FIELD` per key.
+ * A closed object: every key outside `shape` is an `UNKNOWN_FIELD`. Unknown keys are kept long
+ * enough for the check to see them; a successful parse never has any, so the output type is strict.
  */
 export function closedObject<S extends core.$ZodLooseShape>(
   shape: S,
 ): z.ZodObject<S, core.$strict> {
-  return z.strictObject(shape);
+  return z.object(shape).catchall(z.unknown()).check(checkKeys(shape, false));
 }
 
 /** An extensible (*ext*) object: `x-` keys are kept in the output; other unknown keys fail. */
 export function extensibleObject<S extends core.$ZodLooseShape>(
   shape: S,
 ): z.ZodObject<S, core.$catchall<z.ZodUnknown>> {
-  return z.object(shape).catchall(z.unknown()).check(checkExtensionKeys(shape));
+  return z.object(shape).catchall(z.unknown()).check(checkKeys(shape, true));
 }
 
 /** The paths an issue points at: one per key for `unrecognized_keys`, else the issue path. */
@@ -217,7 +242,7 @@ export function issuePaths(issue: core.$ZodIssue): PropertyKey[][] {
   return [[...issue.path]];
 }
 
-function isMissing(input: unknown, path: readonly PropertyKey[]): boolean {
+export function isMissing(input: unknown, path: readonly PropertyKey[]): boolean {
   let node = input;
   for (let index = 0; index < path.length; index += 1) {
     const segment = path[index];
@@ -243,7 +268,10 @@ export function issueCode(issue: core.$ZodIssue, input: unknown): PdlDiagnosticC
     const code = (issue.params as Record<string, unknown> | undefined)?.[PDL_CODE_PARAM];
     if (typeof code === 'string') return code as PdlDiagnosticCode;
   }
-  if (issue.code === 'invalid_type' && isMissing(input, path)) return 'REQUIRED_FIELD_MISSING';
+  if ((issue.code === 'invalid_type' || issue.code === 'invalid_union') && isMissing(input, path)) {
+    return 'REQUIRED_FIELD_MISSING';
+  }
+  if (issue.code === 'invalid_union' && issue.errors.length === 0) return 'INVALID_ENUM_VALUE';
   switch (issue.code) {
     case 'invalid_value':
       return 'INVALID_ENUM_VALUE';

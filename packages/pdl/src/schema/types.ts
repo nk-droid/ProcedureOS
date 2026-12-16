@@ -125,8 +125,8 @@ export type FieldDecl = {
 /** The parts of a declaration that give a value its type. */
 export type TypedDecl = Pick<FieldDecl, 'type' | 'nullable' | 'values' | 'fields'>;
 
-const DECIMAL_PATTERN = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
-const DATETIME_UTC_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
+export const DECIMAL_PATTERN = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
+export const DATETIME_UTC_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -193,26 +193,37 @@ export function checkTypedDecl(
     addPdlIssue(ctx, 'REQUIRED_FIELD_MISSING', 'An enum type needs "values".', ['values']);
   }
   if (element !== 'enum' && decl.values !== undefined) {
-    addPdlIssue(ctx, 'INVALID_FIELD_TYPE', '"values" applies only to enum types.', ['values']);
+    addPdlIssue(ctx, 'INVALID_FIELD_TYPE', '"values" applies only to enum types.', ['values'], {
+      expected: 'no "values" (the type is not enum)',
+    });
   }
   if (element === 'object' && decl.fields === undefined) {
     addPdlIssue(ctx, 'REQUIRED_FIELD_MISSING', 'An object type needs "fields".', ['fields']);
   }
   if (element !== 'object' && decl.fields !== undefined) {
-    addPdlIssue(ctx, 'INVALID_FIELD_TYPE', '"fields" applies only to object types.', ['fields']);
+    addPdlIssue(ctx, 'INVALID_FIELD_TYPE', '"fields" applies only to object types.', ['fields'], {
+      expected: 'no "fields" (the type is not object)',
+    });
   }
   const seen = new Set<string>();
   decl.values?.forEach((value, index) => {
     if (seen.has(value)) {
-      addPdlIssue(ctx, 'DUPLICATE_IDENTIFIER', `"${value}" is listed twice.`, ['values', index]);
+      addPdlIssue(ctx, 'DUPLICATE_IDENTIFIER', `"${value}" is listed twice.`, ['values', index], {
+        id: value,
+        namespace: 'values',
+      });
     }
     seen.add(value);
   });
   if (valueKey !== undefined && Object.hasOwn(decl, valueKey)) {
     if (!valueMatchesDecl(decl[valueKey], decl)) {
-      addPdlIssue(ctx, 'INVALID_FIELD_TYPE', `"${valueKey}" does not match type ${decl.type}.`, [
-        valueKey,
-      ]);
+      addPdlIssue(
+        ctx,
+        'INVALID_FIELD_TYPE',
+        `"${valueKey}" does not match type ${decl.type}.`,
+        [valueKey],
+        { expected: `a value of type ${decl.type}` },
+      );
     }
   }
 }

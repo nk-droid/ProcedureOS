@@ -45,6 +45,8 @@ const PointerSchema = z.string().check(
         ctx,
         'INVALID_FIELD_TYPE',
         `"${value}" is not a JSON Pointer such as "/steps/0".`,
+        [],
+        { expected: 'a JSON Pointer such as "/steps/0"' },
       );
     }
   }),

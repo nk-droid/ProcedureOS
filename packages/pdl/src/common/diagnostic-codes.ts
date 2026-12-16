@@ -214,6 +214,15 @@ const rows = [
     suppressible: true,
   },
   {
+    code: 'INVALID_TRANSITION',
+    severity: 'ERROR',
+    stage: 'GRAPH',
+    requirementRefs: ['CMP-004'],
+    message: 'Transition "{id}" is invalid: {reason}',
+    fix: 'Fix the "on", "when" or "default" of transition "{id}".',
+    suppressible: false,
+  },
+  {
     code: 'ID_STYLE',
     severity: 'HINT',
     stage: 'SCHEMA',

@@ -28,6 +28,8 @@ export const ImportSchema = closedObject({
           ctx,
           'INVALID_FIELD_TYPE',
           `Integrity is "sha256:" and 64 lowercase hex digits, or "${DEFERRED_INTEGRITY}".`,
+          [],
+          { expected: `"sha256:<64 hex digits>" or "${DEFERRED_INTEGRITY}"` },
         );
       }
     }),
@@ -41,7 +43,7 @@ export const ImportsSchema = z
   .max(DOCUMENT_LIMITS.imports)
   .check(
     z.superRefine((imports, ctx) => {
-      checkUnique(ctx, imports, (entry) => entry.package, 'package');
-      checkUnique(ctx, imports, (entry) => entry.as, 'as');
+      checkUnique(ctx, imports, (entry) => entry.package, 'package', 'imports');
+      checkUnique(ctx, imports, (entry) => entry.as, 'as', 'import aliases');
     }),
   );

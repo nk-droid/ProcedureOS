@@ -1,25 +1,40 @@
-import { DOCUMENT_LIMITS } from '../common/limits.js';
 import { z } from '../common/zod.js';
+import { checkNotRoot, ContextContractSchema, ContextFactsSchema } from './context.js';
+import { DecisionRulesSchema } from './decision-rules.js';
+import { EvidenceContractsSchema } from './evidence.js';
+import { ExceptionsSchema, FeaturesSchema, SlaSchema } from './exceptions.js';
+import { FormsSchema } from './forms.js';
 import { I18nSchema } from './i18n.js';
 import { ImportsSchema } from './imports.js';
 import { InputsSchema, OutputsSchema, VariablesSchema } from './io.js';
 import { MetadataSchema } from './metadata.js';
+import { StepsSchema } from './nodes/index.js';
+import { ObligationsSchema } from './obligations.js';
 import { PoliciesSchema } from './policies.js';
 import {
+  ChangeResponsePolicySchema,
+  CheckpointDeclSchema,
+  CompletionSchema,
+  DecisionAuthoritySchema,
+  EffectivitySchema,
+  OnMaterialContextChangeSchema,
+  RestrictionPolicySchema,
+} from './qualification.js';
+import {
   addPdlIssue,
-  boundedArray,
   closedObject,
   DescriptionSchema,
   DomainSchema,
   ExprSchema,
   extensibleObject,
-  idRecord,
+  isJsonObject,
   LabelSchema,
   ProcedureKeySchema,
   SemVerSchema,
   versionedRefSchema,
 } from './refine.js';
 import { RolesSchema } from './roles.js';
+import { TransitionsSchema } from './transitions.js';
 
 /** The PDL v1.1 document (design §4.1.1, §4.1.4, §4.1.5, S06-DR-006, S06-DR-007, T06-005). */
 
@@ -43,14 +58,8 @@ export const QualificationScopeSchema = closedObject({
   membership: closedObject({ ref: versionedRefSchema(['schema']) }).optional(),
 });
 
-/**
- * Sections whose full schemas come with T06-006 (steps, transitions), T06-007 (context, rules,
- * obligations, checkpoints, authority, completion, change response) and T06-008 (evidence,
- * forms, schemas, exceptions, SLA, features). Here only their container shape and limits apply.
- */
-const Section = z.record(z.string(), z.unknown());
-const StepsSchema = boundedArray(z.unknown(), DOCUMENT_LIMITS.nodes);
-const TransitionsSchema = boundedArray(z.unknown(), DOCUMENT_LIMITS.transitions);
+/** Local `schema:` definitions (TypeSchemaDef) are checked against packages by the resolver. */
+const LocalSchemasSchema = z.array(z.record(z.string(), z.unknown())).max(50);
 
 const FRAGMENT_SHAPE = {
   schemaVersion: z.literal(PDL_SCHEMA_VERSION),
@@ -67,25 +76,25 @@ const FRAGMENT_SHAPE = {
   qualificationScope: QualificationScopeSchema.optional(),
   roles: RolesSchema.optional(),
   policies: PoliciesSchema.optional(),
-  contextContract: Section.optional(),
-  contextFacts: idRecord(z.unknown(), DOCUMENT_LIMITS.inputs).optional(),
-  decisionRules: Section.optional(),
-  obligations: idRecord(z.unknown(), DOCUMENT_LIMITS.obligations).optional(),
-  restrictionPolicy: Section.optional(),
-  revalidationCheckpoints: z.array(z.unknown()).optional(),
-  onMaterialContextChange: Section.optional(),
-  decisionAuthority: Section.optional(),
-  completion: Section.optional(),
-  changeResponsePolicy: Section.optional(),
-  effectivity: Section.optional(),
+  contextContract: ContextContractSchema.optional(),
+  contextFacts: ContextFactsSchema.optional(),
+  decisionRules: DecisionRulesSchema.optional(),
+  obligations: ObligationsSchema.optional(),
+  restrictionPolicy: RestrictionPolicySchema.optional(),
+  revalidationCheckpoints: z.array(CheckpointDeclSchema).max(20).optional(),
+  onMaterialContextChange: OnMaterialContextChangeSchema.optional(),
+  decisionAuthority: DecisionAuthoritySchema.optional(),
+  completion: CompletionSchema.optional(),
+  changeResponsePolicy: ChangeResponsePolicySchema.optional(),
+  effectivity: EffectivitySchema.optional(),
   steps: StepsSchema.optional(),
   transitions: TransitionsSchema.optional(),
-  evidenceContracts: boundedArray(z.unknown(), DOCUMENT_LIMITS.inlineEvidenceContracts).optional(),
-  forms: boundedArray(z.unknown(), DOCUMENT_LIMITS.forms).optional(),
-  schemas: boundedArray(z.unknown(), 50).optional(),
-  exceptions: idRecord(z.unknown(), DOCUMENT_LIMITS.exceptions).optional(),
-  sla: Section.optional(),
-  features: z.array(z.string()).optional(),
+  evidenceContracts: EvidenceContractsSchema.optional(),
+  forms: FormsSchema.optional(),
+  schemas: LocalSchemasSchema.optional(),
+  exceptions: ExceptionsSchema.optional(),
+  sla: SlaSchema.optional(),
+  features: FeaturesSchema.optional(),
   metadata: MetadataSchema.optional(),
   i18n: I18nSchema.optional(),
 };
@@ -107,23 +116,57 @@ const FULL_SHAPE = {
   name: LabelSchema,
   description: DescriptionSchema,
   domain: DomainSchema,
-  steps: StepsSchema,
+  steps: StepsSchema.min(2),
   transitions: TransitionsSchema,
-  completion: Section,
+  completion: CompletionSchema,
 };
 
-const documentRules = z.superRefine<Readonly<Record<string, unknown>>>((document, ctx) => {
-  const needsContext =
-    document['contextContract'] !== undefined || document['decisionRules'] !== undefined;
-  if (needsContext && document['evaluationContext'] === undefined) {
-    addPdlIssue(
-      ctx,
-      'REQUIRED_FIELD_MISSING',
-      'A procedure with a context contract or decision rules declares "evaluationContext".',
-      ['evaluationContext'],
-    );
-  }
-});
+type DocumentLike = Readonly<Record<string, unknown>> & {
+  readonly decisionRules?: { readonly output?: { readonly name?: string } } | undefined;
+  readonly contextFacts?: Readonly<Record<string, unknown>> | undefined;
+};
+
+/** Cross-block presence rules of design §4.1.1 and the decision-output root name. */
+const documentRules = z.superRefine<DocumentLike>(
+  (document, ctx) => {
+    if (!isJsonObject(document)) return;
+    const has = (field: string) => document[field] !== undefined;
+    if ((has('contextContract') || has('decisionRules')) && !has('evaluationContext')) {
+      addPdlIssue(
+        ctx,
+        'REQUIRED_FIELD_MISSING',
+        'A procedure with a context contract or decision rules declares "evaluationContext".',
+        ['evaluationContext'],
+      );
+    }
+    if (has('contextFacts') && !has('contextContract')) {
+      addPdlIssue(ctx, 'REQUIRED_FIELD_MISSING', 'Context facts need a "contextContract".', [
+        'contextContract',
+      ]);
+    }
+    if (has('contextContract') && !has('onMaterialContextChange')) {
+      addPdlIssue(
+        ctx,
+        'REQUIRED_FIELD_MISSING',
+        'A context contract needs "onMaterialContextChange".',
+        ['onMaterialContextChange'],
+      );
+    }
+    const output = document.decisionRules?.output?.name;
+    if (typeof output === 'string') {
+      const path = ['decisionRules', 'output', 'name'];
+      checkNotRoot(ctx, output, path);
+      if (document.contextFacts !== undefined && Object.hasOwn(document.contextFacts, output)) {
+        addPdlIssue(ctx, 'DUPLICATE_IDENTIFIER', `"${output}" is also a context fact.`, path, {
+          id: output,
+          namespace: 'expression roots',
+        });
+      }
+    }
+  },
+  // Cross-block rules run even when a block is invalid, so all problems surface at once.
+  { when: () => true },
+);
 
 /** A procedure validated in `FULL` mode. */
 export const PdlDocumentSchema = extensibleObject(FULL_SHAPE).check(documentRules);

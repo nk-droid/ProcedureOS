@@ -7,7 +7,7 @@ import {
   type PdlDocument,
   type PdlFragment,
 } from '../../src/index.js';
-import { fullDocument, issues, yaml } from './support.js';
+import { edges, fullDocument, issues, nodes, yaml } from './support.js';
 
 const EVALUATION_CONTEXT = {
   evaluationTime: { type: 'datetime_utc', source: 'trusted_runtime_per_evaluation' },
@@ -69,9 +69,10 @@ describe('top level (S06-DR-006, S06-DR-007, S06-DR-010)', () => {
     ['name', 'x'.repeat(501), 'LIMIT_EXCEEDED'],
     ['description', 'x'.repeat(10_001), 'LIMIT_EXCEEDED'],
     ['name', 42, 'INVALID_FIELD_TYPE'],
-    ['steps', Array.from({ length: 501 }, () => ({})), 'LIMIT_EXCEEDED'],
-    ['transitions', Array.from({ length: 1501 }, () => ({})), 'LIMIT_EXCEEDED'],
-  ])('rejects %s = %j with %s', (field, value, code) => {
+    ['steps', nodes(501), 'LIMIT_EXCEEDED'],
+    ['steps', nodes(1), 'VALUE_OUT_OF_RANGE'],
+    ['transitions', edges(1501), 'LIMIT_EXCEEDED'],
+  ])('rejects %s (case %#)', (field, value, code) => {
     expect(issues(PdlDocumentSchema, fullDocument({ [field]: value }))).toEqual([
       `${code} /${field}`,
     ]);
@@ -81,7 +82,8 @@ describe('top level (S06-DR-006, S06-DR-007, S06-DR-010)', () => {
     const atLimits = fullDocument({
       name: 'x'.repeat(500),
       description: 'x'.repeat(10_000),
-      steps: Array.from({ length: 500 }, () => ({})),
+      steps: nodes(500),
+      transitions: edges(1500),
       releaseVersion: '2.0.0-rc.1',
     });
     expect(issues(PdlDocumentSchema, atLimits)).toEqual([]);
@@ -139,14 +141,11 @@ describe('evaluation context and qualification scope (§4.1.4, §4.1.5)', () => 
   });
 
   it('requires an evaluation context with decision rules or a context contract', () => {
-    expect(issues(PdlDocumentSchema, fullDocument({ decisionRules: {} }))).toEqual([
-      'REQUIRED_FIELD_MISSING /evaluationContext',
-    ]);
-    expect(issues(PdlDocumentSchema, fullDocument({ contextContract: {} }))).toEqual([
-      'REQUIRED_FIELD_MISSING /evaluationContext',
-    ]);
+    const missing = 'REQUIRED_FIELD_MISSING /evaluationContext';
+    expect(issues(PdlDocumentSchema, fullDocument({ decisionRules: {} }))).toContain(missing);
+    expect(issues(PdlDocumentSchema, fullDocument({ contextContract: {} }))).toContain(missing);
     const declared = fullDocument({ decisionRules: {}, evaluationContext: EVALUATION_CONTEXT });
-    expect(issues(PdlDocumentSchema, declared)).toEqual([]);
+    expect(issues(PdlDocumentSchema, declared)).not.toContain(missing);
   });
 
   it('checks the qualification scope shape', () => {
