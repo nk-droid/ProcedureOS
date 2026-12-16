@@ -28,3 +28,4 @@ export {
 export type { PolicyDefaults, TenantPolicyDefaults } from './ports/tenant-defaults.js';
 export type { TemplateCatalog } from './ports/templates.js';
 export { createVersionSelector } from './app/selector.js';
+export { draftDocumentReader } from './app/draft-document.js';

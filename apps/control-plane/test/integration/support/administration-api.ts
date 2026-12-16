@@ -29,6 +29,11 @@ import { Registry } from 'prom-client';
 import type { AdminOverviewDeps } from '../../../src/composition/admin-overview.js';
 import type { ProcedureModuleDeps } from '../../../src/modules/procedure/index.js';
 import { registerProcessCommands } from '../../../src/composition/command-registry.js';
+import { composeCompiler } from '../../../src/composition/compiler.js';
+import type {
+  ComposedCompiler,
+  CompilerCompositionDeps,
+} from '../../../src/composition/compiler.js';
 import { composeSource } from '../../../src/composition/source.js';
 import { commandTelemetry, composeCommands } from '../../../src/composition/commands.js';
 import {
@@ -104,6 +109,8 @@ export type AdministrationApi = {
   readonly ids: UlidGenerator;
   readonly metrics: Registry;
   readonly authorization: ComposedAuthorization;
+  /** The real compiler (T06-036), composed as `main-api.ts` composes it. */
+  readonly compiler: ComposedCompiler;
   readonly calls: GatewayCallSeen[];
   /** Sealed: every command the process serves, and the extra commands the test registered. */
   readonly commands: CommandRegistry;
@@ -227,6 +234,8 @@ export async function startAdministrationApi(
     readonly adminOverview?: Omit<AdminOverviewDeps, 'db'>;
     /** Ports of the procedure module (compiler, ledger, signer, ...). */
     readonly procedure?: ProcedureModuleDeps;
+    /** Fact schemas the compiler resolves `schema:` refs against. Default: none. */
+    readonly factSchemas?: CompilerCompositionDeps['factSchemas'];
   },
 ): Promise<AdministrationApi> {
   const clock = new FixedClock(options.now);
@@ -257,6 +266,12 @@ export async function startAdministrationApi(
       commands,
     },
   });
+  const compiler = composeCompiler({
+    db: tdb.db,
+    clock,
+    ids,
+    ...(options.factSchemas === undefined ? {} : { factSchemas: options.factSchemas }),
+  });
   registerProcessCommands(commands, locks, {
     flags: flagDefinitions,
     scheduler: new KernelJobScheduler({ tasks, ids }),
@@ -266,6 +281,7 @@ export async function startAdministrationApi(
     payloads,
     source: composeSource({ core, metrics: { record: () => undefined } }).commands,
     ...(options.procedure === undefined ? {} : { procedure: options.procedure }),
+    compiler: compiler.module,
   });
   const flags = new FakeFlagReader();
   const commandBus = composeCommands({
@@ -370,6 +386,7 @@ export async function startAdministrationApi(
     ids,
     metrics,
     authorization,
+    compiler,
     calls,
     commands,
     payloads,

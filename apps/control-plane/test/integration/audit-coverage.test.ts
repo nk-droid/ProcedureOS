@@ -412,6 +412,13 @@ const fixtures: Readonly<Record<string, Fixture>> = {
       };
     },
   },
+  validateProcedure: {
+    denied: 'NOT_FOUND',
+    async arrange(world) {
+      const { draftId } = await createdDraft(world);
+      return { payload: { draftId, expectedDraftRevision: 1 } };
+    },
+  },
   submitProcedureForReview: {
     denied: 'NOT_FOUND',
     async arrange(world) {

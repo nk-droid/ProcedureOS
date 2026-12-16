@@ -40,6 +40,7 @@ import type {
   PrincipalSearchSource,
   RoleMappingResolver,
 } from '../modules/iam/index.js';
+import { registerCompilerQueries } from '../modules/compiler/index.js';
 import { registerProcedureQueries } from '../modules/procedure/index.js';
 import type { ProcedureModuleDeps } from '../modules/procedure/index.js';
 import {
@@ -117,6 +118,7 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
       getAdminHealthOverviewQuery(composeAdminOverview({ ...deps.adminOverview, db: deps.db })),
     );
   registerProcedureQueries(registry, deps.procedure);
+  registerCompilerQueries(registry);
   if (deps.source !== undefined) {
     for (const query of sourceQueries(deps.source)) registry.register(query);
   }
