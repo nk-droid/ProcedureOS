@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { compileFailureDraft } from './compile-failures.js';
 import { buildJiraCsv } from './jira/csv.js';
 import { CSV_PATH, loadJiraContent } from './jira/model.js';
 import { repoRoot } from './paths.js';
@@ -26,6 +27,11 @@ function main(argv: readonly string[]): number {
     console.log(`wrote ${CSV_PATH} (${String(content.records.length)} records)`);
     return 0;
   }
+  if (command === 'cf-draft') {
+    // Prints the full draft of one compile-failure fixture (reference procedure v1.0.0 plus its edit).
+    process.stdout.write(compileFailureDraft(repoRoot, argv[1] ?? ''));
+    return 0;
+  }
   if (command === 'procedureos-plan') {
     // Dry run only: prints the setup commands for the demo tenant as JSON. It calls nothing.
     const flag = (name: string): string | undefined => {
@@ -48,7 +54,7 @@ function main(argv: readonly string[]): number {
     return 0;
   }
   console.error(
-    'usage: pnpm seed validate | jira-csv | procedureos-plan [--profile P] [--accounts F]',
+    'usage: pnpm seed validate | jira-csv | cf-draft <KEY> | procedureos-plan [--profile P] [--accounts F]',
   );
   return 2;
 }
