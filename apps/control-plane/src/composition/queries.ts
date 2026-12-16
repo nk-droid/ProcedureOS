@@ -52,6 +52,8 @@ import {
   getInstallationDetailsQuery,
   getTenantSettingsQuery,
 } from '../modules/tenancy/index.js';
+import { runtimeQueries } from '../modules/runtime/index.js';
+import type { RuntimeQueryDeps } from '../modules/runtime/index.js';
 import { sourceQueries } from '../modules/source/index.js';
 import type { SourceQueryDeps } from '../modules/source/index.js';
 import { composeAdminOverview } from './admin-overview.js';
@@ -85,6 +87,8 @@ export type QueryCompositionDeps = {
   readonly evidence?: EvidenceModuleDeps;
   /** The audit and execution timeline queries (S12); left out when absent. */
   readonly auditQueries?: AuditQueryDeps;
+  /** The runtime read model (T10-025; `composeTasks`); left out when absent. */
+  readonly runtime?: Pick<RuntimeQueryDeps, 'state' | 'reads'>;
 };
 
 export type ComposedQueries = {
@@ -131,6 +135,10 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
   if (deps.auditQueries !== undefined) registerAuditQueries(registry, deps.auditQueries);
   if (deps.source !== undefined) {
     for (const query of sourceQueries(deps.source)) registry.register(query);
+  }
+  if (deps.runtime !== undefined) {
+    const runtime = { ...deps.runtime, authz: deps.capabilities };
+    for (const query of runtimeQueries(runtime)) registry.register(query);
   }
   registry.seal();
   const bus = new QueryBus({

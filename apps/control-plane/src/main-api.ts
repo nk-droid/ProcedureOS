@@ -52,6 +52,7 @@ import {
 import { CompositionError } from './composition/ports.js';
 import { composeQueries, queryTelemetry } from './composition/queries.js';
 import { composeTasks } from './composition/tasks.js';
+import { createVersionSelector } from './modules/procedure/index.js';
 import { composeTenantResolver, tenancyTelemetry } from './composition/tenancy.js';
 import { ContextBuilder } from './kernel/fit/context-builder.js';
 import { JwksCache } from './kernel/fit/jwks-cache.js';
@@ -222,7 +223,15 @@ async function main(): Promise<void> {
   const locks = new AggregateLockRegistry();
   // The worker's tasks (composeTasks): jobs scheduled by a command run there, and dead-letter
   // items are replayed here (T02-035).
-  const { tasks, crons, subscriptions, scheduler } = composeTasks({ db, clock, ids, audit });
+  // The runtime (S10) composes over that scheduler; its commands register once the IR source
+  // (S09 IF-25 `getArtifact`) and their other ports are composed.
+  const { tasks, crons, subscriptions, scheduler, runtime } = composeTasks({
+    db,
+    clock,
+    ids,
+    audit,
+    runtime: { environment: config.environment, ports: { selector: createVersionSelector() } },
+  });
   // Forge trigger events (T02-038): S15 and S03 register their kinds in composeForgeEvents.
   const events = composedOrExit(() => composeForgeEvents({ db, scheduler, ids, tasks }));
   // One gateway core for the process. Calls as the user need the invocation's user token, which
@@ -257,6 +266,7 @@ async function main(): Promise<void> {
     clock,
     payloads: auditPayloads,
     source: source.commands,
+    ...(runtime === null ? {} : { runtime }),
   });
   // Kinds without a facts loader are omitted from capabilities until their modules register one.
   const { loaded, missing } = authorization.factsLoaders;
@@ -296,6 +306,7 @@ async function main(): Promise<void> {
     hooks: meteredQueryHooks(queryTelemetry(late, logger), usage),
     adminOverview: { onProviderFailed: adminOverviewTelemetry(logger) },
     source: source.queries,
+    ...(runtime === null ? {} : { runtime: { state: runtime.repo, reads: runtime.reads } }),
   });
   const commandBus = composeCommands({
     registry: commands,

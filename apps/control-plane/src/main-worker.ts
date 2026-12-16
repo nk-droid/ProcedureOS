@@ -49,8 +49,8 @@ const EX_CONFIG = 78;
  * `worker` role entry point (D-21; S02-DR-081, S02-DR-091). Runs the Graphile Worker runner over the
  * task registry with the cron items (the kernel's maintenance, including the crash-recovery
  * sweeper; S02-DR-090, S02-DR-093) and the outbox publisher over the subscription registry. Event
- * consumers are delivered by the kernel's `pos.event.deliver` task (S02-DR-083); no module
- * registers a task, cron or consumer yet. Work given up on is kept as dead-letter items
+ * consumers are delivered by the kernel's `pos.event.deliver` task (S02-DR-083); the runtime
+ * registers its tasks and its recovery-sweep cron (T10-017). Work given up on is kept as dead-letter items
  * (T02-035).
  */
 async function main(): Promise<void> {
@@ -115,6 +115,8 @@ async function main(): Promise<void> {
     clock,
     ids,
     audit,
+    // The runtime's advance, timer and recovery-sweep tasks (T10-017); same ports as `api`.
+    runtime: { environment: config.environment, ports: {} },
     maintenance: maintenance.maintenance,
     delivery: deliveryTelemetry(late, logger, onInvariant),
   });

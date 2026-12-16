@@ -4,6 +4,7 @@ import {
   IAM_EVENTS,
   COMPILER_EVENTS,
   PROCEDURE_EVENTS,
+  RUNTIME_EVENTS,
   SOURCE_EVENTS,
   TENANCY_EVENTS,
   buildEventRegistry,
@@ -39,6 +40,7 @@ export const COMMAND_EVENTS = buildEventRegistry([
   ...COMPILER_EVENTS,
   ...EVIDENCE_EVENTS,
   ...SOURCE_EVENTS,
+  ...RUNTIME_EVENTS,
 ]);
 
 export type CommandCompositionDeps = {

@@ -18,6 +18,7 @@ import {
   KernelAuditReader,
   KernelAuditWriter,
   KernelJobScheduler,
+  KernelOutboxWriter,
   Secret,
   TaskRegistry,
   UlidGenerator,
@@ -37,7 +38,13 @@ import type {
   CompilerCompositionDeps,
 } from '../../../src/composition/compiler.js';
 import { composeSource } from '../../../src/composition/source.js';
-import { commandTelemetry, composeCommands } from '../../../src/composition/commands.js';
+import {
+  COMMAND_EVENTS,
+  commandTelemetry,
+  composeCommands,
+} from '../../../src/composition/commands.js';
+import { composeRuntime } from '../../../src/composition/runtime.js';
+import type { ComposedRuntime, RuntimePorts } from '../../../src/composition/runtime.js';
 import {
   checkRegistrationConformance,
   composeAuthorization,
@@ -113,6 +120,8 @@ export type AdministrationApi = {
   readonly authorization: ComposedAuthorization;
   /** The real compiler (T06-036), composed as `main-api.ts` composes it. */
   readonly compiler: ComposedCompiler;
+  /** The runtime, when the test gave its ports. */
+  readonly runtime: ComposedRuntime | null;
   readonly calls: GatewayCallSeen[];
   /** Sealed: every command the process serves, and the extra commands the test registered. */
   readonly commands: CommandRegistry;
@@ -236,6 +245,8 @@ export async function startAdministrationApi(
     readonly adminOverview?: Omit<AdminOverviewDeps, 'db'>;
     /** Ports of the procedure module (compiler, ledger, signer, ...). */
     readonly procedure?: ProcedureModuleDeps;
+    /** Ports of the execution runtime (S10); composed as `composeTasks` composes it. */
+    readonly runtime?: RuntimePorts;
     /** Fact schemas the compiler resolves `schema:` refs against. Default: none. */
     readonly factSchemas?: CompilerCompositionDeps['factSchemas'];
     /** The evidence module (S12), wired with its own run reader. */
@@ -278,6 +289,23 @@ export async function startAdministrationApi(
     ids,
     ...(options.factSchemas === undefined ? {} : { factSchemas: options.factSchemas }),
   });
+  // The runtime over its own scheduler and tasks, as `composeTasks` composes it.
+  const runtimeTasks = new TaskRegistry();
+  const runtime: ComposedRuntime | null =
+    options.runtime === undefined
+      ? null
+      : composeRuntime({
+          db: tdb.db,
+          clock,
+          ids,
+          environment: 'development',
+          audit,
+          outbox: new KernelOutboxWriter({ ids, events: COMMAND_EVENTS }),
+          scheduler: new KernelJobScheduler({ tasks: runtimeTasks, ids }),
+          ports: options.runtime,
+        });
+  for (const task of runtime?.tasks ?? []) runtimeTasks.register(task);
+  runtimeTasks.seal();
   registerProcessCommands(commands, locks, {
     flags: flagDefinitions,
     scheduler: new KernelJobScheduler({ tasks, ids }),
@@ -297,6 +325,7 @@ export async function startAdministrationApi(
             reader: new KernelAuditReader({ cursors: new CursorCodec(cursorKeys, clock) }),
           },
         }),
+    ...(runtime === null ? {} : { runtime }),
   });
   const flags = new FakeFlagReader();
   const commandBus = composeCommands({
@@ -331,6 +360,7 @@ export async function startAdministrationApi(
     onInvariant: () => undefined,
     onIdentityFieldsIgnored: tenancy.onIdentityFieldsIgnored,
     ...(options.adminOverview === undefined ? {} : { adminOverview: options.adminOverview }),
+    ...(runtime === null ? {} : { runtime: { state: runtime.repo, reads: runtime.reads } }),
     ...(options.procedure === undefined ? {} : { procedure: options.procedure }),
     ...(options.evidence === undefined ? {} : { evidence: options.evidence }),
     ...(options.auditRuns === undefined
@@ -411,6 +441,7 @@ export async function startAdministrationApi(
     metrics,
     authorization,
     compiler,
+    runtime,
     calls,
     commands,
     payloads,

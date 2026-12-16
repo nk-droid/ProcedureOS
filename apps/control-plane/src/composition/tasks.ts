@@ -2,6 +2,7 @@ import type { Clock, IdGenerator } from '@procedureos/contracts';
 import {
   ConsumerRegistry,
   KernelJobScheduler,
+  KernelOutboxWriter,
   SubscriptionRegistry,
   TaskRegistry,
   deliveryTask,
@@ -15,6 +16,8 @@ import type {
 } from '@procedureos/kernel';
 import { composeMaintenance } from '../kernel/tasks/maintenance.js';
 import { COMMAND_EVENTS } from './commands.js';
+import { composeRuntime } from './runtime.js';
+import type { ComposedRuntime, RuntimeCompositionDeps } from './runtime.js';
 
 export type TaskCompositionDeps = {
   readonly db: Database;
@@ -25,6 +28,8 @@ export type TaskCompositionDeps = {
   /** Telemetry of the tasks that run here; the `api` role runs none. */
   readonly maintenance?: MaintenanceHooks;
   readonly delivery?: DeliveryHooks;
+  /** The execution runtime (S10): its tasks and crons register here, over this scheduler. */
+  readonly runtime?: Pick<RuntimeCompositionDeps, 'environment' | 'tenants' | 'ports'>;
 };
 
 export type ComposedTasks = {
@@ -36,6 +41,8 @@ export type ComposedTasks = {
   readonly subscriptions: SubscriptionRegistry;
   /** Over {@link ComposedTasks.tasks}. */
   readonly scheduler: KernelJobScheduler;
+  /** The runtime composed over the scheduler, when requested. */
+  readonly runtime: ComposedRuntime | null;
 };
 
 /**
@@ -43,7 +50,7 @@ export type ComposedTasks = {
  * and the delivery task over every consumer. Every role composes the same registry, so a job
  * scheduled by one runs on another, and a dead-letter item's task is known wherever it is replayed
  * (`api` for tenant admins, `pos-ops` for operators). Module tasks, crons and consumers register
- * here as their slices land; no module registers any yet. No command bus is bound for deliveries:
+ * here as their slices land: the runtime's (T10-017) when `runtime` is given. No command bus is bound for deliveries:
  * a consumer that dispatches fails as a code defect until one is composed.
  */
 export function composeTasks(deps: TaskCompositionDeps): ComposedTasks {
@@ -54,12 +61,26 @@ export function composeTasks(deps: TaskCompositionDeps): ComposedTasks {
     clock: deps.clock,
     hooks: deps.maintenance ?? {},
   });
+  const scheduler = new KernelJobScheduler({ tasks, ids: deps.ids });
+  const runtime =
+    deps.runtime === undefined
+      ? null
+      : composeRuntime({
+          ...deps.runtime,
+          db: deps.db,
+          clock: deps.clock,
+          ids: deps.ids,
+          audit: deps.audit,
+          outbox: new KernelOutboxWriter({ ids: deps.ids, events: COMMAND_EVENTS }),
+          scheduler,
+        });
+  for (const task of runtime?.tasks ?? []) tasks.register(task);
+  for (const cron of runtime?.crons ?? []) crons.register(cron);
   crons.seal();
   const consumers = new ConsumerRegistry().seal();
   const subscriptions = new SubscriptionRegistry();
   for (const subscription of consumers.subscriptions()) subscriptions.register(subscription);
   subscriptions.seal();
-  const scheduler = new KernelJobScheduler({ tasks, ids: deps.ids });
   tasks
     .register(
       deliveryTask({
@@ -73,5 +94,5 @@ export function composeTasks(deps: TaskCompositionDeps): ComposedTasks {
       }),
     )
     .seal();
-  return { tasks, crons, subscriptions, scheduler };
+  return { tasks, crons, subscriptions, scheduler, runtime };
 }

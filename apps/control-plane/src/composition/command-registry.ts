@@ -1,5 +1,6 @@
 import { featureFlagLock, setFeatureFlagCommand } from '@procedureos/kernel';
 import type { AggregateLockRegistry, CommandRegistry, FlagRegistry } from '@procedureos/kernel';
+import type { ComposedRuntime } from './runtime.js';
 import { registerAdministrationCommands } from './administration.js';
 import type { AdministrationCommandDeps } from './administration.js';
 import { registerCompilerCommands } from '../modules/compiler/index.js';
@@ -25,13 +26,16 @@ export type ProcessCommandDeps = DeadLetterCommandDeps &
     readonly compiler?: CompilerModuleDeps;
     /** The evidence module (S12): submission, assessment and verification commands. */
     readonly evidence?: EvidenceModuleDeps;
+    /** The runtime commands whose ports are composed (`composeTasks`), with their locks. */
+    readonly runtime?: Pick<ComposedRuntime, 'commands' | 'locks'>;
   };
 
 /**
  * Registers every command the `api` process serves, with the aggregate locks they name in
  * `expected`, and seals the registry: the kernel's `setFeatureFlag` (T02-021), the dead-letter
- * commands (T02-035), the administration commands (T03-008, T03-013, T03-016, T03-017) and
- * `importSource` (T04-008) and `validateProcedure` (T06-036).
+ * commands (T02-035), the administration commands (T03-008, T03-013, T03-016, T03-017),
+ * `importSource` (T04-008), `validateProcedure` (T06-036) and the runtime commands whose ports are
+ * composed (T10-018, T10-020).
  * `main-api.ts` and the integration harness both register through here, so the registry-wide
  * suites (audit coverage, the audit payload catalog check; T02-028) see exactly the commands
  * production serves. Module commands join here as their modules land.
@@ -49,5 +53,7 @@ export function registerProcessCommands(
   if (deps.evidence !== undefined) registerEvidenceCommands(registry, deps.evidence);
   locks.register(sourceLock);
   registry.register(importSourceCommand({ ...deps.source, payloads: deps.payloads }));
+  for (const lock of deps.runtime?.locks ?? []) locks.register(lock);
+  for (const command of deps.runtime?.commands ?? []) registry.register(command);
   return registerAdministrationCommands(registry, locks, deps).seal();
 }
