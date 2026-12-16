@@ -18,3 +18,13 @@ export * from './common/limits.js';
 export * from './common/pointer.js';
 export * from './common/refs.js';
 export * from './common/semver.js';
+export { FORBIDDEN_KEYS, isForbiddenKey } from './parse/forbidden-keys.js';
+export {
+  parsePdl,
+  type ParsePdlFailure,
+  type ParsePdlOptions,
+  type ParsePdlResult,
+  type ParsePdlSuccess,
+  type PdlFormat,
+} from './parse/parse-pdl.js';
+export { LineIndex, SourceMap, type SourceSpan } from './parse/source-map.js';
