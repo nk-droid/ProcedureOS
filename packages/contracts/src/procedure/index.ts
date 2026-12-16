@@ -15,5 +15,6 @@ export * from './manifest.js';
 export * from './draft.js';
 export * from './catalog.js';
 export * from './publication.js';
+export * from './versions.js';
 export * from './events.js';
 export type * from './ports.js';

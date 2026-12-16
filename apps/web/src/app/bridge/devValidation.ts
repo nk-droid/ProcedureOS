@@ -25,6 +25,7 @@ import {
   SearchPrincipalsResult,
   SystemStatus,
   TenantSettingsView,
+  ListProcedureVersionsResult,
 } from '@procedureos/contracts';
 import type { QueryName } from './operations.js';
 
@@ -75,8 +76,7 @@ const RESULT_SCHEMAS: Readonly<Record<QueryName, Schema>> = {
   getRequiredEvidence: GetRequiredEvidenceResult,
   getExecutionTimeline: GetExecutionTimelineResult,
   getRejectedAttempts: GetRejectedAttemptsResult,
-  // Proposed owner query: no contract schema yet.
-  listProcedureVersions: { parse: (value) => value },
+  listProcedureVersions: ListProcedureVersionsResult,
   getDecisionExplanation: PermissionFilteredExplanation,
 };
 

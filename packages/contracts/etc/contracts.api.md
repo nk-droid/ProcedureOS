@@ -10229,6 +10229,16 @@ export const GetProcedureParams: z.ZodObject<{
 // @public (undocumented)
 export type GetProcedureParams = z.output<typeof GetProcedureParams>;
 
+// @public
+export const GetProcedureVersionDiffParams: z.ZodObject<{
+    procedureId: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
+    fromVersionId: z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>;
+    toVersionId: z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetProcedureVersionDiffParams = z.output<typeof GetProcedureVersionDiffParams>;
+
 // @public (undocumented)
 export const GetRejectedAttemptsParams: z.ZodObject<{
     runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
@@ -11573,6 +11583,50 @@ export const ListProcedureTemplatesParams: z.ZodObject<{
 
 // @public (undocumented)
 export type ListProcedureTemplatesParams = z.output<typeof ListProcedureTemplatesParams>;
+
+// @public (undocumented)
+export const ListProcedureVersionsParams: z.ZodObject<{
+    procedureId: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ListProcedureVersionsParams = z.output<typeof ListProcedureVersionsParams>;
+
+// @public (undocumented)
+export const ListProcedureVersionsResult: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        versionId: z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>;
+        semver: z.ZodString;
+        state: z.ZodEnum<{
+            DRAFT: "DRAFT";
+            IN_REVIEW: "IN_REVIEW";
+            APPROVED: "APPROVED";
+            PUBLISHED: "PUBLISHED";
+            SUPERSEDED: "SUPERSEDED";
+            SUSPENDED: "SUSPENDED";
+            RETIRED: "RETIRED";
+        }>;
+        candidateHash: z.ZodString;
+        artifactHash: z.ZodOptional<z.ZodString>;
+        irHash: z.ZodString;
+        authorAccountId: z.ZodString;
+        releaseNotes: z.ZodOptional<z.ZodString>;
+        createdAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        effectiveFrom: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+        publishedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+        publishedBy: z.ZodOptional<z.ZodString>;
+        draftId: z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>;
+        draftRevision: z.ZodNumber;
+        compilationId: z.ZodType<`cmp_${string}`, string, z.core.$ZodTypeInternals<`cmp_${string}`, string>>;
+        approvals: z.ZodObject<{
+            counted: z.ZodNumber;
+            required: z.ZodNumber;
+        }, z.core.$strict>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ListProcedureVersionsResult = z.output<typeof ListProcedureVersionsResult>;
 
 // @public
 export const ListRoleAssignmentsParams: z.ZodObject<{
@@ -13828,6 +13882,154 @@ export const ProcedureTemplateView: z.ZodObject<{
 
 // @public (undocumented)
 export type ProcedureTemplateView = z.output<typeof ProcedureTemplateView>;
+
+// @public (undocumented)
+export const ProcedureVersionDiffChange: z.ZodObject<{
+    id: z.ZodString;
+    class: z.ZodEnum<{
+        NODE_ADDED: "NODE_ADDED";
+        NODE_REMOVED: "NODE_REMOVED";
+        DISPLAY_ONLY: "DISPLAY_ONLY";
+        ASSIGNMENT_CHANGED: "ASSIGNMENT_CHANGED";
+        IO_SCHEMA_CHANGED: "IO_SCHEMA_CHANGED";
+        CONDITION_CHANGED: "CONDITION_CHANGED";
+        EVIDENCE_CHANGED: "EVIDENCE_CHANGED";
+        APPROVAL_POLICY_CHANGED: "APPROVAL_POLICY_CHANGED";
+        ACTION_CHANGED: "ACTION_CHANGED";
+        EXCEPTION_PATH_CHANGED: "EXCEPTION_PATH_CHANGED";
+        COMPLETION_CHANGED: "COMPLETION_CHANGED";
+        DEPENDENCY_CHANGED: "DEPENDENCY_CHANGED";
+        SCOPE_CHANGED: "SCOPE_CHANGED";
+        CONTEXT_CONTRACT_CHANGED: "CONTEXT_CONTRACT_CHANGED";
+        RULE_CHANGED: "RULE_CHANGED";
+        OBLIGATION_CHANGED: "OBLIGATION_CHANGED";
+        DISPOSITION_POLICY_CHANGED: "DISPOSITION_POLICY_CHANGED";
+        EFFECTIVITY_CHANGED: "EFFECTIVITY_CHANGED";
+    }>;
+    material: z.ZodBoolean;
+    detail: z.ZodString;
+    subject: z.ZodObject<{
+        kind: z.ZodString;
+        id: z.ZodString;
+    }, z.core.$strip>;
+    path: z.ZodString;
+    before: z.ZodUnknown;
+    after: z.ZodUnknown;
+    materialityReason: z.ZodString;
+    provenance: z.ZodObject<{
+        from: z.ZodArray<z.ZodString>;
+        to: z.ZodArray<z.ZodString>;
+    }, z.core.$strip>;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type ProcedureVersionDiffChange = z.output<typeof ProcedureVersionDiffChange>;
+
+// @public (undocumented)
+export const ProcedureVersionDiffView: z.ZodObject<{
+    from: z.ZodObject<{
+        key: z.ZodString;
+        releaseVersion: z.ZodString;
+        irHash: z.ZodString;
+        semanticHash: z.ZodString;
+    }, z.core.$strip>;
+    to: z.ZodObject<{
+        key: z.ZodString;
+        releaseVersion: z.ZodString;
+        irHash: z.ZodString;
+        semanticHash: z.ZodString;
+    }, z.core.$strip>;
+    identical: z.ZodBoolean;
+    material: z.ZodBoolean;
+    changes: z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        class: z.ZodEnum<{
+            NODE_ADDED: "NODE_ADDED";
+            NODE_REMOVED: "NODE_REMOVED";
+            DISPLAY_ONLY: "DISPLAY_ONLY";
+            ASSIGNMENT_CHANGED: "ASSIGNMENT_CHANGED";
+            IO_SCHEMA_CHANGED: "IO_SCHEMA_CHANGED";
+            CONDITION_CHANGED: "CONDITION_CHANGED";
+            EVIDENCE_CHANGED: "EVIDENCE_CHANGED";
+            APPROVAL_POLICY_CHANGED: "APPROVAL_POLICY_CHANGED";
+            ACTION_CHANGED: "ACTION_CHANGED";
+            EXCEPTION_PATH_CHANGED: "EXCEPTION_PATH_CHANGED";
+            COMPLETION_CHANGED: "COMPLETION_CHANGED";
+            DEPENDENCY_CHANGED: "DEPENDENCY_CHANGED";
+            SCOPE_CHANGED: "SCOPE_CHANGED";
+            CONTEXT_CONTRACT_CHANGED: "CONTEXT_CONTRACT_CHANGED";
+            RULE_CHANGED: "RULE_CHANGED";
+            OBLIGATION_CHANGED: "OBLIGATION_CHANGED";
+            DISPOSITION_POLICY_CHANGED: "DISPOSITION_POLICY_CHANGED";
+            EFFECTIVITY_CHANGED: "EFFECTIVITY_CHANGED";
+        }>;
+        material: z.ZodBoolean;
+        detail: z.ZodString;
+        subject: z.ZodObject<{
+            kind: z.ZodString;
+            id: z.ZodString;
+        }, z.core.$strip>;
+        path: z.ZodString;
+        before: z.ZodUnknown;
+        after: z.ZodUnknown;
+        materialityReason: z.ZodString;
+        provenance: z.ZodObject<{
+            from: z.ZodArray<z.ZodString>;
+            to: z.ZodArray<z.ZodString>;
+        }, z.core.$strip>;
+    }, z.core.$strip>>;
+    nodeMapping: z.ZodArray<z.ZodObject<{
+        from: z.ZodNullable<z.ZodString>;
+        to: z.ZodNullable<z.ZodString>;
+        class: z.ZodEnum<{
+            UNCHANGED: "UNCHANGED";
+            ADDED: "ADDED";
+            REMOVED: "REMOVED";
+            MODIFIED: "MODIFIED";
+            SPLIT: "SPLIT";
+            MERGED: "MERGED";
+            INCOMPATIBLE: "INCOMPATIBLE";
+        }>;
+    }, z.core.$strip>>;
+    counts: z.ZodRecord<z.ZodString, z.ZodNumber>;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type ProcedureVersionDiffView = z.output<typeof ProcedureVersionDiffView>;
+
+// @public
+export const ProcedureVersionItem: z.ZodObject<{
+    versionId: z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>;
+    semver: z.ZodString;
+    state: z.ZodEnum<{
+        DRAFT: "DRAFT";
+        IN_REVIEW: "IN_REVIEW";
+        APPROVED: "APPROVED";
+        PUBLISHED: "PUBLISHED";
+        SUPERSEDED: "SUPERSEDED";
+        SUSPENDED: "SUSPENDED";
+        RETIRED: "RETIRED";
+    }>;
+    candidateHash: z.ZodString;
+    artifactHash: z.ZodOptional<z.ZodString>;
+    irHash: z.ZodString;
+    authorAccountId: z.ZodString;
+    releaseNotes: z.ZodOptional<z.ZodString>;
+    createdAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    effectiveFrom: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    publishedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    publishedBy: z.ZodOptional<z.ZodString>;
+    draftId: z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>;
+    draftRevision: z.ZodNumber;
+    compilationId: z.ZodType<`cmp_${string}`, string, z.core.$ZodTypeInternals<`cmp_${string}`, string>>;
+    approvals: z.ZodObject<{
+        counted: z.ZodNumber;
+        required: z.ZodNumber;
+    }, z.core.$strict>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ProcedureVersionItem = z.output<typeof ProcedureVersionItem>;
 
 // @public (undocumented)
 export const ProcedureVersionPublished: EventDefinition<"ProcedureVersionPublished", z.ZodObject<{

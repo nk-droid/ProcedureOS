@@ -21,6 +21,7 @@ import { createProcedureCommand } from './commands/create-procedure.js';
 import { updateProcedureMetadataCommand } from './commands/update-procedure-metadata.js';
 import { getEligibleVersionPreviewQuery } from './queries/get-eligible-version-preview.js';
 import { getProcedureQuery } from './queries/get-procedure.js';
+import { listProcedureVersionsQuery } from './queries/list-procedure-versions.js';
 import { listProcedureTemplatesQuery } from './queries/list-procedure-templates.js';
 import { listProceduresQuery } from './queries/list-procedures.js';
 
@@ -83,6 +84,7 @@ export function registerProcedureQueries(
   return registry
     .register(getProcedureQuery())
     .register(listProceduresQuery())
+    .register(listProcedureVersionsQuery())
     .register(getEligibleVersionPreviewQuery(deps.holds === undefined ? {} : { holds: deps.holds }))
     .register(
       listProcedureTemplatesQuery(
