@@ -1,7 +1,7 @@
 import type { BlockReason, CapabilityMap, Instant } from '@procedureos/contracts';
 import { trustedContext } from '@procedureos/kernel/testing';
 import { describe, expect, it } from 'vitest';
-import { viewerOf, visibleBlockReasons } from './read-model.js';
+import { activeSteps, viewerOf, visibleBlockReasons } from './read-model.js';
 import type { RuntimeQueryAuthz } from './read-model.js';
 
 const trusted = trustedContext({ tenantId: 'tnt_01JF0000000000000000000001' });
@@ -53,5 +53,21 @@ describe('runtime read model (T10-025)', () => {
     );
     expect(viewer.allowed('execution.read')).toBe(false);
     expect(viewer.seesHolds).toBe(false);
+  });
+
+  it('lists a locked controlled service action but no other locked step (SEQ-07)', () => {
+    const step = (nodeType: string, state: string, supersededByStepId: string | null = null) =>
+      ({ nodeId: nodeType, nodeType, state, supersededByStepId }) as never;
+    const listed = activeSteps([
+      step('service_action', 'LOCKED'),
+      step('approval', 'LOCKED'),
+      step('service_action', 'COMPLETED'),
+      step('service_action', 'LOCKED', 'stp_next'),
+      step('human_task', 'ASSIGNED'),
+    ]);
+    expect(listed.map((s) => [s.nodeType, s.state])).toEqual([
+      ['service_action', 'LOCKED'],
+      ['human_task', 'ASSIGNED'],
+    ]);
   });
 });

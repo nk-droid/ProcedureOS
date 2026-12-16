@@ -73,12 +73,17 @@ export function visibleBlockReasons(
 
 const TERMINAL_STEP: readonly string[] = STEP_TERMINAL_STATES;
 
-/** Steps a viewer may act on or wait for: not terminal, not locked, not superseded. */
+/**
+ * Steps a viewer may act on or wait for: not terminal, not locked, not superseded. A locked
+ * controlled service action (the qualification decision) is listed too: the control owner may try
+ * the decision before the work is done, and the backend refuses it with the open obligations
+ * (SEQ-07). It offers no next action while locked.
+ */
 export function activeSteps(steps: readonly ExecStep[]): ExecStep[] {
   return steps.filter(
     (step) =>
       !TERMINAL_STEP.includes(step.state) &&
-      step.state !== 'LOCKED' &&
+      (step.state !== 'LOCKED' || step.nodeType === 'service_action') &&
       step.supersededByStepId === null,
   );
 }
