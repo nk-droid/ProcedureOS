@@ -2,7 +2,7 @@ import type { ColumnType } from 'kysely';
 
 /**
  * Kysely shapes of the runtime tables the state repository reads and writes (migration
- * `0019_runtime_tables`, S10 design §3). JSON columns are written as JSON text: `pg` would send a
+ * `0022_runtime_tables`, S10 design §3). JSON columns are written as JSON text: `pg` would send a
  * JavaScript array as a Postgres array. Decisions, checkpoints and timers get their repositories
  * with the units that write them (T10-006 onwards).
  */

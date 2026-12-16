@@ -107,7 +107,7 @@ const snapshotRow = (tenant: TenantId, n: number, id: string) => ({
 
 const HASH = `sha256:${'0'.repeat(64)}`;
 const AT = '2026-12-10T12:00:00.000Z';
-/** S10 runtime run columns (0019_runtime_tables); child tables reference the tenant's run. */
+/** S10 runtime run columns (0022_runtime_tables); child tables reference the tenant's run. */
 const runColumns = () => ({
   procedure_id: 'prc_01JF0000000000000000000001',
   procedure_key: 'incoming-inspection',

@@ -80,7 +80,7 @@ afterAll(async () => {
   await tdb.stop();
 });
 
-describe('source_blobs (0022)', () => {
+describe('source_blobs (0023)', () => {
   it('stores, reads back and ignores a re-put of the same content', async () => {
     const { ref, bytes } = blob(tenantA, 'SQ-1.1 Inspect the weld.');
     const key = await inTenant(tenantA, (tx) => storeFor(tx).putIfAbsent(ref, bytes));
