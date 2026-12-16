@@ -27,6 +27,20 @@ export function referenceIr(): RuntimeIr {
   return adapted.ir;
 }
 
+/**
+ * The S19 reference procedure v1.0.0 (`manufacturing.scoped-supplier-qualification`, IF-43) as
+ * the S06 compiler emits it: `fixtures/scoped-supplier-qualification-1.0.0.ir.json`, kept in step
+ * with the package by the control-plane T10-008 contract test.
+ */
+export function supplierQualificationIr(): RuntimeIr {
+  const path = fileURLToPath(
+    new URL('../fixtures/scoped-supplier-qualification-1.0.0.ir.json', import.meta.url),
+  );
+  const adapted = adaptIr(JSON.parse(readFileSync(path, 'utf8')) as unknown, ARTIFACT_HASH);
+  if (!adapted.ok) throw new Error(`supplier IR does not adapt: ${JSON.stringify(adapted)}`);
+  return adapted.ir;
+}
+
 /** The S06 reference evaluator (IF-20). */
 export const evaluator: RuntimeEvaluator = { evaluate };
 
@@ -65,6 +79,7 @@ export type QualityFacts = {
   readonly scopeResolved?: FactFieldValue;
   readonly applicableUnresolvedFinding?: FactFieldValue;
   readonly nonWaivableBlocker?: FactFieldValue;
+  readonly requiredEffectivenessUnverified?: FactFieldValue;
   readonly state?: FactFieldValue;
 };
 
@@ -94,16 +109,17 @@ export function snapshot(
           scopeResolved: facts.scopeResolved ?? field(true),
           applicableUnresolvedFinding: facts.applicableUnresolvedFinding ?? field(false),
           nonWaivableBlocker: facts.nonWaivableBlocker ?? field(false),
+          requiredEffectivenessUnverified:
+            facts.requiredEffectivenessUnverified ??
+            field(false, { sourceKey: 'correctiveActionRegister', objectKey: 'CAPA-88' }),
         },
       },
     },
     sources: [
-      {
-        sourceKey: 'qualityFindingRegister',
-        role: 'REQUIRED',
-        coverage,
-        truncated: false,
-      } as SourceCoverage,
+      ...['qualityFindingRegister', 'correctiveActionRegister'].map(
+        (sourceKey) =>
+          ({ sourceKey, role: 'REQUIRED', coverage, truncated: false }) as SourceCoverage,
+      ),
     ],
   } as unknown as DecisionSnapshot;
 }

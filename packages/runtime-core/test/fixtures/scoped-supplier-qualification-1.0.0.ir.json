@@ -1,0 +1,3113 @@
+{
+  "irVersion": "1.0.0",
+  "pdlSchemaVersion": "1.1",
+  "compiler": {
+    "name": "@procedureos/compiler",
+    "version": "0.1.0",
+    "optionsHash": "sha256:74ac390ba1e340811619f1292deed8d48cd85fa8b40fbed0771651a6e3802642",
+    "features": [],
+    "evaluatorProfile": {
+      "decimalPrecision": 34,
+      "rounding": "HALF_EVEN",
+      "stepLimit": 10000,
+      "collectionLimit": 1000,
+      "stringLimit": 4096
+    }
+  },
+  "procedure": {
+    "key": "manufacturing.scoped-supplier-qualification",
+    "releaseVersion": "1.0.0",
+    "domain": "manufacturing",
+    "name": {
+      "key": "procedure.name"
+    },
+    "description": {
+      "key": "procedure.description"
+    }
+  },
+  "inputs": [
+    {
+      "name": "componentId",
+      "type": {
+        "kind": "string",
+        "nullable": false
+      },
+      "required": true,
+      "default": null,
+      "sensitivity": "INTERNAL",
+      "label": {
+        "key": "inputs.componentId.label"
+      }
+    },
+    {
+      "name": "componentRevision",
+      "type": {
+        "kind": "string",
+        "nullable": false
+      },
+      "required": true,
+      "default": null,
+      "sensitivity": "INTERNAL",
+      "label": {
+        "key": "inputs.componentRevision.label"
+      }
+    },
+    {
+      "name": "declaredCriticality",
+      "type": {
+        "kind": "enum",
+        "nullable": false,
+        "values": ["low", "medium", "high", "critical"]
+      },
+      "required": true,
+      "default": null,
+      "sensitivity": "INTERNAL",
+      "label": {
+        "key": "inputs.declaredCriticality.label"
+      }
+    },
+    {
+      "name": "qualificationRequestKey",
+      "type": {
+        "kind": "string",
+        "nullable": false
+      },
+      "required": true,
+      "default": null,
+      "sensitivity": "INTERNAL",
+      "label": {
+        "key": "inputs.qualificationRequestKey.label"
+      }
+    },
+    {
+      "name": "receivingPlantId",
+      "type": {
+        "kind": "string",
+        "nullable": false
+      },
+      "required": true,
+      "default": null,
+      "sensitivity": "INTERNAL",
+      "label": {
+        "key": "inputs.receivingPlantId.label"
+      }
+    },
+    {
+      "name": "supplierId",
+      "type": {
+        "kind": "string",
+        "nullable": false
+      },
+      "required": true,
+      "default": null,
+      "sensitivity": "INTERNAL",
+      "label": {
+        "key": "inputs.supplierId.label"
+      }
+    },
+    {
+      "name": "supplierSiteId",
+      "type": {
+        "kind": "string",
+        "nullable": false
+      },
+      "required": true,
+      "default": null,
+      "sensitivity": "INTERNAL",
+      "label": {
+        "key": "inputs.supplierSiteId.label"
+      }
+    }
+  ],
+  "outputs": [],
+  "variables": [],
+  "roles": [
+    {
+      "key": "complianceReviewer",
+      "mappingKey": "compliance",
+      "minMembers": 1,
+      "allowGroups": true,
+      "label": {
+        "key": "roles.complianceReviewer.label"
+      }
+    },
+    {
+      "key": "controlOwner",
+      "mappingKey": "qualification-control-owner",
+      "minMembers": 1,
+      "allowGroups": true,
+      "label": {
+        "key": "roles.controlOwner.label"
+      }
+    },
+    {
+      "key": "financeApprover",
+      "mappingKey": "finance-approvers",
+      "minMembers": 1,
+      "allowGroups": true,
+      "label": {
+        "key": "roles.financeApprover.label"
+      }
+    },
+    {
+      "key": "procurementOwner",
+      "mappingKey": "procurement",
+      "minMembers": 1,
+      "allowGroups": true,
+      "label": {
+        "key": "roles.procurementOwner.label"
+      }
+    },
+    {
+      "key": "qualityReviewer",
+      "mappingKey": "supplier-quality",
+      "minMembers": 1,
+      "allowGroups": true,
+      "label": {
+        "key": "roles.qualityReviewer.label"
+      }
+    }
+  ],
+  "policies": {
+    "requesterSelfApproval": "FORBIDDEN",
+    "evidencePerformerSoleApproval": "FORBIDDEN",
+    "authorPublisherSeparation": "REQUIRED",
+    "obligationRetirement": "EXPLICIT_AUTHORIZED_DISPOSITION",
+    "preserveOriginalDecision": true,
+    "defaultLifecycle": "EXECUTION_GATE",
+    "waivers": {
+      "requireExpiry": true,
+      "maxDuration": "P365D",
+      "approverRole": null
+    },
+    "separationOfDuties": [
+      {
+        "id": "restrictedDispositionIndependentOfQualityReviewer",
+        "kind": "DISTINCT_PERFORMERS",
+        "nodes": ["approveRestrictedDisposition", "qualityReview"]
+      }
+    ]
+  },
+  "evaluationContext": {
+    "evaluationTimeSource": "TRUSTED_RUNTIME_PER_EVALUATION",
+    "retryAndReplay": "REUSE_RECORDED_EVALUATION_TIME"
+  },
+  "qualificationScope": {
+    "kind": "component_revision",
+    "subjectKind": null,
+    "bindings": {
+      "component": {
+        "src": "inputs.componentId",
+        "ast": {
+          "k": "path",
+          "root": "inputs",
+          "segs": ["componentId"]
+        },
+        "type": {
+          "kind": "string",
+          "nullable": false
+        },
+        "refs": ["inputs.componentId"],
+        "contextRefs": []
+      },
+      "receivingPlant": {
+        "src": "inputs.receivingPlantId",
+        "ast": {
+          "k": "path",
+          "root": "inputs",
+          "segs": ["receivingPlantId"]
+        },
+        "type": {
+          "kind": "string",
+          "nullable": false
+        },
+        "refs": ["inputs.receivingPlantId"],
+        "contextRefs": []
+      },
+      "revision": {
+        "src": "inputs.componentRevision",
+        "ast": {
+          "k": "path",
+          "root": "inputs",
+          "segs": ["componentRevision"]
+        },
+        "type": {
+          "kind": "string",
+          "nullable": false
+        },
+        "refs": ["inputs.componentRevision"],
+        "contextRefs": []
+      },
+      "supplier": {
+        "src": "inputs.supplierId",
+        "ast": {
+          "k": "path",
+          "root": "inputs",
+          "segs": ["supplierId"]
+        },
+        "type": {
+          "kind": "string",
+          "nullable": false
+        },
+        "refs": ["inputs.supplierId"],
+        "contextRefs": []
+      },
+      "supplierSite": {
+        "src": "inputs.supplierSiteId",
+        "ast": {
+          "k": "path",
+          "root": "inputs",
+          "segs": ["supplierSiteId"]
+        },
+        "type": {
+          "kind": "string",
+          "nullable": false
+        },
+        "refs": ["inputs.supplierSiteId"],
+        "contextRefs": []
+      }
+    },
+    "missingDimension": "REQUIRE_IDENTITY_REVIEW",
+    "broadening": "EXPLICIT_REVIEWED_SCOPE_VERSION_ONLY",
+    "membershipRef": null
+  },
+  "contextContract": {
+    "ref": "context-contract:manufacturing.scoped-supplier-qualification@1.0.0",
+    "contentHash": "sha256:082a3a26917085ae0c6836bc429ad141dbfef67cd1fa05fbd265e836248a4d84",
+    "normalized": {
+      "version": "1.0.0",
+      "discovery": "adapter:teamwork-graph-supported-relations@1.0.0",
+      "authoritativeRecords": "adapter:jira-scoped-quality@1.0.0",
+      "identityMapping": "reviewed_stable_ids",
+      "requiredSources": ["qualityFindingRegister", "correctiveActionRegister"],
+      "requiredFacts": [
+        "scopeResolved",
+        "applicableUnresolvedFinding",
+        "requiredEffectivenessUnverified",
+        "nonWaivableBlocker"
+      ],
+      "requiredCoverage": "COMPLETE_WITHIN_DECLARED_SCOPE",
+      "maxAgeSeconds": 120,
+      "onIncomplete": "context_review_and_hold",
+      "onConflict": "context_review_and_hold",
+      "noResultsMeansClear": false,
+      "negativeFactRule": "approved_coverage_and_source_verification"
+    }
+  },
+  "contextFacts": [
+    {
+      "root": "qualityContext",
+      "schemaRef": "schema:scoped-quality-context@1.0.0",
+      "schemaHash": "sha256:9eb2af7b53b910e7ec167d9e45f3f2aac60fa445d4e32ad94ffbc82f07d7383e",
+      "fields": [
+        {
+          "name": "applicableUnresolvedFinding",
+          "type": {
+            "kind": "boolean",
+            "nullable": true
+          },
+          "required": true,
+          "sources": [],
+          "maxAgeSeconds": null
+        },
+        {
+          "name": "nonWaivableBlocker",
+          "type": {
+            "kind": "boolean",
+            "nullable": true
+          },
+          "required": true,
+          "sources": [],
+          "maxAgeSeconds": null
+        },
+        {
+          "name": "requiredEffectivenessUnverified",
+          "type": {
+            "kind": "boolean",
+            "nullable": true
+          },
+          "required": true,
+          "sources": [],
+          "maxAgeSeconds": null
+        },
+        {
+          "name": "scopeResolved",
+          "type": {
+            "kind": "boolean",
+            "nullable": true
+          },
+          "required": true,
+          "sources": [],
+          "maxAgeSeconds": null
+        },
+        {
+          "name": "scopeVersion",
+          "type": {
+            "kind": "string",
+            "nullable": true
+          },
+          "required": false,
+          "sources": [],
+          "maxAgeSeconds": null
+        },
+        {
+          "name": "snapshotId",
+          "type": {
+            "kind": "string",
+            "nullable": false
+          },
+          "required": false,
+          "sources": [],
+          "maxAgeSeconds": null
+        },
+        {
+          "name": "sourceFindingIds",
+          "type": {
+            "kind": "array",
+            "nullable": true,
+            "of": {
+              "kind": "string",
+              "nullable": false
+            }
+          },
+          "required": false,
+          "sources": [],
+          "maxAgeSeconds": null
+        },
+        {
+          "name": "state",
+          "type": {
+            "kind": "enum",
+            "nullable": false,
+            "values": ["known", "unknown", "stale", "conflict"]
+          },
+          "required": false,
+          "sources": [],
+          "maxAgeSeconds": null
+        }
+      ]
+    }
+  ],
+  "decisionRules": {
+    "evaluation": "FIRST_MATCH_IN_DECLARED_ORDER",
+    "output": {
+      "name": "qualityDecision",
+      "schemaRef": "schema:qualification-route@1.0.0",
+      "schemaHash": "sha256:9b98073a17cde7f91a580d89aefce3b51d34613ff1bd059e163389bcf4b42c17",
+      "fields": [
+        "route",
+        "reasonCodes",
+        "matchedRuleIds",
+        "permittedDispositions",
+        "obligationRevision",
+        "decisionId"
+      ]
+    },
+    "routeClasses": {
+      "CONTEXT_REVIEW": "REVIEW",
+      "ENHANCED": "PROCEED",
+      "HOLD": "HOLD",
+      "STANDARD": "PROCEED"
+    },
+    "evaluatedAt": ["evaluateQualityContext", "reevaluateQualityContext"],
+    "otherwise": {
+      "route": "CONTEXT_REVIEW",
+      "routeClass": "REVIEW",
+      "permittedDispositions": [],
+      "activate": []
+    },
+    "rules": [
+      {
+        "id": "unresolvedContext",
+        "order": 0,
+        "when": {
+          "src": "qualityContext.state != 'known' or qualityContext.scopeResolved != true",
+          "ast": {
+            "k": "or",
+            "es": [
+              {
+                "k": "cmp",
+                "op": "!=",
+                "l": {
+                  "k": "path",
+                  "root": "qualityContext",
+                  "segs": ["state"]
+                },
+                "r": {
+                  "k": "lit",
+                  "t": "string",
+                  "v": "known"
+                }
+              },
+              {
+                "k": "cmp",
+                "op": "!=",
+                "l": {
+                  "k": "path",
+                  "root": "qualityContext",
+                  "segs": ["scopeResolved"]
+                },
+                "r": {
+                  "k": "lit",
+                  "t": "boolean",
+                  "v": true
+                }
+              }
+            ]
+          },
+          "type": {
+            "kind": "tribool",
+            "nullable": false
+          },
+          "refs": ["qualityContext.scopeResolved", "qualityContext.state"],
+          "contextRefs": ["qualityContext.scopeResolved", "qualityContext.state"]
+        },
+        "inputs": [
+          {
+            "path": "qualityContext.scopeResolved",
+            "type": {
+              "kind": "boolean",
+              "nullable": true
+            },
+            "required": true,
+            "factRoot": "qualityContext"
+          },
+          {
+            "path": "qualityContext.state",
+            "type": {
+              "kind": "enum",
+              "nullable": false,
+              "values": ["known", "unknown", "stale", "conflict"]
+            },
+            "required": false,
+            "factRoot": "qualityContext"
+          }
+        ],
+        "outcomes": {
+          "TRUE": {
+            "route": "CONTEXT_REVIEW",
+            "routeClass": "REVIEW",
+            "permittedDispositions": [],
+            "activate": []
+          },
+          "FALSE": "NEXT",
+          "UNKNOWN": {
+            "route": "CONTEXT_REVIEW",
+            "routeClass": "REVIEW",
+            "permittedDispositions": [],
+            "activate": []
+          }
+        },
+        "appliesTo": null,
+        "provenance": ["source-clause:id:SQ-4.2", "source-clause:id:SQ-4.3.1"],
+        "rationale": null
+      },
+      {
+        "id": "nonWaivableQualityBlock",
+        "order": 1,
+        "when": {
+          "src": "qualityContext.nonWaivableBlocker == true",
+          "ast": {
+            "k": "cmp",
+            "op": "==",
+            "l": {
+              "k": "path",
+              "root": "qualityContext",
+              "segs": ["nonWaivableBlocker"]
+            },
+            "r": {
+              "k": "lit",
+              "t": "boolean",
+              "v": true
+            }
+          },
+          "type": {
+            "kind": "tribool",
+            "nullable": false
+          },
+          "refs": ["qualityContext.nonWaivableBlocker"],
+          "contextRefs": ["qualityContext.nonWaivableBlocker"]
+        },
+        "inputs": [
+          {
+            "path": "qualityContext.nonWaivableBlocker",
+            "type": {
+              "kind": "boolean",
+              "nullable": true
+            },
+            "required": true,
+            "factRoot": "qualityContext"
+          }
+        ],
+        "outcomes": {
+          "TRUE": {
+            "route": "HOLD",
+            "routeClass": "HOLD",
+            "permittedDispositions": [],
+            "activate": []
+          },
+          "FALSE": "NEXT",
+          "UNKNOWN": {
+            "route": "CONTEXT_REVIEW",
+            "routeClass": "REVIEW",
+            "permittedDispositions": [],
+            "activate": []
+          }
+        },
+        "appliesTo": null,
+        "provenance": ["source-clause:id:SQ-4.4"],
+        "rationale": null
+      },
+      {
+        "id": "applicableQualityRisk",
+        "order": 2,
+        "when": {
+          "src": "qualityContext.applicableUnresolvedFinding == true or qualityContext.requiredEffectivenessUnverified == true",
+          "ast": {
+            "k": "or",
+            "es": [
+              {
+                "k": "cmp",
+                "op": "==",
+                "l": {
+                  "k": "path",
+                  "root": "qualityContext",
+                  "segs": ["applicableUnresolvedFinding"]
+                },
+                "r": {
+                  "k": "lit",
+                  "t": "boolean",
+                  "v": true
+                }
+              },
+              {
+                "k": "cmp",
+                "op": "==",
+                "l": {
+                  "k": "path",
+                  "root": "qualityContext",
+                  "segs": ["requiredEffectivenessUnverified"]
+                },
+                "r": {
+                  "k": "lit",
+                  "t": "boolean",
+                  "v": true
+                }
+              }
+            ]
+          },
+          "type": {
+            "kind": "tribool",
+            "nullable": false
+          },
+          "refs": [
+            "qualityContext.applicableUnresolvedFinding",
+            "qualityContext.requiredEffectivenessUnverified"
+          ],
+          "contextRefs": [
+            "qualityContext.applicableUnresolvedFinding",
+            "qualityContext.requiredEffectivenessUnverified"
+          ]
+        },
+        "inputs": [
+          {
+            "path": "qualityContext.applicableUnresolvedFinding",
+            "type": {
+              "kind": "boolean",
+              "nullable": true
+            },
+            "required": true,
+            "factRoot": "qualityContext"
+          },
+          {
+            "path": "qualityContext.requiredEffectivenessUnverified",
+            "type": {
+              "kind": "boolean",
+              "nullable": true
+            },
+            "required": true,
+            "factRoot": "qualityContext"
+          }
+        ],
+        "outcomes": {
+          "TRUE": {
+            "route": "ENHANCED",
+            "routeClass": "PROCEED",
+            "permittedDispositions": ["QUALIFIED_WITH_RESTRICTIONS"],
+            "activate": [
+              "complianceReview",
+              "containment",
+              "effectivenessFollowUp",
+              "independentQuality",
+              "restrictedDisposition"
+            ]
+          },
+          "FALSE": "NEXT",
+          "UNKNOWN": {
+            "route": "CONTEXT_REVIEW",
+            "routeClass": "REVIEW",
+            "permittedDispositions": [],
+            "activate": []
+          }
+        },
+        "appliesTo": null,
+        "provenance": [
+          "source-clause:id:SQ-4.3",
+          "source-clause:id:SQ-4.3.1",
+          "source-clause:id:SQ-4.5",
+          "source-clause:id:SQ-4.6"
+        ],
+        "rationale": null
+      },
+      {
+        "id": "verifiedOrdinaryContext",
+        "order": 3,
+        "when": {
+          "src": "qualityContext.applicableUnresolvedFinding == false and qualityContext.requiredEffectivenessUnverified == false and qualityContext.nonWaivableBlocker == false",
+          "ast": {
+            "k": "and",
+            "es": [
+              {
+                "k": "cmp",
+                "op": "==",
+                "l": {
+                  "k": "path",
+                  "root": "qualityContext",
+                  "segs": ["applicableUnresolvedFinding"]
+                },
+                "r": {
+                  "k": "lit",
+                  "t": "boolean",
+                  "v": false
+                }
+              },
+              {
+                "k": "cmp",
+                "op": "==",
+                "l": {
+                  "k": "path",
+                  "root": "qualityContext",
+                  "segs": ["requiredEffectivenessUnverified"]
+                },
+                "r": {
+                  "k": "lit",
+                  "t": "boolean",
+                  "v": false
+                }
+              },
+              {
+                "k": "cmp",
+                "op": "==",
+                "l": {
+                  "k": "path",
+                  "root": "qualityContext",
+                  "segs": ["nonWaivableBlocker"]
+                },
+                "r": {
+                  "k": "lit",
+                  "t": "boolean",
+                  "v": false
+                }
+              }
+            ]
+          },
+          "type": {
+            "kind": "tribool",
+            "nullable": false
+          },
+          "refs": [
+            "qualityContext.applicableUnresolvedFinding",
+            "qualityContext.nonWaivableBlocker",
+            "qualityContext.requiredEffectivenessUnverified"
+          ],
+          "contextRefs": [
+            "qualityContext.applicableUnresolvedFinding",
+            "qualityContext.nonWaivableBlocker",
+            "qualityContext.requiredEffectivenessUnverified"
+          ]
+        },
+        "inputs": [
+          {
+            "path": "qualityContext.applicableUnresolvedFinding",
+            "type": {
+              "kind": "boolean",
+              "nullable": true
+            },
+            "required": true,
+            "factRoot": "qualityContext"
+          },
+          {
+            "path": "qualityContext.nonWaivableBlocker",
+            "type": {
+              "kind": "boolean",
+              "nullable": true
+            },
+            "required": true,
+            "factRoot": "qualityContext"
+          },
+          {
+            "path": "qualityContext.requiredEffectivenessUnverified",
+            "type": {
+              "kind": "boolean",
+              "nullable": true
+            },
+            "required": true,
+            "factRoot": "qualityContext"
+          }
+        ],
+        "outcomes": {
+          "TRUE": {
+            "route": "STANDARD",
+            "routeClass": "PROCEED",
+            "permittedDispositions": ["QUALIFIED"],
+            "activate": []
+          },
+          "FALSE": "NEXT",
+          "UNKNOWN": {
+            "route": "CONTEXT_REVIEW",
+            "routeClass": "REVIEW",
+            "permittedDispositions": [],
+            "activate": []
+          }
+        },
+        "appliesTo": null,
+        "provenance": ["source-clause:id:SQ-6.4"],
+        "rationale": null
+      }
+    ]
+  },
+  "obligations": [
+    {
+      "id": "complianceReview",
+      "label": {
+        "key": "obligations.complianceReview.label"
+      },
+      "applicability": {
+        "kind": "ACTIVATED_BY_RULE",
+        "when": null,
+        "activatedBy": ["applicableQualityRisk"]
+      },
+      "lifecycle": "EXECUTION_GATE",
+      "satisfiedBy": {
+        "node": "complianceReview",
+        "evidenceContract": "evidence:compliance-review@1.0.0",
+        "approvalRole": "complianceReviewer",
+        "approvalOutcome": "APPROVE"
+      },
+      "waivable": false,
+      "owner": null,
+      "dueWithin": null,
+      "breachPolicy": null,
+      "retirement": "EXPLICIT_AUTHORIZED_DISPOSITION",
+      "preserveOriginalDecision": true,
+      "provenance": ["source-clause:id:SQ-5.2"]
+    },
+    {
+      "id": "containment",
+      "label": {
+        "key": "obligations.containment.label"
+      },
+      "applicability": {
+        "kind": "ACTIVATED_BY_RULE",
+        "when": null,
+        "activatedBy": ["applicableQualityRisk"]
+      },
+      "lifecycle": "EXECUTION_GATE",
+      "satisfiedBy": {
+        "node": "collectContainment",
+        "evidenceContract": "evidence:scoped-containment@1.0.0",
+        "approvalRole": null,
+        "approvalOutcome": null
+      },
+      "waivable": false,
+      "owner": null,
+      "dueWithin": null,
+      "breachPolicy": null,
+      "retirement": "EXPLICIT_AUTHORIZED_DISPOSITION",
+      "preserveOriginalDecision": true,
+      "provenance": ["source-clause:id:SQ-4.5", "source-clause:id:SQ-5.1"]
+    },
+    {
+      "id": "effectivenessFollowUp",
+      "label": {
+        "key": "obligations.effectivenessFollowUp.label"
+      },
+      "applicability": {
+        "kind": "ACTIVATED_BY_RULE",
+        "when": null,
+        "activatedBy": ["applicableQualityRisk"]
+      },
+      "lifecycle": "QUALIFICATION_CONDITION",
+      "satisfiedBy": {
+        "node": "recordQualificationDecision",
+        "evidenceContract": null,
+        "approvalRole": null,
+        "approvalOutcome": null
+      },
+      "waivable": false,
+      "owner": "controlOwner",
+      "dueWithin": "P7D",
+      "breachPolicy": "HOLD_QUALIFICATION",
+      "retirement": "EXPLICIT_AUTHORIZED_DISPOSITION",
+      "preserveOriginalDecision": true,
+      "provenance": ["source-clause:id:SQ-5.4"]
+    },
+    {
+      "id": "financeApproval",
+      "label": {
+        "key": "obligations.financeApproval.label"
+      },
+      "applicability": {
+        "kind": "ALWAYS_BEFORE_QUALIFICATION",
+        "when": null,
+        "activatedBy": []
+      },
+      "lifecycle": "EXECUTION_GATE",
+      "satisfiedBy": {
+        "node": "financeApproval",
+        "evidenceContract": null,
+        "approvalRole": "financeApprover",
+        "approvalOutcome": "APPROVE"
+      },
+      "waivable": false,
+      "owner": null,
+      "dueWithin": null,
+      "breachPolicy": null,
+      "retirement": "EXPLICIT_AUTHORIZED_DISPOSITION",
+      "preserveOriginalDecision": true,
+      "provenance": ["source-clause:id:SQ-6.1"]
+    },
+    {
+      "id": "independentQuality",
+      "label": {
+        "key": "obligations.independentQuality.label"
+      },
+      "applicability": {
+        "kind": "ACTIVATED_BY_RULE",
+        "when": null,
+        "activatedBy": ["applicableQualityRisk"]
+      },
+      "lifecycle": "EXECUTION_GATE",
+      "satisfiedBy": {
+        "node": "qualityReview",
+        "evidenceContract": "evidence:quality-review@1.0.0",
+        "approvalRole": "qualityReviewer",
+        "approvalOutcome": "APPROVE"
+      },
+      "waivable": false,
+      "owner": null,
+      "dueWithin": null,
+      "breachPolicy": null,
+      "retirement": "EXPLICIT_AUTHORIZED_DISPOSITION",
+      "preserveOriginalDecision": true,
+      "provenance": ["source-clause:id:SQ-5.2"]
+    },
+    {
+      "id": "restrictedDisposition",
+      "label": {
+        "key": "obligations.restrictedDisposition.label"
+      },
+      "applicability": {
+        "kind": "ACTIVATED_BY_RULE",
+        "when": null,
+        "activatedBy": ["applicableQualityRisk"]
+      },
+      "lifecycle": "EXECUTION_GATE",
+      "satisfiedBy": {
+        "node": "approveRestrictedDisposition",
+        "evidenceContract": "evidence:restricted-disposition@1.0.0",
+        "approvalRole": "controlOwner",
+        "approvalOutcome": "APPROVE"
+      },
+      "waivable": false,
+      "owner": null,
+      "dueWithin": null,
+      "breachPolicy": null,
+      "retirement": "EXPLICIT_AUTHORIZED_DISPOSITION",
+      "preserveOriginalDecision": true,
+      "provenance": ["source-clause:id:SQ-5.3"]
+    },
+    {
+      "id": "supplierIdentity",
+      "label": {
+        "key": "obligations.supplierIdentity.label"
+      },
+      "applicability": {
+        "kind": "ALWAYS",
+        "when": null,
+        "activatedBy": []
+      },
+      "lifecycle": "EXECUTION_GATE",
+      "satisfiedBy": {
+        "node": "collectSupplierIdentity",
+        "evidenceContract": "evidence:supplier-identity@1.0.0",
+        "approvalRole": null,
+        "approvalOutcome": null
+      },
+      "waivable": false,
+      "owner": null,
+      "dueWithin": null,
+      "breachPolicy": null,
+      "retirement": "EXPLICIT_AUTHORIZED_DISPOSITION",
+      "preserveOriginalDecision": true,
+      "provenance": ["source-clause:id:SQ-3.1", "source-clause:id:SQ-3.2"]
+    }
+  ],
+  "evidenceRequirements": [
+    {
+      "id": "approveRestrictedDisposition:evidence:restricted-disposition@1.0.0",
+      "node": "approveRestrictedDisposition",
+      "contractRef": "evidence:restricted-disposition@1.0.0",
+      "contractHash": "sha256:151f483f100e8639ea0760e1aa5060bb1ba10ea3272d6a6f8b7aebeba5b4e8ea",
+      "requiredWhen": {
+        "kind": "OBLIGATION_ACTIVE",
+        "obligation": "restrictedDisposition"
+      },
+      "minItems": 1,
+      "acceptableMethods": [],
+      "reviewerRole": null
+    },
+    {
+      "id": "collectContainment:evidence:scoped-containment@1.0.0",
+      "node": "collectContainment",
+      "contractRef": "evidence:scoped-containment@1.0.0",
+      "contractHash": "sha256:8762df28162f37e5a9b299e9e87e907c82afa64d3a410643359a2c147f7b8d83",
+      "requiredWhen": {
+        "kind": "OBLIGATION_ACTIVE",
+        "obligation": "containment"
+      },
+      "minItems": 1,
+      "acceptableMethods": [],
+      "reviewerRole": null
+    },
+    {
+      "id": "collectSupplierIdentity:evidence:supplier-identity@1.0.0",
+      "node": "collectSupplierIdentity",
+      "contractRef": "evidence:supplier-identity@1.0.0",
+      "contractHash": "sha256:6769201f4eab15fc08eee26dfab8e5ac832f2975c40b685309d86191eb2b7242",
+      "requiredWhen": {
+        "kind": "ALWAYS"
+      },
+      "minItems": 1,
+      "acceptableMethods": [],
+      "reviewerRole": null
+    },
+    {
+      "id": "complianceReview:evidence:compliance-review@1.0.0",
+      "node": "complianceReview",
+      "contractRef": "evidence:compliance-review@1.0.0",
+      "contractHash": "sha256:c6a35ade431cf52315b12dff241c1bf52e9094dbba0ec7c4f7a5872c615735a6",
+      "requiredWhen": {
+        "kind": "OBLIGATION_ACTIVE",
+        "obligation": "complianceReview"
+      },
+      "minItems": 1,
+      "acceptableMethods": [],
+      "reviewerRole": null
+    },
+    {
+      "id": "qualityReview:evidence:quality-review@1.0.0",
+      "node": "qualityReview",
+      "contractRef": "evidence:quality-review@1.0.0",
+      "contractHash": "sha256:fb067eab5ec73aa24952cc2008a6b6311d1e0fd02e641767984272e65781e716",
+      "requiredWhen": {
+        "kind": "OBLIGATION_ACTIVE",
+        "obligation": "independentQuality"
+      },
+      "minItems": 1,
+      "acceptableMethods": [],
+      "reviewerRole": null
+    }
+  ],
+  "evidenceContracts": [],
+  "forms": [],
+  "nodes": [
+    {
+      "id": "approveRestrictedDisposition",
+      "type": "approval",
+      "name": {
+        "key": "nodes.approveRestrictedDisposition.name"
+      },
+      "controlled": true,
+      "outcomes": ["APPROVE", "REJECT", "REQUEST_CHANGES"],
+      "assignment": null,
+      "config": {
+        "approverRole": "controlOwner",
+        "mode": "SINGLE",
+        "quorum": null,
+        "sod": {
+          "forbidRequester": true,
+          "forbidPerformersOf": ["qualityReview"]
+        },
+        "form": null,
+        "requireCommentOn": ["REJECT", "REQUEST_CHANGES"]
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": ["evidence:restricted-disposition@1.0.0"],
+      "satisfies": ["restrictedDisposition"],
+      "checkpoint": "CONTROLLED_APPROVAL",
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "collectContainment",
+      "type": "evidence_collection",
+      "name": {
+        "key": "nodes.collectContainment.name"
+      },
+      "controlled": false,
+      "outcomes": ["COMPLETED", "FAILED"],
+      "assignment": {
+        "role": "procurementOwner",
+        "strategy": "ROLE_QUEUE",
+        "fromInput": null
+      },
+      "config": {
+        "form": null
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": ["evidence:scoped-containment@1.0.0"],
+      "satisfies": ["containment"],
+      "checkpoint": null,
+      "retry": null,
+      "timeout": null,
+      "onFailure": {
+        "raise": "evidenceNotProvided"
+      },
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "collectSupplierIdentity",
+      "type": "evidence_collection",
+      "name": {
+        "key": "nodes.collectSupplierIdentity.name"
+      },
+      "controlled": false,
+      "outcomes": ["COMPLETED", "FAILED"],
+      "assignment": {
+        "role": "procurementOwner",
+        "strategy": "ROLE_QUEUE",
+        "fromInput": null
+      },
+      "config": {
+        "form": null
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": ["evidence:supplier-identity@1.0.0"],
+      "satisfies": ["supplierIdentity"],
+      "checkpoint": null,
+      "retry": null,
+      "timeout": null,
+      "onFailure": {
+        "raise": "evidenceNotProvided"
+      },
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "complianceReview",
+      "type": "approval",
+      "name": {
+        "key": "nodes.complianceReview.name"
+      },
+      "controlled": true,
+      "outcomes": ["APPROVE", "REJECT", "REQUEST_CHANGES"],
+      "assignment": null,
+      "config": {
+        "approverRole": "complianceReviewer",
+        "mode": "SINGLE",
+        "quorum": null,
+        "sod": {
+          "forbidRequester": true,
+          "forbidPerformersOf": []
+        },
+        "form": null,
+        "requireCommentOn": ["REJECT", "REQUEST_CHANGES"]
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": ["evidence:compliance-review@1.0.0"],
+      "satisfies": ["complianceReview"],
+      "checkpoint": "CONTROLLED_APPROVAL",
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "contextReview",
+      "type": "human_task",
+      "name": {
+        "key": "nodes.contextReview.name"
+      },
+      "controlled": false,
+      "outcomes": ["REEVALUATE", "CLOSE_UNRESOLVED"],
+      "assignment": {
+        "role": "controlOwner",
+        "strategy": "ROLE_QUEUE",
+        "fromInput": null
+      },
+      "config": {
+        "form": null,
+        "declaredOutcomes": ["REEVALUATE", "CLOSE_UNRESOLVED"]
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": [],
+      "satisfies": [],
+      "checkpoint": null,
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "decisionRevalidationReview",
+      "type": "human_task",
+      "name": {
+        "key": "nodes.decisionRevalidationReview.name"
+      },
+      "controlled": false,
+      "outcomes": ["TERMINATE"],
+      "assignment": {
+        "role": "controlOwner",
+        "strategy": "ROLE_QUEUE",
+        "fromInput": null
+      },
+      "config": {
+        "form": null,
+        "declaredOutcomes": ["TERMINATE"]
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": [],
+      "satisfies": [],
+      "checkpoint": null,
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "endContextUnresolved",
+      "type": "end",
+      "name": {
+        "key": "nodes.endContextUnresolved.name"
+      },
+      "controlled": false,
+      "outcomes": [],
+      "assignment": null,
+      "config": {
+        "outcome": "EXCEPTION",
+        "disposition": null
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": [],
+      "satisfies": [],
+      "checkpoint": null,
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "endCorrectionLimitReached",
+      "type": "end",
+      "name": {
+        "key": "nodes.endCorrectionLimitReached.name"
+      },
+      "controlled": false,
+      "outcomes": [],
+      "assignment": null,
+      "config": {
+        "outcome": "EXCEPTION",
+        "disposition": null
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": [],
+      "satisfies": [],
+      "checkpoint": null,
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "endOnHold",
+      "type": "end",
+      "name": {
+        "key": "nodes.endOnHold.name"
+      },
+      "controlled": false,
+      "outcomes": [],
+      "assignment": null,
+      "config": {
+        "outcome": "EXCEPTION",
+        "disposition": null
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": [],
+      "satisfies": [],
+      "checkpoint": null,
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "endQualified",
+      "type": "end",
+      "name": {
+        "key": "nodes.endQualified.name"
+      },
+      "controlled": false,
+      "outcomes": [],
+      "assignment": null,
+      "config": {
+        "outcome": "SUCCESS",
+        "disposition": "QUALIFIED"
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": [],
+      "satisfies": [],
+      "checkpoint": null,
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "endQualifiedWithRestrictions",
+      "type": "end",
+      "name": {
+        "key": "nodes.endQualifiedWithRestrictions.name"
+      },
+      "controlled": false,
+      "outcomes": [],
+      "assignment": null,
+      "config": {
+        "outcome": "SUCCESS",
+        "disposition": "QUALIFIED_WITH_RESTRICTIONS"
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": [],
+      "satisfies": [],
+      "checkpoint": null,
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "endRejected",
+      "type": "end",
+      "name": {
+        "key": "nodes.endRejected.name"
+      },
+      "controlled": false,
+      "outcomes": [],
+      "assignment": null,
+      "config": {
+        "outcome": "EXCEPTION",
+        "disposition": null
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": [],
+      "satisfies": [],
+      "checkpoint": null,
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "endScopeUnresolved",
+      "type": "end",
+      "name": {
+        "key": "nodes.endScopeUnresolved.name"
+      },
+      "controlled": false,
+      "outcomes": [],
+      "assignment": null,
+      "config": {
+        "outcome": "EXCEPTION",
+        "disposition": null
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": [],
+      "satisfies": [],
+      "checkpoint": null,
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "evaluateQualityContext",
+      "type": "decision",
+      "name": {
+        "key": "nodes.evaluateQualityContext.name"
+      },
+      "controlled": false,
+      "outcomes": ["ROUTE:CONTEXT_REVIEW", "ROUTE:ENHANCED", "ROUTE:HOLD", "ROUTE:STANDARD"],
+      "assignment": null,
+      "config": {
+        "evaluate": "DECISION_RULES",
+        "evaluation": null
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": [],
+      "satisfies": [],
+      "checkpoint": "RUN_START",
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "financeApproval",
+      "type": "approval",
+      "name": {
+        "key": "nodes.financeApproval.name"
+      },
+      "controlled": true,
+      "outcomes": ["APPROVE", "REJECT", "REQUEST_CHANGES"],
+      "assignment": null,
+      "config": {
+        "approverRole": "financeApprover",
+        "mode": "SINGLE",
+        "quorum": null,
+        "sod": {
+          "forbidRequester": true,
+          "forbidPerformersOf": []
+        },
+        "form": null,
+        "requireCommentOn": ["REJECT", "REQUEST_CHANGES"]
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": [],
+      "satisfies": ["financeApproval"],
+      "checkpoint": "CONTROLLED_APPROVAL",
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "qualityHoldReview",
+      "type": "human_task",
+      "name": {
+        "key": "nodes.qualityHoldReview.name"
+      },
+      "controlled": false,
+      "outcomes": ["REEVALUATE", "CLOSE_ON_HOLD"],
+      "assignment": {
+        "role": "controlOwner",
+        "strategy": "ROLE_QUEUE",
+        "fromInput": null
+      },
+      "config": {
+        "form": null,
+        "declaredOutcomes": ["REEVALUATE", "CLOSE_ON_HOLD"]
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": [],
+      "satisfies": [],
+      "checkpoint": null,
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "qualityReview",
+      "type": "approval",
+      "name": {
+        "key": "nodes.qualityReview.name"
+      },
+      "controlled": true,
+      "outcomes": ["APPROVE", "REJECT", "REQUEST_CHANGES"],
+      "assignment": null,
+      "config": {
+        "approverRole": "qualityReviewer",
+        "mode": "SINGLE",
+        "quorum": null,
+        "sod": {
+          "forbidRequester": true,
+          "forbidPerformersOf": ["collectContainment"]
+        },
+        "form": null,
+        "requireCommentOn": ["REJECT", "REQUEST_CHANGES"]
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": ["evidence:quality-review@1.0.0"],
+      "satisfies": ["independentQuality"],
+      "checkpoint": "CONTROLLED_APPROVAL",
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "recordQualificationDecision",
+      "type": "service_action",
+      "name": {
+        "key": "nodes.recordQualificationDecision.name"
+      },
+      "controlled": true,
+      "outcomes": ["SUCCEEDED", "FAILED"],
+      "assignment": null,
+      "config": {
+        "action": "action:qualification.recordScopedDecision@1.0.0",
+        "actionHash": "sha256:b77d6937761a3f4f7edc5e98fd379ca26af7da8319b9451ded62346bcbb0e98a",
+        "idempotency": "RUN_NODE",
+        "compensation": null
+      },
+      "inputs": {
+        "decisionId": {
+          "src": "qualityDecision.decisionId",
+          "ast": {
+            "k": "path",
+            "root": "qualityDecision",
+            "segs": ["decisionId"]
+          },
+          "type": {
+            "kind": "string",
+            "nullable": false
+          },
+          "refs": ["qualityDecision.decisionId"],
+          "contextRefs": []
+        },
+        "qualificationRequestKey": {
+          "src": "inputs.qualificationRequestKey",
+          "ast": {
+            "k": "path",
+            "root": "inputs",
+            "segs": ["qualificationRequestKey"]
+          },
+          "type": {
+            "kind": "string",
+            "nullable": false
+          },
+          "refs": ["inputs.qualificationRequestKey"],
+          "contextRefs": []
+        }
+      },
+      "set": {},
+      "evidence": [],
+      "satisfies": ["effectivenessFollowUp"],
+      "checkpoint": "QUALIFICATION_DECISION",
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "reevaluateQualityContext",
+      "type": "decision",
+      "name": {
+        "key": "nodes.reevaluateQualityContext.name"
+      },
+      "controlled": false,
+      "outcomes": ["ROUTE:CONTEXT_REVIEW", "ROUTE:ENHANCED", "ROUTE:HOLD", "ROUTE:STANDARD"],
+      "assignment": null,
+      "config": {
+        "evaluate": "DECISION_RULES",
+        "evaluation": null
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": [],
+      "satisfies": [],
+      "checkpoint": null,
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "resolveScope",
+      "type": "validation",
+      "name": {
+        "key": "nodes.resolveScope.name"
+      },
+      "controlled": false,
+      "outcomes": ["VALID", "INVALID"],
+      "assignment": null,
+      "config": {
+        "checks": [
+          {
+            "id": "scopeDimensionsPresent",
+            "when": {
+              "src": "inputs.supplierId != '' and inputs.supplierSiteId != '' and inputs.receivingPlantId != '' and inputs.componentId != '' and inputs.componentRevision != ''",
+              "ast": {
+                "k": "and",
+                "es": [
+                  {
+                    "k": "cmp",
+                    "op": "!=",
+                    "l": {
+                      "k": "path",
+                      "root": "inputs",
+                      "segs": ["supplierId"]
+                    },
+                    "r": {
+                      "k": "lit",
+                      "t": "string",
+                      "v": ""
+                    }
+                  },
+                  {
+                    "k": "cmp",
+                    "op": "!=",
+                    "l": {
+                      "k": "path",
+                      "root": "inputs",
+                      "segs": ["supplierSiteId"]
+                    },
+                    "r": {
+                      "k": "lit",
+                      "t": "string",
+                      "v": ""
+                    }
+                  },
+                  {
+                    "k": "cmp",
+                    "op": "!=",
+                    "l": {
+                      "k": "path",
+                      "root": "inputs",
+                      "segs": ["receivingPlantId"]
+                    },
+                    "r": {
+                      "k": "lit",
+                      "t": "string",
+                      "v": ""
+                    }
+                  },
+                  {
+                    "k": "cmp",
+                    "op": "!=",
+                    "l": {
+                      "k": "path",
+                      "root": "inputs",
+                      "segs": ["componentId"]
+                    },
+                    "r": {
+                      "k": "lit",
+                      "t": "string",
+                      "v": ""
+                    }
+                  },
+                  {
+                    "k": "cmp",
+                    "op": "!=",
+                    "l": {
+                      "k": "path",
+                      "root": "inputs",
+                      "segs": ["componentRevision"]
+                    },
+                    "r": {
+                      "k": "lit",
+                      "t": "string",
+                      "v": ""
+                    }
+                  }
+                ]
+              },
+              "type": {
+                "kind": "boolean",
+                "nullable": false
+              },
+              "refs": [
+                "inputs.componentId",
+                "inputs.componentRevision",
+                "inputs.receivingPlantId",
+                "inputs.supplierId",
+                "inputs.supplierSiteId"
+              ],
+              "contextRefs": []
+            },
+            "message": {
+              "key": "nodes.resolveScope.checks.scopeDimensionsPresent.message"
+            },
+            "severity": "ERROR"
+          }
+        ]
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": [],
+      "satisfies": [],
+      "checkpoint": null,
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "routeRecordedDisposition",
+      "type": "decision",
+      "name": {
+        "key": "nodes.routeRecordedDisposition.name"
+      },
+      "controlled": false,
+      "outcomes": [],
+      "assignment": null,
+      "config": {
+        "evaluate": "CONDITIONS",
+        "evaluation": "EXCLUSIVE"
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": [],
+      "satisfies": [],
+      "checkpoint": null,
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "scopeIdentityReview",
+      "type": "human_task",
+      "name": {
+        "key": "nodes.scopeIdentityReview.name"
+      },
+      "controlled": false,
+      "outcomes": ["RESOLVED", "CANNOT_RESOLVE"],
+      "assignment": {
+        "role": "controlOwner",
+        "strategy": "ROLE_QUEUE",
+        "fromInput": null
+      },
+      "config": {
+        "form": null,
+        "declaredOutcomes": ["RESOLVED", "CANNOT_RESOLVE"]
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": [],
+      "satisfies": [],
+      "checkpoint": null,
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    },
+    {
+      "id": "start",
+      "type": "start",
+      "name": {
+        "key": "nodes.start.name"
+      },
+      "controlled": false,
+      "outcomes": ["NEXT"],
+      "assignment": null,
+      "config": {
+        "initiatorRoles": ["procurementOwner"]
+      },
+      "inputs": {},
+      "set": {},
+      "evidence": [],
+      "satisfies": [],
+      "checkpoint": null,
+      "retry": null,
+      "timeout": null,
+      "onFailure": null,
+      "due": null,
+      "replaces": [],
+      "features": []
+    }
+  ],
+  "edges": [
+    {
+      "id": "t01",
+      "from": "start",
+      "to": "resolveScope",
+      "on": "NEXT",
+      "guard": null,
+      "priority": 0,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t02",
+      "from": "resolveScope",
+      "to": "evaluateQualityContext",
+      "on": "VALID",
+      "guard": null,
+      "priority": 10,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t03",
+      "from": "resolveScope",
+      "to": "scopeIdentityReview",
+      "on": "INVALID",
+      "guard": null,
+      "priority": 20,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t04",
+      "from": "scopeIdentityReview",
+      "to": "evaluateQualityContext",
+      "on": "RESOLVED",
+      "guard": null,
+      "priority": 30,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t05",
+      "from": "scopeIdentityReview",
+      "to": "endScopeUnresolved",
+      "on": "CANNOT_RESOLVE",
+      "guard": null,
+      "priority": 40,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t06",
+      "from": "evaluateQualityContext",
+      "to": "collectSupplierIdentity",
+      "on": "ROUTE:STANDARD",
+      "guard": null,
+      "priority": 50,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t07",
+      "from": "evaluateQualityContext",
+      "to": "collectContainment",
+      "on": "ROUTE:ENHANCED",
+      "guard": null,
+      "priority": 60,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t08",
+      "from": "evaluateQualityContext",
+      "to": "contextReview",
+      "on": "ROUTE:CONTEXT_REVIEW",
+      "guard": null,
+      "priority": 70,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t09",
+      "from": "evaluateQualityContext",
+      "to": "qualityHoldReview",
+      "on": "ROUTE:HOLD",
+      "guard": null,
+      "priority": 80,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t10",
+      "from": "contextReview",
+      "to": "reevaluateQualityContext",
+      "on": "REEVALUATE",
+      "guard": null,
+      "priority": 90,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t11",
+      "from": "contextReview",
+      "to": "endContextUnresolved",
+      "on": "CLOSE_UNRESOLVED",
+      "guard": null,
+      "priority": 100,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t12",
+      "from": "qualityHoldReview",
+      "to": "reevaluateQualityContext",
+      "on": "REEVALUATE",
+      "guard": null,
+      "priority": 110,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t13",
+      "from": "qualityHoldReview",
+      "to": "endOnHold",
+      "on": "CLOSE_ON_HOLD",
+      "guard": null,
+      "priority": 120,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t14",
+      "from": "reevaluateQualityContext",
+      "to": "collectSupplierIdentity",
+      "on": "ROUTE:STANDARD",
+      "guard": null,
+      "priority": 130,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t15",
+      "from": "reevaluateQualityContext",
+      "to": "collectContainment",
+      "on": "ROUTE:ENHANCED",
+      "guard": null,
+      "priority": 140,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t16",
+      "from": "reevaluateQualityContext",
+      "to": "endContextUnresolved",
+      "on": "ROUTE:CONTEXT_REVIEW",
+      "guard": null,
+      "priority": 150,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t17",
+      "from": "reevaluateQualityContext",
+      "to": "endOnHold",
+      "on": "ROUTE:HOLD",
+      "guard": null,
+      "priority": 160,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t18",
+      "from": "collectContainment",
+      "to": "qualityReview",
+      "on": "COMPLETED",
+      "guard": null,
+      "priority": 170,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t19",
+      "from": "qualityReview",
+      "to": "complianceReview",
+      "on": "APPROVE",
+      "guard": null,
+      "priority": 180,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t20",
+      "from": "qualityReview",
+      "to": "endCorrectionLimitReached",
+      "on": "REQUEST_CHANGES",
+      "guard": null,
+      "priority": 190,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t21",
+      "from": "qualityReview",
+      "to": "endRejected",
+      "on": "REJECT",
+      "guard": null,
+      "priority": 200,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t22",
+      "from": "complianceReview",
+      "to": "approveRestrictedDisposition",
+      "on": "APPROVE",
+      "guard": null,
+      "priority": 210,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t23",
+      "from": "complianceReview",
+      "to": "endCorrectionLimitReached",
+      "on": "REQUEST_CHANGES",
+      "guard": null,
+      "priority": 220,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t24",
+      "from": "complianceReview",
+      "to": "endRejected",
+      "on": "REJECT",
+      "guard": null,
+      "priority": 230,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t25",
+      "from": "approveRestrictedDisposition",
+      "to": "collectSupplierIdentity",
+      "on": "APPROVE",
+      "guard": null,
+      "priority": 240,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t26",
+      "from": "approveRestrictedDisposition",
+      "to": "endCorrectionLimitReached",
+      "on": "REQUEST_CHANGES",
+      "guard": null,
+      "priority": 250,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t27",
+      "from": "approveRestrictedDisposition",
+      "to": "endRejected",
+      "on": "REJECT",
+      "guard": null,
+      "priority": 260,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t28",
+      "from": "collectSupplierIdentity",
+      "to": "financeApproval",
+      "on": "COMPLETED",
+      "guard": null,
+      "priority": 270,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t29",
+      "from": "financeApproval",
+      "to": "recordQualificationDecision",
+      "on": "APPROVE",
+      "guard": null,
+      "priority": 280,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t30",
+      "from": "financeApproval",
+      "to": "endCorrectionLimitReached",
+      "on": "REQUEST_CHANGES",
+      "guard": null,
+      "priority": 290,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t31",
+      "from": "financeApproval",
+      "to": "endRejected",
+      "on": "REJECT",
+      "guard": null,
+      "priority": 300,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t32",
+      "from": "recordQualificationDecision",
+      "to": "routeRecordedDisposition",
+      "on": "SUCCEEDED",
+      "guard": null,
+      "priority": 310,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t33",
+      "from": "recordQualificationDecision",
+      "to": "decisionRevalidationReview",
+      "on": "FAILED",
+      "guard": null,
+      "priority": 320,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t34",
+      "from": "routeRecordedDisposition",
+      "to": "endQualifiedWithRestrictions",
+      "on": "GUARD",
+      "guard": {
+        "src": "nodes.recordQualificationDecision.output.disposition == 'QUALIFIED_WITH_RESTRICTIONS'",
+        "ast": {
+          "k": "cmp",
+          "op": "==",
+          "l": {
+            "k": "path",
+            "root": "nodes",
+            "segs": ["recordQualificationDecision", "output", "disposition"]
+          },
+          "r": {
+            "k": "lit",
+            "t": "string",
+            "v": "QUALIFIED_WITH_RESTRICTIONS"
+          }
+        },
+        "type": {
+          "kind": "tribool",
+          "nullable": false
+        },
+        "refs": ["nodes.recordQualificationDecision.output.disposition"],
+        "contextRefs": []
+      },
+      "priority": 330,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t35",
+      "from": "routeRecordedDisposition",
+      "to": "endQualified",
+      "on": "GUARD",
+      "guard": {
+        "src": "nodes.recordQualificationDecision.output.disposition == 'QUALIFIED'",
+        "ast": {
+          "k": "cmp",
+          "op": "==",
+          "l": {
+            "k": "path",
+            "root": "nodes",
+            "segs": ["recordQualificationDecision", "output", "disposition"]
+          },
+          "r": {
+            "k": "lit",
+            "t": "string",
+            "v": "QUALIFIED"
+          }
+        },
+        "type": {
+          "kind": "tribool",
+          "nullable": false
+        },
+        "refs": ["nodes.recordQualificationDecision.output.disposition"],
+        "contextRefs": []
+      },
+      "priority": 340,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t36",
+      "from": "routeRecordedDisposition",
+      "to": "decisionRevalidationReview",
+      "on": "DEFAULT",
+      "guard": null,
+      "priority": 350,
+      "isDefault": true,
+      "label": null,
+      "loop": null
+    },
+    {
+      "id": "t37",
+      "from": "decisionRevalidationReview",
+      "to": "endContextUnresolved",
+      "on": "TERMINATE",
+      "guard": null,
+      "priority": 360,
+      "isDefault": false,
+      "label": null,
+      "loop": null
+    }
+  ],
+  "graph": {
+    "entry": "start",
+    "terminals": {
+      "success": ["endQualified", "endQualifiedWithRestrictions"],
+      "exception": [
+        "endContextUnresolved",
+        "endCorrectionLimitReached",
+        "endOnHold",
+        "endRejected",
+        "endScopeUnresolved"
+      ],
+      "failure": [],
+      "cancelled": []
+    },
+    "loops": [],
+    "parallelRegions": [],
+    "topologicalOrder": [
+      "start",
+      "resolveScope",
+      "scopeIdentityReview",
+      "endScopeUnresolved",
+      "evaluateQualityContext",
+      "contextReview",
+      "qualityHoldReview",
+      "reevaluateQualityContext",
+      "collectContainment",
+      "endOnHold",
+      "qualityReview",
+      "complianceReview",
+      "approveRestrictedDisposition",
+      "collectSupplierIdentity",
+      "financeApproval",
+      "endCorrectionLimitReached",
+      "endRejected",
+      "recordQualificationDecision",
+      "routeRecordedDisposition",
+      "decisionRevalidationReview",
+      "endContextUnresolved",
+      "endQualified",
+      "endQualifiedWithRestrictions"
+    ]
+  },
+  "checkpoints": [
+    {
+      "kind": "RUN_START",
+      "nodes": ["evaluateQualityContext"]
+    },
+    {
+      "kind": "CONTROLLED_APPROVAL",
+      "nodes": [
+        "approveRestrictedDisposition",
+        "complianceReview",
+        "financeApproval",
+        "qualityReview"
+      ]
+    },
+    {
+      "kind": "QUALIFICATION_DECISION",
+      "nodes": ["recordQualificationDecision"]
+    },
+    {
+      "kind": "EXTERNAL_APPLICATION",
+      "nodes": []
+    }
+  ],
+  "onMaterialContextChange": {
+    "action": "HOLD_AFFECTED_CONTROLLED_TRANSITION",
+    "retainPriorEvidenceAndDecisions": true,
+    "replan": "AUTHORIZED_POLICY_DISPOSITION"
+  },
+  "restrictionPolicy": {
+    "version": "1.0.0",
+    "permittedUse": "pilot_supply_only",
+    "requireReceivingInspection": true,
+    "requireNamedQualityOwner": true,
+    "maximumValidityDays": 7,
+    "timeBasis": "authorized_disposition_effective_from",
+    "sampleEffectiveFrom": "trusted_final_decision_time",
+    "renewal": "explicit_authorized_new_disposition_only",
+    "unresolvedFindingsRemainVisible": true,
+    "effectivenessFollowUp": {
+      "lifecycle": "qualification_condition",
+      "attachedTo": "current_qualification_and_linked_capa_case",
+      "owner": "controlOwner",
+      "linkedCaseRequiredBeforeCompletion": true,
+      "verificationRequiredForUnrestrictedUpgrade": true
+    }
+  },
+  "decisionAuthority": {
+    "mode": "INTERNAL_RECORD",
+    "actionRef": "action:qualification.recordScopedDecision@1.0.0",
+    "actionHash": "sha256:b77d6937761a3f4f7edc5e98fd379ca26af7da8319b9451ded62346bcbb0e98a",
+    "requires": [
+      "ALL_APPLICABLE_EXECUTION_GATE_OBLIGATIONS_SATISFIED",
+      "CURRENT_SCOPE_AND_DECISION_REVISION",
+      "DISPOSITION_PERMITTED_BY_APPROVED_POLICY",
+      "NO_EFFECTIVE_BLOCKING_HOLD"
+    ],
+    "externalEffectClaim": "NONE",
+    "externalAdapterRef": null,
+    "consumingProcess": null
+  },
+  "completion": {
+    "requireAllApplicableExecutionGateObligations": true,
+    "requireFinalDecisionAcknowledgment": true,
+    "requireLinkedOngoingConditionsWithOwnerAndDueDate": true,
+    "fullQualificationOutcome": "QUALIFIED",
+    "restrictedQualificationOutcome": "QUALIFIED_WITH_RESTRICTIONS",
+    "exceptionGrantsQualification": false,
+    "retainOpenFindingAndFollowUp": true
+  },
+  "changeResponsePolicy": {
+    "version": "1.0.0",
+    "unassessedMaterialDrift": "hold_affected_final_decision",
+    "continuation": "explicit_authorized_disposition",
+    "completedHistory": "preserve",
+    "currentQualification": "separate_impact_review",
+    "migration": "approved_plan_bound_to_exact_revisions"
+  },
+  "effectivity": null,
+  "exceptions": [
+    {
+      "id": "evidenceNotProvided",
+      "classification": "EXCEPTION",
+      "severity": "MAJOR",
+      "handler": "endRejected",
+      "raiseDeviation": true,
+      "waiver": null
+    }
+  ],
+  "sla": null,
+  "labels": {
+    "defaultLocale": "en-US",
+    "defaults": {
+      "inputs.componentId.label": "Component",
+      "inputs.componentRevision.label": "Component revision",
+      "inputs.declaredCriticality.label": "Declared criticality",
+      "inputs.qualificationRequestKey.label": "Qualification request",
+      "inputs.receivingPlantId.label": "Receiving plant",
+      "inputs.supplierId.label": "Supplier",
+      "inputs.supplierSiteId.label": "Supplier site",
+      "nodes.approveRestrictedDisposition.name": "Approve the restricted disposition",
+      "nodes.collectContainment.name": "Collect containment evidence",
+      "nodes.collectSupplierIdentity.name": "Collect supplier identity documents",
+      "nodes.complianceReview.name": "Compliance review",
+      "nodes.contextReview.name": "Review the unresolved quality context",
+      "nodes.decisionRevalidationReview.name": "Review a decision that could not be recorded",
+      "nodes.endContextUnresolved.name": "Not qualified (context unresolved)",
+      "nodes.endCorrectionLimitReached.name": "Not qualified (correction limit reached)",
+      "nodes.endOnHold.name": "Not qualified (on hold)",
+      "nodes.endQualified.name": "Qualified",
+      "nodes.endQualifiedWithRestrictions.name": "Qualified with restrictions",
+      "nodes.endRejected.name": "Not qualified (rejected)",
+      "nodes.endScopeUnresolved.name": "Not qualified (scope unresolved)",
+      "nodes.evaluateQualityContext.name": "Evaluate the quality context",
+      "nodes.financeApproval.name": "Finance approval",
+      "nodes.qualityHoldReview.name": "Review the quality hold",
+      "nodes.qualityReview.name": "Independent quality review",
+      "nodes.recordQualificationDecision.name": "Record the scoped qualification decision",
+      "nodes.reevaluateQualityContext.name": "Re-evaluate the quality context",
+      "nodes.resolveScope.checks.scopeDimensionsPresent.message": "Every scope dimension needs a value.",
+      "nodes.resolveScope.name": "Resolve the qualification scope",
+      "nodes.routeRecordedDisposition.name": "Route by the recorded disposition",
+      "nodes.scopeIdentityReview.name": "Review the scope identity",
+      "nodes.start.name": "Start from the qualification request",
+      "procedure.description": "Qualifies one supplier site for one component revision at one receiving plant, using the quality findings and corrective actions that apply to exactly that scope.",
+      "procedure.name": "Scoped Supplier Qualification",
+      "roles.complianceReviewer.label": "Compliance reviewer",
+      "roles.controlOwner.label": "Qualification control owner",
+      "roles.financeApprover.label": "Finance approver",
+      "roles.procurementOwner.label": "Procurement requester",
+      "roles.qualityReviewer.label": "Supplier quality reviewer"
+    },
+    "bundles": {}
+  },
+  "provenance": [
+    {
+      "id": "field:/changeResponsePolicy",
+      "target": {
+        "kind": "field",
+        "id": "/changeResponsePolicy",
+        "pointer": "/changeResponsePolicy"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-7.1",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        },
+        {
+          "anchor": "id:SQ-7.2",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "field:/contextContract/maxAgeSeconds",
+      "target": {
+        "kind": "field",
+        "id": "/contextContract/maxAgeSeconds",
+        "pointer": "/contextContract/maxAgeSeconds"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-4.2",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "field:/contextContract/requiredSources",
+      "target": {
+        "kind": "field",
+        "id": "/contextContract/requiredSources",
+        "pointer": "/contextContract/requiredSources"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-4.1",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "field:/contextFacts/qualityContext/fields/applicableUnresolvedFinding",
+      "target": {
+        "kind": "field",
+        "id": "/contextFacts/qualityContext/fields/applicableUnresolvedFinding",
+        "pointer": "/contextFacts/qualityContext/fields/applicableUnresolvedFinding"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-4.5",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "field:/contextFacts/qualityContext/fields/requiredEffectivenessUnverified",
+      "target": {
+        "kind": "field",
+        "id": "/contextFacts/qualityContext/fields/requiredEffectivenessUnverified",
+        "pointer": "/contextFacts/qualityContext/fields/requiredEffectivenessUnverified"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-4.6",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "field:/decisionAuthority",
+      "target": {
+        "kind": "field",
+        "id": "/decisionAuthority",
+        "pointer": "/decisionAuthority"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-6.3",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "field:/policies/approvalAuthority",
+      "target": {
+        "kind": "field",
+        "id": "/policies/approvalAuthority",
+        "pointer": "/policies/approvalAuthority"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-2.2",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "field:/qualificationScope",
+      "target": {
+        "kind": "field",
+        "id": "/qualificationScope",
+        "pointer": "/qualificationScope"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-1.1",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "field:/qualificationScope/broadening",
+      "target": {
+        "kind": "field",
+        "id": "/qualificationScope/broadening",
+        "pointer": "/qualificationScope/broadening"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-1.2",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "field:/restrictionPolicy",
+      "target": {
+        "kind": "field",
+        "id": "/restrictionPolicy",
+        "pointer": "/restrictionPolicy"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-5.3",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "field:/revalidationCheckpoints",
+      "target": {
+        "kind": "field",
+        "id": "/revalidationCheckpoints",
+        "pointer": "/revalidationCheckpoints"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-6.2",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "field:/roles/complianceReviewer",
+      "target": {
+        "kind": "field",
+        "id": "/roles/complianceReviewer",
+        "pointer": "/roles/complianceReviewer"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-2.1",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "field:/roles/controlOwner",
+      "target": {
+        "kind": "field",
+        "id": "/roles/controlOwner",
+        "pointer": "/roles/controlOwner"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-2.1",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "field:/roles/financeApprover",
+      "target": {
+        "kind": "field",
+        "id": "/roles/financeApprover",
+        "pointer": "/roles/financeApprover"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-2.1",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "field:/roles/procurementOwner",
+      "target": {
+        "kind": "field",
+        "id": "/roles/procurementOwner",
+        "pointer": "/roles/procurementOwner"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-2.1",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "field:/roles/qualityReviewer",
+      "target": {
+        "kind": "field",
+        "id": "/roles/qualityReviewer",
+        "pointer": "/roles/qualityReviewer"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-2.1",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        },
+        {
+          "anchor": "id:SQ-4.5",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "node:collectContainment",
+      "target": {
+        "kind": "node",
+        "id": "collectContainment",
+        "pointer": "/steps/7"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-5.1",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "node:collectSupplierIdentity",
+      "target": {
+        "kind": "node",
+        "id": "collectSupplierIdentity",
+        "pointer": "/steps/11"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-3.1",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "node:complianceReview",
+      "target": {
+        "kind": "node",
+        "id": "complianceReview",
+        "pointer": "/steps/9"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-5.2",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "node:qualityReview",
+      "target": {
+        "kind": "node",
+        "id": "qualityReview",
+        "pointer": "/steps/8"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-5.2",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "node:recordQualificationDecision",
+      "target": {
+        "kind": "node",
+        "id": "recordQualificationDecision",
+        "pointer": "/steps/13"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-6.3",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "obligation:complianceReview",
+      "target": {
+        "kind": "obligation",
+        "id": "complianceReview",
+        "pointer": "/obligations/complianceReview"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-5.2",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "obligation:containment",
+      "target": {
+        "kind": "obligation",
+        "id": "containment",
+        "pointer": "/obligations/containment"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-4.5",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        },
+        {
+          "anchor": "id:SQ-5.1",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "obligation:effectivenessFollowUp",
+      "target": {
+        "kind": "obligation",
+        "id": "effectivenessFollowUp",
+        "pointer": "/obligations/effectivenessFollowUp"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-5.4",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "obligation:financeApproval",
+      "target": {
+        "kind": "obligation",
+        "id": "financeApproval",
+        "pointer": "/obligations/financeApproval"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-6.1",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "obligation:independentQuality",
+      "target": {
+        "kind": "obligation",
+        "id": "independentQuality",
+        "pointer": "/obligations/independentQuality"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-5.2",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "obligation:restrictedDisposition",
+      "target": {
+        "kind": "obligation",
+        "id": "restrictedDisposition",
+        "pointer": "/obligations/restrictedDisposition"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-5.3",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "obligation:supplierIdentity",
+      "target": {
+        "kind": "obligation",
+        "id": "supplierIdentity",
+        "pointer": "/obligations/supplierIdentity"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-3.1",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        },
+        {
+          "anchor": "id:SQ-3.2",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "policy:decisionRules",
+      "target": {
+        "kind": "policy",
+        "id": "decisionRules",
+        "pointer": "/decisionRules"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-4.2",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "rule:applicableQualityRisk",
+      "target": {
+        "kind": "rule",
+        "id": "applicableQualityRisk",
+        "pointer": "/decisionRules/rules/2"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-4.3",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        },
+        {
+          "anchor": "id:SQ-4.3.1",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        },
+        {
+          "anchor": "id:SQ-4.5",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        },
+        {
+          "anchor": "id:SQ-4.6",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "rule:nonWaivableQualityBlock",
+      "target": {
+        "kind": "rule",
+        "id": "nonWaivableQualityBlock",
+        "pointer": "/decisionRules/rules/1"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-4.4",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "rule:unresolvedContext",
+      "target": {
+        "kind": "rule",
+        "id": "unresolvedContext",
+        "pointer": "/decisionRules/rules/0"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-4.2",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        },
+        {
+          "anchor": "id:SQ-4.3.1",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    },
+    {
+      "id": "rule:verifiedOrdinaryContext",
+      "target": {
+        "kind": "rule",
+        "id": "verifiedOrdinaryContext",
+        "pointer": "/decisionRules/rules/3"
+      },
+      "clauses": [
+        {
+          "anchor": "id:SQ-6.4",
+          "snapshotId": "snp_01JFD8ZQ4V6M0Z7K3T9W2C5B1A",
+          "span": null
+        }
+      ],
+      "config": null,
+      "grounding": "AUTHOR",
+      "extractionItemId": null
+    }
+  ],
+  "dependencies": {
+    "imports": [
+      {
+        "package": "procedureos.manufacturing.supplier-quality",
+        "version": "1.0.0",
+        "integrity": "resolved-and-recorded-at-publication"
+      }
+    ],
+    "refs": [
+      {
+        "ref": "action:qualification.recordScopedDecision@1.0.0",
+        "kind": "action",
+        "contentHash": "sha256:b77d6937761a3f4f7edc5e98fd379ca26af7da8319b9451ded62346bcbb0e98a",
+        "origin": "REGISTRY"
+      },
+      {
+        "ref": "evidence:compliance-review@1.0.0",
+        "kind": "evidence",
+        "contentHash": "sha256:c6a35ade431cf52315b12dff241c1bf52e9094dbba0ec7c4f7a5872c615735a6",
+        "origin": "PACKAGE:procedureos.manufacturing.supplier-quality@1.0.0"
+      },
+      {
+        "ref": "evidence:quality-review@1.0.0",
+        "kind": "evidence",
+        "contentHash": "sha256:fb067eab5ec73aa24952cc2008a6b6311d1e0fd02e641767984272e65781e716",
+        "origin": "PACKAGE:procedureos.manufacturing.supplier-quality@1.0.0"
+      },
+      {
+        "ref": "evidence:restricted-disposition@1.0.0",
+        "kind": "evidence",
+        "contentHash": "sha256:151f483f100e8639ea0760e1aa5060bb1ba10ea3272d6a6f8b7aebeba5b4e8ea",
+        "origin": "PACKAGE:procedureos.manufacturing.supplier-quality@1.0.0"
+      },
+      {
+        "ref": "evidence:scoped-containment@1.0.0",
+        "kind": "evidence",
+        "contentHash": "sha256:8762df28162f37e5a9b299e9e87e907c82afa64d3a410643359a2c147f7b8d83",
+        "origin": "PACKAGE:procedureos.manufacturing.supplier-quality@1.0.0"
+      },
+      {
+        "ref": "evidence:supplier-identity@1.0.0",
+        "kind": "evidence",
+        "contentHash": "sha256:6769201f4eab15fc08eee26dfab8e5ac832f2975c40b685309d86191eb2b7242",
+        "origin": "PACKAGE:procedureos.manufacturing.supplier-quality@1.0.0"
+      },
+      {
+        "ref": "schema:qualification-route@1.0.0",
+        "kind": "schema",
+        "contentHash": "sha256:9b98073a17cde7f91a580d89aefce3b51d34613ff1bd059e163389bcf4b42c17",
+        "origin": "PACKAGE:procedureos.manufacturing.supplier-quality@1.0.0"
+      },
+      {
+        "ref": "schema:scoped-quality-context@1.0.0",
+        "kind": "schema",
+        "contentHash": "sha256:9eb2af7b53b910e7ec167d9e45f3f2aac60fa445d4e32ad94ffbc82f07d7383e",
+        "origin": "REGISTRY"
+      }
+    ],
+    "procedures": []
+  },
+  "requiredRuntimeFeatures": [],
+  "hashes": {
+    "sourceHash": "sha256:e94dfe12609889dd440ece34fe0012fc5239c6e89baefd56537857aebcf4451c",
+    "semanticHash": "sha256:b1db41ef033df1b455aecc216d0238c8e0d21adf2001701d171e2567e7c62231",
+    "lockfileHash": "sha256:c078119cfb6c56c4cefac957911dfc86cb714e3d349662914b91df9d03f4b421",
+    "irHash": "sha256:d8b35d61074faa92eef9fa4bc84d55068711e8944dee84027118a2f34cef1b88"
+  }
+}
