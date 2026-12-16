@@ -185,6 +185,14 @@ async function createdProcedure(world: World): Promise<string> {
   return String(created['procedureId']);
 }
 
+async function createdDraft(world: World): Promise<{ procedureId: string; draftId: string }> {
+  const procedureId = await createdProcedure(world);
+  const draft = ok(
+    await api.command(world.admin, 'createProcedureDraft', { procedureId, origin: 'MANUAL' }),
+  );
+  return { procedureId, draftId: String(draft['draftId']) };
+}
+
 /** Every command `registerProcessCommands` registers, arranged for one success. */
 const fixtures: Readonly<Record<string, Fixture>> = {
   importSource: {
@@ -334,6 +342,37 @@ const fixtures: Readonly<Record<string, Fixture>> = {
       return {
         payload: { procedureId: id },
         expected: [{ aggregate: 'procedure', id, revision: 1 }],
+      };
+    },
+  },
+  createProcedureDraft: {
+    denied: 'NOT_FOUND',
+    async arrange(world) {
+      const id = await createdProcedure(world);
+      return { payload: { procedureId: id, origin: 'MANUAL' } };
+    },
+  },
+  saveProcedureDraft: {
+    denied: 'NOT_FOUND',
+    async arrange(world) {
+      const { draftId } = await createdDraft(world);
+      return {
+        payload: {
+          draftId,
+          saveKind: 'EXPLICIT',
+          document: { schemaVersion: '1.1', key: 'coverage.procedure' },
+        },
+        expected: [{ aggregate: 'procedure_draft', id: draftId, revision: 1 }],
+      };
+    },
+  },
+  abandonProcedureDraft: {
+    denied: 'NOT_FOUND',
+    async arrange(world) {
+      const { draftId } = await createdDraft(world);
+      return {
+        payload: { draftId },
+        expected: [{ aggregate: 'procedure_draft', id: draftId, revision: 1 }],
       };
     },
   },

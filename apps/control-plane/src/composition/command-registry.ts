@@ -4,6 +4,7 @@ import { registerAdministrationCommands } from './administration.js';
 import type { AdministrationCommandDeps } from './administration.js';
 import { registerProcedureCommands } from '../modules/procedure/index.js';
 import { importSourceCommand, sourceLock } from '../modules/source/index.js';
+import type { ProcedureModuleDeps } from '../modules/procedure/index.js';
 import { registerDeadLetterCommands } from './dead-letters.js';
 import type { DeadLetterCommandDeps } from './dead-letters.js';
 import type { SourceCommandDeps } from './source.js';
@@ -14,6 +15,8 @@ export type ProcessCommandDeps = DeadLetterCommandDeps &
     readonly flags: Pick<FlagRegistry, 'get'>;
     /** `importSource` (T04-008; `composeSource`). */
     readonly source: SourceCommandDeps;
+    /** The ports of the procedure module; each is optional until its owner delivers it. */
+    readonly procedure?: ProcedureModuleDeps;
   };
 
 /**
@@ -33,7 +36,7 @@ export function registerProcessCommands(
   locks.register(featureFlagLock);
   registry.register(setFeatureFlagCommand({ flags: deps.flags, payloads: deps.payloads }));
   registerDeadLetterCommands(registry, locks, { scheduler: deps.scheduler });
-  registerProcedureCommands(registry, locks);
+  registerProcedureCommands(registry, locks, deps.procedure);
   locks.register(sourceLock);
   registry.register(importSourceCommand({ ...deps.source, payloads: deps.payloads }));
   return registerAdministrationCommands(registry, locks, deps).seal();

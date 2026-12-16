@@ -27,6 +27,7 @@ import { FIT_TEST, FakeFlagReader, FitSigner, FixedClock } from '@procedureos/ke
 import type { TestDatabase } from '@procedureos/kernel/testing';
 import { Registry } from 'prom-client';
 import type { AdminOverviewDeps } from '../../../src/composition/admin-overview.js';
+import type { ProcedureModuleDeps } from '../../../src/modules/procedure/index.js';
 import { registerProcessCommands } from '../../../src/composition/command-registry.js';
 import { composeSource } from '../../../src/composition/source.js';
 import { commandTelemetry, composeCommands } from '../../../src/composition/commands.js';
@@ -224,6 +225,8 @@ export async function startAdministrationApi(
     readonly flagDefinitions?: FlagRegistry;
     /** The ADM-007 overview's extra providers and hooks. Default: as `main-api.ts` has them. */
     readonly adminOverview?: Omit<AdminOverviewDeps, 'db'>;
+    /** Ports of the procedure module (compiler, ledger, signer, ...). */
+    readonly procedure?: ProcedureModuleDeps;
   },
 ): Promise<AdministrationApi> {
   const clock = new FixedClock(options.now);
@@ -262,6 +265,7 @@ export async function startAdministrationApi(
     clock,
     payloads,
     source: composeSource({ core, metrics: { record: () => undefined } }).commands,
+    ...(options.procedure === undefined ? {} : { procedure: options.procedure }),
   });
   const flags = new FakeFlagReader();
   const commandBus = composeCommands({

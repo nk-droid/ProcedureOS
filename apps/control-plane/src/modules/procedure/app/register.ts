@@ -1,7 +1,13 @@
 import type { AggregateLockRegistry, CommandRegistry, QueryRegistry } from '@procedureos/kernel';
+import type { CompilerPort } from '../ports/compiler.js';
+import type { CoverageLedgerQuery } from '../ports/coverage-ledger.js';
 import type { TemplateCatalog } from '../ports/templates.js';
 import type { TenantPolicyDefaults } from '../ports/tenant-defaults.js';
 import { PROCEDURE_LOCK } from './catalog.js';
+import { DRAFT_LOCK } from './draft-support.js';
+import { abandonProcedureDraftCommand } from './commands/abandon-procedure-draft.js';
+import { createProcedureDraftCommand } from './commands/create-procedure-draft.js';
+import { saveProcedureDraftCommand } from './commands/save-procedure-draft.js';
 import { archiveProcedureCommand } from './commands/archive-procedure.js';
 import { createProcedureCommand } from './commands/create-procedure.js';
 import { updateProcedureMetadataCommand } from './commands/update-procedure-metadata.js';
@@ -11,6 +17,10 @@ import { listProceduresQuery } from './queries/list-procedures.js';
 
 export type ProcedureModuleDeps = {
   readonly defaults?: TenantPolicyDefaults;
+  /** S06 (IF-21). Without it a submission is `DEPENDENCY_UNAVAILABLE`. */
+  readonly compiler?: CompilerPort;
+  /** S04 (IF-13). Without it a submission is `DEPENDENCY_UNAVAILABLE`. */
+  readonly ledger?: CoverageLedgerQuery;
   readonly templates?: TemplateCatalog;
 };
 
@@ -21,11 +31,15 @@ export function registerProcedureCommands(
   deps: ProcedureModuleDeps = {},
 ): CommandRegistry {
   locks.register(PROCEDURE_LOCK);
+  locks.register(DRAFT_LOCK);
   const defaults = deps.defaults === undefined ? {} : { defaults: deps.defaults };
   return registry
     .register(createProcedureCommand(defaults))
     .register(updateProcedureMetadataCommand(defaults))
-    .register(archiveProcedureCommand());
+    .register(archiveProcedureCommand())
+    .register(createProcedureDraftCommand())
+    .register(saveProcedureDraftCommand())
+    .register(abandonProcedureDraftCommand());
 }
 
 /** Registers the catalog queries. */
