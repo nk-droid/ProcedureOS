@@ -46,6 +46,8 @@ import {
   getInstallationDetailsQuery,
   getTenantSettingsQuery,
 } from '../modules/tenancy/index.js';
+import { sourceQueries } from '../modules/source/index.js';
+import type { SourceQueryDeps } from '../modules/source/index.js';
 import { composeAdminOverview } from './admin-overview.js';
 import type { AdminOverviewDeps } from './admin-overview.js';
 
@@ -67,6 +69,8 @@ export type QueryCompositionDeps = {
   readonly onIdentityFieldsIgnored?: (fields: readonly string[]) => void;
   /** `pos_query_*` and `query.served` ({@link queryTelemetry}). */
   readonly hooks?: QueryBusHooks;
+  /** The source read queries (T04-009; `composeSource`); left out when absent. */
+  readonly source?: SourceQueryDeps;
   /** The ADM-007 overview's extra providers, budget and failure hook (T03-024). */
   readonly adminOverview?: Omit<AdminOverviewDeps, 'db'>;
 };
@@ -110,6 +114,9 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
       getAdminHealthOverviewQuery(composeAdminOverview({ ...deps.adminOverview, db: deps.db })),
     );
   registerProcedureQueries(registry);
+  if (deps.source !== undefined) {
+    for (const query of sourceQueries(deps.source)) registry.register(query);
+  }
   registry.seal();
   const bus = new QueryBus({
     registry,

@@ -411,6 +411,11 @@ export const KERNEL_METRICS = {
     labels: { invariant: INVARIANT },
     source: 'kernel: buses, task wrapper, publisher and delivery (onInvariant)',
   }),
+  pos_source_blob_integrity_failures_total: counterMetric({
+    help: 'Snapshot blobs whose bytes failed their content hash on read, by blob kind.',
+    labels: { kind: enumLabel('raw', 'norm') },
+    source: 'control plane: source snapshot blob store (S04)',
+  }),
   pos_db_pool_in_use: gaugeMetric({
     help: 'Pooled connections checked out, by pool.',
     labels: { pool: enumLabel('app', 'kernel', 'worker') },

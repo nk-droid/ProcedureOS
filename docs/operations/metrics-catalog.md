@@ -52,6 +52,7 @@ Status `pending` means the series is declared, so dashboards and the label guard
 | `pos_rate_limited_total` | counter | `scope`: `tenant`, `principal`, `surface`<br>`surface`: one of 11 values, see [surface](#surface-values) | control plane: S2 rate limiter (a later S02 task) | pending |
 | `pos_security_signals_total` | counter | `signal`: `CLIENT_IDENTITY_FIELD`, `INVARIANT_VIOLATION`, `INVALID_EVENT_PAYLOAD`, `TENANCY_INSTALLATION_NOT_ACCEPTED` | control plane: security.* logs | emitted |
 | `pos_kernel_invariant_violations_total` | counter | `invariant`: matching `^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+){1,3}$`, at most 200 values | kernel: buses, task wrapper, publisher and delivery (onInvariant) | emitted |
+| `pos_source_blob_integrity_failures_total` | counter | `kind`: `raw`, `norm` | control plane: source snapshot blob store (S04) | emitted |
 | `pos_db_pool_in_use` | gauge | `pool`: `app`, `kernel`, `worker` | kernel: database pools (a later S02 task) | pending |
 | `pos_db_pool_waiting` | gauge | `pool`: `app`, `kernel`, `worker` | kernel: database pools (a later S02 task) | pending |
 | `pos_db_errors_total` | counter | `sqlstate_class`: matching `^[0-9A-Z]{2}$`, at most 64 values | kernel: database error mapping (a later S02 task) | pending |
@@ -104,6 +105,7 @@ Status `pending` means the series is declared, so dashboards and the label guard
 - `pos_rate_limited_total`: Requests refused by a rate limit, by bucket scope and surface.
 - `pos_security_signals_total`: Security signals, by signal.
 - `pos_kernel_invariant_violations_total`: Kernel invariant violations (code defects), by invariant.
+- `pos_source_blob_integrity_failures_total`: Snapshot blobs whose bytes failed their content hash on read, by blob kind.
 - `pos_db_pool_in_use`: Pooled connections checked out, by pool.
 - `pos_db_pool_waiting`: Callers waiting for a pooled connection, by pool.
 - `pos_db_errors_total`: Database errors, by SQLSTATE class.

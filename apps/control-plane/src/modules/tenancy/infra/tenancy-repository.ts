@@ -317,6 +317,16 @@ export type TenantInstallationRecord = {
 const instantOf = (value: Date | null): Instant | null =>
   value === null ? null : formatInstant(value);
 
+/** The tenant's recorded site URL (`https://<site>`); `null` when unknown. */
+export async function readTenantSiteUrl(tx: Tx, tenantId: TenantId): Promise<string | null> {
+  const row = await db(tx)
+    .selectFrom('tenants')
+    .select('site_url')
+    .where('id', '=', tenantId)
+    .executeTakeFirst();
+  return row?.site_url ?? null;
+}
+
 /** The tenant and up to {@link MAX_LISTED_INSTALLATIONS} of its installations; `null`: no tenant. */
 export async function readInstallationDetails(
   tx: Tx,

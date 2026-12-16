@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createGatewayCore, createJiraClient } from '@procedureos/atlassian-gateway';
+import { confluenceFixtures } from '@procedureos/atlassian-gateway/testing';
 import type {
   AtlassianTransport,
   GatewayCall,
@@ -27,6 +28,7 @@ import type { TestDatabase } from '@procedureos/kernel/testing';
 import { Registry } from 'prom-client';
 import type { AdminOverviewDeps } from '../../../src/composition/admin-overview.js';
 import { registerProcessCommands } from '../../../src/composition/command-registry.js';
+import { composeSource } from '../../../src/composition/source.js';
 import { commandTelemetry, composeCommands } from '../../../src/composition/commands.js';
 import {
   checkRegistrationConformance,
@@ -146,6 +148,17 @@ function reply(status: number, body?: unknown): Promise<TransportResponse> {
   });
 }
 
+const COVERAGE_PAGE_ADF = JSON.stringify({
+  type: 'doc',
+  version: 1,
+  content: [
+    {
+      type: 'paragraph',
+      content: [{ type: 'text', text: 'QS-7.1 Calibrate torque wrenches monthly.' }],
+    },
+  ],
+});
+
 function scriptedTransport(
   sites: Map<string, ScriptedSite>,
   calls: GatewayCallSeen[],
@@ -187,6 +200,12 @@ function scriptedTransport(
             .map(([groupId, name]) => ({ groupId, name }));
           return reply(200, { groups });
         }
+        case `/wiki/api/v2/pages/${confluenceFixtures.PAGE_ID}`:
+          // The page `importSource` reads in the coverage suite (T04-008).
+          return reply(200, {
+            ...confluenceFixtures.v2Page(),
+            ...confluenceFixtures.withBody('atlas_doc_format', COVERAGE_PAGE_ADF),
+          });
         default:
           return reply(404);
       }
@@ -242,6 +261,7 @@ export async function startAdministrationApi(
     jira,
     clock,
     payloads,
+    source: composeSource({ core, metrics: { record: () => undefined } }).commands,
   });
   const flags = new FakeFlagReader();
   const commandBus = composeCommands({

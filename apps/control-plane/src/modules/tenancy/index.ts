@@ -39,6 +39,7 @@ export type {
   SectionProvider,
 } from './app/admin-overview.js';
 export { GatewaySiteAdminCheck, SITE_ADMIN_CHECK_BUDGET_MS } from './infra/site-admin-check.js';
+export { readTenantSiteUrl } from './infra/tenancy-repository.js';
 export type {
   GatewaySiteAdminCheckOptions,
   SiteAdminJiraClients,

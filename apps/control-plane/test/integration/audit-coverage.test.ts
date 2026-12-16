@@ -1,3 +1,4 @@
+import { confluenceFixtures } from '@procedureos/atlassian-gateway/testing';
 import type { TenantId } from '@procedureos/contracts';
 import {
   FlagRegistry,
@@ -186,6 +187,22 @@ async function createdProcedure(world: World): Promise<string> {
 
 /** Every command `registerProcessCommands` registers, arranged for one success. */
 const fixtures: Readonly<Record<string, Fixture>> = {
+  importSource: {
+    // `source.import` comes with the author role; the scripted site serves the page.
+    async arrange(world) {
+      await claimed(world);
+      ok(
+        await api.command(world.admin, 'assignRole', {
+          roleKey: 'PROCEDURE_AUTHOR',
+          principal: { type: 'USER', id: ADMIN },
+        }),
+      );
+      api.expirePolicyCache();
+      return {
+        payload: { source: { kind: 'CONFLUENCE_PAGE', pageId: confluenceFixtures.PAGE_ID } },
+      };
+    },
+  },
   setFeatureFlag: {
     async arrange(world) {
       await claimed(world);

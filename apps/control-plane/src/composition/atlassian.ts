@@ -10,6 +10,7 @@ import type {
   FetchLike,
   ForgeTokenProvider,
   GatewayCall,
+  GatewayCore,
   GatewayMode,
   JiraClient,
   RequestTokenSource,
@@ -69,18 +70,16 @@ export function composeAtlassianTokens(deps: {
 }
 
 /**
- * The S15 gateway's Jira client over the Forge Remote transport (D-10 transport (b)): one gateway
- * core per process, so the rate limiter, breaker and concurrency cap are shared by every call. No
- * policy-facts provider is bound yet, so fact-gated operation classes deny; the identity lookups
- * the directory makes need none.
+ * The process's one S15 gateway core over the Forge Remote transport (D-10 transport (b)): every
+ * client shares it, so the rate limiter, breaker and concurrency cap cover every call.
  */
-export function composeJiraClients(deps: {
+export function composeGatewayCore(deps: {
   readonly clock: Clock;
   readonly tokens: TokenProvider;
   /** Injected by tests; production uses `globalThis.fetch`. */
   readonly fetch?: FetchLike;
-}): (call: GatewayCall) => JiraClient {
-  const core = createGatewayCore({
+}): GatewayCore {
+  return createGatewayCore({
     transport: createForgeRemoteTransport({
       fetch: deps.fetch ?? globalThis.fetch,
       tokens: deps.tokens,
@@ -88,5 +87,20 @@ export function composeJiraClients(deps: {
     }),
     clock: deps.clock,
   });
+}
+
+/**
+ * The S15 gateway's Jira client over the process's gateway core (its own core when none is
+ * given). No policy-facts provider is bound yet, so fact-gated operation classes deny; the
+ * identity lookups the directory makes need none.
+ */
+export function composeJiraClients(deps: {
+  readonly clock: Clock;
+  readonly tokens: TokenProvider;
+  /** Injected by tests; production uses `globalThis.fetch`. */
+  readonly fetch?: FetchLike;
+  readonly core?: GatewayCore;
+}): (call: GatewayCall) => JiraClient {
+  const core = deps.core ?? composeGatewayCore(deps);
   return (call) => createJiraClient({ core, clock: deps.clock }, call);
 }

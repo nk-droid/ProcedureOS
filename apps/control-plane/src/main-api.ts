@@ -15,8 +15,13 @@ import {
 } from '@procedureos/kernel';
 import { Registry, collectDefaultMetrics } from 'prom-client';
 import { adminOverviewTelemetry } from './composition/admin-overview.js';
-import { composeAtlassianTokens, composeJiraClients } from './composition/atlassian.js';
+import {
+  composeAtlassianTokens,
+  composeGatewayCore,
+  composeJiraClients,
+} from './composition/atlassian.js';
 import { registerProcessCommands } from './composition/command-registry.js';
+import { composeSource } from './composition/source.js';
 import { COMMAND_EVENTS, commandTelemetry, composeCommands } from './composition/commands.js';
 import { composeForgeEvents } from './composition/events.js';
 import {
@@ -222,7 +227,10 @@ async function main(): Promise<void> {
   const events = composedOrExit(() => composeForgeEvents({ db, scheduler, ids, tasks }));
   // One gateway core for the process. Calls as the user need the invocation's user token, which
   // Forge forwards only when the remote endpoint enables `appUserToken` [VERIFY: SPK-01].
-  const jira = composeJiraClients({ clock, tokens: atlassianTokens.provider });
+  const gatewayCore = composeGatewayCore({ clock, tokens: atlassianTokens.provider });
+  const jira = composeJiraClients({ clock, tokens: atlassianTokens.provider, core: gatewayCore });
+  // Confluence source import and reads (S04, T04-008/009) over the same gateway core.
+  const source = composeSource({ core: gatewayCore, metrics: late });
   const authorization = composeAuthorization({
     db,
     clock,
@@ -248,6 +256,7 @@ async function main(): Promise<void> {
     jira,
     clock,
     payloads: auditPayloads,
+    source: source.commands,
   });
   // Kinds without a facts loader are omitted from capabilities until their modules register one.
   const { loaded, missing } = authorization.factsLoaders;
@@ -286,6 +295,7 @@ async function main(): Promise<void> {
     onIdentityFieldsIgnored,
     hooks: meteredQueryHooks(queryTelemetry(late, logger), usage),
     adminOverview: { onProviderFailed: adminOverviewTelemetry(logger) },
+    source: source.queries,
   });
   const commandBus = composeCommands({
     registry: commands,
