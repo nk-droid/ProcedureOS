@@ -87,7 +87,10 @@ describe('sources section: issue-security attestation (T05-016 thin)', () => {
     const sent = named(requests, 'recordIssueSecurityAttestation');
     expect(sent).toHaveLength(1);
     expect(bodyOf(sent[0])?.payload).toStrictEqual({});
-    expect(rows(container)[0]?.[2]).toBe(ADMIN);
+    // Outside Jira the name lookup fails, so the account ID is the fallback once it settles.
+    await waitFor(() => {
+      expect(rows(container)[0]?.[2]).toBe(ADMIN);
+    });
     expect(main(container).querySelector('tbody time')?.getAttribute('dateTime')).toBe(NOW);
     expect(buttonNamed(main(container), 'Check again')).toBeDefined();
   });
