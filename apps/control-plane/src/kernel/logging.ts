@@ -47,6 +47,13 @@ export const CONTROL_PLANE_LOG_FIELDS: LogFieldSpecs = Object.freeze({
   // ADM-007 overview providers
   section: 'string',
   stale: 'boolean',
+  // S15 gateway signals (labels only: no tokens, URLs or bodies)
+  product: 'string',
+  operation: 'string',
+  operationClass: 'string',
+  gatewayMode: 'string',
+  upstreamRow: 'string',
+  health: 'string',
 });
 
 export const CONTROL_PLANE_SERVICE = 'procedureos-control-plane';

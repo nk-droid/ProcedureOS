@@ -18,6 +18,7 @@ import { adminOverviewTelemetry } from './composition/admin-overview.js';
 import {
   composeAtlassianTokens,
   composeGatewayCore,
+  gatewayLogHooks,
   composeJiraClients,
 } from './composition/atlassian.js';
 import { registerProcessCommands } from './composition/command-registry.js';
@@ -238,7 +239,11 @@ async function main(): Promise<void> {
   const locks = new AggregateLockRegistry();
   // One gateway core for the process. Calls as the user need the invocation's user token, which
   // Forge forwards only when the remote endpoint enables `appUserToken` [VERIFY: SPK-01].
-  const gatewayCore = composeGatewayCore({ clock, tokens: atlassianTokens.provider });
+  const gatewayCore = composeGatewayCore({
+    clock,
+    tokens: atlassianTokens.provider,
+    hooks: gatewayLogHooks(logger),
+  });
   const jira = composeJiraClients({ clock, tokens: atlassianTokens.provider, core: gatewayCore });
   // Confluence source import and reads (S04, T04-008/009) over the same gateway core.
   const source = composeSource({ core: gatewayCore, metrics: late });

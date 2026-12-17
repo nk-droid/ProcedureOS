@@ -30,7 +30,7 @@ import { buildServer } from '../kernel/http/server.js';
 import type { KernelServer } from '../kernel/http/server.js';
 import { createLogger, telemetryPseudonyms } from '../kernel/logging.js';
 import { directoryCall } from '../modules/iam/infra/gateway-directory.js';
-import { composeAtlassianTokens, composeJiraClients } from './atlassian.js';
+import { composeAtlassianTokens, composeJiraClients, gatewayLogHooks } from './atlassian.js';
 
 const USER_TOKEN = 'user-token-canary-Uv90';
 const SYSTEM_TOKEN = 'system-token-canary-Wx12';
@@ -280,5 +280,53 @@ describe('composeJiraClients (T03-015)', () => {
         `Bearer ${SYSTEM_TOKEN}`,
       ],
     ]);
+  });
+});
+
+describe('gatewayLogHooks', () => {
+  it('logs a failed upstream call as a warning with its labels, and a good one as info', () => {
+    const lines: string[] = [];
+    const log = createLogger(
+      { level: 'info' },
+      new Writable({
+        write(chunk: Buffer, _encoding, callback) {
+          lines.push(chunk.toString('utf8'));
+          callback();
+        },
+      }),
+    );
+    const hooks = gatewayLogHooks(log);
+    const base = {
+      event: 'gateway.request',
+      tenantId: TENANT,
+      correlationId: 'cor_01HZY0000000000000000000AB',
+      product: 'JIRA',
+      operation: 'jira.searchJql',
+      operationClass: 'DISPLAY_READ',
+      as: 'USER',
+      transport: 'FORGE_REMOTE',
+      attempt: 0,
+      durationMs: 12,
+    } as const;
+    hooks.onRequest?.({ ...base, outcome: 'ok', row: 'OK', health: 'HEALTHY' } as never);
+    hooks.onRequest?.({
+      ...base,
+      outcome: 'UNAUTHENTICATED',
+      row: 'HTTP_401',
+      health: 'NONE',
+      httpStatus: 401,
+    } as never);
+    const [ok, failed] = lines.map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(ok).toMatchObject({ level: 'info', msg: 'gateway.request', result: 'ok' });
+    expect(failed).toMatchObject({
+      level: 'warn',
+      msg: 'gateway.request',
+      operation: 'jira.searchJql',
+      operationClass: 'DISPLAY_READ',
+      gatewayMode: 'USER',
+      result: 'UNAUTHENTICATED',
+      upstreamRow: 'HTTP_401',
+      httpStatus: 401,
+    });
   });
 });

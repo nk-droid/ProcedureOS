@@ -12,12 +12,14 @@ import type {
   ForgeTokenProvider,
   GatewayCall,
   GatewayCore,
+  GatewayHooks,
   GatewayMode,
   JiraClient,
   RequestTokenSource,
   TokenProvider,
 } from '@procedureos/atlassian-gateway';
 import type { Clock, TrustedContext } from '@procedureos/contracts';
+import type { Logger } from 'pino';
 import type { BuiltContext } from '../kernel/fit/context-builder.js';
 import type { GatewayTokenReader, TokenKind } from '../kernel/fit/token-vault.js';
 import type { RouteDispatcher } from '../kernel/http/dispatch.js';
@@ -87,6 +89,7 @@ export function composeGatewayCore(deps: {
   readonly tokens: TokenProvider;
   /** Injected by tests; production uses `globalThis.fetch`. */
   readonly fetch?: FetchLike;
+  readonly hooks?: GatewayHooks;
 }): GatewayCore {
   return createGatewayCore({
     transport: createForgeRemoteTransport({
@@ -95,7 +98,63 @@ export function composeGatewayCore(deps: {
       clock: deps.clock,
     }),
     clock: deps.clock,
+    ...(deps.hooks === undefined ? {} : { hooks: deps.hooks }),
   });
+}
+
+/**
+ * The gateway's signals as log lines (S15 design §11). Signals carry labels and IDs only, never
+ * tokens, URLs or bodies, so they are logged as they are. A failed upstream call, a denied call,
+ * a rate limit and a breaker transition are warnings: without them a caller that fails closed
+ * (an issue that reads as not visible) leaves no trace of why.
+ */
+export function gatewayLogHooks(logger: Pick<Logger, 'info' | 'warn'>): GatewayHooks {
+  return {
+    onRequest: (signal) => {
+      const log = signal.outcome === 'ok' ? logger.info.bind(logger) : logger.warn.bind(logger);
+      log(
+        {
+          tenantId: signal.tenantId,
+          correlationId: signal.correlationId,
+          product: signal.product,
+          operation: signal.operation,
+          operationClass: signal.operationClass,
+          gatewayMode: signal.as,
+          attempt: signal.attempt,
+          result: signal.outcome,
+          upstreamRow: signal.row,
+          health: signal.health,
+          durationMs: signal.durationMs,
+          ...(signal.httpStatus === undefined ? {} : { httpStatus: signal.httpStatus }),
+        },
+        'gateway.request',
+      );
+    },
+    onPolicyViolation: (signal) => {
+      logger.warn(
+        {
+          tenantId: signal.tenantId,
+          correlationId: signal.correlationId,
+          surface: signal.surface,
+          principalType: signal.principalType,
+          operationClass: signal.operationClass,
+          gatewayMode: signal.as,
+          reason: signal.reason,
+          code: signal.code,
+        },
+        'gateway.policy_violation',
+      );
+    },
+    onRateLimited: (signal) => {
+      logger.warn(
+        { tenantId: signal.tenantId, product: signal.product, reason: signal.source },
+        'gateway.rate_limited',
+      );
+    },
+    onBreakerTransition: (signal) => {
+      logger.warn({ ...signal }, 'gateway.breaker_transition');
+    },
+  };
 }
 
 /**
