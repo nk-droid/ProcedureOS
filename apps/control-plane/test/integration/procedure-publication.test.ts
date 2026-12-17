@@ -149,49 +149,45 @@ describe('publishProcedureVersion', () => {
   it('blocks a second version whose base is not the latest published (lost update)', async () => {
     const first = await approvedVersion(world, 'two.versions');
     ok(await publish(world, PUBLISHER, first.versionId, first.candidateHash));
-    const stale = ok(
-      await world.api.command(world.user(AUTHOR), 'createProcedureDraft', {
-        procedureId: first.procedureId,
-        origin: 'NEW_VERSION',
-      }),
-    );
-    const staleSubmitted = ok(
-      await submit(world, stale['draftId'] as string, 1, { semver: '1.1.0' }),
-    );
-    ok(
-      await review(
-        world,
-        REVIEWER,
-        staleSubmitted['versionId'] as string,
-        staleSubmitted['candidateHash'] as string,
-      ),
-    );
-    const blocked = await publish(
-      world,
-      PUBLISHER,
-      staleSubmitted['versionId'] as string,
-      staleSubmitted['candidateHash'] as string,
-    );
-    expect(errorOf(blocked)?.fieldErrors?.map((f) => f.code)).toEqual([
-      'CUSTOM:GATE_BASE_VERSION_OUTDATED',
-    ]);
-
-    const based = ok(
-      await world.api.command(world.user(AUTHOR), 'createProcedureDraft', {
-        procedureId: first.procedureId,
-        origin: 'NEW_VERSION',
-        baseVersionId: first.versionId,
-      }),
-    );
-    const next = ok(await submit(world, based['draftId'] as string, 1, { semver: '1.2.0' }));
+    // Without a named base, a new draft is based on the latest published version (the web's
+    // draft form names none).
+    const newDraft = async () =>
+      ok(
+        await world.api.command(world.user(AUTHOR), 'createProcedureDraft', {
+          procedureId: first.procedureId,
+          origin: 'NEW_VERSION',
+        }),
+      )['draftId'] as string;
+    const staleDraft = await newDraft();
+    const based = await newDraft();
+    const next = ok(await submit(world, based, 1, { semver: '1.1.0' }));
     ok(await review(world, REVIEWER, next['versionId'] as string, next['candidateHash'] as string));
     ok(
       await publish(world, PUBLISHER, next['versionId'] as string, next['candidateHash'] as string),
     );
+    const [defaulted] = await sql(`SELECT base_version_id FROM procedure_versions WHERE id = $1`, [
+      next['versionId'],
+    ]);
+    expect(defaulted?.['base_version_id']).toBe(first.versionId);
+
+    // The other draft was based on 1.0.0 too; 1.1.0 has been published since.
+    const stale = ok(await submit(world, staleDraft, 1, { semver: '1.2.0' }));
+    ok(
+      await review(world, REVIEWER, stale['versionId'] as string, stale['candidateHash'] as string),
+    );
+    const blocked = await publish(
+      world,
+      PUBLISHER,
+      stale['versionId'] as string,
+      stale['candidateHash'] as string,
+    );
+    expect(errorOf(blocked)?.fieldErrors?.map((f) => f.code)).toEqual([
+      'CUSTOM:GATE_BASE_VERSION_OUTDATED',
+    ]);
     const [latest] = await sql(`SELECT latest_published_semver FROM procedures WHERE id = $1`, [
       first.procedureId,
     ]);
-    expect(latest?.['latest_published_semver']).toBe('1.2.0');
+    expect(latest?.['latest_published_semver']).toBe('1.1.0');
   });
 
   it('publishes only once', async () => {

@@ -133,7 +133,9 @@ export function createProcedureDraftCommand() {
         origin:
           trusted.principal.type === 'AGENT_ON_BEHALF_OF_USER' ? 'AGENT_DRAFT' : payload.origin,
         originRef: payload.originRef ?? null,
-        baseVersionId: payload.baseVersionId ?? null,
+        // A draft of a published procedure changes its latest published version unless the author
+        // names another base; publication checks that base is still the latest (S09-DR-033).
+        baseVersionId: payload.baseVersionId ?? procedure.latestPublishedVersionId ?? null,
         document,
         documentHash: hash,
         yamlText: payload.yamlText ?? null,
