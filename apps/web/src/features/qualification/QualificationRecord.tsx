@@ -9,6 +9,8 @@ import { Msg } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 import { useAccountName } from '../../app/ui/useAccountName.js';
+import { ScopeChip } from '../issue-panel/ScopeChip.js';
+import { scopeValues } from '../issue-panel/scope.js';
 
 /*
  * The recorded qualification decision (T17-028 thin, S23-AC-012, Gate N): the disposition in words
@@ -91,6 +93,7 @@ export function QualificationRecord({
   run: ExecutionView;
 }): React.JSX.Element {
   const headingId = useId();
+  const dimensions = scopeValues(run.scopeDimensions);
   const restrictions = record.restrictions.filter((item) => !item.isCondition);
   const conditions = record.restrictions.filter((item) => item.isCondition);
   const restricted = record.disposition === 'QUALIFIED_WITH_RESTRICTIONS';
@@ -118,11 +121,14 @@ export function QualificationRecord({
           <Msg id="pos.qualdecision.scope" />
         </dt>
         <dd data-testid="record-scope">
-          {run.scope === undefined ? (
-            <Msg id="pos.qualdecision.scope.unresolved" />
-          ) : (
+          {/* The dimensions the run resolved, as its header shows them, and the scope version
+              when the registry has one: "Unresolved" only when the run has neither. */}
+          {Object.keys(dimensions).length === 0 ? null : <ScopeChip values={dimensions} />}
+          {run.scope !== undefined ? (
             <code className="pos-code">{run.scope.scopeVersionId}</code>
-          )}
+          ) : Object.keys(dimensions).length === 0 ? (
+            <Msg id="pos.qualdecision.scope.unresolved" />
+          ) : null}
         </dd>
         <dt>
           <Msg id="pos.qualdecision.effectiveFrom" />

@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buttonNamed, click, find, findField, setFieldValue } from '../../../test/input.js';
 import { waitFor } from '../../../test/render.js';
 import { errResponse, okResponse } from '../../../test/transport.js';
@@ -12,8 +12,16 @@ import {
   unmountShell,
 } from '../../__tests__/harness.js';
 import { EXECUTION_SLOTS } from '../../executions/slots.js';
+import type * as ForgeBridge from '../../../app/bridge/forge.js';
 import { registerQualificationSlot } from '../register.js';
 import { RUN_ID, SCOPE_ID, STEP_ID, qualificationRun, recorded, statusView } from './data.js';
+
+// Records carry account IDs; the screen shows Jira display names.
+vi.mock('../../../app/bridge/forge.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof ForgeBridge>()),
+  getJiraDisplayName: (accountId: string) =>
+    Promise.resolve(accountId === 'acct-quality-owner' ? 'Quinn Owner' : undefined),
+}));
 
 beforeEach(registerQualificationSlot);
 afterEach(() => {
@@ -109,6 +117,31 @@ describe('Qualification decision and record (T17-028, SEQ-07, SEQ-08)', () => {
     const payload = bodyOf(named(requests, 'recordQualificationDecision')[0])?.payload;
     expect(payload).toMatchObject({ runId: RUN_ID, stepId: STEP_ID });
     expect(payload).not.toHaveProperty('scopeVersionId');
+  });
+
+  it("shows the run's resolved scope in the record when no scope version is pinned", async () => {
+    const { container } = await mountShell(
+      path,
+      routes(
+        { recordQualificationDecision: okResponse(recorded) },
+        qualificationRun({
+          scope: undefined,
+          scopeDimensions: {
+            supplierId: 'SUP-ACME',
+            componentId: 'BRK-17',
+            componentRevision: 'C',
+          },
+        }),
+      ),
+    );
+    await fillAndRecord(container);
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="record-scope"]')).not.toBeNull();
+    });
+    const scope = find(main(container), '[data-testid="record-scope"]').textContent;
+    expect(scope).toContain('SUP-ACME');
+    expect(scope).toContain('BRK-17');
+    expect(scope).not.toContain('Unresolved');
   });
 
   it('offers the form for the decision step while it is still locked (beat 5)', async () => {
@@ -222,7 +255,10 @@ describe('Qualification decision and record (T17-028, SEQ-07, SEQ-08)', () => {
     expect(restrictions.textContent).toContain('Receiving inspection required');
     const conditions = find(record, '[data-testid="record-conditions"]');
     expect(conditions.textContent).toContain('Effectiveness follow-up');
-    expect(conditions.textContent).toContain('acct-quality-owner');
+    await waitFor(() => {
+      expect(conditions.textContent).toContain('Quinn Owner');
+    });
+    expect(conditions.textContent).not.toContain('acct-quality-owner');
     expect(conditions.textContent).toContain('Dec 20, 2026');
     const authority = find(record, '[data-testid="record-authority"]');
     expect(authority.getAttribute('data-authority')).toBe('INTERNAL_RECORD');
@@ -278,7 +314,8 @@ describe('Qualification decision and record (T17-028, SEQ-07, SEQ-08)', () => {
       const record = main(acked.container).querySelector('[data-testid="qualification-record"]');
       expect(record).not.toBeNull();
       expect(record?.textContent).toContain('Acme Metals / Site 1 / Plant 2 / Bracket rev C');
-      expect(record?.textContent).toContain('acct-quality-owner');
+      expect(record?.textContent).toContain('Quinn Owner');
+      expect(record?.textContent).not.toContain('acct-quality-owner');
       expect(
         main(acked.container).querySelector('[data-testid="record-conditions"]')?.textContent,
       ).toContain('Due');

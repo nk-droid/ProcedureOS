@@ -3,6 +3,7 @@ import { StatusBadge } from '@procedureos/ui-kit';
 import { Msg } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
 import { PosTime } from '../../app/ui/PosTime.js';
+import { useAccountName } from '../../app/ui/useAccountName.js';
 
 /*
  * The current qualification record of a run as the server serves it (S13 `getQualificationStatus`):
@@ -24,9 +25,14 @@ const KIND_LABELS: Readonly<Record<string, MessageId>> = {
 type Current = NonNullable<QualificationStatusView['current']>;
 type Owner = Current['decidedBy'];
 
+/** A person by Jira display name (never the raw account ID), as the command answer shows it. */
+function AccountName({ accountId }: { accountId: string }): React.JSX.Element {
+  return <>{useAccountName(accountId)}</>;
+}
+
 function OwnerName({ owner }: { owner: Owner }): React.JSX.Element {
   return owner.type === 'USER' ? (
-    <>{owner.id}</>
+    <AccountName accountId={owner.id} />
   ) : (
     <Msg id="pos.qualdecision.owner.system" values={{ job: owner.id }} />
   );
