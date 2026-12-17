@@ -221,38 +221,75 @@ export type RunScopeDimensions = {
  * background refreshes re-resolve as of run start, forcing fresh reads on a manual refresh. With
  * `contracts`, the contract the pinned version declares is registered on first need.
  */
+/** Where a failed run checkpoint resolution is reported; the checkpoint itself fails closed. */
+export type RunContextLogger = {
+  warn(fields: Readonly<Record<string, unknown>>, message: string): void;
+};
+
+/** The error's class and code, never its message (it may carry source data). */
+function failureFields(error: unknown): Record<string, unknown> {
+  const fields: Record<string, unknown> = {
+    errorName: error instanceof Error ? error.name : typeof error,
+  };
+  if (typeof error === 'object' && error !== null) {
+    const { code, reason } = error as { code?: unknown; reason?: unknown };
+    if (typeof code === 'string') fields['code'] = code;
+    if (typeof reason === 'string') fields['reason'] = reason;
+  }
+  return fields;
+}
+
 export function runtimeContextPort(
   resolver: Pick<ContextResolver, 'resolve'>,
   scopes?: RunScopeDimensions,
   contracts?: RunContextContracts,
+  log?: RunContextLogger,
 ): RuntimeContextPort {
   return {
     async resolveForRun(ctx: TrustedContext, req: RunContextRequest): Promise<ContextSnapshot> {
-      await contracts?.ensure(ctx, req);
-      const anchor =
-        req.linkedIssueId === null ? null : parseCanonicalKey(`jira:issue:${req.linkedIssueId}`);
-      const anchors: CanonicalKey[] = anchor?.ok === true ? [anchor.value] : [];
-      const dimensions = scopes === undefined ? [] : [...(await scopes.dimensionsOf(ctx, req))];
-      const scope =
-        req.qualificationScopeVersionId !== null
-          ? {
-              kind: 'QUALIFICATION_SCOPE' as const,
-              scopeVersionId: req.qualificationScopeVersionId as `qsc_${string}`,
-              scopeHash: (req.scopeHash ??
-                sha256Canonical({ schema: 'run-scope-dimensions@1', dimensions })) as Sha256,
-              dimensions,
-              discoveryAnchors: anchors,
-            }
-          : { kind: 'GENERIC' as const, dimensions, discoveryAnchors: anchors };
-      const resolution = contextResolutionFor(req.kind);
-      return resolver.resolve(ctx, {
-        contractRef: req.contractRef,
-        scope,
-        checkpoint: resolution.purpose === 'CHECKPOINT' ? resolution.checkpoint : 'RUN_START',
-        runId: req.runId,
-        dataOrigin: req.dataOrigin,
-        ...(req.kind === 'MANUAL_REFRESH' ? { forceRefresh: true } : {}),
-      });
+      try {
+        return await resolveRunContext(resolver, ctx, req, scopes, contracts);
+      } catch (error) {
+        log?.warn(
+          { runId: req.runId, checkpoint: req.kind, ...failureFields(error) },
+          'runtime.context_resolution_failed',
+        );
+        throw error;
+      }
     },
   };
+}
+
+async function resolveRunContext(
+  resolver: Pick<ContextResolver, 'resolve'>,
+  ctx: TrustedContext,
+  req: RunContextRequest,
+  scopes: RunScopeDimensions | undefined,
+  contracts: RunContextContracts | undefined,
+): Promise<ContextSnapshot> {
+  await contracts?.ensure(ctx, req);
+  const anchor =
+    req.linkedIssueId === null ? null : parseCanonicalKey(`jira:issue:${req.linkedIssueId}`);
+  const anchors: CanonicalKey[] = anchor?.ok === true ? [anchor.value] : [];
+  const dimensions = scopes === undefined ? [] : [...(await scopes.dimensionsOf(ctx, req))];
+  const scope =
+    req.qualificationScopeVersionId !== null
+      ? {
+          kind: 'QUALIFICATION_SCOPE' as const,
+          scopeVersionId: req.qualificationScopeVersionId as `qsc_${string}`,
+          scopeHash: (req.scopeHash ??
+            sha256Canonical({ schema: 'run-scope-dimensions@1', dimensions })) as Sha256,
+          dimensions,
+          discoveryAnchors: anchors,
+        }
+      : { kind: 'GENERIC' as const, dimensions, discoveryAnchors: anchors };
+  const resolution = contextResolutionFor(req.kind);
+  return resolver.resolve(ctx, {
+    contractRef: req.contractRef,
+    scope,
+    checkpoint: resolution.purpose === 'CHECKPOINT' ? resolution.checkpoint : 'RUN_START',
+    runId: req.runId,
+    dataOrigin: req.dataOrigin,
+    ...(req.kind === 'MANUAL_REFRESH' ? { forceRefresh: true } : {}),
+  });
 }

@@ -44,8 +44,9 @@ describe('runtimeContextPort', () => {
     expect(order).toEqual([`ensure ${req.procedureVersionId}`, `resolve ${req.contractRef}`]);
   });
 
-  it('does not resolve when registration fails, so the checkpoint fails closed', async () => {
+  it('does not resolve when registration fails, logs it, and the checkpoint fails closed', async () => {
     let resolved = false;
+    const warnings: { fields: Readonly<Record<string, unknown>>; message: string }[] = [];
     const port = runtimeContextPort(
       {
         resolve: () => {
@@ -55,8 +56,20 @@ describe('runtimeContextPort', () => {
       },
       undefined,
       { ensure: () => Promise.reject(new Error('contract invalid')) },
+      {
+        warn: (fields, message) => {
+          warnings.push({ fields, message });
+        },
+      },
     );
     await expect(port.resolveForRun(ctx, req)).rejects.toThrow('contract invalid');
     expect(resolved).toBe(false);
+    // The failure is logged by class and code, never by message (it may carry source data).
+    expect(warnings).toEqual([
+      {
+        fields: { runId: req.runId, checkpoint: req.kind, errorName: 'Error' },
+        message: 'runtime.context_resolution_failed',
+      },
+    ]);
   });
 });

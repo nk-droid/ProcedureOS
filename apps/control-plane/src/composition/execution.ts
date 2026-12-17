@@ -36,6 +36,7 @@ import { NO_RUNTIME_HOLDS, runtimeContextPort } from './runtime.js';
 import type {
   ComposedRuntime,
   RunContextContracts,
+  RunContextLogger,
   RunScopeDimensions,
   RuntimePorts,
 } from './runtime.js';
@@ -62,6 +63,8 @@ export type ExecutionCompositionDeps = {
    * only contracts registered some other way resolve.
    */
   readonly contextContracts?: Pick<ContextRegistry, 'ensureDeclaredContract'>;
+  /** Reports run checkpoints whose context resolution failed (the run blocks either way). */
+  readonly logger?: RunContextLogger;
   /**
    * The viewer's own Jira access for decision explanations (S05-DR-123). Without it every source
    * and object reads as `UNAVAILABLE`, so explanations disclose no fact values (fail closed).
@@ -220,7 +223,7 @@ export function composeExecution(deps: ExecutionCompositionDeps): ComposedExecut
     selector: createVersionSelector(),
     ...(deps.context === undefined
       ? {}
-      : { context: runtimeContextPort(deps.context, scopes, declaredContracts) }),
+      : { context: runtimeContextPort(deps.context, scopes, declaredContracts, deps.logger) }),
     ...(work.gateway === undefined ? {} : { human: work.gateway }),
     holds: NO_RUNTIME_HOLDS,
     evidence: new EvidenceGateAdapter(evidenceRepo),
