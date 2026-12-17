@@ -31,4 +31,5 @@ export type { TemplateCatalog } from './ports/templates.js';
 export { createVersionSelector } from './app/selector.js';
 export { draftDocumentReader } from './app/draft-document.js';
 export { createVersionReader } from './app/version-reader.js';
+export { readPdlDocument } from './infra/version-repository.js';
 export type { PublishedArtifact } from './app/version-reader.js';

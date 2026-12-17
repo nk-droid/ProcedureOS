@@ -302,6 +302,7 @@ async function main(): Promise<void> {
     authorization,
     compiler: compiler.service,
     context: context.resolver,
+    contextContracts: context.registry,
     catalog,
   });
   logger.info(

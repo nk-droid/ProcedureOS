@@ -203,6 +203,11 @@ export function composeRuntime(deps: RuntimeCompositionDeps): ComposedRuntime {
   };
 }
 
+/** Registers the contract a run's pinned version declares before its first resolution (IF-14). */
+export type RunContextContracts = {
+  ensure(ctx: TrustedContext, req: RunContextRequest): Promise<void>;
+};
+
 /** The scope dimensions of a run, from its pinned version's scope bindings over its inputs. */
 export type RunScopeDimensions = {
   dimensionsOf(ctx: TrustedContext, req: RunContextRequest): Promise<readonly ScopeDimension[]>;
@@ -213,14 +218,17 @@ export type RunScopeDimensions = {
  * resolves that scope over its bound dimensions (the scope hash, until S13's resolver records
  * one, is the hash of those dimensions); otherwise a generic scope over the same dimensions,
  * anchored on the linked Jira issue, lets discovery find the findings that apply. Manual and
- * background refreshes re-resolve as of run start, forcing fresh reads on a manual refresh.
+ * background refreshes re-resolve as of run start, forcing fresh reads on a manual refresh. With
+ * `contracts`, the contract the pinned version declares is registered on first need.
  */
 export function runtimeContextPort(
   resolver: Pick<ContextResolver, 'resolve'>,
   scopes?: RunScopeDimensions,
+  contracts?: RunContextContracts,
 ): RuntimeContextPort {
   return {
     async resolveForRun(ctx: TrustedContext, req: RunContextRequest): Promise<ContextSnapshot> {
+      await contracts?.ensure(ctx, req);
       const anchor =
         req.linkedIssueId === null ? null : parseCanonicalKey(`jira:issue:${req.linkedIssueId}`);
       const anchors: CanonicalKey[] = anchor?.ok === true ? [anchor.value] : [];

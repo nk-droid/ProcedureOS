@@ -639,6 +639,21 @@ export async function readArtifactRow(
   };
 }
 
+/** A version's PDL document as stored (`null` when the version does not exist). */
+export async function readPdlDocument(
+  tx: Tx,
+  tenantId: TenantId,
+  id: string,
+): Promise<Record<string, unknown> | null> {
+  const r = await db(tx)
+    .selectFrom('procedure_versions')
+    .select('pdl_document')
+    .where('tenant_id', '=', tenantId)
+    .where('id', '=', id)
+    .executeTakeFirst();
+  return r === undefined ? null : r.pdl_document;
+}
+
 /** Every published version's manifest in the tenant, for `listDependents`. */
 export async function listPublishedManifests(
   tx: Tx,

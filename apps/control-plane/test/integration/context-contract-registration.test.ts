@@ -11,6 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   REFERENCE_ADAPTERS,
   REFERENCE_SOURCES,
+  SRS_8_5_DECLARATION,
   referenceCatalog,
   scopedQualityContract,
 } from '../../src/modules/context/__tests__/fixtures/scoped-quality.js';
@@ -281,5 +282,66 @@ describe('exportRegistrySnapshot (S05-AC-001, S05-DR-047)', () => {
       'correctiveActionRegister',
       'qualityFindingRegister',
     ]);
+  });
+});
+
+describe('ensureDeclaredContract (IF-14)', () => {
+  /** A published version's PDL document as Postgres returns it: jsonb reorders object keys. */
+  const document = (version = '1.0.0') => ({
+    key: 'manufacturing.scoped-supplier-qualification',
+    revalidationCheckpoints: [
+      'run_start',
+      'controlled_approval',
+      'qualification_decision',
+      'external_application_if_configured',
+    ],
+    qualificationScope: {
+      kind: 'component_revision',
+      bindings: {
+        revision: 'inputs.componentRevision',
+        supplier: 'inputs.supplierId',
+        component: 'inputs.componentId',
+        supplierSite: 'inputs.supplierSiteId',
+        receivingPlant: 'inputs.receivingPlantId',
+      },
+    },
+    contextContract: { ...SRS_8_5_DECLARATION.contextContract, version },
+    contextFacts: SRS_8_5_DECLARATION.contextFacts,
+  });
+  const REF = 'context-contract:manufacturing.scoped-supplier-qualification@1.0.0';
+  const ensure = (
+    doc: Record<string, unknown>,
+    ref = REF,
+    dataOrigin: 'LIVE' | 'SANDBOX' = 'LIVE',
+  ) =>
+    inTenant(tenant, (tx) =>
+      registry.ensureDeclaredContract(tx, tenant, {
+        ref,
+        document: doc,
+        dataOrigin,
+        createdBy: 'app:CONTEXT_REGISTRY',
+      }),
+    );
+  const stored = () =>
+    tdb.postgres.sql<{ contract_hash: string }>(
+      'SELECT contract_hash FROM public.context_contracts WHERE tenant_id = $1',
+      [tenant],
+    );
+
+  it('registers the contract a version declares once, as the reference normalizes it', async () => {
+    expect(await ensure(document())).toBe('REGISTERED');
+    expect(await ensure(document())).toBe('PRESENT');
+    expect((await stored()).map((r) => r.contract_hash)).toEqual([
+      contractHashOf(scopedQualityContract()),
+    ]);
+  });
+
+  it('registers nothing for a ref the document does not declare, or for a sandbox run', async () => {
+    expect(await ensure(document('1.1.0'))).toBe('NOT_DECLARED');
+    expect(await ensure(document(), REF, 'SANDBOX')).toBe('NOT_DECLARED');
+    const none: Record<string, unknown> = document();
+    delete none['contextContract'];
+    expect(await ensure(none)).toBe('NOT_DECLARED');
+    expect(await stored()).toEqual([]);
   });
 });

@@ -4,6 +4,7 @@ import {
   FactSchemaV1,
   buildRegistrySnapshot,
   contextIssuesOf,
+  normalizeContextDeclaration,
   parseContextRef,
   sha256Canonical,
 } from '@procedureos/contracts';
@@ -11,6 +12,7 @@ import type {
   CctId,
   Clock,
   ContextIssue,
+  ContextDeclarationBinding,
   ContextSourceDeclaration,
   ContextValidationDetailCode,
   ContextVersionedRef,
@@ -329,6 +331,83 @@ export class ContextRegistry {
       );
     }
     return settle(winner);
+  }
+
+  /**
+   * The binding a PDL document's inline declaration normalizes with (P-05-16): the procedure key,
+   * its revalidation checkpoints, its qualification scope dimensions in the order the profile
+   * sources list them, and the profile source declarations.
+   */
+  declarationBinding(document: Readonly<Record<string, unknown>>): ContextDeclarationBinding {
+    const sources = this.#catalog.sources();
+    const strings = (value: unknown): string[] =>
+      Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+    const scope = document['qualificationScope'];
+    const bindings =
+      typeof scope === 'object' && scope !== null && !Array.isArray(scope)
+        ? (scope as Record<string, unknown>)['bindings']
+        : undefined;
+    const declared =
+      typeof bindings === 'object' && bindings !== null && !Array.isArray(bindings)
+        ? Object.keys(bindings)
+        : [];
+    const canonical = [...new Set(sources.flatMap((s) => s.scopeFields))];
+    const dimensions = [
+      ...canonical.filter((d) => declared.includes(d)),
+      ...declared.filter((d) => !canonical.includes(d)).sort(),
+    ];
+    return {
+      key: typeof document['key'] === 'string' ? document['key'] : '',
+      checkpoints: strings(document['revalidationCheckpoints']),
+      subjectScope:
+        declared.length > 0
+          ? { kind: 'QUALIFICATION_SCOPE', dimensions }
+          : { kind: 'GENERIC', dimensions: [] },
+      sources: Object.fromEntries(sources.map((s) => [s.key, { adapterRef: s.adapterRef }])),
+    };
+  }
+
+  /**
+   * Registers the contract `ref` names from the PDL document of the version that declares it,
+   * when the tenant has not registered it yet (IF-14). A run's first resolution registers what its
+   * pinned version declares, as evidence contracts are registered on first need (S12), so the
+   * contract a run resolves against is exactly the published one. Idempotent; a document that
+   * declares no inline contract, or one under another ref, registers nothing. Sandbox runs
+   * register their drafts themselves.
+   */
+  async ensureDeclaredContract(
+    tx: Tx,
+    tenantId: TenantId,
+    input: {
+      readonly ref: string;
+      readonly document: Readonly<Record<string, unknown>>;
+      readonly dataOrigin: DataOrigin;
+      readonly createdBy: string;
+    },
+  ): Promise<'PRESENT' | 'REGISTERED' | 'NOT_DECLARED'> {
+    if (input.dataOrigin === 'SANDBOX') return 'NOT_DECLARED';
+    const ref = parseContextRef(input.ref, 'context-contract');
+    if (!ref.ok) return 'NOT_DECLARED';
+    if ((await findPublishedContract(tx, tenantId, ref.value.key, ref.value.version)) !== null) {
+      return 'PRESENT';
+    }
+    const declared = input.document['contextContract'];
+    if (typeof declared !== 'object' || declared === null || 'ref' in declared) {
+      return 'NOT_DECLARED';
+    }
+    const normalized = normalizeContextDeclaration(
+      { contextContract: declared, contextFacts: input.document['contextFacts'] ?? {} },
+      this.declarationBinding(input.document),
+    );
+    if (!normalized.ok) throw contextValidationRejection(normalized.issues, ['contextContract']);
+    const { key, version } = normalized.contract;
+    if (key !== ref.value.key || version !== ref.value.version) return 'NOT_DECLARED';
+    await this.registerContract(tx, tenantId, {
+      contract: normalized.contract,
+      dataOrigin: input.dataOrigin,
+      createdBy: input.createdBy,
+    });
+    return 'REGISTERED';
   }
 
   /** A fact schema by ref, stored or built in. */

@@ -1,13 +1,22 @@
 import type { Clock, Environment, IdGenerator } from '@procedureos/contracts';
 import type { Database, KernelAuditReader } from '@procedureos/kernel';
 import type { AuditQueryDeps } from '../modules/audit/index.js';
-import { ExplanationService } from '../modules/context/index.js';
-import type { ContextQueryDeps, ContextResolver, ViewerAccess } from '../modules/context/index.js';
+import { ExplanationService, REGISTRY_ACTOR } from '../modules/context/index.js';
+import type {
+  ContextQueryDeps,
+  ContextRegistry,
+  ContextResolver,
+  ViewerAccess,
+} from '../modules/context/index.js';
 import { EvidenceGateAdapter, EvidenceRepository } from '../modules/evidence/index.js';
 import type { EvidenceModuleDeps } from '../modules/evidence/index.js';
 import type { CompileCatalog } from '../modules/compiler/index.js';
 import type { CompilerPort } from '../modules/procedure/index.js';
-import { createVersionReader, createVersionSelector } from '../modules/procedure/index.js';
+import {
+  createVersionReader,
+  createVersionSelector,
+  readPdlDocument,
+} from '../modules/procedure/index.js';
 import type { QualificationModuleDeps } from '../modules/qualification/index.js';
 import { RuntimeQueryRepository } from '../modules/runtime/index.js';
 import type { RuntimeControl } from '../modules/runtime/index.js';
@@ -24,7 +33,12 @@ import { decisionRecordReader } from './decision-records.js';
 import { scopeDimensionsOf } from './industry.js';
 import { qualificationGateway, qualificationPorts } from './qualification.js';
 import { NO_RUNTIME_HOLDS, runtimeContextPort } from './runtime.js';
-import type { ComposedRuntime, RunScopeDimensions, RuntimePorts } from './runtime.js';
+import type {
+  ComposedRuntime,
+  RunContextContracts,
+  RunScopeDimensions,
+  RuntimePorts,
+} from './runtime.js';
 import { composeRunParticipation } from './run-participation.js';
 import { composeWork } from './work.js';
 import type { ComposedWork } from './work.js';
@@ -43,6 +57,11 @@ export type ExecutionCompositionDeps = {
   readonly compiler: Pick<CompilerPort, 'getCompiledIr'>;
   /** S05 IF-15; without it a run with a context contract blocks (fail closed). */
   readonly context?: Pick<ContextResolver, 'resolve'>;
+  /**
+   * S05 IF-14: registers the contract a run's pinned version declares on first need. Without it
+   * only contracts registered some other way resolve.
+   */
+  readonly contextContracts?: Pick<ContextRegistry, 'ensureDeclaredContract'>;
   /**
    * The viewer's own Jira access for decision explanations (S05-DR-123). Without it every source
    * and object reads as `UNAVAILABLE`, so explanations disclose no fact values (fail closed).
@@ -177,10 +196,31 @@ export function composeExecution(deps: ExecutionCompositionDeps): ComposedExecut
       return scopeDimensionsOf(boundScopeValues(ir, req.inputs));
     },
   };
+  // The contract a run's pinned version declares, registered before its first resolution.
+  const registry = deps.contextContracts;
+  const declaredContracts: RunContextContracts | undefined =
+    registry === undefined
+      ? undefined
+      : {
+          async ensure(ctx, req) {
+            await deps.db.withTenantTx(ctx, {}, async (tx) => {
+              const document = await readPdlDocument(tx, ctx.tenantId, req.procedureVersionId);
+              if (document === null) return;
+              await registry.ensureDeclaredContract(tx, ctx.tenantId, {
+                ref: req.contractRef,
+                document,
+                dataOrigin: req.dataOrigin,
+                createdBy: REGISTRY_ACTOR,
+              });
+            });
+          },
+        };
   const runtimePorts: RuntimePorts = {
     artifacts: { getArtifact: (tx, versionId) => versions.pinnedArtifact(tx, versionId) },
     selector: createVersionSelector(),
-    ...(deps.context === undefined ? {} : { context: runtimeContextPort(deps.context, scopes) }),
+    ...(deps.context === undefined
+      ? {}
+      : { context: runtimeContextPort(deps.context, scopes, declaredContracts) }),
     ...(work.gateway === undefined ? {} : { human: work.gateway }),
     holds: NO_RUNTIME_HOLDS,
     evidence: new EvidenceGateAdapter(evidenceRepo),
