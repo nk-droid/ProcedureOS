@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { buildDeepLink } from '@procedureos/contracts';
 import type { PrefixedId, ValidateProcedureResult } from '@procedureos/contracts';
+import { usePosClient } from '../../app/bridge/PosClientProvider.js';
 import { Msg, useT } from '../../app/i18n/Msg.js';
 import { useRouter } from '../../app/routing/Router.js';
 import { CommandFeedback } from '../../app/state/OutcomeUnknown.js';
@@ -13,7 +14,8 @@ import { DiagnosticsPanel } from './DiagnosticsPanel.js';
  * Create a procedure from pasted PDL text (beat 3, S09 `createProcedure`, `createProcedureDraft`,
  * S06 `validateProcedure`, S09 `submitProcedureForReview`). There is no designer in this cut, so
  * the author pastes the text. "Check draft" creates the procedure once and a new draft each time,
- * compiles it and shows the diagnostics; a draft with no errors can be submitted for review, which
+ * compiles it and shows the diagnostics; when the key already names a procedure (a new version, or
+ * the page was reloaded), the draft is added to that procedure instead of creating it again; a draft with no errors can be submitted for review, which
  * opens the procedure where it is reviewed and published. Whether the caller may author, and
  * whether the text parses, is the server's: the form shows what it answers and keeps the input.
  */
@@ -105,8 +107,12 @@ function SubmitDraft({ draft }: { draft: Draft }): React.JSX.Element {
   );
 }
 
+/** Pages read while looking for a procedure by key: 10 × 200, far more than a tenant has in R1. */
+const LOOKUP_PAGES = 10;
+
 export function DraftWorkbench(): React.JSX.Element {
   const t = useT();
+  const client = usePosClient();
   const headingId = useId();
   const [key, setKey] = useState('');
   const [name, setName] = useState('');
@@ -116,6 +122,7 @@ export function DraftWorkbench(): React.JSX.Element {
   >(undefined);
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
   const [checked, setChecked] = useState<ValidateProcedureResult | undefined>(undefined);
+  const [looking, setLooking] = useState(false);
   // What the chained commands send: the text as it was when "Check draft" was pressed.
   const sent = useRef<{ key: string; text: string; procedureId?: PrefixedId<'prc'> }>({
     key: '',
@@ -156,7 +163,25 @@ export function DraftWorkbench(): React.JSX.Element {
     },
   });
 
-  const busy = createProcedure.submitting || createDraft.submitting || validate.submitting;
+  /** The procedure the key already names, if any. The list has no key filter, so it is paged. */
+  const findProcedure = async (procedureKey: string): Promise<PrefixedId<'prc'> | undefined> => {
+    let cursor: string | undefined;
+    for (let pages = 0; pages < LOOKUP_PAGES; pages += 1) {
+      const ok = await client.query(
+        'listProcedures',
+        {},
+        { limit: 200, ...(cursor === undefined ? {} : { cursor }) },
+      );
+      const found = ok.result.items.find((item) => item.key === procedureKey);
+      if (found !== undefined) return found.id;
+      cursor = ok.result.nextCursor;
+      if (cursor === undefined) return undefined;
+    }
+    return undefined;
+  };
+
+  const busy =
+    looking || createProcedure.submitting || createDraft.submitting || validate.submitting;
   const ready = key.trim() !== '' && name.trim() !== '' && text.trim() !== '';
   const onCheck = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -164,12 +189,27 @@ export function DraftWorkbench(): React.JSX.Element {
     setDraft(undefined);
     setChecked(undefined);
     sent.current = { key: key.trim(), text };
+    const draftFor = (procedureId: PrefixedId<'prc'>): void => {
+      sent.current.procedureId = procedureId;
+      setProcedure({ id: procedureId, key: sent.current.key });
+      startDraft(procedureId);
+    };
     if (procedure?.key === sent.current.key) {
-      sent.current.procedureId = procedure.id;
-      startDraft(procedure.id);
-    } else {
-      createProcedure.submit({ payload: { key: sent.current.key, name: name.trim() } });
+      draftFor(procedure.id);
+      return;
     }
+    // A failed lookup falls through to create, whose answer the form shows.
+    setLooking(true);
+    void findProcedure(sent.current.key)
+      .catch(() => undefined)
+      .then((found) => {
+        setLooking(false);
+        if (found === undefined) {
+          createProcedure.submit({ payload: { key: sent.current.key, name: name.trim() } });
+        } else {
+          draftFor(found);
+        }
+      });
   };
 
   const errors = checked?.counts.error;
