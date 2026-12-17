@@ -219,11 +219,11 @@ export async function visibleIssueIds(
     pageSize: JIRA_VISIBLE_ISSUE_IDS_MAX,
     maxResults: ids.length,
   });
-  // More results than requested IDs means the answer cannot be trusted as complete.
-  if (page.truncated) throw unusablePage();
   const requested = new Set(ids);
-  return {
-    visible: page.items.filter((issue) => requested.has(issue.id)).map(toSummary),
-    meta: page.meta,
-  };
+  const visible = page.items.filter((issue) => requested.has(issue.id));
+  // Jira reports `isLast: false` with a token whenever a page is exactly full, even when nothing
+  // follows (live, 2026-12-18). `id in (…)` matches only the requested IDs, so a full page holding
+  // every one of them is complete; any other truncated answer cannot be trusted.
+  if (page.truncated && visible.length < requested.size) throw unusablePage();
+  return { visible: visible.map(toSummary), meta: page.meta };
 }

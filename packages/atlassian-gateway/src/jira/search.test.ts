@@ -312,6 +312,27 @@ describe('visibleIssueIds (design §7.4)', () => {
     expect(result.visible.map((i) => i.id)).toEqual(['10001']);
   });
 
+  it('trusts a full page holding every requested ID although Jira says it is not the last', async () => {
+    const { client, settle, transport } = jiraSetup(
+      json(200, { issues: [issueJson(10001)], isLast: false, nextPageToken: 't1' }),
+    );
+    const result = await settle(
+      client(callAs(PRINCIPALS.USER, 'DISPLAY_READ', 'USER')).visibleIssueIds(['10001']),
+    );
+    expect(result.visible.map((i) => i.id)).toEqual(['10001']);
+    expect(transport.calls).toHaveLength(1);
+  });
+
+  it('does not trust a truncated page that misses a requested ID', async () => {
+    const { client, failure } = jiraSetup(
+      json(200, { issues: [issueJson(10001), issueJson(99)], isLast: false, nextPageToken: 't1' }),
+    );
+    const error = await failure(
+      client(callAs(PRINCIPALS.USER, 'DISPLAY_READ', 'USER')).visibleIssueIds(['10001', '10002']),
+    );
+    expect(error).toMatchObject({ code: 'SOURCE_UNAVAILABLE', detail: { row: 'BODY_INVALID' } });
+  });
+
   it('validates IDs before any I/O', async () => {
     const { client, failure, transport } = jiraSetup(fakeSearch(1));
     const viewer = client(callAs(PRINCIPALS.USER, 'DISPLAY_READ', 'USER'));
