@@ -17,6 +17,7 @@ import { ProductsSection } from './products/ProductsSection.js';
 import { RolesSection } from './roles/RolesSection.js';
 import { ScopesSection } from './scopes/ScopesSection.js';
 import { SettingsSection } from './settings/SettingsSection.js';
+import { SourcesSection } from './sources/SourcesSection.js';
 
 /*
  * The administration console (T17-018, design §5.5), shared by the workspace `/admin` routes and,
@@ -127,9 +128,10 @@ function sectionBody(section: AdminSection): React.JSX.Element {
       return <JobsSection />;
     case 'health':
       return <HealthSection />;
+    case 'sources':
+      return <SourcesSection />;
     case 'graph':
     case 'agents':
-    case 'sources':
     case 'retention':
     case 'audit':
     case 'sample-data':

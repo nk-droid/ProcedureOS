@@ -128,6 +128,8 @@ export const COMMAND_INVALIDATIONS: Readonly<
     'getAdminHealthOverview',
   ],
   updateUserPreferences: ['getUiBootstrap'],
+  // Every register's attestation changes; open runs re-resolve on their own next checkpoint.
+  recordIssueSecurityAttestation: ['listIssueSecurityAttestations'],
   createSavedView: ['listSavedViews'],
   updateSavedView: ['listSavedViews'],
   archiveSavedView: ['listSavedViews'],

@@ -76,6 +76,7 @@ import type {
   GetRoleMappingParams,
   GetRoleMappingResult,
   InstallationDetails,
+  IssueSecurityAttestations,
   ListDeadLetterItemsParams,
   ListRoleAssignmentsParams,
   ListRoleMappingsParams,
@@ -137,6 +138,10 @@ export type QueryCatalog = {
   getBackgroundJobHealth: { params: GetBackgroundJobHealthParams; result: BackgroundJobHealth };
   listDeadLetterItems: { params: ListDeadLetterItemsParams; result: Page<DeadLetterItemView> };
   getInstallationDetails: { params: Record<string, never>; result: InstallationDetails };
+  listIssueSecurityAttestations: {
+    params: Record<string, never>;
+    result: IssueSecurityAttestations;
+  };
   getAdminHealthOverview: { params: Record<string, never>; result: AdminHealthOverview };
   // S04 sources (`procedure.read`).
   listSources: { params: ListSourcesParams; result: Page<SourceSummary> };
@@ -191,6 +196,10 @@ export type CommandCatalog = {
   claimTenantAdministration: {
     payload: Record<string, never>;
     result: ClaimTenantAdministrationResult;
+  };
+  recordIssueSecurityAttestation: {
+    payload: Record<string, never>;
+    result: IssueSecurityAttestations;
   };
   assignRole: { payload: AssignRolePayload; result: AssignRoleResult };
   revokeRoleAssignment: {
