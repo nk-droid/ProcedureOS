@@ -46,7 +46,7 @@ export const RECORD = {
   approvalRecordId: uid('apr', '01JAPR1'),
   slotKey: 'main',
   outcome: 'APPROVE',
-  actorDisplay: 'Dana Whitfield',
+  actorDisplay: 'acct-dana',
   decidedAt: NOW,
   countState: 'COUNTED',
   decisionRevision: 2,

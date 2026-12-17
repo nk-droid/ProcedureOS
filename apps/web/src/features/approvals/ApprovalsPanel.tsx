@@ -6,6 +6,7 @@ import { Msg } from '../../app/i18n/Msg.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { PosTime } from '../../app/ui/PosTime.js';
+import { useAccountName } from '../../app/ui/useAccountName.js';
 import { DecisionDialog, OUTCOME_LABELS } from './DecisionDialog.js';
 
 /*
@@ -15,6 +16,11 @@ import { DecisionDialog, OUTCOME_LABELS } from './DecisionDialog.js';
  * `actions.decide` is shown as a note, and the server refuses (SoD, permission, already decided)
  * with a reason the dialog shows.
  */
+
+/** The decider by Jira display name: the record carries the account ID, never shown raw. */
+function Actor({ display }: { display: string }): React.JSX.Element {
+  return <>{useAccountName(display)}</>;
+}
 
 function ApprovalCard({
   stepId,
@@ -164,7 +170,9 @@ function History({ runId }: { runId: PrefixedId<'run'> }): React.JSX.Element {
                 data-outcome={record.outcome}
               >
                 <p>
-                  <strong>{record.actorDisplay}</strong>{' '}
+                  <strong>
+                    <Actor display={record.actorDisplay} />
+                  </strong>{' '}
                   {record.outcome === undefined ? null : (
                     <Msg id={OUTCOME_LABELS[record.outcome]} />
                   )}{' '}

@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buttonNamed, click, find, findField, setFieldValue } from '../../../test/input.js';
 import { waitFor } from '../../../test/render.js';
 import { errResponse, okResponse } from '../../../test/transport.js';
@@ -12,8 +12,16 @@ import {
   unmountShell,
 } from '../../__tests__/harness.js';
 import { EXECUTION_SLOTS } from '../../executions/slots.js';
+import type * as ForgeBridge from '../../../app/bridge/forge.js';
 import { registerApprovalsSlot } from '../register.js';
 import { RECORD, RUN_ID, STEP_ID, approvalRun, approvalTask, decideResult } from './data.js';
+
+// The record carries the decider's account ID; the screen shows the Jira display name.
+vi.mock('../../../app/bridge/forge.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof ForgeBridge>()),
+  getJiraDisplayName: (accountId: string) =>
+    Promise.resolve(accountId === 'acct-dana' ? 'Dana Whitfield' : undefined),
+}));
 
 beforeEach(registerApprovalsSlot);
 afterEach(() => {
@@ -52,8 +60,11 @@ describe('Approvals and the decision dialog (T17-024, SEQ-08)', () => {
     await waitFor(() => {
       expect(main(container).querySelector('[data-record]')).not.toBeNull();
     });
+    await waitFor(() => {
+      expect(find(main(container), '[data-record]').textContent).toContain('Dana Whitfield');
+    });
     const record = find(main(container), '[data-record]');
-    expect(record.textContent).toContain('Dana Whitfield');
+    expect(record.textContent).not.toContain('acct-dana');
     expect(record.textContent).toContain('Approve');
     expect(record.textContent).toContain('COUNTED');
     expect(find(main(container), '[data-testid="approval-comment"]').textContent).toBe(
