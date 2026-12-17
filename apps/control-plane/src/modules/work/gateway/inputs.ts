@@ -14,6 +14,7 @@ import { validateForm } from '../domain/form-validate.js';
 import { adaptHumanNode } from '../domain/ir-adapter.js';
 import type { AdaptedForm } from '../domain/ir-adapter.js';
 import { HumanPolicyError } from '../domain/policy-error.js';
+import { buildStepActorFacts } from '../domain/sod-facts.js';
 import type { WorkGatewayDeps } from '../ports/index.js';
 import { holderOf } from '../repo/assignments.repo.js';
 import type { NewStepInput } from '../repo/step-inputs.repo.js';
@@ -74,11 +75,18 @@ export async function recordStepInputs(
     throw new DomainRejection('STEP_NOT_ACTIONABLE', { reason: 'NO_OPEN_ASSIGNMENT' });
   }
   if (holderOf(open) !== me) throw new DomainRejection('FORBIDDEN', { reason: 'NOT_ASSIGNEE' });
+  // The step's facts, as the actor check builds them: without them the assignee reads as a
+  // stranger to the step and is refused.
   const decision = await deps.iam.authorize(
     ctx,
     'execution.read',
     { kind: 'STEP', id: step.stepId },
-    undefined,
+    buildStepActorFacts({
+      step,
+      actorAccountId: me,
+      ...(open.poolMappingKey === null ? {} : { roleBinding: open.poolMappingKey }),
+      now: deps.clock.now(),
+    }),
     { tx, controlled: false },
   );
   if (!decision.allowed) throw new DomainRejection(decision.code ?? 'FORBIDDEN');

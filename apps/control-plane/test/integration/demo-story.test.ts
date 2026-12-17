@@ -351,7 +351,8 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
       await api.command(
         caller(people.submitter),
         'completeStep',
-        { runId: story.runId, stepId: step.id },
+        // As the web sends it: an evidence step has no form, so its inputs are empty.
+        { runId: story.runId, stepId: step.id, inputs: {} },
         stepRevision(await stepOf(story.runId, nodeId)),
       ),
     );
