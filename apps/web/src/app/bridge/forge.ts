@@ -61,3 +61,22 @@ export async function openWorkspaceRoute(route: string, newTab: boolean): Promis
   const location = { target: 'module', moduleKey: WORKSPACE_MODULE_KEY, path: route } as const;
   await (newTab ? router.open(location) : router.navigate(location));
 }
+
+/**
+ * The Jira display name of an account, read as the signed-in user (`read:jira-user`), so people
+ * are shown by name rather than by account ID. `undefined` when Jira does not return one.
+ */
+export async function getJiraDisplayName(accountId: string): Promise<string | undefined> {
+  const { requestJira } = await loadForgeBridge();
+  const response = await requestJira(
+    `/rest/api/3/user?accountId=${encodeURIComponent(accountId)}`,
+    {
+      headers: { Accept: 'application/json' },
+    },
+  );
+  if (!response.ok) return undefined;
+  const body: unknown = await response.json();
+  if (typeof body !== 'object' || body === null || !('displayName' in body)) return undefined;
+  const { displayName } = body;
+  return typeof displayName === 'string' && displayName.trim() !== '' ? displayName : undefined;
+}

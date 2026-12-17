@@ -9,6 +9,7 @@ import type { ScreenProps } from '../../app/routing/screens.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 import { SEP } from '../../app/ui/Sep.js';
+import { useAccountName } from '../../app/ui/useAccountName.js';
 import { DiagnosticsPanel } from './DiagnosticsPanel.js';
 import { VersionActions } from './VersionActions.js';
 import { VersionDiffPanel } from './VersionDiffPanel.js';
@@ -31,6 +32,7 @@ function VersionCard({
   onChecked: (compilationId: PrefixedId<'cmp'>) => void;
 }): React.JSX.Element {
   const headingId = useId();
+  const author = useAccountName(version.authorAccountId);
   return (
     <li
       className="pos-card"
@@ -43,7 +45,7 @@ function VersionCard({
         <StatusBadge domain="procedureLifecycle" value={version.state} />
       </h3>
       <p className="pos-source__meta">
-        <Msg id="pos.procedures.author" values={{ author: version.authorAccountId }} />
+        <Msg id="pos.procedures.author" values={{ author }} />
         {version.publishedAt === undefined ? null : (
           <>
             {SEP}

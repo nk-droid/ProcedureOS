@@ -9,6 +9,7 @@ import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 import { SEP } from '../../app/ui/Sep.js';
+import { useAccountName } from '../../app/ui/useAccountName.js';
 
 /*
  * The audit timeline of a run (T17-021, S12 `getExecutionTimeline`): state changes, events and
@@ -26,6 +27,11 @@ function reasonOf(entry: ExecutionTimelineEntry): React.JSX.Element {
   ) : (
     <>{rejected.code}</>
   );
+}
+
+/** A person by Jira display name; apps and jobs by their reference. */
+function ActorName({ accountId }: { accountId: string }): React.JSX.Element {
+  return <>{useAccountName(accountId)}</>;
 }
 
 function Entry({ entry }: { entry: ExecutionTimelineEntry }): React.JSX.Element {
@@ -51,7 +57,11 @@ function Entry({ entry }: { entry: ExecutionTimelineEntry }): React.JSX.Element 
         {entry.actor === undefined ? null : (
           <>
             {SEP}
-            {entry.actor.ref}
+            {entry.actor.type === 'USER' ? (
+              <ActorName accountId={entry.actor.ref} />
+            ) : (
+              entry.actor.ref
+            )}
           </>
         )}
       </p>

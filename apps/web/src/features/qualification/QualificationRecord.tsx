@@ -8,6 +8,7 @@ import { StatusBadge } from '@procedureos/ui-kit';
 import { Msg } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
 import { PosTime } from '../../app/ui/PosTime.js';
+import { useAccountName } from '../../app/ui/useAccountName.js';
 
 /*
  * The recorded qualification decision (T17-028 thin, S23-AC-012, Gate N): the disposition in words
@@ -26,9 +27,13 @@ const KIND_LABELS: Readonly<Record<string, MessageId>> = {
   CUSTOM_TYPED: 'pos.qualdecision.kind.customTyped',
 };
 
+function AccountName({ accountId }: { accountId: string }): React.JSX.Element {
+  return <>{useAccountName(accountId)}</>;
+}
+
 function Owner({ owner }: { owner: QualificationPrincipalRef }): React.JSX.Element {
   return owner.type === 'USER' ? (
-    <>{owner.accountId}</>
+    <AccountName accountId={owner.accountId} />
   ) : (
     <Msg id="pos.qualdecision.owner.system" values={{ job: owner.jobKey }} />
   );
