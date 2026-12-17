@@ -5,19 +5,25 @@ import type {
   Instant,
   PrefixedId,
   RequiredEvidenceItem,
+  TenantId,
   Tx,
   TrustedContext,
 } from '@procedureos/contracts';
 import { DomainRejection, defineQuery } from '@procedureos/kernel';
 import type { ResolvedResource } from '@procedureos/kernel';
 import { evaluateGate, scopeHashOf } from '../domain/gate.js';
-import type { EvidenceRunReader, EvidenceRunView } from '../ports/index.js';
+import type { EvidenceContractSource, EvidenceRunReader, EvidenceRunView } from '../ports/index.js';
 import type { EvidenceRepository } from '../repo/evidence.repo.js';
 import { toAssessmentView, toCurrentItem, toVersionView } from './views.js';
 
 export type EvidenceQueryDeps = {
   readonly repo: EvidenceRepository;
   readonly runs: EvidenceRunReader;
+  /**
+   * The pinned version's contracts, read when one is not registered yet. A contract registers on
+   * its first submission, so without this the first submitter would see no form to submit with.
+   */
+  readonly contracts?: EvidenceContractSource;
   /** Read time for freshness; defaults to the process clock. */
   readonly now?: () => Instant;
 };
@@ -36,6 +42,26 @@ const runResource =
     const facts = await deps.runs.authzFacts(tx, ctx, { kind: 'EXECUTION', runId });
     return facts === null ? null : { ref: { kind: 'EXECUTION', id: runId }, facts };
   };
+
+/**
+ * The contract the run's pinned version declares, read without registering it (a query writes
+ * nothing). One that cannot be read reads as unregistered: its gate stays closed.
+ */
+async function pinnedContract(
+  deps: Pick<EvidenceQueryDeps, 'contracts'>,
+  tx: Tx,
+  tenantId: TenantId,
+  run: EvidenceRunView,
+  ref: string,
+): Promise<EvidenceContractDefinitionV1 | null> {
+  if (deps.contracts === undefined) return null;
+  try {
+    return await deps.contracts.load(tx, tenantId, run.procedureVersionId, ref);
+  } catch (error) {
+    if (error instanceof DomainRejection) return null;
+    throw error;
+  }
+}
 
 function nextAction(
   item: EvidenceCurrentItem[],
@@ -131,6 +157,8 @@ export function getRequiredEvidenceQuery(deps: EvidenceQueryDeps) {
         const ref = run.obligation.evidenceContractRef;
         if (ref === undefined) continue;
         const stored = await deps.repo.findContract(tx, trusted.tenantId, ref);
+        const def =
+          stored?.definition ?? (await pinnedContract(deps, tx, trusted.tenantId, run, ref));
         const heads = await deps.repo.gateHeads(tx, trusted.tenantId, run.obligation.obligationId);
         const rows = await deps.repo.listViews(
           tx,
@@ -144,7 +172,7 @@ export function getRequiredEvidenceQuery(deps: EvidenceQueryDeps) {
         const current = rows
           .filter((r) => headIds.has(r.record.id) && r.record.record_kind !== 'WITHDRAWAL')
           .map((r) => toCurrentItem(r.record, r.assessment));
-        required.push(requiredItem(run, stored?.definition ?? null, ref, heads, current, atMs));
+        required.push(requiredItem(run, def, ref, heads, current, atMs));
       }
       return {
         runRevision: listed.executionRevision,

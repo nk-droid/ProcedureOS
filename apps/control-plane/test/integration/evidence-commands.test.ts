@@ -272,6 +272,26 @@ describe('the evidence demo path', () => {
     expect(after.accepted[0]?.verificationMethod).toBe('HUMAN_ATTESTED');
   });
 
+  it('lists the contract of evidence nobody has submitted yet, so the first form has types', async () => {
+    // A contract registers on its first submission; before that, the read model takes it from
+    // the pinned version, or the web would offer no evidence type to submit with.
+    const required = ok(
+      await api.query(user(SUBMITTER), 'getRequiredEvidence', { runId: view.runId }),
+    );
+    const [item] = required['required'] as {
+      contract: { ref: string; acceptedTypes: string[] };
+      gate: { satisfied: boolean; reasonCodes: string[] };
+      nextAction: { kind: string };
+    }[];
+    expect(item?.contract).toMatchObject({
+      ref: CONTRACT.ref,
+      acceptedTypes: CONTRACT.acceptedTypes,
+    });
+    expect(item?.gate.satisfied).toBe(false);
+    expect(item?.gate.reasonCodes).not.toContain('CONTRACT_NOT_REGISTERED');
+    expect(item?.nextAction.kind).toBe('SUBMIT');
+  });
+
   it('keeps the checks, method and acceptance separate in the read models (EVD-003)', async () => {
     const submitted = ok(await submit(user(SUBMITTER)));
     const required = ok(
