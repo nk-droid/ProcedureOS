@@ -242,15 +242,15 @@ function scriptedTransport(
         }
         case '/rest/api/3/project/NSQ':
           return reply(200, { id: '10234', key: 'NSQ', name: 'Northstar Quality' });
-        case '/rest/api/3/issuesecurityschemes/search': {
+        case '/rest/api/3/project/10234/issuesecuritylevelscheme': {
           const caller = ctx.principal.type === 'USER' ? ctx.principal.accountId : '';
           if (!site.admins.has(caller)) return reply(403);
-          if (query['projectId'] !== '10234') return reply(200, { values: [] });
-          const values = Array.from({ length: site.issueSecuritySchemes }, (_, i) => ({
-            id: 10_000 + i,
-            name: `Scheme ${String(i)}`,
-          }));
-          return reply(200, { values });
+          if (site.issueSecuritySchemes === 0) {
+            return reply(404, {
+              errorMessages: ['Security level for project 10234 does not exist.'],
+            });
+          }
+          return reply(200, { id: '10000', name: 'Restricted', levels: [] });
         }
         case '/rest/api/3/groups/picker': {
           const text = (query['query'] ?? '').toLowerCase();

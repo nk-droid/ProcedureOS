@@ -276,24 +276,24 @@ describe('serverInfo', () => {
 });
 
 describe('getProjectIssueSecurity', () => {
-  it('is NONE when Jira lists no scheme for the project, read as the user', async () => {
+  it('is NONE when Jira answers 404 for the project scheme, read as the user', async () => {
     const { client, settle, transport } = jiraSetup(
-      json(200, { maxResults: 1, startAt: 0, total: 0, isLast: true, values: [] }),
+      json(404, { errorMessages: ['Security level for project 10234 does not exist.'] }),
     );
     const result = await settle(client(viewer).getProjectIssueSecurity('10234'));
-    expect(result).toMatchObject({ scheme: 'NONE', meta: { principalUsed: 'USER' } });
+    expect(result).toMatchObject({ scheme: 'NONE' });
     expect(transport.calls[0]?.request).toMatchObject({
-      path: '/rest/api/3/issuesecurityschemes/search',
-      query: { projectId: '10234', maxResults: '1' },
+      method: 'GET',
+      path: '/rest/api/3/project/10234/issuesecuritylevelscheme',
     });
   });
 
-  it('is PRESENT when a scheme applies', async () => {
+  it('is PRESENT when the project has a scheme', async () => {
     const { client, settle } = jiraSetup(
-      json(200, { total: 1, isLast: true, values: [{ id: 10000, name: 'Restricted' }] }),
+      json(200, { id: '10000', name: 'Restricted', defaultSecurityLevelId: '10001', levels: [] }),
     );
     const result = await settle(client(viewer).getProjectIssueSecurity('10234'));
-    expect(result.scheme).toBe('PRESENT');
+    expect(result).toMatchObject({ scheme: 'PRESENT', meta: { principalUsed: 'USER' } });
   });
 
   it('surfaces the refusal a non-administrator gets instead of reading it as none', async () => {

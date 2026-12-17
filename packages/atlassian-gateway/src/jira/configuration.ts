@@ -1,7 +1,7 @@
 import type { GatewayMeta } from '../call.js';
 import { GatewayError } from '../errors/gateway-error.js';
 import type { JiraOperation } from './operation.js';
-import { clampCount } from './operation.js';
+import { clampCount, isGatewayCode } from './operation.js';
 import { collectOffsetPages } from './paging.js';
 import {
   JIRA_PATHS,
@@ -16,7 +16,7 @@ import {
   offsetPage,
   zJiraFieldDefs,
   zJiraIssueTypes,
-  zIssueSecuritySchemeSearch,
+  zProjectIssueSecurityScheme,
   zJiraProject,
   zServerInfo,
 } from './schemas.js';
@@ -160,25 +160,31 @@ export async function getMyPermissions<P extends JiraProjectPermission>(
 }
 
 /**
- * Whether an issue-security scheme applies to a project, as the user: `NONE` only when Jira lists
- * no scheme for it. Only Jira administrators may read schemes; anyone else is refused upstream
- * (403, `SOURCE_ACCESS_DENIED`), which callers must not read as "none".
+ * Whether an issue-security scheme applies to a project, as the user. Jira answers 404 both for a
+ * project without a scheme and for a project that does not exist, so read the project first: after
+ * that, a 404 is `NONE`. Only Jira administrators may read the scheme; anyone else is refused
+ * upstream (403, `SOURCE_ACCESS_DENIED`), which callers must not read as "none".
  */
 export async function getProjectIssueSecurity(
   op: JiraOperation,
   projectId: string,
 ): Promise<{ scheme: 'NONE' | 'PRESENT'; meta: GatewayMeta }> {
   if (op.call.as !== 'USER') throw new GatewayError('FORBIDDEN');
-  const result = await op.execute({
-    product: 'JIRA',
-    method: 'GET',
-    path: JIRA_PATHS.issueSecuritySchemeSearch,
-    query: { projectId: requireMatch(projectId, NUMERIC_ID), maxResults: '1' },
-    operation: 'jira.getProjectIssueSecurity',
-    kind: 'READ',
-    schema: zIssueSecuritySchemeSearch,
-  });
-  return { scheme: result.value === 0 ? 'NONE' : 'PRESENT', meta: result.meta };
+  const id = requireMatch(projectId, NUMERIC_ID);
+  try {
+    const result = await op.execute({
+      product: 'JIRA',
+      method: 'GET',
+      path: JIRA_PATHS.projectIssueSecurityScheme(id),
+      operation: 'jira.getProjectIssueSecurity',
+      kind: 'READ',
+      schema: zProjectIssueSecurityScheme,
+    });
+    return { scheme: 'PRESENT', meta: result.meta };
+  } catch (error) {
+    if (isGatewayCode(error, 'NOT_FOUND')) return { scheme: 'NONE', meta: op.local() };
+    throw error;
+  }
 }
 
 /** The health probe (`HEALTH_PROBE`): any well-formed 2xx JSON object is healthy. */

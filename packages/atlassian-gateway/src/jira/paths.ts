@@ -47,10 +47,12 @@ export const JIRA_PATHS = Object.freeze({
   /** [VERIFY: SPK-03 Q19] */
   serverInfo: '/rest/api/3/serverInfo',
   /**
-   * Issue-security schemes, filtered by `projectId`. Jira administrators only: anyone else gets
-   * 403 (live probe, 2026-12-18; SPK-03 Q04).
+   * The issue-security scheme of one project. Needs only `read:jira-work`, unlike the scheme
+   * search (`manage:jira-configuration`). Jira administrators only: anyone else gets 403; a project
+   * without a scheme answers 404 (live probe, 2026-12-18; SPK-03 Q04).
    */
-  issueSecuritySchemeSearch: '/rest/api/3/issuesecurityschemes/search',
+  projectIssueSecurityScheme: (projectId: string): string =>
+    `/rest/api/3/project/${segment(projectId)}/issuesecuritylevelscheme`,
 });
 
 /** Issue, project, issue-type and field IDs (S15-DR-019; ASCII digits only). */
