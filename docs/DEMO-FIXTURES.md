@@ -124,7 +124,7 @@ In Jira issue search, these must return exactly the listed issues:
 - `project = NSQ AND "POS Record Type" = "CAPA" AND issue in linkedIssues("<Jira key of NCR-204>")` → CAPA-88.
 - `labels = pos-demo-northstar` → all 11 issues.
 
-**Pre-record check:** open QR-101 in the ProcedureOS workspace and see "LIVE · Jira direct" with NCR-204 found (route ENHANCED); if not, a field name above is wrong or duplicated.
+**Pre-record check:** open QR-101 in the ProcedureOS workspace and see "LIVE · Jira direct" with NCR-204 found (route ENHANCED); if not, check that issue security is verified (Part C, "Before you start"), then that no field name above is wrong or duplicated.
 
 ### 6. SOP v1.1 (change story, Tier 1b)
 
@@ -214,6 +214,7 @@ Rehearse on a throwaway copy of the data; the real take needs the page at v1.0 a
 1. Part A is complete (11 issues, 9 links, JQL checks pass, page at v1.0) and the Forge app is installed on the site.
 2. Part B is done and the three personas can sign in.
 3. `pnpm seed validate` and `pnpm docs:check` pass on the commit you demo from.
+4. U1, who administers Jira, opens Admin → Source settings and presses "Verify issue security". Both registers read "No scheme (verified)". Without this step every register's coverage is unknown (`ISSUE_SECURITY_UNVERIFIED`) and QR-101 routes to CONTEXT_REVIEW. Someone who is not a Jira administrator is refused: Jira lets only administrators read issue-security schemes.
 
 ## The seven beats
 

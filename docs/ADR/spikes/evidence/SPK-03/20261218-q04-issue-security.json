@@ -1,0 +1,64 @@
+{
+  "spike": "SPK-03",
+  "question": "Q04",
+  "label": "LIVE",
+  "environment": {
+    "site": "the demo site (URL withheld); the site has issue-security schemes on other projects, none on the quality register project",
+    "callers": "two signed-in browser sessions on the site: one Jira administrator, one ordinary user with Browse projects on the register project; account IDs withheld",
+    "capture": "same-origin fetch from each signed-in Jira page, 2026-12-18; responses abridged",
+    "appPrincipal": "not probed"
+  },
+  "results": [
+    {
+      "caller": "Jira administrator",
+      "request": "GET /rest/api/3/issuesecurityschemes/search?projectId=<register project>",
+      "status": 200,
+      "body": {
+        "total": 0,
+        "isLast": true,
+        "values": []
+      }
+    },
+    {
+      "caller": "Jira administrator",
+      "request": "GET /rest/api/3/project/<register project>/issuesecuritylevelscheme",
+      "status": 404,
+      "body": {
+        "errorMessages": [
+          "Security level for project <id> does not exist."
+        ]
+      }
+    },
+    {
+      "caller": "Jira administrator",
+      "request": "GET /rest/api/3/issuesecurityschemes",
+      "status": 200,
+      "note": "lists the site's schemes (two, on other projects)"
+    },
+    {
+      "caller": "ordinary user",
+      "request": "GET /rest/api/3/issuesecurityschemes/search?projectId=<register project>",
+      "status": 403,
+      "body": {
+        "errorMessages": [
+          "You are not authorized to perform this action. Administrator privileges are required."
+        ]
+      }
+    },
+    {
+      "caller": "ordinary user",
+      "request": "GET /rest/api/3/project/<register project>/issuesecuritylevelscheme",
+      "status": 403
+    },
+    {
+      "caller": "both",
+      "request": "GET /rest/api/3/project/<register project>/securitylevel",
+      "status": 200,
+      "body": {
+        "levels": []
+      },
+      "note": "levels the caller can set; empty for both, so it cannot tell 'no scheme' from 'no level for you'"
+    }
+  ],
+  "conclusion": "As the user, only a Jira administrator can confirm that no issue-security scheme applies to a project; an ordinary user cannot. ProcedureOS therefore records an admin attestation verified through the administrator's own read (recordIssueSecurityAttestation, T05-016 thin), which every viewer's resolution reads as ATTESTED."
+}
