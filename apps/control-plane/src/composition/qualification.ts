@@ -83,7 +83,7 @@ export type QualificationPortDeps = {
   readonly runtime: {
     readonly control: Pick<
       RuntimeControlService,
-      'assertControlledAction' | 'completeControlledStep'
+      'assertControlledAction' | 'completeControlledStep' | 'runCheckpoint'
     >;
     /** S10-DR-049: each ongoing condition onto its `QUALIFICATION_CONDITION` obligation. */
     readonly conditions: Pick<ObligationConditionPort, 'recordConditionHandoff'>;

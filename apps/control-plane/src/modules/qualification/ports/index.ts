@@ -24,7 +24,7 @@ import type {
 export type QualificationRuntime = {
   readonly control: Pick<
     RuntimeControlService,
-    'assertControlledAction' | 'completeControlledStep'
+    'assertControlledAction' | 'completeControlledStep' | 'runCheckpoint'
   >;
   readonly conditions: Pick<ObligationConditionPort, 'recordConditionHandoff'>;
 };

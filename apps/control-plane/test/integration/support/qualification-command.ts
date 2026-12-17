@@ -182,6 +182,8 @@ export type QualificationHarness = {
   readonly tdb: TestDatabase;
   readonly authz: FakeAuthorizationService;
   readonly completions: RecordedCompletion[];
+  /** Checkpoints the decision ran before its clearance (`QUALIFICATION_DECISION`). */
+  readonly checkpointRuns: string[];
   readonly handoffs: { obligationId: string; handoff: ConditionHandoff }[];
   /** The scope each completion carried from S13 (`null` when it named none). */
   readonly scopes: ({ scopeVersionId: string; scopeHash: string } | null)[];
@@ -206,6 +208,7 @@ export async function startQualificationHarness(): Promise<QualificationHarness>
   const authz = new FakeAuthorizationService().allow('qualification.decide');
   const payloads = new AuditPayloadRegistry();
   const completions: RecordedCompletion[] = [];
+  const checkpointRuns: string[] = [];
   const handoffs: { obligationId: string; handoff: ConditionHandoff }[] = [];
   /** The scope each completion carried from S13 (`null` when it named none). */
   const scopes: ({ scopeVersionId: string; scopeHash: string } | null)[] = [];
@@ -251,6 +254,20 @@ export async function startQualificationHarness(): Promise<QualificationHarness>
     engine: manufacturingQualificationEngine,
     runtime: {
       control: {
+        // The `qualification_decision` checkpoint: recorded, and reaffirms the world's decision.
+        runCheckpoint(_ctx, req) {
+          checkpointRuns.push(req.kind);
+          const world = w();
+          return Promise.resolve({
+            checkpointId: 'chk_01HZZZZZZZZZZZZZZZZZZZZZZZ',
+            outcome: 'REAFFIRMED',
+            decisionRevision: world.decisionRevision,
+            obligationRevision: world.obligationRevision,
+            freshnessOk: true,
+            coverageOk: true,
+            blockCodes: [],
+          });
+        },
         assertControlledAction(_tx, _ctx, req) {
           const world = w();
           if (req.runId !== world.runId) {
@@ -403,6 +420,7 @@ export async function startQualificationHarness(): Promise<QualificationHarness>
     tdb,
     authz,
     completions,
+    checkpointRuns,
     handoffs,
     scopes,
     qualityOwners,

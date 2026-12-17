@@ -61,6 +61,7 @@ beforeEach(async () => {
   await h.tdb.reset();
   tenant = await h.provisionTenant('cloud-a');
   h.completions.length = 0;
+  h.checkpointRuns.length = 0;
   h.handoffs.length = 0;
   h.scopes.length = 0;
 });
@@ -87,6 +88,9 @@ describe('F-NORMAL', () => {
       [true, 0],
     ]);
     expect(h.handoffs).toEqual([]);
+    // The reference procedure declares `qualification_decision`: the context is resolved again
+    // before the clearance, so a decision never waits on a run-start snapshot that has aged out.
+    expect(h.checkpointRuns).toEqual(['QUALIFICATION_DECISION']);
   });
 
   it('answers a replay with the stored response and refuses a second record for the decision', async () => {

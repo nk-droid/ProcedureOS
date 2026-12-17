@@ -74,6 +74,11 @@ const obligation = (id: string, spec: ObligationSpec) => ({
 /** The IR sections S13 reads, as the reference procedure compiles (obligations sorted by key). */
 export function referenceIR(): Record<string, unknown> {
   return {
+    // As the compiled demo procedure declares them (its revalidationCheckpoints).
+    checkpoints: [
+      { kind: 'RUN_START', nodes: ['evaluateQualityContext'] },
+      { kind: 'QUALIFICATION_DECISION', nodes: ['recordQualificationDecision'] },
+    ],
     roles: [
       role('complianceReviewer', 'role-mapping:compliance'),
       role('controlOwner', 'role-mapping:qualification-control-owner'),

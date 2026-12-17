@@ -163,6 +163,15 @@ function handoffOf(restriction: DerivedRestriction): {
   };
 }
 
+/** Whether the canonical IR declares the `QUALIFICATION_DECISION` revalidation checkpoint. */
+const IrCheckpoints = z
+  .object({ checkpoints: z.array(z.object({ kind: z.string().max(64) }).loose()).max(64) })
+  .loose();
+function declaresDecisionCheckpoint(ir: unknown): boolean {
+  const parsed = IrCheckpoints.safeParse(ir);
+  return parsed.success && parsed.data.checkpoints.some((c) => c.kind === 'QUALIFICATION_DECISION');
+}
+
 export function recordQualificationDecisionCommand(
   deps: QualificationModuleDeps & { readonly payloads: AuditPayloadRegistry },
 ) {
@@ -231,6 +240,17 @@ export function recordQualificationDecisionCommand(
           throw new DomainRejection('SOD_VIOLATION', {
             fieldErrors: [fieldError(['reasons', 0], 'CUSTOM:DECIDER_NOT_INDEPENDENT')],
             reason: 'DECIDER_NOT_INDEPENDENT',
+          });
+        }
+        // The `qualification_decision` checkpoint, when the procedure declares it: the context is
+        // resolved again now, as the decider, and the clearance below reads that checkpoint
+        // (as `decideApproval` runs `CONTROLLED_APPROVAL`). It commits in its own transaction.
+        if (declaresDecisionCheckpoint(early.ir)) {
+          await deps.runtime.control.runCheckpoint(trusted, {
+            runId: payload.runId,
+            kind: 'QUALIFICATION_DECISION',
+            stepId: payload.stepId,
+            causationId: trusted.correlationId,
           });
         }
       }

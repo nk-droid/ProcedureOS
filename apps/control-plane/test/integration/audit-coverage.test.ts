@@ -1250,6 +1250,8 @@ const runFixtures: Readonly<Record<string, Fixture>> = {
       {
         title: 'a decision before the containment obligation is satisfied',
         code: 'OBLIGATION_UNSATISFIED',
+        // The `qualification_decision` checkpoint resolves the context before the refusal.
+        alsoWrites: ['context.snapshot.recorded'],
         async arrange() {
           const run = await DemoRun.start(demo);
           return { sender: asUser(U3), runId: run.id, payload: await run.decisionPayload() };
