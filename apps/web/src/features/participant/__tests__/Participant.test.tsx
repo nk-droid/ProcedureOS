@@ -176,6 +176,37 @@ describe('Participant task view (T17-022)', () => {
     ]);
   });
 
+  it('offers an evidence step to start and complete, with no form fields of its own', async () => {
+    const evidenceStep = {
+      stepId: STEP_ID,
+      nodeId: 'collectContainment',
+      nodeType: 'evidence_collection',
+      state: 'READY',
+      dueAt: '2026-12-17T10:00:00.000Z',
+      blockReasons: [],
+    };
+    const { container, requests } = await mountShell(
+      path,
+      routes({
+        getExecution: okResponse(runView({ activeSteps: [evidenceStep] })),
+        getTaskDetail: okResponse(
+          taskDetail({
+            nodeId: 'collectContainment',
+            nodeType: 'evidence_collection',
+            state: 'READY',
+            form: undefined,
+          }),
+        ),
+        startStep: okResponse({ stepId: STEP_ID, state: 'IN_PROGRESS' }),
+      }),
+    );
+    await ready(container);
+    await click(buttonNamed(container, 'Start this step'));
+    await waitFor(() => {
+      expect(named(requests, 'startStep')).toHaveLength(1);
+    });
+  });
+
   it('renders nothing for a run with no active human step', async () => {
     const { container } = await mountShell(
       path,

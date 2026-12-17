@@ -4,9 +4,11 @@ import { Msg } from '../../app/i18n/Msg.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { TaskCard } from './TaskCard.js';
 
+const PARTICIPANT_STEPS: ReadonlySet<string> = new Set(['human_task', 'evidence_collection']);
+
 /*
  * The execution workspace's participant task slot (T17-022): a task card for every active human
- * step of the run. A step this session completed stays on screen as closed, with the run state the
+ * or evidence step of the run. A step this session completed stays on screen as closed, with the run state the
  * server answered, after it leaves the run's active steps.
  */
 export function ParticipantTasks({
@@ -18,7 +20,9 @@ export function ParticipantTasks({
   const [closed, setClosed] = useState<Readonly<Record<string, CompleteStepResult>>>({});
   const view = run.data?.result;
   if (view === undefined) return null;
-  const human = view.activeSteps.filter((step) => step.nodeType === 'human_task');
+  // An evidence step is started and completed here too: its evidence is submitted on the Evidence
+  // tab, and completing it is refused until a reviewer accepts that evidence.
+  const human = view.activeSteps.filter((step) => PARTICIPANT_STEPS.has(step.nodeType));
   const activeIds = new Set(human.map((step) => step.stepId));
   const leftIds = Object.keys(closed).filter((id) => !activeIds.has(id as PrefixedId<'stp'>));
   if (human.length === 0 && leftIds.length === 0) return null;
