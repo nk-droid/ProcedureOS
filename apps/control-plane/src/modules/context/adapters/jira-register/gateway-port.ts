@@ -81,8 +81,9 @@ function toIssue(issue: GatewayIssue): JiraIssue {
  * principal: USER calls run as the invoking user and need that user's own request context
  * (`CONTEXT_RESOLUTION_INTERACTIVE`); APP calls run as the app under an approved register scope
  * (`CONTEXT_REFRESH_BACKGROUND`) and fail closed without one. JQL is only what the adapter
- * rendered from a registered template. Issue security schemes are not readable through the
- * gateway yet, so they report `UNKNOWN` (the adapter then marks security `UNVERIFIED`).
+ * rendered from a registered template. Only Jira administrators can read issue-security schemes,
+ * so this per-viewer port reports `UNKNOWN` (the adapter then marks security `UNVERIFIED`) unless
+ * an admin's attestation on the binding covers the register (T05-016 thin).
  */
 function gatewayRunner(deps: GatewayJiraRegisterDeps) {
   const callFor = (principal: JiraPrincipal, deadline?: Instant): GatewayCall => {

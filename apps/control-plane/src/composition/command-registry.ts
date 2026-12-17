@@ -4,6 +4,7 @@ import type { ComposedRuntime } from './runtime.js';
 import { registerAdministrationCommands } from './administration.js';
 import type { AdministrationCommandDeps } from './administration.js';
 import { registerContextCommands } from '../modules/context/index.js';
+import type { ContextCommandDeps } from '../modules/context/index.js';
 import { registerCompilerCommands } from '../modules/compiler/index.js';
 import type { CompilerModuleDeps } from '../modules/compiler/index.js';
 import { registerProcedureCommands } from '../modules/procedure/index.js';
@@ -33,6 +34,8 @@ export type ProcessCommandDeps = DeadLetterCommandDeps &
     readonly compiler?: CompilerModuleDeps;
     /** The evidence module (S12): submission, assessment and verification commands. */
     readonly evidence?: EvidenceModuleDeps;
+    /** The context commands' ports: the issue-security attestation's gateway check (T05-016 thin). */
+    readonly contextCommands?: ContextCommandDeps;
     /** The execution to Jira issue links (S15): `linkExecutionToIssue`, served with its browse proof. */
     readonly integration?: IssueLinkModuleDeps;
     /** The runtime commands whose ports are composed (`composeTasks`), with their locks. */
@@ -69,7 +72,7 @@ export function registerProcessCommands(
   registerCompilerCommands(registry, deps.compiler);
   if (deps.evidence !== undefined) registerEvidenceCommands(registry, deps.evidence);
   if (deps.integration !== undefined) registerIntegrationCommands(registry, deps.integration);
-  registerContextCommands(registry);
+  registerContextCommands(registry, deps.contextCommands);
   if (deps.qualification !== undefined) {
     registerQualificationCommands(registry, { ...deps.qualification, payloads: deps.payloads });
   }

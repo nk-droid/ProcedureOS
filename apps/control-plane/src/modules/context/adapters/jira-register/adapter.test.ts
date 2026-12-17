@@ -179,6 +179,40 @@ describe('JiraRegisterAdapter SEARCH', () => {
     expect((await adapter.query(context(), search())).access.issueSecurity).toBe('UNVERIFIED');
   });
 
+  it('takes an admin attestation on the binding as verified issue security (T05-016)', async () => {
+    const { adapter } = setup({ issues: [issue(1)], security: { '10001': 'UNKNOWN' } });
+    const result = await adapter.query(
+      context(),
+      search({
+        issueSecurityAttestation: {
+          attested: true,
+          attestedBy: '557058:admin',
+          attestedAt: NOW,
+          verifiedViaApi: true,
+        },
+      }),
+    );
+    expect(result.access).toEqual({ permissionLimited: 'NO', issueSecurity: 'ATTESTED' });
+    expect(coverageOf(result)).toBe('COMPLETE_WITHIN_DECLARED_SCOPE');
+  });
+
+  it('ignores an attestation that is not attested', async () => {
+    const { adapter } = setup({ issues: [issue(1)], security: { '10001': 'UNKNOWN' } });
+    const result = await adapter.query(
+      context(),
+      search({
+        issueSecurityAttestation: {
+          attested: false,
+          attestedBy: '557058:admin',
+          attestedAt: NOW,
+          verifiedViaApi: false,
+        },
+      }),
+    );
+    expect(result.access.issueSecurity).toBe('UNVERIFIED');
+    expect(coverageOf(result)).toBe('UNKNOWN');
+  });
+
   it('marks pagination inconsistent when an ID repeats across pages (E3)', async () => {
     const { adapter } = setup({
       issues: Array.from({ length: 150 }, (_, i) => issue(i + 1)),

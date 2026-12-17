@@ -43,7 +43,11 @@ import type {
 import { registerQualificationQueries } from '../modules/qualification/index.js';
 import { registerWorkQueries } from '../modules/work/index.js';
 import type { WorkQueryDeps } from '../modules/work/index.js';
-import { registerContextQueries } from '../modules/context/index.js';
+import {
+  listIssueSecurityAttestationsQuery,
+  registerContextQueries,
+} from '../modules/context/index.js';
+import type { AttestedRegister } from '../modules/context/index.js';
 import type { ContextQueryDeps } from '../modules/context/index.js';
 import { registerCompilerQueries } from '../modules/compiler/index.js';
 import { registerAuditQueries } from '../modules/audit/index.js';
@@ -98,6 +102,8 @@ export type QueryCompositionDeps = {
   readonly auditQueries?: AuditQueryDeps;
   /** The context queries (`getDecisionExplanation`, S05); left out when absent. */
   readonly context?: ContextQueryDeps;
+  /** The registers `listIssueSecurityAttestations` reports on (T05-016 thin); left out when absent. */
+  readonly attestedRegisters?: readonly AttestedRegister[];
   /**
    * The work queries' own ports (`getTaskDetail`, `getApprovalHistory`, S11); left out when the
    * runtime port is absent. `iam`, `capabilities`, `clock` and the run facts come from here.
@@ -147,6 +153,9 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
     );
   registerProcedureQueries(registry, deps.procedure);
   registerCompilerQueries(registry);
+  if (deps.attestedRegisters !== undefined) {
+    registry.register(listIssueSecurityAttestationsQuery({ registers: deps.attestedRegisters }));
+  }
   if (deps.context !== undefined)
     registerContextQueries(registry, {
       ...deps.context,

@@ -58,6 +58,26 @@ export { proposeSubjectMappingCommand } from './app/commands/propose-subject-map
 export { reviewSubjectMappingCommand } from './app/commands/review-subject-mapping.js';
 export { conflictingRows, duplicateRow, intervalsOverlap } from './domain/mapping-conflicts.js';
 export { registerContextCommands } from './app/register.js';
+export type { ContextCommandDeps } from './app/register.js';
+export { recordIssueSecurityAttestationCommand } from './app/commands/record-issue-security-attestation.js';
+export type { IssueSecurityAttestationDeps } from './app/commands/record-issue-security-attestation.js';
+export { listIssueSecurityAttestationsQuery } from './app/queries/list-issue-security-attestations.js';
+export {
+  findRegisterAttestation,
+  listRegisterAttestations,
+  upsertRegisterAttestation,
+} from './infra/attestation-repository.js';
+export { IssueSecurityCheckError } from './ports/issue-security.port.js';
+export type {
+  AttestedRegister,
+  IssueSecurityCheck,
+  ProjectIssueSecurity,
+} from './ports/issue-security.port.js';
+export {
+  gatewayIssueSecurityCheck,
+  ISSUE_SECURITY_CHECK_BUDGET_MS,
+} from './adapters/jira-register/gateway-issue-security.js';
+export type { IssueSecurityJiraClients } from './adapters/jira-register/gateway-issue-security.js';
 export { registerContextQueries } from './app/register-queries.js';
 export type { ContextQueryDeps } from './app/register-queries.js';
 export { readSnapshot as readContextSnapshot } from './infra/snapshot-repository.js';

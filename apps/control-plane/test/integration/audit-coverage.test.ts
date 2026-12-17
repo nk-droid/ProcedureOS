@@ -396,6 +396,13 @@ const fixtures: Readonly<Record<string, Fixture>> = {
       };
     },
   },
+  recordIssueSecurityAttestation: {
+    // The administrator is a Jira administrator, so the scheme read is allowed.
+    async arrange(world) {
+      await claimed(world);
+      return { payload: {} };
+    },
+  },
   setFeatureFlag: {
     async arrange(world) {
       await claimed(world);

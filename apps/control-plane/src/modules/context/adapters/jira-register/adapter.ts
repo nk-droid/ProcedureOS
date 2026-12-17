@@ -27,8 +27,9 @@ import type { SiteResolver } from './site-resolver.js';
  * through the profile's `fm:` set; a value that does not map is `null`. It never throws for
  * upstream failures: they become outcomes (DENIED, UNAVAILABLE, TIMEOUT, PARTIAL).
  *
- * Thin R1 cut: issue-security attestations are not read (T05-016); issue security is
- * NONE_CONFIRMED only when the gateway reports no scheme on every project [VERIFY: SPK-03].
+ * Issue security (design §5.6): `ATTESTED` when the binding carries an admin's attestation
+ * (T05-016 thin), else `NONE_CONFIRMED` only when the port reports no scheme on every project,
+ * else `UNVERIFIED`.
  */
 
 export const JIRA_REGISTER_ADAPTER_REF = 'adapter:jira-scoped-quality@1.0.0' as ContextVersionedRef;
@@ -298,7 +299,11 @@ export class JiraRegisterAdapter implements ContextAdapter {
         ...Object.values(binding.scopeFieldBindings).map((b) => b.fieldId),
       ]),
     ].sort();
-    const access = await this.#access(principal, binding.projectIds);
+    const access = await this.#access(
+      principal,
+      binding.projectIds,
+      binding.issueSecurityAttestation,
+    );
     const unsupportedFields = await this.#unsupported(principal, physical, mapping, binding);
     const fingerprint = sha256Canonical({
       templateRef: binding.jqlTemplateRef,
@@ -393,6 +398,7 @@ export class JiraRegisterAdapter implements ContextAdapter {
   async #access(
     principal: JiraPrincipal,
     projectIds: readonly string[],
+    attestation: RegisterBindingV1['issueSecurityAttestation'],
   ): Promise<AdapterResult['access']> {
     let permissionLimited: AdapterResult['access']['permissionLimited'] = 'NO';
     try {
@@ -403,6 +409,7 @@ export class JiraRegisterAdapter implements ContextAdapter {
     } catch {
       permissionLimited = 'UNDETERMINABLE';
     }
+    if (attestation?.attested === true) return { permissionLimited, issueSecurity: 'ATTESTED' };
     let issueSecurity: AdapterResult['access']['issueSecurity'] = 'UNVERIFIED';
     try {
       const schemes = await this.#config.port.issueSecuritySchemes(principal, projectIds);

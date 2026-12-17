@@ -11,7 +11,8 @@ import {
   SnapshotWriter,
   SubjectResolution,
 } from '../modules/context/index.js';
-import type { RegisterBindings } from '../modules/context/index.js';
+import { findRegisterAttestation } from '../modules/context/index.js';
+import type { AttestedRegister, RegisterBindings } from '../modules/context/index.js';
 import {
   gatewayJiraRegisterPort,
   gatewaySiteSource,
@@ -31,10 +32,35 @@ import {
 /** The context module's events; its outbox writer validates against them. */
 export const CONTEXT_EVENT_REGISTRY = buildEventRegistry([...CONTEXT_EVENTS]);
 
-/** The S19 default bindings, for a process wired to Jira (a tenant-specific binding replaces them). */
-const QUALITY_BINDINGS: RegisterBindings = {
-  bindingFor: (_tx, _tenant, key) => Promise.resolve(QUALITY_REGISTER_BINDINGS[key] ?? null),
+/**
+ * The S19 default bindings, for a process wired to Jira (a tenant-specific binding replaces them),
+ * with the tenant's issue-security attestation of the register when an admin has recorded one
+ * (T05-016 thin).
+ */
+export const QUALITY_BINDINGS: RegisterBindings = {
+  async bindingFor(tx, tenant, key) {
+    const binding = QUALITY_REGISTER_BINDINGS[key];
+    if (binding === undefined) return null;
+    const attestation = await findRegisterAttestation(tx, tenant, key);
+    if (attestation === null) return binding;
+    return {
+      ...binding,
+      issueSecurityAttestation: {
+        attested: true,
+        attestedBy: attestation.attestedBy,
+        attestedAt: attestation.attestedAt,
+        verifiedViaApi: attestation.verifiedViaApi,
+      },
+    };
+  },
 };
+
+/** The registers an issue-security attestation covers: every S19 default binding. */
+export const QUALITY_ATTESTED_REGISTERS: readonly AttestedRegister[] = Object.keys(
+  QUALITY_REGISTER_BINDINGS,
+)
+  .sort()
+  .map((registerKey) => ({ registerKey, projectKey: QUALITY_REGISTER_PROJECT_KEY }));
 
 /** No tenant has register bindings until the settings slice (IF-08) supplies them. */
 export const NO_REGISTER_BINDINGS: RegisterBindings = {

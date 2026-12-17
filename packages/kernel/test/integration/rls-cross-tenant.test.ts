@@ -1226,6 +1226,17 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
     }),
   },
   {
+    table: 'public.context_register_attestations',
+    parents: tenantRow,
+    row: (n) => ({
+      register_key: `register${String(n)}`,
+      project_ids: ['10234'],
+      attested_by: '557058:admin',
+      attested_at: new Date('2026-12-18T10:00:00.000Z'),
+      verified_via_api: true,
+    }),
+  },
+  {
     table: 'public.kernel_test_rls_ref',
     row: (n) => ({ id: `ref_${String(n)}`, label: `row ${String(n)}` }),
     roles: ['pos_app', 'pos_analytics_ro'],

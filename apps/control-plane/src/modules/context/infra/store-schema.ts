@@ -220,6 +220,19 @@ export type GraphQueryRegistryTable = {
   updated_at: MutableDate;
 };
 
+/** Migration 0030: one row per tenant and register (T05-016 thin). */
+export type ContextRegisterAttestationsTable = {
+  tenant_id: Fixed<string>;
+  register_key: Fixed<string>;
+  project_ids: Mutable<string[]>;
+  attested_by: Mutable<string>;
+  attested_at: MutableDate;
+  verified_via_api: Mutable<boolean>;
+  revision: Mutable<number>;
+  created_at: FixedDefault<Date>;
+  updated_at: MutableDate;
+};
+
 export type ContextStoreTables = {
   context_objects: ContextObjectsTable;
   context_edges: ContextEdgesTable;
@@ -228,4 +241,5 @@ export type ContextStoreTables = {
   context_facts: ContextFactsTable;
   context_refresh_jobs: ContextRefreshJobsTable;
   graph_query_registry: GraphQueryRegistryTable;
+  context_register_attestations: ContextRegisterAttestationsTable;
 };

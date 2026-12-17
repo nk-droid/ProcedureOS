@@ -2315,6 +2315,19 @@ tables:
         loggable: false
         aiAllowed: false
         exportable: true
+  - table: context_register_attestations
+    schema: public
+    owner: S05
+    classification: INTERNAL
+    mutability: M
+    tenantScoped: true
+    columns:
+      - name: attested_by
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
   - table: context_source_bindings # R2
     schema: public
     owner: S05

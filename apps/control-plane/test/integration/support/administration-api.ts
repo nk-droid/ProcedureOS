@@ -33,11 +33,13 @@ import type {
   EvidenceModuleDeps,
   EvidenceVerifierRegistry,
 } from '../../../src/modules/evidence/index.js';
+import { gatewayIssueSecurityCheck } from '../../../src/modules/context/index.js';
 import type {
   ContextQueryDeps,
   ContextResolver,
   ViewerAccess,
 } from '../../../src/modules/context/index.js';
+import { QUALITY_ATTESTED_REGISTERS } from '../../../src/composition/context.js';
 import type { CompileCatalog } from '../../../src/modules/compiler/index.js';
 import type { IssueLinkModuleDeps } from '../../../src/modules/integration/index.js';
 import type { ProcedureModuleDeps } from '../../../src/modules/procedure/index.js';
@@ -104,6 +106,11 @@ export type ScriptedSite = {
   adminCheckMs: number;
   /** The body Confluence serves for the fixture page; default: the coverage suite's ADF. */
   page?: { readonly format: 'atlas_doc_format' | 'storage'; readonly value: string };
+  /**
+   * Issue-security schemes on the quality register project (`NSQ`, ID 10234): Jira lists them to
+   * administrators only and refuses anyone else (403). Default 0.
+   */
+  issueSecuritySchemes: number;
 };
 
 export type GatewayCallSeen = {
@@ -232,6 +239,18 @@ function scriptedTransport(
               },
             }),
           );
+        }
+        case '/rest/api/3/project/NSQ':
+          return reply(200, { id: '10234', key: 'NSQ', name: 'Northstar Quality' });
+        case '/rest/api/3/issuesecurityschemes/search': {
+          const caller = ctx.principal.type === 'USER' ? ctx.principal.accountId : '';
+          if (!site.admins.has(caller)) return reply(403);
+          if (query['projectId'] !== '10234') return reply(200, { values: [] });
+          const values = Array.from({ length: site.issueSecuritySchemes }, (_, i) => ({
+            id: 10_000 + i,
+            name: `Scheme ${String(i)}`,
+          }));
+          return reply(200, { values });
         }
         case '/rest/api/3/groups/picker': {
           const text = (query['query'] ?? '').toLowerCase();
@@ -447,6 +466,12 @@ export async function startAdministrationApi(
     ...(integration === undefined ? {} : { integration }),
     ...(auditQueries === undefined ? {} : { auditQueries }),
     ...(runtime === null ? {} : { runtime }),
+    contextCommands: {
+      attestations: {
+        registers: QUALITY_ATTESTED_REGISTERS,
+        issueSecurity: gatewayIssueSecurityCheck({ jira, clock }),
+      },
+    },
   });
   const flags = new FakeFlagReader();
   const commandBus = composeCommands({
@@ -486,6 +511,7 @@ export async function startAdministrationApi(
       : { runtime: { state: runtime.repo, reads: runtime.reads, scopes: snapshotScopes() } }),
     ...(procedure === undefined ? {} : { procedure }),
     ...(contextQueries === undefined ? {} : { context: contextQueries }),
+    attestedRegisters: QUALITY_ATTESTED_REGISTERS,
     ...(evidence === undefined ? {} : { evidence }),
     ...(integration === undefined ? {} : { integration }),
     ...(auditQueries === undefined ? {} : { auditQueries }),
@@ -575,6 +601,7 @@ export async function startAdministrationApi(
         groups: new Map(),
         down: false,
         adminCheckMs: 0,
+        issueSecuritySchemes: 0,
       };
       sites.set(site.cloudId, site);
       return site;

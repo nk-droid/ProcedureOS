@@ -12,6 +12,7 @@ export * from './declaration.js';
 export * from './scope.js';
 export * from './mapping.js';
 export * from './adapter.js';
+export * from './attestation.js';
 export * from './snapshot.js';
 export * from './explanation.js';
 export * from './dossier.js';

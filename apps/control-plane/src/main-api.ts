@@ -24,7 +24,7 @@ import {
 import { registerProcessCommands } from './composition/command-registry.js';
 import { composeCompiler } from './composition/compiler.js';
 import { manufacturingCompileCatalog } from './composition/industry.js';
-import { composeContext } from './composition/context.js';
+import { QUALITY_ATTESTED_REGISTERS, composeContext } from './composition/context.js';
 import {
   executionAuthzFacts,
   executionFactsLoader,
@@ -37,6 +37,7 @@ import {
 import { composeExecution } from './composition/execution.js';
 import { composeRunParticipation } from './composition/run-participation.js';
 import { RuntimeQueryRepository } from './modules/runtime/index.js';
+import { gatewayIssueSecurityCheck } from './modules/context/index.js';
 import { composeProcedurePorts } from './composition/procedure.js';
 import { composeSource } from './composition/source.js';
 import { COMMAND_EVENTS, commandTelemetry, composeCommands } from './composition/commands.js';
@@ -359,6 +360,13 @@ async function main(): Promise<void> {
           ...(bound.qualification === undefined ? {} : { qualification: bound.qualification }),
         }),
     ...(integration === undefined ? {} : { integration }),
+    // An admin's issue-security attestation of the quality registers (T05-016 thin).
+    contextCommands: {
+      attestations: {
+        registers: QUALITY_ATTESTED_REGISTERS,
+        issueSecurity: gatewayIssueSecurityCheck({ jira, clock }),
+      },
+    },
   });
   // Kinds without a facts loader are omitted from capabilities until their modules register one.
   const { loaded, missing } = authorization.factsLoaders;
@@ -403,6 +411,7 @@ async function main(): Promise<void> {
       : { runtime: { state: runtime.repo, reads: runtime.reads, scopes: snapshotScopes() } }),
     ...(bound === null ? {} : { evidence: bound.evidence, auditQueries: bound.auditQueries }),
     ...(bound?.context === undefined ? {} : { context: bound.context }),
+    attestedRegisters: QUALITY_ATTESTED_REGISTERS,
     ...(bound?.workQueries === undefined ? {} : { work: bound.workQueries }),
     ...(integration === undefined ? {} : { integration }),
     procedure,
