@@ -38,6 +38,7 @@
     "adr:lint": "tsx tools/dev/src/adr-lint.ts",
     "glossary:lint": "tsx tools/dev/src/glossary-lint.ts",
     "docs:check": "tsx tools/dev/src/docs-check.ts",
+    "release:claims-audit": "tsx tools/dev/src/claims-audit.ts",
     "db:check": "tsx tools/dev/src/migrations-check.ts",
     "db:migrate": "pnpm --filter @procedureos/control-plane run migrate up",
     "db:status": "pnpm --filter @procedureos/control-plane run migrate status",
