@@ -77,6 +77,8 @@ export type ContextContractDeclV1 = z.output<typeof ContextContractDeclV1>;
 export const ContextFactFieldDecl = z.strictObject({
   type: FactFieldType,
   values: z.array(z.string().max(64)).min(1).max(MAX_ENUM_VALUES).optional(),
+  /** As in the PDL and the fact schema: `null` stands for "not known" (CDR-005). */
+  nullable: z.boolean().optional(),
 });
 
 export const ContextFactDeclV1 = z.strictObject({

@@ -25,6 +25,28 @@ describe('the SRS §8.5 declaration', () => {
     expect(validateContextDeclaration(SRS_8_5_DECLARATION)).toEqual([]);
   });
 
+  it('accepts fields the PDL marks nullable, as the fact schema does', () => {
+    const facts = SRS_8_5_DECLARATION.contextFacts;
+    const quality = facts.qualityContext;
+    const declaration = {
+      ...SRS_8_5_DECLARATION,
+      contextFacts: {
+        ...facts,
+        qualityContext: {
+          ...quality,
+          fields: {
+            ...quality.fields,
+            sourceFindingIds: { type: 'array_of_string', nullable: true },
+            scopeVersion: { type: 'string', nullable: true },
+          },
+        },
+      },
+    };
+    expect(validateContextDeclaration(declaration)).toEqual([]);
+    const result = normalizeContextDeclaration(declaration, REFERENCE_BINDING);
+    expect(result.ok).toBe(true);
+  });
+
   it('normalizes into a valid registered contract', () => {
     const contract = normalized();
     expect(contract).toMatchObject({
