@@ -41,6 +41,11 @@ All data in the demo is synthetic (a fictional manufacturer, Northstar). The dem
   <!-- claim: Jira Done does not count -> beat 5 (shown live); packages/industry-manufacturing/test/unit/check-disposition.test.ts -->
 - **Independent evidence and approvals, then a restricted result.** Evidence is accepted by someone other than its submitter, approvals come from different people, and the result is a qualification with restrictions: pilot supply, receiving inspection, a named quality owner, a follow-up, and an expiry of at most seven days.
   <!-- claim -> beat 6; demo-story.test.ts "U1 submits the containment evidence and U2, not the submitter, accepts it", "records QUALIFIED_WITH_RESTRICTIONS ...", "shows the restricted record" -->
+- **Each person sees the runs they take part in.** The run list shows every run to someone who may read the whole register, the runs a participant takes part in to that participant, and nothing to anyone else. A reviewer can open a run as soon as evidence is waiting for their review, and keeps access after assessing it.
+  <!-- claim: run visibility -> apps/control-plane/test/integration/run-participants.test.ts "lists every run for a register-wide reader, the runs they take part in for a participant, none for anyone else", "lets the reviewer of evidence awaiting review read the run, and keeps it after assessing" -->
+- **Decisions on outdated facts are refused.** If a fact that drives the route changes while a decision is pending, a decision sent against the old facts is refused as superseded, and the approver decides again on the current facts. Context read from Jira has a freshness limit. After it passes, the check fails until the context is read again.
+  <!-- claim: superseded decision -> apps/control-plane/test/integration/runtime-commands.test.ts "supersedes on a changed material fact: old revisions are DECISION_SUPERSEDED"; apps/control-plane/test/integration/work-decide-approval.test.ts "refuses a stale client after the checkpoint supersedes the decision, then accepts" -->
+  <!-- claim: context freshness -> apps/control-plane/test/integration/context-resolve.fixtures.test.ts "passes before fresh_until, is CONTEXT_STALE after, and a re-resolve is fresh (S05-AC-015)" -->
 - **A change to the SOP produces a new version.** On the Sources screen, "Check for changes" reads the page with the signed-in user's own access and reports the newer page version. After you import it, the screen shows which clauses were added or edited and which procedure versions cite a changed clause. Publishing version 1.1 then shows a semantic comparison with 1.0. The published 1.0 version is fixed, and the earlier run and its record are unchanged.
   <!-- claim: check for changes and clause comparison -> apps/web/src/features/sources/__tests__/SourceChanges.test.tsx "checks for changes, imports the newer version, then shows the diff and the affected versions"; apps/control-plane/src/modules/source/domain/match/diff.test.ts "lists an added clause as ADDED and counts the unchanged ones"; beat 7 -->
   <!-- claim: comparison -> packages/industry-manufacturing/test/package/compile-v1.1.test.ts "shows the material semantic diff of the change story"; beat 7 -->
@@ -63,6 +68,10 @@ The control plane is a Node 22 service (Fastify) with PostgreSQL. Tenant data is
 <!-- claim: permissions, SoD and audit through the pipeline -> apps/control-plane/test/integration/iam-inv-04-controlled-authz.test.ts, audit-coverage.test.ts -->
 <!-- claim: pure packages -> `pnpm deps:check` rules R-DEP-03a to 03d in .dependency-cruiser.cjs; tools/dev/test/deps-rules.test.ts "R-DEP-03a-pure-no-core" -->
 
+The service checks its own registrations when it starts. If a command or query does not say how its permission is checked against a resource, the service does not start, and it lists every problem it found.
+
+<!-- claim: startup check -> apps/control-plane/src/composition/iam.test.ts "refuses to start with every violation listed"; apps/control-plane/src/modules/iam/domain/registration-conformance.test.ts "needs a resource resolver when the permission never applies to the tenant" -->
+
 ## Integrations
 
 Jira (global page, issue panel, linked records read for context) and Confluence (page import) are used in the demo. The decision trace is labeled "LIVE · Jira direct" because context is read from Jira directly in this build.
@@ -76,6 +85,11 @@ Each screen leads with the decision and its reason. A refusal says what is missi
 
 <!-- claim -> beats 5 and 6; apps/web/src/features/qualification/__tests__ ; packages/ui-kit/src/selectors/dispositionTone.test.ts -->
 
+The menu offers each person the screens their roles allow. In the demo, the requester sees Sources, Procedures and the run list, and the administrator sees Roles and no run work. The audit reference on a refusal can be copied with the keyboard as well as the mouse.
+
+<!-- claim: menu per role -> apps/web/src/app/nav/__tests__/navModel.test.ts "gives U1 Sources and Procedures (beats 2, 3, 7) and the run list (beats 4, 6)", "gives the administrator Roles and Sample data, and no run work" -->
+<!-- claim: audit reference copy -> packages/ui-kit/src/components/CorrelationIdChip/CorrelationIdChip.test.tsx "copies with the keyboard and confirms in the live region" -->
+
 ## Evaluation
 
 No practitioner has validated ProcedureOS yet. The checks we ran are automated tests on synthetic fixtures; they show the code does what we describe, not that it helps a real team. `[S20 register entry replaces this when one exists]`
@@ -87,6 +101,11 @@ No practitioner has validated ProcedureOS yet. The checks we ran are automated t
 Forge platform behavior around remote backends and event timing, and enforcing separation of duties with a small team, both shaped the build. Confluence changes arrive after a delay, so the app picks up an edited page when someone presses "Check for changes" and imports it.
 
 <!-- claim: Confluence delay -> DEMO-FIXTURES Part C beat 7 [VERIFY: SPK-03] -->
+
+Two problems passed the unit tests and showed up when we installed the app on a site. The Atlassian icon packages are CommonJS modules, and in the production bundle a default import arrived as a module object, so the global page rendered blank. We now unwrap those imports, and a headless browser check (`pnpm ui:smoke`) renders each UI entry and the menu of each demo persona. Separately, the service refused to start against a real database because five source queries named no resource for their permission check. The startup check stopped it before any request was served, and a test now covers those queries.
+
+<!-- claim: icon bundle -> packages/ui-kit/src/tokens/cjsDefault.test.ts "unwraps the module object a Node-semantics default import yields", "holds renderable components, never module objects"; apps/web/scripts/ui-smoke.ts -->
+<!-- claim: startup check found the source reads -> apps/control-plane/src/composition/iam.test.ts "passes the source reads, which name the catalog as their resource" -->
 
 ## Limitations and roadmap
 
@@ -116,7 +135,7 @@ Category: Apps for Specialized Industries `[VERIFY: official rules]`. No bonus p
 
 ## Notes for the audit (not part of the submission)
 
-- Word count of the text above must be 900–1,400 for the final version (S23 T23-024). The draft is shorter; extend it only with claims that have an evidence comment, then run `pnpm release:claims-audit`.
+- Word count of the text above must be 900–1,400 for the final version (S23 T23-024). The text is about 1,220 words of prose (headings, links and markers not counted), so removing the `[VERIFY]` sentences that lack evidence keeps it above 900. Add text only with an evidence comment, then run `pnpm release:claims-audit`.
 - The tagline is under 200 characters.
 - Claims that depend on live evidence (the install link, a live round trip, QR-105 routing, beat 7) are marked `[VERIFY]` above and must be removed if the evidence is not there at submission.
 - Do not add: first, only, unique, guarantees, compliant, certified, customers, real-time, instantly, Teamwork Graph, Rovo or MCP, unless a passing test or a recorded live run supports them.
