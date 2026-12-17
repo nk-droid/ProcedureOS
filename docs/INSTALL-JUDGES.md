@@ -101,17 +101,19 @@ Do not edit the page before the change story. The Jira issue keys are assigned b
 
 ## 9. Reproduce the main story
 
+The navigation shows Library and Executions, and the other entries, according to each user's role, so a user sees only the screens their role allows.
+
 Follow DEMO-FIXTURES Part C ("The seven beats") and its pre-record checklist, which gives the exact on-screen text to expect. In short:
 
-| #   | Do                                                                                     | Who        | Expect                                                                                               |
-| --- | -------------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
-| 1   | Open QR-101 and the ProcedureOS panel                                                  | U1         | "No runs for this issue" and "Start qualification"                                                   |
-| 2   | Sources: import the page by its ID; open clause SQ-4.5                                 | U1         | "Imported page version N with 24 clauses"; SQ-4.5 beside its rule, obligation and role               |
-| 3   | Procedures: check the failing draft, then the fixed one; submit, review, publish 1.0.0 | U1, U2, U3 | Diagnostic `OBLIGATION_UNSATISFIABLE`; then "No errors. The procedure compiles."; U1 cannot publish  |
-| 4   | QR-101: start the run with the scope of SCOPE-A                                        | U1         | Route ENHANCED, "LIVE · Jira direct"; trace names NCR-204 with freshness and coverage                |
-| 5   | Record "Qualified with restrictions" before containment                                | U3         | "The decision was not recorded", missing `containment`; Jira Done changes nothing                    |
-| 6   | Submit and accept evidence; approvals; record the decision                             | U1, U2, U3 | Qualification record "Qualified with restrictions", four restrictions, "Internal ProcedureOS"        |
-| 7   | Import the edited page, publish 1.1.0, "What changed"                                  | U1, U2, U3 | A material change list; the version 1.0.0 run and record are unchanged `[UPDATE after beat 7 lands]` |
+| #   | Do                                                                                     | Who        | Expect                                                                                                                                                          |
+| --- | -------------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Open QR-101 and the ProcedureOS panel                                                  | U1         | "No runs for this issue" and "Start qualification"                                                                                                              |
+| 2   | Sources: import the page by its ID; open clause SQ-4.5                                 | U1         | "Imported page version N with 24 clauses"; SQ-4.5 beside its rule, obligation and role                                                                          |
+| 3   | Procedures: check the failing draft, then the fixed one; submit, review, publish 1.0.0 | U1, U2, U3 | Diagnostic `OBLIGATION_UNSATISFIABLE`; then "No errors. The procedure compiles."; U1 cannot publish                                                             |
+| 4   | QR-101: start the run with the scope of SCOPE-A                                        | U1         | Route ENHANCED, "LIVE · Jira direct"; trace names NCR-204 with freshness and coverage                                                                           |
+| 5   | Record "Qualified with restrictions" before containment                                | U3         | "The decision was not recorded", missing `containment`; Jira Done changes nothing                                                                               |
+| 6   | Submit and accept evidence; approvals; record the decision                             | U1, U2, U3 | Qualification record "Qualified with restrictions", four restrictions, "Internal ProcedureOS"                                                                   |
+| 7   | Sources: "Check for changes", "Import version N"; publish 1.1.0; "What changed"        | U1, U2, U3 | The clause comparison (SQ-3.3, SQ-7.3 Added), 1.0.0 as the version citing a changed clause, then a material change list; the 1.0.0 run and record are unchanged |
 
 ## 10. Reproduce the fixtures
 
@@ -127,7 +129,7 @@ The expected route for each request is in DEMO-FIXTURES ("Identifiers and scopes
 
 ## 11. Change scenario
 
-Beat 7 of section 9. Replace the page body with the version 1.1 file (DEMO-FIXTURES Part A, step 6) only when you reach it. A run for QR-102 under 1.1.0 reaches the first-article inspection step; a run for QR-104 does not. Holding and migrating a run that is already in flight is not in this build. `[UPDATE after beat 7 lands]`
+Beat 7 of section 9. Replace the page body with the version 1.1 file (DEMO-FIXTURES Part A, step 6) only when you reach it. A run for QR-102 under 1.1.0 reaches the first-article inspection step; a run for QR-104 does not. On the Sources screen, "Check for changes" reads the page with the signed-in user's own access, then "Import version N" shows the clause comparison and the procedure versions that cite a changed clause. Holding and migrating a run that is already in flight, drift holds and change reviews are not in this build.
 
 ## 12. Ask the agent
 

@@ -14,7 +14,7 @@ ProcedureOS turns a Confluence SOP into a checked, versioned procedure that Jira
 
 A supplier-quality team keeps its procedure in Confluence and its work in Jira. Quality findings sit in separate records, and nothing connects them when someone decides whether a supplier is safe for one site, part and revision. We state this as a problem we think is common. We have not tested it with practitioners.
 
-<!-- claim: no practitioner validation -> DEMO-SCRIPT end card; docs/VALIDATION-RESULTS.md [VERIFY: S20 register not yet written] -->
+<!-- claim: no practitioner validation -> docs/DEMO-SCRIPT.md (end card) -->
 
 ## Who it is for
 
@@ -36,14 +36,15 @@ All data in the demo is synthetic (a fictional manufacturer, Northstar). The dem
   <!-- claim: enhanced route -> beat 4; demo-story.test.ts "starts QR-101; NCR-204 makes the route ENHANCED (SEQ-05)" and "explains the ENHANCED decision" -->
   <!-- claim: unknown scope -> context review -> demo-story.test.ts "routes a run whose scope does not resolve to CONTEXT_REVIEW (SEQ-06)"; beat 4 (live QR-105 routing [VERIFY: live site]) -->
 - **A shortcut is rejected.** Recording a qualification before containment is done is refused by the server, with the missing obligation named, and the attempt is kept in the audit trail. Marking the Jira issue Done does not change that.
-  <!-- claim: refusal -> beat 5; demo-story.test.ts "refuses the control owner's decision before containment (SEQ-07)" -->
+  <!-- claim: refusal -> beat 5; demo-story.test.ts "refuses the control owner's decision before containment, naming the obligations (SEQ-07)" -->
   <!-- claim: attempt in audit trail -> apps/control-plane/test/integration/audit-coverage.test.ts -->
   <!-- claim: Jira Done does not count -> beat 5 (shown live); packages/industry-manufacturing/test/unit/check-disposition.test.ts -->
 - **Independent evidence and approvals, then a restricted result.** Evidence is accepted by someone other than its submitter, approvals come from different people, and the result is a qualification with restrictions: pilot supply, receiving inspection, a named quality owner, a follow-up, and an expiry of at most seven days.
   <!-- claim -> beat 6; demo-story.test.ts "U1 submits the containment evidence and U2, not the submitter, accepts it", "records QUALIFIED_WITH_RESTRICTIONS ...", "shows the restricted record" -->
-- **A change to the SOP produces a new version.** Importing the edited page gives a new page version, and publishing version 1.1 shows a semantic comparison with 1.0. The earlier run and its record are unchanged.
+- **A change to the SOP produces a new version.** On the Sources screen, "Check for changes" reads the page with the signed-in user's own access and reports the newer page version. After you import it, the screen shows which clauses were added or edited and which procedure versions cite a changed clause. Publishing version 1.1 then shows a semantic comparison with 1.0. The published 1.0 version is fixed, and the earlier run and its record are unchanged.
+  <!-- claim: check for changes and clause comparison -> apps/web/src/features/sources/__tests__/SourceChanges.test.tsx "checks for changes, imports the newer version, then shows the diff and the affected versions"; apps/control-plane/src/modules/source/domain/match/diff.test.ts "lists an added clause as ADDED and counts the unchanged ones"; beat 7 -->
   <!-- claim: comparison -> packages/industry-manufacturing/test/package/compile-v1.1.test.ts "shows the material semantic diff of the change story"; beat 7 -->
-  <!-- claim: earlier run unchanged -> beat 7 [UPDATE after beat 7 lands] -->
+  <!-- claim: earlier version and run unchanged -> beat 7; apps/control-plane/test/integration/procedure-immutability.test.ts "sets the publication columns at publication and never again (P0901)" -->
 
 ## How we built it: Forge
 
@@ -60,7 +61,7 @@ The control plane is a Node 22 service (Fastify) with PostgreSQL. Tenant data is
 
 <!-- claim: tenant separation -> apps/control-plane/test/integration/s03-cross-tenant.test.ts, integration-tenant-isolation.test.ts -->
 <!-- claim: permissions, SoD and audit through the pipeline -> apps/control-plane/test/integration/iam-inv-04-controlled-authz.test.ts, audit-coverage.test.ts -->
-<!-- claim: pure packages -> `pnpm deps:check` (dependency rules in repository tooling) [VERIFY: confirm the check enforces purity] -->
+<!-- claim: pure packages -> `pnpm deps:check` rules R-DEP-03a to 03d in .dependency-cruiser.cjs; tools/dev/test/deps-rules.test.ts "R-DEP-03a-pure-no-core" -->
 
 ## Integrations
 
@@ -79,13 +80,13 @@ Each screen leads with the decision and its reason. A refusal says what is missi
 
 No practitioner has validated ProcedureOS yet. The checks we ran are automated tests on synthetic fixtures; they show the code does what we describe, not that it helps a real team. `[S20 register entry replaces this when one exists]`
 
-<!-- claim: validation gap -> DEMO-SCRIPT end card; docs/VALIDATION-RESULTS.md [VERIFY: S20 register] -->
+<!-- claim: validation gap -> docs/DEMO-SCRIPT.md (end card) -->
 
 ## Challenges
 
-Forge platform behavior around remote backends and event timing, and enforcing separation of duties with a small team, both shaped the build. Confluence changes arrive after a delay, so the app picks up an edited page by import, not instantly.
+Forge platform behavior around remote backends and event timing, and enforcing separation of duties with a small team, both shaped the build. Confluence changes arrive after a delay, so the app picks up an edited page when someone presses "Check for changes" and imports it.
 
-<!-- claim: Confluence delay -> docs/DEVELOPMENT.md; DEMO-FIXTURES Part C beat 7 [VERIFY: SPK-03] -->
+<!-- claim: Confluence delay -> DEMO-FIXTURES Part C beat 7 [VERIFY: SPK-03] -->
 
 ## Limitations and roadmap
 
@@ -96,7 +97,7 @@ Forge platform behavior around remote backends and event timing, and enforcing s
 - No comparison with other products has been done.
 - Next: the deferred items above.
 
-<!-- claim: scope list -> plans/specs/00-program/r1-demo-cut.md (Deferred to R2); docs/INSTALL-JUDGES.md section 15 -->
+<!-- claim: scope list -> docs/INSTALL-JUDGES.md section 15 -->
 <!-- claim: no write scopes -> apps/forge/manifest.yml -->
 
 ## Try it
@@ -115,7 +116,7 @@ Category: Apps for Specialized Industries `[VERIFY: official rules]`. No bonus p
 
 ## Notes for the audit (not part of the submission)
 
-- Word count of the text above must be 900–1,400 for the final version (S23 T23-024). The draft is shorter; fill it after beat 7 lands and the claims audit.
+- Word count of the text above must be 900–1,400 for the final version (S23 T23-024). The draft is shorter; extend it only with claims that have an evidence comment, then run `pnpm release:claims-audit`.
 - The tagline is under 200 characters.
-- Claims that depend on live evidence (the install link, a live round trip, QR-105 routing, beat 7) are marked `[VERIFY]` above and must be removed if the evidence is not there by 21 Dec.
+- Claims that depend on live evidence (the install link, a live round trip, QR-105 routing, beat 7) are marked `[VERIFY]` above and must be removed if the evidence is not there at submission.
 - Do not add: first, only, unique, guarantees, compliant, certified, customers, real-time, instantly, Teamwork Graph, Rovo or MCP, unless a passing test or a recorded live run supports them.

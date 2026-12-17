@@ -2,7 +2,7 @@
 
 This is the storyboard, shot list and narration for the Codegeist 2026 video. It follows the seven-beat demo story of the R1 cut (PRG-DEC-02) and uses only screens and text that exist today, as written in [DEMO-FIXTURES.md](DEMO-FIXTURES.md) (Part C and its "Pre-record checklist"). Setup and reset steps are in that page; this page does not repeat them.
 
-**Status:** draft for rehearsal. Beat 7 is being reworked and is marked `[UPDATE after beat 7 lands]`. Narration is not final until the claims audit (T23-026) has run.
+**Status:** draft for rehearsal. Beat 7 matches DEMO-FIXTURES (Sources: "Check for changes", the clause comparison and the affected procedure versions). The claims audit (T23-026) has run on the Devpost text; read the narration against `docs/release/r1/claims-audit.csv` if you change it.
 
 ## Limits and rules
 
@@ -26,17 +26,17 @@ U1, U2 and U3 are the COMPACT_3 personas from DEMO-FIXTURES Part B.
 
 ## Timed table
 
-| Beat | Start | End  | Seconds | Title                                    | DEMO-FIXTURES beat | SEQ / DEM                                                   |
-| ---- | ----- | ---- | ------- | ---------------------------------------- | ------------------ | ----------------------------------------------------------- |
-| 1    | 0:00  | 0:30 | 30      | The request and what is at stake         | 1                  | SEQ-01, DEM-001, DEM-010                                    |
-| 2    | 0:30  | 1:00 | 30      | The SOP clause beside its rule           | 2                  | SEQ-02                                                      |
-| 3    | 1:00  | 1:50 | 50      | Compile, fix, publish                    | 3                  | SEQ-03, SEQ-04                                              |
-| 4    | 1:50  | 2:40 | 50      | Start from the issue; the decision trace | 4                  | SEQ-05, SEQ-06, DEM-002, DEM-003                            |
-| 5    | 2:40  | 3:10 | 30      | Qualifying too early is rejected         | 5                  | SEQ-07, DEM-004                                             |
-| 6    | 3:10  | 4:00 | 50      | Evidence, approvals, restricted record   | 6                  | SEQ-08, DEM-011                                             |
-| 7    | 4:00  | 4:25 | 25      | The SOP changes; version 1.1             | 7                  | SEQ-10, SEQ-11, SEQ-14 (thin) `[UPDATE after beat 7 lands]` |
-| End  | 4:25  | 4:35 | 10      | End card                                 | —                  | DEM-009, DEM-010                                            |
-|      |       |      | **275** | Total (4:35)                             |                    |                                                             |
+| Beat | Start | End  | Seconds | Title                                    | DEMO-FIXTURES beat | SEQ / DEM                        |
+| ---- | ----- | ---- | ------- | ---------------------------------------- | ------------------ | -------------------------------- |
+| 1    | 0:00  | 0:30 | 30      | The request and what is at stake         | 1                  | SEQ-01, DEM-001, DEM-010         |
+| 2    | 0:30  | 1:00 | 30      | The SOP clause beside its rule           | 2                  | SEQ-02                           |
+| 3    | 1:00  | 1:50 | 50      | Compile, fix, publish                    | 3                  | SEQ-03, SEQ-04                   |
+| 4    | 1:50  | 2:40 | 50      | Start from the issue; the decision trace | 4                  | SEQ-05, SEQ-06, DEM-002, DEM-003 |
+| 5    | 2:40  | 3:10 | 30      | Qualifying too early is rejected         | 5                  | SEQ-07, DEM-004                  |
+| 6    | 3:10  | 4:00 | 50      | Evidence, approvals, restricted record   | 6                  | SEQ-08, DEM-011                  |
+| 7    | 4:00  | 4:25 | 25      | The SOP changes; version 1.1             | 7                  | SEQ-10, SEQ-11, SEQ-14 (thin)    |
+| End  | 4:25  | 4:35 | 10      | End card                                 | —                  | DEM-009, DEM-010                 |
+|      |       |      | **275** | Total (4:35)                             |                    |                                  |
 
 SEQ-09 and SEQ-12/13/15/16 (active-run change handling, Rovo agent, dossier) are not in the R1 demo cut and are not shown or claimed.
 
@@ -104,16 +104,16 @@ Personas: U1, U2, U3. Source: DEMO-FIXTURES beat 6 and "Sample evidence".
 | 3:25–3:40 | 6.2  | Approvals tab: U2 quality review, U3 compliance review and restricted disposition; each shows "Your decision (APPROVE) was recorded"; supplier identity evidence and finance approval (montage) | "Time skipped: reviews by two other users"                             | "Independent reviews and approvals follow, each by a different person."                                                                                                                                         |
 | 3:40–4:00 | 6.3  | Qualification record: Qualified with restrictions, four restrictions, condition with owner and due date, valid for at most 7 days, "Internal ProcedureOS" authority; amber styling              | "Authority: internal ProcedureOS record — no ERP or purchasing change" | "The result is a restricted qualification: pilot supply only, receiving inspection required, a named quality owner and a follow-up, with an expiry. It is an internal record. No purchasing system is changed." |
 
-## Beat 7 — The SOP changes; version 1.1 `[UPDATE after beat 7 lands]` (4:00–4:25)
+## Beat 7 — The SOP changes; version 1.1 (4:00–4:25)
 
-Personas: U1, U2, U3. Source: DEMO-FIXTURES beat 7. As of this draft that beat is partly built: there is no refresh or drift screen, so the script shows only what exists. Re-shoot and re-time this beat when the rework lands, and then replace the placeholders below.
+Personas: U1, U2, U3. Source: DEMO-FIXTURES beat 7. The navigation shows Library and Executions according to each user's role, so U1 reaches Sources and the procedure page, and the run workspace is under Executions.
 
-| Time      | Shot | Screen                                                                                                                                                           | Overlay                                                        | Narration                                                                                                                                 |
-| --------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| 4:00–4:10 | 7.1  | Sources: import the edited page again; the new page version lists SQ-3.3 and SQ-7.3 `[UPDATE after beat 7 lands]` (planned: refresh and "Drift detected" banner) | "Time skipped: SOP edit and review; Confluence events can lag" | "Quality adds a first-article inspection to the SOP. ProcedureOS picks up the new page version. An edit alone is not yet a requirement."  |
-| 4:10–4:25 | 7.2  | Procedure page, "What changed" 1.0.0 against 1.1.0: Step added, Evidence requirement changed, Effectivity changed; the v1.0.0 run and its record stay unchanged  | "History unchanged"                                            | "Version 1.1 is reviewed and published, and the comparison shows exactly what changed. The earlier run and its record are not rewritten." |
+| Time      | Shot | Screen                                                                                                                                                                                                                                                                                                                                      | Overlay                                                        | Narration                                                                                                                                                                                                                       |
+| --------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 4:00–4:10 | 7.1  | Sources, under the imported page: "Check for changes" reports "Confluence is at page version N. The last import is version M."; "Import version N"; "What changed from page version M to version N" lists SQ-3.3 and SQ-7.3 as Added and SQ-1.1 as "Edited (same wording)", and "Procedure versions that cite a changed clause" lists 1.0.0 | "Time skipped: SOP edit and review; Confluence events can lag" | "Quality adds a first-article inspection to the SOP. Check for changes finds the new page version, and ProcedureOS shows which clauses changed and which procedure versions cite them. An edit alone is not yet a requirement." |
+| 4:10–4:25 | 7.2  | Procedure page, "What changed" 1.0.0 against 1.1.0: Step added, Evidence requirement changed, Effectivity changed; the v1.0.0 run and its record stay unchanged                                                                                                                                                                             | "History unchanged"                                            | "Version 1.1 is reviewed and published, and the comparison shows exactly what changed. The earlier run and its record are not rewritten."                                                                                       |
 
-Not shown, by cut: hold and migration of an in-flight run, and the new-run block on a second site. Do not imply them. For the follow-on run for QR-102 (reaches `inspectFirstArticle`) and QR-104 (standard route), see DEMO-FIXTURES beat 7; show them only if they fit the time.
+Not shown, by cut: drift holds, change reviews, the "not a requirement until mapped" state, hold and migration of an in-flight run, and the new-run block on a second site. Do not imply them. For the follow-on run for QR-102 (reaches `inspectFirstArticle`) and QR-104 (standard route), see DEMO-FIXTURES beat 7; show them only if they fit the time.
 
 ## End card (4:25–4:35)
 

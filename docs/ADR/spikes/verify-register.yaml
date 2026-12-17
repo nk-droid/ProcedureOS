@@ -4054,7 +4054,7 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
-  - id: vf_45bd065bc7a0
+  - id: vf_ce0d10dc335f
     spec: S01
     file: docs/release/r1/submission/DEVPOST.md
     section: Challenges
@@ -5427,3 +5427,12 @@ archived:
       - SPK-03
     status: OPEN
     archivedAt: 2026-12-16T18:37:25.381Z
+  - id: vf_45bd065bc7a0
+    spec: S01
+    file: docs/release/r1/submission/DEVPOST.md
+    section: Challenges
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
+    archivedAt: 2026-12-17T04:04:22.591Z
