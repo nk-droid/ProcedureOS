@@ -39,11 +39,11 @@ R1 adds no Jira or Confluence write scopes, so the PM creates the objects by han
 ### 1. Confluence page
 
 1. Create the space `NSQ`, named "Northstar Supplier Quality (SYNTHETIC)".
-2. Create the page from the storage file with the Confluence REST API, from the repository root:
+2. Create the page from the storage file with the Confluence REST API, from the repository root. First set `ATLASSIAN_EMAIL` and `ATLASSIAN_API_TOKEN` for your own account in the shell, never in a file in the repository. The block has no inline comments, because zsh runs `#` as a command unless `interactive_comments` is set:
 
    ```sh
    SITE=<your-site>.atlassian.net
-   AUTH="$ATLASSIAN_EMAIL:$ATLASSIAN_API_TOKEN"   # your account; never commit these values
+   AUTH="$ATLASSIAN_EMAIL:$ATLASSIAN_API_TOKEN"
    SPACE_ID=$(curl -s -u "$AUTH" "https://$SITE/wiki/api/v2/spaces?keys=NSQ" | jq -r '.results[0].id')
    jq -n --arg space "$SPACE_ID" \
      --arg title "SOP-SQ-001 Supplier Qualification (SYNTHETIC — Northstar demo)" \
