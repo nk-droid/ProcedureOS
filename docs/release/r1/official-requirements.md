@@ -6,21 +6,17 @@ Official pages to read (S23-DR-002): the [rules](https://codegeist2026.devpost.c
 
 ## Verification notes
 
-| Date   | Who                        | Pages read | Rule changes found | Checklist changes |
-| ------ | -------------------------- | ---------- | ------------------ | ----------------- |
-| 12 Dec | `[VERIFY: official rules]` |            |                    |                   |
-| 21 Dec | `[VERIFY: official rules]` |            |                    |                   |
+| Date | Who                        | Pages read | Rule changes found | Checklist changes |
+| ---- | -------------------------- | ---------- | ------------------ | ----------------- |
+|      | `[VERIFY: official rules]` |            |                    |                   |
 
 A change opens a decision-log entry. A new required form field becomes a new OR row with an owner the same day.
 
-## Deadline and internal targets
+## Deadline
 
-| Item                   | Value                                                                          |
-| ---------------------- | ------------------------------------------------------------------------------ |
-| Submission deadline    | 22 Dec 2026 12:00 PT = 20:00 UTC = 23 Dec 01:30 IST `[VERIFY: official rules]` |
-| Internal submit target | 22 Dec 09:00 PT (22:30 IST)                                                    |
-| Final go/no-go         | 22 Dec 08:00 PT                                                                |
-| Video upload           | by 22 Dec 07:30 PT                                                             |
+| Item                | Value                                                                          |
+| ------------------- | ------------------------------------------------------------------------------ |
+| Submission deadline | 22 Dec 2026 12:00 PT = 20:00 UTC = 23 Dec 01:30 IST `[VERIFY: official rules]` |
 
 ## Checklist
 
