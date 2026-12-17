@@ -4,6 +4,7 @@ import {
   getFields,
   getIssueTypesForProject,
   getMyPermissions,
+  getProjectIssueSecurity,
   getProject,
   listProjects,
   serverInfo,
@@ -76,6 +77,10 @@ export type JiraClient = {
   getMyPermissions<const P extends JiraProjectPermission>(
     q: JiraPermissionQuery<P>,
   ): Promise<{ granted: Readonly<Record<P, boolean>>; meta: GatewayMeta }>;
+  /** As the user only; Jira administrators only upstream (others get `SOURCE_ACCESS_DENIED`). */
+  getProjectIssueSecurity(
+    projectId: string,
+  ): Promise<{ scheme: 'NONE' | 'PRESENT'; meta: GatewayMeta }>;
   /** `HEALTH_PROBE` only. */
   serverInfo(): Promise<{ ok: true; meta: GatewayMeta }>;
 
@@ -136,6 +141,8 @@ export function createJiraClient(deps: JiraClientDeps, call: GatewayCall): JiraC
     getIssueTypesForProject: (projectId) =>
       run('getIssueTypesForProject', (op) => getIssueTypesForProject(op, projectId)),
     getMyPermissions: (q) => run('getMyPermissions', (op) => getMyPermissions(op, q)),
+    getProjectIssueSecurity: (projectId) =>
+      run('getProjectIssueSecurity', (op) => getProjectIssueSecurity(op, projectId)),
     serverInfo: () => run('serverInfo', (op) => serverInfo(op)),
     getUsers: (accountIds) => run('getUsers', (op) => getUsers(op, accountIds)),
     getUserGroups: (accountId) => run('getUserGroups', (op) => getUserGroups(op, accountId)),

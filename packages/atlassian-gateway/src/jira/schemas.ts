@@ -222,3 +222,8 @@ export const zIgnoredBody = z.unknown().transform((): null => null);
 
 /** Any JSON object: the health probe needs only a well-formed 2xx. */
 export const zServerInfo = z.object({}).transform((): true => true);
+
+/** `GET /issuesecurityschemes/search`: only whether any scheme came back matters. */
+export const zIssueSecuritySchemeSearch = z
+  .object({ values: z.array(z.object({}).loose()).max(1000) })
+  .transform((page): number => page.values.length);

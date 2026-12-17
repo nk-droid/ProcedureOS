@@ -274,3 +274,44 @@ describe('serverInfo', () => {
     expect(transport.calls).toEqual([]);
   });
 });
+
+describe('getProjectIssueSecurity', () => {
+  it('is NONE when Jira lists no scheme for the project, read as the user', async () => {
+    const { client, settle, transport } = jiraSetup(
+      json(200, { maxResults: 1, startAt: 0, total: 0, isLast: true, values: [] }),
+    );
+    const result = await settle(client(viewer).getProjectIssueSecurity('10234'));
+    expect(result).toMatchObject({ scheme: 'NONE', meta: { principalUsed: 'USER' } });
+    expect(transport.calls[0]?.request).toMatchObject({
+      path: '/rest/api/3/issuesecurityschemes/search',
+      query: { projectId: '10234', maxResults: '1' },
+    });
+  });
+
+  it('is PRESENT when a scheme applies', async () => {
+    const { client, settle } = jiraSetup(
+      json(200, { total: 1, isLast: true, values: [{ id: 10000, name: 'Restricted' }] }),
+    );
+    const result = await settle(client(viewer).getProjectIssueSecurity('10234'));
+    expect(result.scheme).toBe('PRESENT');
+  });
+
+  it('surfaces the refusal a non-administrator gets instead of reading it as none', async () => {
+    const { client, failure } = jiraSetup(respond(403));
+    const error = await failure(client(viewer).getProjectIssueSecurity('10234'));
+    expect((failed(error) as { code: string }).code).toBe('SOURCE_ACCESS_DENIED');
+  });
+
+  it('runs only as the user, and refuses a project key before any I/O', async () => {
+    const { client, failure, transport } = jiraSetup(json(200, { values: [] }));
+    const errors = [
+      await failure(client(probe).getProjectIssueSecurity('10234')),
+      await failure(client(viewer).getProjectIssueSecurity('NSQ')),
+    ];
+    expect(errors.map((e) => (failed(e) as { code: string }).code)).toEqual([
+      'FORBIDDEN',
+      'VALIDATION_FAILED',
+    ]);
+    expect(transport.calls).toEqual([]);
+  });
+});

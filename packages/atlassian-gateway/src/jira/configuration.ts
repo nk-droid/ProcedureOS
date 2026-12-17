@@ -16,6 +16,7 @@ import {
   offsetPage,
   zJiraFieldDefs,
   zJiraIssueTypes,
+  zIssueSecuritySchemeSearch,
   zJiraProject,
   zServerInfo,
 } from './schemas.js';
@@ -156,6 +157,28 @@ export async function getMyPermissions<P extends JiraProjectPermission>(
     schema: myPermissionsSchema(permissions),
   });
   return { granted: result.value, meta: result.meta };
+}
+
+/**
+ * Whether an issue-security scheme applies to a project, as the user: `NONE` only when Jira lists
+ * no scheme for it. Only Jira administrators may read schemes; anyone else is refused upstream
+ * (403, `SOURCE_ACCESS_DENIED`), which callers must not read as "none".
+ */
+export async function getProjectIssueSecurity(
+  op: JiraOperation,
+  projectId: string,
+): Promise<{ scheme: 'NONE' | 'PRESENT'; meta: GatewayMeta }> {
+  if (op.call.as !== 'USER') throw new GatewayError('FORBIDDEN');
+  const result = await op.execute({
+    product: 'JIRA',
+    method: 'GET',
+    path: JIRA_PATHS.issueSecuritySchemeSearch,
+    query: { projectId: requireMatch(projectId, NUMERIC_ID), maxResults: '1' },
+    operation: 'jira.getProjectIssueSecurity',
+    kind: 'READ',
+    schema: zIssueSecuritySchemeSearch,
+  });
+  return { scheme: result.value === 0 ? 'NONE' : 'PRESENT', meta: result.meta };
 }
 
 /** The health probe (`HEALTH_PROBE`): any well-formed 2xx JSON object is healthy. */

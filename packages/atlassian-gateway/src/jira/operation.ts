@@ -66,6 +66,7 @@ export const JIRA_METHOD_CLASSES = Object.freeze({
   getFields: CONFIGURATION_READS,
   getIssueTypesForProject: CONFIGURATION_READS,
   getMyPermissions: CONFIGURATION_READS,
+  getProjectIssueSecurity: CONFIGURATION_READS,
   getUsers: IDENTITY_READS,
   findGroups: IDENTITY_READS,
   groupMembers: IDENTITY_READS,
