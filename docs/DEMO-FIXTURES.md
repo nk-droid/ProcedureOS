@@ -60,7 +60,7 @@ Whether the importer reads this page as ADF or storage format, the clause headin
 
 ### 2. Jira project and fields
 
-1. Create a **company-managed** project with the key `NSQ` and the name "Northstar Supplier Quality (SYNTHETIC)". Any template whose workflow has To Do and Done works, for example Kanban.
+1. Create a **company-managed** project with the key `NSQ` and the name "Northstar Supplier Quality (SYNTHETIC)". Any template whose workflow has statuses in the To Do and Done categories works, for example Kanban (its "Selected for Development" or "Backlog" counts as To Do; ProcedureOS does not use the status for facts).
 2. Create these custom fields (Settings → Issues → Custom fields), each with **exactly** the name below (same capitals, spaces and hyphen; one field per name, no duplicates) and add them to the NSQ screens. Use the field type **Labels** for ID and state fields, so that JQL can match them exactly with `=` and no options need to be created [VERIFY: SPK-03 Q02].
 
    | Field name                    | Type       | Needed for the story           |
@@ -261,7 +261,7 @@ The evidence must not be submitted and accepted by the same user, and the review
 
 - ProcedureOS: use a fresh demo tenant per take, or a fresh database; there is no reset command in R1 (T19-031 is deferred).
 - Jira: delete the issues with `labels = pos-demo-northstar` and import the CSV again; re-create the 9 links.
-- Confluence: page versions cannot be removed. For the recording, use a new page created from the v1.0 file and apply v1.1 only when beat 7 starts.
+- Confluence: page versions cannot be removed. For the recording, use a new page created from the v1.0 file and apply v1.1 only when beat 7 starts. Page titles are unique in a space, so rename the old page (for example add "(retired)") before creating the new one with the same title.
 
 ## Checks before recording
 
