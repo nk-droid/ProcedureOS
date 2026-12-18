@@ -27,12 +27,12 @@ export type StartDraftingDeps = {
   readonly viewer: { canRead(ctx: TrustedContext, pageId: string, now: Instant): Promise<boolean> };
 };
 
+/** The request as audited: IDs and the mode (the run, its snapshot and kind are refs). */
 const StartDraftingAudit = z.object({
   sourceId: StartProcedureDraftingPayload.shape.sourceId,
-  snapshotId: z.string().max(40),
+  snapshotId: StartProcedureDraftingPayload.shape.snapshotId,
   procedureId: StartProcedureDraftingPayload.shape.procedureId,
   mode: StartProcedureDraftingPayload.shape.mode,
-  kind: z.enum(['FULL', 'PATCH']),
   baseVersionId: StartProcedureDraftingPayload.shape.baseVersionId,
 });
 

@@ -25,7 +25,8 @@ const at = (value: Date | null): Instant | null => (value === null ? null : form
 
 const Coverage = DraftingRunView.shape.coverage;
 const Diagnostics = DraftingRunView.shape.diagnostics;
-const Counts = DraftingRunView.shape.counts;
+/** The stored counts, without the `tokens` kept beside them. */
+const Counts = z.object(DraftingRunView.shape.counts.shape);
 const Provider = DraftingRunView.shape.provider;
 const Hashes = DraftingRunView.shape.promptHashes;
 const ErrorView = DraftingRunView.shape.error;
