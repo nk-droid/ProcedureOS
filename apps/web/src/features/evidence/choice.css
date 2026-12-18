@@ -71,20 +71,22 @@ form.pos-form.pos-wideform {
   margin: 0 0 8px;
 }
 
+/* Label above value: the side panel is narrow, so values get the full width instead of wrapping. */
 .pos-aside__facts {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 6px 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
   margin: 0;
   font-size: 13px;
 }
 
 .pos-aside__facts dt {
   color: var(--ds-text-subtle, #44546f);
+  font-size: 12px;
 }
 
 .pos-aside__facts dd {
-  margin: 0;
+  margin: 0 0 var(--pos-space-100, 8px);
   overflow-wrap: anywhere;
 }
 
@@ -100,4 +102,18 @@ form.pos-form.pos-wideform {
   border-left: 3px solid var(--pos-border);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* In the narrow side panel a label sits above its value, so badges never wrap beside it. */
+.pos-aside .pos-dl {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.pos-aside .pos-dl dd {
+  margin-bottom: var(--pos-space-100);
+}
+
+.pos-aside h5.pos-section__title {
+  margin-top: 0;
 }

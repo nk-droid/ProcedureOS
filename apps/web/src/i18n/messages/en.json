@@ -563,7 +563,7 @@
   "pos.evidence.type.attestation": "Attestation",
   "pos.evidence.type.structured": "Structured values",
   "pos.evidence.typed.findingsHint": "Untick a finding only if this evidence does not cover it. The reviewer expects all of them.",
-  "pos.evidence.typed.jsonHint": "Enter this as JSON.",
+  "pos.evidence.typed.jsonHint": "Enter this as JSON. It is laid out line by line when you leave the field.",
   "pos.evidence.typed.optional": "(optional)",
   "pos.evidence.version": "Version {version}",
   "pos.evidence.waitForReview": "Waiting for the reviewer's assessment.",

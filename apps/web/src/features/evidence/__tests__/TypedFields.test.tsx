@@ -120,6 +120,32 @@ describe('Typed evidence fields from the contract', () => {
     expect(coverage?.getAttribute('data-pass')).toBe('false');
   });
 
+  it('lays out a JSON field line by line when the field is left', async () => {
+    const { container } = await mount(
+      withFields([{ name: 'documents', valueType: 'objectList', required: true }]),
+    );
+    await waitFor(() => {
+      expect(main(container).querySelector('textarea[name="documents"]')).not.toBeNull();
+    });
+    const field = findField(main(container), 'textarea[name="documents"]');
+    await setFieldValue(field, '[{"documentType":"TAX_CERTIFICATE"}]');
+    await act(async () => {
+      field.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      await Promise.resolve();
+    });
+    expect((field as HTMLTextAreaElement).value).toBe(
+      '[\n  {\n    "documentType": "TAX_CERTIFICATE"\n  }\n]',
+    );
+    expect(field.className).toContain('pos-input--code');
+    // Anything that is not JSON yet stays exactly as typed.
+    await setFieldValue(field, '[{"documentType":');
+    await act(async () => {
+      field.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      await Promise.resolve();
+    });
+    expect((field as HTMLTextAreaElement).value).toBe('[{"documentType":');
+  });
+
   it('keeps the free-form rows when the server sends no fields', async () => {
     const { container } = await mount(missing());
     await waitFor(() => {

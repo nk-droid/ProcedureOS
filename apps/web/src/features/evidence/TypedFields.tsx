@@ -14,6 +14,17 @@ import type { FormField, TypedValue } from './evidenceModel.js';
  */
 
 const TEXT_ROWS = 3;
+const STRUCTURED_ROWS = 8;
+
+/** The text re-indented when it parses as JSON; otherwise left exactly as typed. */
+function tidyJson(text: string): string | undefined {
+  if (text.trim() === '') return undefined;
+  try {
+    return JSON.stringify(JSON.parse(text) as unknown, null, 2);
+  } catch {
+    return undefined;
+  }
+}
 
 /** A finding reference as the Jira issue key when Jira returns one, else the bare number. */
 function FindingRef({ reference }: { reference: string }): React.JSX.Element {
@@ -135,11 +146,9 @@ function FieldControl({
       </label>
     );
   }
-  const multiline =
-    field.valueType === 'text' ||
-    field.valueType === 'object' ||
-    field.valueType === 'objectList' ||
-    field.valueType === 'json';
+  const structured =
+    field.valueType === 'object' || field.valueType === 'objectList' || field.valueType === 'json';
+  const multiline = field.valueType === 'text' || structured;
   const type =
     field.valueType === 'datetime'
       ? 'datetime-local'
@@ -159,13 +168,20 @@ function FieldControl({
       {multiline ? (
         <textarea
           id={id}
-          className="pos-input"
+          className={structured ? 'pos-input pos-input--code' : 'pos-input'}
           name={field.name}
-          rows={TEXT_ROWS}
+          rows={structured ? STRUCTURED_ROWS : TEXT_ROWS}
+          {...(structured ? { spellCheck: false } : {})}
           {...(field.maxLength === undefined ? {} : { maxLength: field.maxLength })}
           value={value.text}
           onChange={(event) => {
             setText(event.target.value);
+          }}
+          onBlur={() => {
+            // Valid JSON is laid out one property per line so it can be read back before submitting.
+            if (!structured) return;
+            const tidy = tidyJson(value.text);
+            if (tidy !== undefined && tidy !== value.text) setText(tidy);
           }}
         />
       ) : (
@@ -182,9 +198,7 @@ function FieldControl({
           }}
         />
       )}
-      {field.valueType === 'object' ||
-      field.valueType === 'objectList' ||
-      field.valueType === 'json' ? (
+      {structured ? (
         <p className="pos-field__hint">
           <Msg id="pos.evidence.typed.jsonHint" />
         </p>

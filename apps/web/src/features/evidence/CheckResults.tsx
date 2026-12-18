@@ -31,6 +31,9 @@ const RESULT_LABELS: Readonly<Record<EvidenceCheckResult, MessageId>> = {
   NOT_APPLICABLE: 'pos.evidence.check.result.notApplicable',
 };
 
+/** A mark beside each check, so the outcome reads at a glance; the word says it for everyone. */
+const MARKS = { pass: '\u2713', fail: '\u2715', muted: '\u2013' } as const;
+
 export function CheckResults({
   checks,
   method,
@@ -44,23 +47,26 @@ export function CheckResults({
 }): React.JSX.Element {
   return (
     <div data-testid="evidence-checks">
-      <ul className="pos-check-chips">
+      <ul className="pos-check-list">
         {CHECKS.map((check) => {
           const result = checks[check];
-          const tone =
-            result === 'PASS'
-              ? ''
-              : result === 'FAIL'
-                ? ' pos-check-chip--fail'
-                : ' pos-check-chip--muted';
+          const tone = result === 'PASS' ? 'pass' : result === 'FAIL' ? 'fail' : 'muted';
           return (
             <li
               key={check}
-              className={`pos-check-chip${tone}`}
+              className={`pos-check-row pos-check-row--${tone}`}
               data-check={check}
               data-result={result}
             >
-              <Msg id={CHECK_LABELS[check]} /> <Msg id={RESULT_LABELS[result]} />
+              <span className="pos-check-row__mark" aria-hidden="true">
+                {MARKS[tone]}
+              </span>
+              <span className="pos-check-row__label">
+                <Msg id={CHECK_LABELS[check]} />
+              </span>
+              <span className="pos-check-row__result">
+                <Msg id={RESULT_LABELS[result]} />
+              </span>
             </li>
           );
         })}

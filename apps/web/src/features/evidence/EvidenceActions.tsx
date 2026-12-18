@@ -93,15 +93,6 @@ function Item({
         <h4 className="pos-source__title">{item.contract.title}</h4>
         {stateLozenge}
       </div>
-      {item.gate.reasonCodes.length === 0 ? null : (
-        <TechnicalDetails>
-          {item.gate.reasonCodes.map((code) => (
-            <code key={code} className="pos-code">
-              {code}{' '}
-            </code>
-          ))}
-        </TechnicalDetails>
-      )}
       {item.current.map((evidence) => {
         const assessing =
           nextAction.kind === 'ASSESS' && nextAction.permitted && evidence.acceptance === 'PENDING';
@@ -164,6 +155,16 @@ function Item({
           <Msg id="pos.evidence.waitForReview" />
         </p>
       ) : null}
+      {/* Codes last: the card reads title, status, then what to do. */}
+      {item.gate.reasonCodes.length === 0 ? null : (
+        <TechnicalDetails>
+          {item.gate.reasonCodes.map((code) => (
+            <code key={code} className="pos-code">
+              {code}{' '}
+            </code>
+          ))}
+        </TechnicalDetails>
+      )}
     </li>
   );
 }

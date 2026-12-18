@@ -5,6 +5,8 @@ import { Msg } from '../../app/i18n/Msg.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { useHumanize } from '../../app/ui/humanize.js';
+import { Lozenge } from '../../app/ui/Lozenge.js';
+import { SEP } from '../../app/ui/Sep.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 import '../evidence/evidence.css';
 import { EXECUTION_SLOTS } from './slots.js';
@@ -25,19 +27,25 @@ function RequiredItem({ item }: { item: RequiredEvidenceItem }): React.JSX.Eleme
     >
       <h4 className="pos-source__title">{item.contract.title}</h4>
       <p className="pos-source__meta">
-        {humanize(item.obligationKey)}{' '}
-        <Msg
-          id={
-            item.gate.satisfied ? 'pos.execution.evidence.satisfied' : 'pos.execution.evidence.open'
-          }
-        />
+        <Lozenge tone={item.gate.satisfied ? 'done' : 'waiting'}>
+          <Msg
+            id={
+              item.gate.satisfied
+                ? 'pos.execution.evidence.satisfied'
+                : 'pos.execution.evidence.open'
+            }
+          />
+        </Lozenge>
+        <span>{humanize(item.obligationKey)}</span>
         {item.contract.reviewerRole === undefined ? null : (
           <>
-            {' '}
-            <Msg
-              id="pos.execution.evidence.reviewer"
-              values={{ role: humanize(item.contract.reviewerRole.roleKey) }}
-            />
+            <span aria-hidden="true">{SEP.trim()}</span>
+            <span>
+              <Msg
+                id="pos.execution.evidence.reviewer"
+                values={{ role: humanize(item.contract.reviewerRole.roleKey) }}
+              />
+            </span>
           </>
         )}
       </p>
@@ -62,7 +70,7 @@ function RequiredItem({ item }: { item: RequiredEvidenceItem }): React.JSX.Eleme
             <li key={evidence.evidenceId}>
               <Msg
                 id="pos.execution.evidence.version"
-                values={{ type: evidence.type, version: evidence.versionNo }}
+                values={{ type: humanize(evidence.type), version: evidence.versionNo }}
               />{' '}
               <StatusBadge domain="evidenceAcceptance" value={evidence.acceptance} size="small" />
               {evidence.freshnessValidUntil === undefined ? null : (
