@@ -41,10 +41,9 @@ export function QualificationPanel({ runId }: { runId: PrefixedId<'run'> }): Rea
           if (view.finalDecisionAck !== undefined) {
             return (
               <>
-                <p data-testid="qualification-acknowledged">
+                <p className="pos-help" data-testid="qualification-acknowledged">
                   <Msg id="pos.qualdecision.acknowledged" />{' '}
-                  <PosTime instant={view.finalDecisionAck.at} showZone />{' '}
-                  <code className="pos-code">{view.finalDecisionAck.qualificationRecordId}</code>
+                  <PosTime instant={view.finalDecisionAck.at} showZone />
                 </p>
                 <RecordedStatus runId={runId} />
               </>
