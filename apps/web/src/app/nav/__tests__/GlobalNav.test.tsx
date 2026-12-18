@@ -55,7 +55,7 @@ describe('GlobalNav (S17-DR-018 – S17-DR-020)', () => {
       getSystemStatus: 'hang',
     });
     await waitFor(() => {
-      expect(navLabels(container)).toEqual(['Overview', 'Integrations', 'Administration']);
+      expect(navLabels(container)).toEqual(['Overview', 'Administration']);
     });
     const capabilityCall = requests.find((r) => r.path === '/v1/query/getMyCapabilities');
     expect(capabilityCall?.body).toMatchObject({ params: { resources: [], includeTenant: true } });
@@ -64,7 +64,7 @@ describe('GlobalNav (S17-DR-018 – S17-DR-020)', () => {
     const gear = container.querySelector('nav .pos-nav__end a');
     expect(gear?.querySelector('svg')).not.toBeNull();
     expect(gear?.textContent).toBe('Administration');
-    expect(container.querySelectorAll('nav .pos-nav__list a')).toHaveLength(2);
+    expect(container.querySelectorAll('nav .pos-nav__list a')).toHaveLength(1);
   });
 
   it('still renders a hidden area opened directly (S17-AC-001)', async () => {
@@ -83,7 +83,7 @@ describe('GlobalNav (S17-DR-018 – S17-DR-020)', () => {
       getSystemStatus: 'hang',
     });
     await waitFor(() => {
-      expect(navLabels(container)).toEqual(['Overview', 'My tasks']);
+      expect(navLabels(container)).toEqual(['Overview', 'Library', 'Runs']);
     });
     expect(container.querySelector('nav [role="status"]')?.textContent).toContain(
       'Navigation is limited',
@@ -96,7 +96,7 @@ describe('GlobalNav (S17-DR-018 – S17-DR-020)', () => {
       getSystemStatus: errResponse('FORBIDDEN'),
     });
     await waitFor(() => {
-      expect(navLabels(container)).toEqual(['Overview', 'Integrations', 'Administration']);
+      expect(navLabels(container)).toEqual(['Overview', 'Administration']);
     });
     // The revocation surfaces as FORBIDDEN on the next server call.
     await act(async () => {
@@ -110,13 +110,13 @@ describe('GlobalNav (S17-DR-018 – S17-DR-020)', () => {
   });
 
   it('expands the current area and marks the current page', async () => {
-    const { container } = await mount('/tasks?queue=team', {
+    const { container } = await mount('/sources', {
       getMyCapabilities: errResponse('DEPENDENCY_UNAVAILABLE'),
     });
     await waitFor(() => {
-      expect(container.querySelectorAll('.pos-nav__sub a')).toHaveLength(3);
+      expect(container.querySelectorAll('.pos-nav__sub a')).toHaveLength(2);
     });
     const current = container.querySelector('nav [aria-current="page"]');
-    expect(current?.textContent).toBe('Team');
+    expect(current?.textContent).toBe('Sources');
   });
 });

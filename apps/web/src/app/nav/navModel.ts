@@ -1,9 +1,9 @@
-import { ADMIN_SECTIONS, buildDeepLink } from '@procedureos/contracts';
+import { ADMIN_SECTIONS, buildDeepLink, parseDeepLink } from '@procedureos/contracts';
 import type { DeepLink, DeepLinkRouteName, PermissionKey } from '@procedureos/contracts';
 import { reachesAny } from '../capabilities/tenantCapabilities.js';
 import type { TenantCapabilities } from '../capabilities/tenantCapabilities.js';
 import type { MessageId } from '../i18n/messages.js';
-import { ADMIN_SECTION_RULES } from './adminSections.js';
+import { ADMIN_SECTION_RULES, BUILT_ADMIN_SECTIONS } from './adminSections.js';
 import { ADMIN_SECTION_TITLES, ROUTE_AVAILABILITY } from '../routing/routes.js';
 
 export type { TenantCapabilities } from '../capabilities/tenantCapabilities.js';
@@ -182,17 +182,19 @@ export const NAV_MODEL: readonly NavItem[] = [
       'validation.manage',
     ],
     // The admin side navigation: one entry per section, each with its own rule.
-    sub: ADMIN_SECTIONS.map((section) => ({
-      key: section,
-      labelId: ADMIN_SECTION_TITLES[section],
-      to: buildDeepLink('adminSection', { section }),
-      anyOf: ADMIN_SECTION_RULES[section],
-    })),
+    sub: ADMIN_SECTIONS.filter((section) => BUILT_ADMIN_SECTIONS.includes(section)).map(
+      (section) => ({
+        key: section,
+        labelId: ADMIN_SECTION_TITLES[section],
+        to: buildDeepLink('adminSection', { section }),
+        anyOf: ADMIN_SECTION_RULES[section],
+      }),
+    ),
   },
 ];
 
 /** The E-02 fallback when capabilities cannot be loaded. */
-export const LIMITED_NAV_KEYS: readonly NavItemKey[] = ['overview', 'tasks'];
+export const LIMITED_NAV_KEYS: readonly NavItemKey[] = ['overview', 'library', 'executions'];
 
 export type NavSelection = {
   /** Items with their sub-navigation already filtered. */
@@ -210,8 +212,13 @@ function allows(caps: TenantCapabilities, rule: NavRule): boolean {
   return rule === 'ALWAYS' || reachesAny(caps, rule);
 }
 
-/** Items whose route is not served in this release (e.g. R2 Process Intelligence) are omitted. */
-const released = (item: NavItem): boolean => ROUTE_AVAILABILITY[item.route] !== 'NOT_AVAILABLE';
+/** Only areas with a finished screen are offered; the others stay reachable by URL. */
+const released = (item: NavItem): boolean => ROUTE_AVAILABILITY[item.route] === 'READY';
+
+const subReleased = (sub: NavSubItem): boolean => {
+  const link = parseDeepLink(sub.to);
+  return link !== null && ROUTE_AVAILABILITY[link.route] === 'READY';
+};
 
 /**
  * Design §5.3 `selectNavItems`. `caps` is `undefined` when the capability query failed (E-02).
@@ -223,19 +230,21 @@ export function selectNavItems(
 ): NavSelection {
   if (caps === undefined) {
     return {
-      items: NAV_MODEL.filter((item) => LIMITED_NAV_KEYS.includes(item.key) && released(item)),
+      items: NAV_MODEL.filter((item) => LIMITED_NAV_KEYS.includes(item.key) && released(item)).map(
+        (item) => ({ ...item, sub: item.sub.filter(subReleased) }),
+      ),
       limited: true,
     };
   }
-  const items = NAV_MODEL.filter((item) => released(item) && allows(caps, item.anyOf)).map(
-    (item) => ({
+  const items = NAV_MODEL.filter((item) => released(item) && allows(caps, item.anyOf))
+    .map((item) => ({
       ...item,
-      sub: [
-        ...item.sub,
-        ...contributions.filter((c) => c.parent === item.key).map((c) => c.item),
-      ].filter((sub) => allows(caps, sub.anyOf ?? item.anyOf)),
-    }),
-  );
+      sub: [...item.sub, ...contributions.filter((c) => c.parent === item.key).map((c) => c.item)]
+        .filter(subReleased)
+        .filter((sub) => allows(caps, sub.anyOf ?? item.anyOf)),
+    }))
+    // Administration with no section the caller reaches would open an empty console.
+    .filter((item) => item.key !== 'admin' || item.sub.length > 0);
   return { items, limited: false };
 }
 

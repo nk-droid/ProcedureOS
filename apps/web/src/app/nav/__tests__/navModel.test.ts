@@ -57,40 +57,19 @@ describe('NAV_MODEL (S17-DR-018)', () => {
 
 describe('selectNavItems with S03 tenant-level capabilities (role-template fixtures)', () => {
   it.each<[RoleTemplateKey, NavItemKey[]]>([
-    ['ORG_ADMIN', ['overview', 'library', 'integrations', 'admin']],
-    ['INTEGRATION_ADMIN', ['overview', 'library', 'integrations']],
-    [
-      'PROCEDURE_OWNER',
-      ['overview', 'library', 'designer', 'executions', 'tasks', 'deviations', 'evidenceAudit'],
-    ],
-    ['PROCEDURE_AUTHOR', ['overview', 'library', 'designer']],
-    ['PROCEDURE_REVIEWER', ['overview', 'library', 'designer']],
-    [
-      'PUBLISHER_CONTROL_OWNER',
-      [
-        'overview',
-        'library',
-        'designer',
-        'executions',
-        'tasks',
-        'approvals',
-        'deviations',
-        'evidenceAudit',
-      ],
-    ],
-    [
-      'OPERATIONS_MANAGER',
-      ['overview', 'library', 'executions', 'tasks', 'deviations', 'evidenceAudit'],
-    ],
+    ['ORG_ADMIN', ['overview', 'library', 'admin']],
+    ['INTEGRATION_ADMIN', ['overview', 'library']],
+    ['PROCEDURE_OWNER', ['overview', 'library', 'executions']],
+    ['PROCEDURE_AUTHOR', ['overview', 'library']],
+    ['PROCEDURE_REVIEWER', ['overview', 'library']],
+    ['PUBLISHER_CONTROL_OWNER', ['overview', 'library', 'executions']],
+    ['OPERATIONS_MANAGER', ['overview', 'library', 'executions']],
     // PARTICIPATING and ASSIGNED grants: CONDITIONAL, still offered.
-    ['PARTICIPANT', ['overview', 'library', 'executions', 'tasks', 'deviations']],
-    [
-      'APPROVER',
-      ['overview', 'library', 'executions', 'tasks', 'approvals', 'deviations', 'evidenceAudit'],
-    ],
-    ['AUDITOR', ['overview', 'library', 'executions', 'tasks', 'deviations', 'evidenceAudit']],
+    ['PARTICIPANT', ['overview', 'library', 'executions']],
+    ['APPROVER', ['overview', 'library', 'executions']],
+    ['AUDITOR', ['overview', 'library', 'executions']],
     // Process Intelligence (analytics.read) is R2: hidden in this release.
-    ['PROCESS_ANALYST', ['overview', 'library', 'executions', 'tasks', 'admin']],
+    ['PROCESS_ANALYST', ['overview', 'library', 'executions']],
   ])('%s sees %j', (template, expected) => {
     expect(keysOf(capsFor(template))).toEqual(expected);
   });
@@ -119,44 +98,17 @@ describe('selectNavItems for the COMPACT_3 demo personas', () => {
       ?.sub.map((sub) => sub.key);
 
   it.each<[keyof typeof PERSONAS, NavItemKey[]]>([
-    [
-      'U1',
-      ['overview', 'library', 'designer', 'executions', 'tasks', 'deviations', 'evidenceAudit'],
-    ],
-    [
-      'U2',
-      [
-        'overview',
-        'library',
-        'designer',
-        'executions',
-        'tasks',
-        'approvals',
-        'deviations',
-        'evidenceAudit',
-      ],
-    ],
-    [
-      'U3',
-      [
-        'overview',
-        'library',
-        'designer',
-        'executions',
-        'tasks',
-        'approvals',
-        'deviations',
-        'evidenceAudit',
-      ],
-    ],
-    ['admin', ['overview', 'library', 'integrations', 'admin']],
+    ['U1', ['overview', 'library', 'executions']],
+    ['U2', ['overview', 'library', 'executions']],
+    ['U3', ['overview', 'library', 'executions']],
+    ['admin', ['overview', 'library', 'admin']],
   ])('%s sees %j', (persona, expected) => {
     expect(keysOf(PERSONAS[persona])).toEqual(expected);
   });
 
   it('gives U1 Sources and Procedures (beats 2, 3, 7) and the run list (beats 4, 6)', () => {
     expect(PERSONAS.U1.tenant['execution.read']).toBe('CONDITIONAL');
-    expect(subOf(PERSONAS.U1, 'library')).toEqual(['procedures', 'sources', 'changes']);
+    expect(subOf(PERSONAS.U1, 'library')).toEqual(['procedures', 'sources']);
     expect(subOf(PERSONAS.U1, 'executions')).toEqual(['executions']);
     expect(keysOf(PERSONAS.U1)).not.toContain('approvals');
   });
@@ -165,19 +117,17 @@ describe('selectNavItems for the COMPACT_3 demo personas', () => {
     expect(PERSONAS.U2.tenant['execution.read']).toBe('CONDITIONAL');
     expect(subOf(PERSONAS.U2, 'library')).toEqual(['procedures']);
     expect(subOf(PERSONAS.U2, 'executions')).toEqual(['executions']);
-    expect(keysOf(PERSONAS.U2)).toContain('approvals');
+    expect(keysOf(PERSONAS.U2)).not.toContain('approvals');
   });
 
   it('gives U3 Procedures to publish (beats 3, 7) and every run (beats 5, 6)', () => {
     expect(PERSONAS.U3.tenant['execution.read']).toBe('ALLOWED');
-    expect(subOf(PERSONAS.U3, 'library')).toEqual(['procedures', 'sources', 'changes']);
+    expect(subOf(PERSONAS.U3, 'library')).toEqual(['procedures', 'sources']);
     expect(subOf(PERSONAS.U3, 'executions')).toEqual(['executions']);
   });
 
-  it('gives the administrator Roles and Sample data, and no run work', () => {
-    expect(subOf(PERSONAS.admin, 'admin')).toEqual(
-      expect.arrayContaining(['roles', 'settings', 'sample-data']),
-    );
+  it('gives the administrator Roles and Settings, and no run work', () => {
+    expect(subOf(PERSONAS.admin, 'admin')).toEqual(expect.arrayContaining(['roles', 'settings']));
     expect(keysOf(PERSONAS.admin)).not.toContain('executions');
   });
 });
@@ -191,7 +141,7 @@ describe('selectNavItems sub-navigation', () => {
     const owner = selectNavItems(capsFor('PROCEDURE_OWNER')).items.find(
       (item) => item.key === 'library',
     );
-    expect(owner?.sub.map((sub) => sub.key)).toEqual(['procedures', 'sources', 'changes']);
+    expect(owner?.sub.map((sub) => sub.key)).toEqual(['procedures', 'sources']);
   });
 
   it('filters the admin side navigation per section (T17-018)', () => {
@@ -203,19 +153,14 @@ describe('selectNavItems sub-navigation', () => {
       'installation',
       'scopes',
       'products',
-      'graph',
-      'agents',
       'sources',
       'jobs',
       'health',
-      'retention',
-      'audit',
       'settings',
       'roles',
-      'sample-data',
     ]);
-    // An analyst reaches the console through validation only.
-    expect(adminSub('PROCESS_ANALYST')).toEqual(['validation']);
+    // Sections without a screen yet are not offered: an analyst (validation only) sees no console.
+    expect(adminSub('PROCESS_ANALYST')).toBeUndefined();
     expect(keysOf({ tenant: { 'roles.manage': 'ALLOWED' } })).toContain('admin');
     expect(
       selectNavItems({ tenant: { 'roles.manage': 'ALLOWED' } })
@@ -234,15 +179,15 @@ describe('selectNavItems sub-navigation', () => {
 });
 
 describe('selectNavItems edge cases', () => {
-  it('falls back to Overview and My Tasks with a banner when capabilities fail (E-02)', () => {
+  it('falls back to Overview, Library and Runs with a banner when capabilities fail (E-02)', () => {
     expect(selectNavItems(undefined)).toMatchObject({ limited: true });
-    expect(keysOf(undefined)).toEqual(['overview', 'tasks']);
+    expect(keysOf(undefined)).toEqual(['overview', 'library', 'executions']);
   });
 
   it('offers an area to a CONDITIONAL grant, which admits only some of its resources', () => {
-    expect(keysOf({ tenant: { 'approval.decide': 'CONDITIONAL' } })).toEqual([
+    expect(keysOf({ tenant: { 'execution.read': 'CONDITIONAL' } })).toEqual([
       'overview',
-      'approvals',
+      'executions',
     ]);
     expect(
       selectNavItems({ tenant: { 'procedure.read': 'ALLOWED', 'procedure.own': 'CONDITIONAL' } })
@@ -264,13 +209,28 @@ describe('selectNavItems edge cases', () => {
     }
   });
 
+  it('hides sections and sub-items whose route is not ready', () => {
+    const soon = selectNavItems({ tenant: { 'tenant.admin': 'ALLOWED' } }).items.map((i) => i.key);
+    for (const key of ['designer', 'tasks', 'deviations', 'evidenceAudit', 'integrations']) {
+      expect(soon).not.toContain(key);
+    }
+    const contribution: NavContribution = {
+      parent: 'executions',
+      item: { key: 'q', labelId: 'pos.route.qualifications.title', to: '/qualifications' },
+    };
+    const sub = selectNavItems({ tenant: { 'execution.read': 'ALLOWED' } }, [contribution])
+      .items.find((i) => i.key === 'executions')
+      ?.sub.map((s) => s.key);
+    expect(sub).toEqual(['executions']);
+  });
+
   it('adds an industry sub-item only under a visible parent and with its permission', () => {
     const qualifications: NavContribution = {
       parent: 'executions',
       item: {
         key: 'qualifications',
         labelId: 'pos.route.qualifications.title',
-        to: '/qualifications',
+        to: '/sources',
         anyOf: ['qualification.read'],
       },
     };

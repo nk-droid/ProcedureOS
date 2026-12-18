@@ -1,4 +1,4 @@
-import { ADMIN_SECTIONS } from '@procedureos/contracts';
+import type { ADMIN_SECTIONS } from '@procedureos/contracts';
 import type { PermissionKey } from '@procedureos/contracts';
 import { reachesAny } from '../capabilities/tenantCapabilities.js';
 import type { TenantCapabilities } from '../capabilities/tenantCapabilities.js';
@@ -35,7 +35,19 @@ export const ADMIN_SECTION_RULES: Readonly<Record<AdminSection, readonly Permiss
   validation: ['validation.manage', 'claims.publish'],
 };
 
+/** Sections with a finished screen; the others are not offered (their URLs still resolve). */
+export const BUILT_ADMIN_SECTIONS: readonly AdminSection[] = [
+  'installation',
+  'scopes',
+  'products',
+  'sources',
+  'jobs',
+  'health',
+  'settings',
+  'roles',
+];
+
 /** Sections the caller's tenant-level capabilities reach, in console order. */
 export function permittedAdminSections(caps: TenantCapabilities): readonly AdminSection[] {
-  return ADMIN_SECTIONS.filter((section) => reachesAny(caps, ADMIN_SECTION_RULES[section]));
+  return BUILT_ADMIN_SECTIONS.filter((section) => reachesAny(caps, ADMIN_SECTION_RULES[section]));
 }

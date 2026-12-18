@@ -1,9 +1,9 @@
-import { ADMIN_SECTIONS, buildDeepLink } from '@procedureos/contracts';
+import { buildDeepLink } from '@procedureos/contracts';
 import { EmptyState, LoadingState, PermissionDeniedState } from '@procedureos/ui-kit';
 import { useCapabilities } from '../../app/capabilities/CapabilitiesProvider.js';
 import { Msg, useT } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
-import { permittedAdminSections } from '../../app/nav/adminSections.js';
+import { BUILT_ADMIN_SECTIONS, permittedAdminSections } from '../../app/nav/adminSections.js';
 import type { AdminSection } from '../../app/nav/adminSections.js';
 import { ADMIN_SECTION_TITLES } from '../../app/routing/routes.js';
 import { Link } from '../../app/routing/Router.js';
@@ -75,7 +75,7 @@ export function AdminLandingScreen({ title }: ScreenProps): React.JSX.Element {
       break;
     case 'unavailable':
       // Capabilities could not be read: list every section; each one checks access itself.
-      body = <SectionList sections={ADMIN_SECTIONS} />;
+      body = <SectionList sections={BUILT_ADMIN_SECTIONS} />;
       break;
     case 'ready': {
       const sections = permittedAdminSections(capabilities.caps);
