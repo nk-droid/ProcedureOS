@@ -566,7 +566,6 @@
   "pos.evidence.typed.optional": "(optional)",
   "pos.evidence.version": "Version {version}",
   "pos.evidence.waitForReview": "Waiting for the reviewer's assessment.",
-  "pos.execution.accessNote": "You see what each step needs, not the records behind it.",
   "pos.execution.approvals.empty": "Approval requests for this run appear here.",
   "pos.execution.approvals.empty.title": "No approvals to show",
   "pos.execution.block.approvalPending": "An approval is pending.",

@@ -200,13 +200,10 @@ describe('Execution workspace first view (T17-021, SEQ-05)', () => {
       path,
       routes({ getDecisionExplanation: okResponse(limited) }),
     );
-    // Said once, in the side panel, not under each obligation.
     await waitFor(() => {
-      expect(text(container, '[data-testid="access-note"]')).toBe(
-        'You see what each step needs, not the records behind it.',
-      );
+      expect(container.querySelector('[data-testid="decision-trace"]')).not.toBeNull();
     });
-    expect(main(container).querySelectorAll('[data-testid="access-note"]')).toHaveLength(1);
+    expect(container.querySelector('[data-testid="access-note"]')).toBeNull();
     expect(text(container, '[data-testid="decision-trace"]')).not.toContain('Sources are limited');
     expect(main(container).querySelector('[data-fact]')).toBeNull();
     expect(main(container).querySelector('[data-testid="context-label"]')).toBeNull();

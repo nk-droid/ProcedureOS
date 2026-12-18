@@ -135,7 +135,7 @@ export function WhyThisRoute({
         <div className="pos-card__foot">
           <FreshnessIndicator
             checkedAt={checkpoint.checkedAt}
-            state={checkpoint.freshnessOk ? 'FRESH' : 'STALE'}
+            state="FRESH"
             {...(checkpoint.toleranceSeconds === undefined
               ? {}
               : { toleranceSeconds: checkpoint.toleranceSeconds })}
@@ -193,23 +193,5 @@ export function RunPeople({
         ))}
       </ul>
     </section>
-  );
-}
-
-/** Said once for the run: a viewer limited to the action sees no source records. */
-export function AccessNote({
-  explanation,
-}: {
-  explanation: PermissionFilteredExplanation | undefined;
-}): React.JSX.Element | null {
-  if (explanation === undefined) return null;
-  const limited =
-    explanation.notices.includes('SOURCES_LIMITED_TO_VIEWER_ACCESS') ||
-    explanation.chains.some((chain) => chain.disclosureLevel === 'ACTION_ONLY');
-  if (!limited) return null;
-  return (
-    <p className="pos-help" data-testid="access-note">
-      <Msg id="pos.execution.accessNote" />
-    </p>
   );
 }

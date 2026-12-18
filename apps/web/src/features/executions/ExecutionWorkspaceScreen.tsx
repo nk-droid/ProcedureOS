@@ -25,7 +25,7 @@ import { DecisionTracePanel } from './DecisionTracePanel.js';
 import { EvidencePanel } from './EvidencePanel.js';
 import { RunChecklist } from './RunChecklist.js';
 import { RunHeader } from './RunHeader.js';
-import { AccessNote, RunPeople, WhyThisRoute, runStarter } from './RunRail.js';
+import { RunPeople, WhyThisRoute, runStarter } from './RunRail.js';
 import { TimelinePanel } from './TimelinePanel.js';
 import { TERMINAL_STATES } from './labels.js';
 import { EXECUTION_SLOTS } from './slots.js';
@@ -196,7 +196,6 @@ function RunBody({
       <aside className="pos-rail" aria-label={t('pos.execution.rail')}>
         <WhyThisRoute run={run} explanation={explanation} />
         <RunPeople entries={entries} />
-        <AccessNote explanation={explanation} />
       </aside>
     </div>
   );
