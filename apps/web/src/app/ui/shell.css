@@ -682,7 +682,10 @@ a:hover {
   user-select: all;
 }
 
-/* "Technical details" and "Why?" disclosures: closed by default, subtle. */
+/*
+ * "Technical details" and "Why?" disclosures: closed by default and quiet, so they recede behind
+ * the content they annotate: small grey text, no link colour, a small marker.
+ */
 .pos-details {
   margin: var(--pos-space-100) 0 0;
   font-size: 12px;
@@ -691,14 +694,25 @@ a:hover {
 }
 
 .pos-details > summary {
-  min-height: 24px;
-  color: var(--ds-link, #0c66e4);
-  font-weight: 600;
+  width: fit-content;
+  padding: 4px 0;
+  color: var(--pos-text-subtlest);
+  font-weight: 500;
   cursor: pointer;
 }
 
+.pos-details > summary::marker {
+  font-size: 9px;
+}
+
+.pos-details > summary:hover {
+  color: var(--pos-text-subtle);
+  text-decoration: underline;
+}
+
 .pos-details[open] > summary {
-  margin-bottom: var(--pos-space-100);
+  margin-bottom: var(--pos-space-050);
+  color: var(--pos-text-subtle);
 }
 
 .pos-admin__back {
