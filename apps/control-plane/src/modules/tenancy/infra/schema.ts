@@ -27,6 +27,11 @@ export type TenantsTable = {
   current_policy_version_no: ColumnType<string, never, never>;
   revision: ColumnType<string, never, number | string>;
   updated_at: ColumnType<Date, never, Date | string>;
+  /** `LIVE` or `SAMPLE` (migration 0032). */
+  kind: ColumnType<'LIVE' | 'SAMPLE', never, never>;
+  sample_of_tenant_id: ColumnType<string | null, never, never>;
+  status_reason: ColumnType<string | null, never, string | null>;
+  superseded_by_tenant_id: ColumnType<string | null, never, string | null>;
 };
 
 export type TenantInstallationsTable = {

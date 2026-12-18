@@ -386,3 +386,75 @@ export async function touchLastSeen(
     .where((eb) => eb.or([eb('last_seen_at', 'is', null), eb('last_seen_at', '<', staleBefore)]))
     .execute();
 }
+
+/**
+ * Creates a `PROVISIONING` sample tenant owned by the bound live tenant, through the `SECURITY
+ * DEFINER` function of migration 0032 (the bound tenant must be an ACTIVE live tenant).
+ */
+export async function provisionSampleTenant(
+  tx: Tx,
+  input: { readonly tenantId: TenantId; readonly cloudId: string },
+): Promise<TenantId> {
+  const row = await db(tx)
+    .selectFrom((eb) =>
+      eb
+        .fn<{ id: string }>('tenancy.provision_sample_tenant', [
+          eb.val(input.tenantId),
+          eb.val(input.cloudId),
+        ])
+        .as('id'),
+    )
+    .selectAll()
+    .executeTakeFirstOrThrow();
+  return Object.values(row)[0] as TenantId;
+}
+
+/** The bound tenant's kind and owner, `null` outside a tenant; `lock` locks its row. */
+export async function readTenantKind(
+  tx: Tx,
+  tenantId: TenantId,
+  options: { readonly lock?: boolean } = {},
+): Promise<{ readonly kind: 'LIVE' | 'SAMPLE'; readonly sampleOf: TenantId | null } | null> {
+  let query = db(tx)
+    .selectFrom('tenants')
+    .select(['kind', 'sample_of_tenant_id'])
+    .where('id', '=', tenantId);
+  // Serializes the tenant's sample-workspace changes (the pointer row may not exist yet).
+  if (options.lock === true) query = query.forNoKeyUpdate();
+  const row = await query.executeTakeFirst();
+  return row === undefined
+    ? null
+    : { kind: row.kind, sampleOf: row.sample_of_tenant_id as TenantId | null };
+}
+
+/**
+ * Suspends the bound sample tenant, superseded by its replacement (a reset): pos_app has no DELETE,
+ * so a retired sample stays, unreachable. Returns whether this call changed it.
+ */
+export async function retireSampleTenant(
+  tx: Tx,
+  input: { readonly tenantId: TenantId; readonly supersededBy: TenantId; readonly now: Instant },
+): Promise<boolean> {
+  const q = db(tx);
+  const current = await q
+    .selectFrom('tenants')
+    .select(['status', 'revision', 'kind'])
+    .where('id', '=', input.tenantId)
+    .forNoKeyUpdate()
+    .executeTakeFirst();
+  if (current?.kind !== 'SAMPLE' || current.status === 'SUSPENDED') {
+    return false;
+  }
+  await q
+    .updateTable('tenants')
+    .set({
+      status: 'SUSPENDED',
+      status_reason: 'pos.sample.retired',
+      superseded_by_tenant_id: input.supersededBy,
+      revision: Number(current.revision) + 1,
+      updated_at: input.now,
+    })
+    .where('id', '=', input.tenantId)
+    .executeTakeFirstOrThrow();
+  return true;
+}

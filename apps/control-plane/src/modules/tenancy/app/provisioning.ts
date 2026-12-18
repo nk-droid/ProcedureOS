@@ -77,3 +77,29 @@ export async function announceInstallation(
     tenantId: input.tenantId,
   });
 }
+
+/**
+ * Finishes a `PROVISIONING` sample tenant in a transaction bound to it (judge path A1): settings,
+ * the template roles, SoD defaults and policy version 1, then `ACTIVE`. No installation and no
+ * `TenantInstalled`: a sample tenant is reached only through its live tenant. Idempotent.
+ */
+export async function completeSampleProvisioning(
+  tx: Tx,
+  deps: ProvisioningDeps,
+  input: {
+    readonly tenantId: TenantId;
+    readonly environment: Environment;
+    readonly context: Omit<TrustedContext, 'tenantId'>;
+    readonly now: Instant;
+  },
+): Promise<boolean> {
+  await ensureTenantSettings(tx, input.tenantId, input.environment);
+  await seedTenantAuthorization(tx, deps, {
+    tenantId: input.tenantId,
+    command: 'loadSampleWorkspace',
+    correlationId: input.context.correlationId,
+    createdBy: evaluatedPrincipalOf(input.context.principal),
+    now: input.now,
+  });
+  return activateTenant(tx, input.tenantId, input.now);
+}

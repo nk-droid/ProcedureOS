@@ -39,7 +39,14 @@ export type {
   SectionProvider,
 } from './app/admin-overview.js';
 export { GatewaySiteAdminCheck, SITE_ADMIN_CHECK_BUDGET_MS } from './infra/site-admin-check.js';
-export { readTenantSiteUrl } from './infra/tenancy-repository.js';
+export {
+  provisionSampleTenant,
+  readTenantKind,
+  readTenantSiteUrl,
+  retireSampleTenant,
+} from './infra/tenancy-repository.js';
+export { completeSampleProvisioning } from './app/provisioning.js';
+export type { ProvisioningDeps } from './app/provisioning.js';
 export type {
   GatewaySiteAdminCheckOptions,
   SiteAdminJiraClients,
