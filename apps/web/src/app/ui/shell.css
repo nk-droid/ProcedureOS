@@ -1,22 +1,73 @@
 /*
  * Shell styles, served as a static stylesheet: the Custom UI CSP allows style sheets from 'self'
  * but no inline <style> or style attributes [VERIFY: SPK-01 Q08]. Colours use Atlassian design
- * token custom properties with fallbacks, so they follow the product theme when tokens are present.
- * Replaced by ui-kit tokens and components (T17-009).
+ * token custom properties with fallbacks, so they follow the product theme (light and dark).
+ *
+ * Design rules (style guide "Calm by default"):
+ * - Colour is state, never decoration: success = done, information = waiting on someone,
+ *   warning = your turn / attention, danger = refused, discovery = restricted, neutral = later.
+ * - One accent (`--pos-accent`, teal) only for the app mark, the active tab and progress.
+ *   Primary buttons stay Atlassian brand blue.
+ * - Type scale: page title 24/28 650, section 16/20 650, body 14/20, help 12/16 subtle.
+ * - Surfaces: page `--pos-page`, cards `.pos-card` (surface, 1px border, 12px radius).
  */
 :root {
   color-scheme: light;
+  --pos-accent: #206a83;
+  --pos-accent-text: #206a83;
+  --pos-on-accent: #ffffff;
+  --pos-page: var(--ds-surface-sunken, #f7f8f9);
+  --pos-surface: var(--ds-surface-raised, #ffffff);
+  --pos-surface-sunken: var(--ds-background-neutral, #f1f2f4);
+  --pos-border: var(--ds-border, #dcdfe4);
+  --pos-border-soft: var(--ds-border-disabled, #e6e8eb);
+  --pos-text: var(--ds-text, #172b4d);
+  --pos-text-subtle: var(--ds-text-subtle, #44546f);
+  --pos-text-subtlest: var(--ds-text-subtlest, #626f86);
+  --pos-radius-card: 12px;
+  --pos-radius-control: 6px;
+  --pos-space-050: 4px;
+  --pos-space-100: 8px;
+  --pos-space-150: 12px;
+  --pos-space-200: 16px;
+  --pos-space-300: 24px;
+  --pos-space-400: 32px;
+  --pos-space-500: 40px;
   font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans', Ubuntu, 'Helvetica Neue',
+    var(--ds-font-family-body, -apple-system),
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    'Noto Sans',
+    Ubuntu,
+    'Helvetica Neue',
     sans-serif;
   font-size: 14px;
-  line-height: 1.43;
-  color: var(--ds-text, #172b4d);
-  background: var(--ds-surface, #ffffff);
+  line-height: 20px;
+  color: var(--pos-text);
+  background: var(--pos-page);
+}
+
+/* The dark palette: Atlassian dark tokens plus the accent's dark pair. */
+html[data-color-mode='dark'] {
+  color-scheme: dark;
+  --pos-accent: #6cc3e0;
+  --pos-accent-text: #6cc3e0;
+  --pos-on-accent: #0b2e38;
 }
 
 body {
   margin: 0;
+  background: var(--pos-page);
+}
+
+a {
+  color: var(--ds-link, #0c66e4);
+}
+
+a:hover {
+  color: var(--ds-link-pressed, #0055cc);
 }
 
 *:focus-visible {
@@ -57,18 +108,22 @@ body {
   top: 8px;
 }
 
+/* ---- Frame: top bar, full-width main ------------------------------------------------------ */
+
 .pos-app {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  background: var(--pos-page);
 }
 
 .pos-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 12px 24px;
-  border-bottom: 1px solid var(--ds-border, #091e4224);
+  gap: var(--pos-space-100);
+  padding: 0 var(--pos-space-500);
+  border-bottom: 1px solid var(--pos-border);
+  background: var(--pos-surface);
   font-weight: 600;
 }
 
@@ -78,11 +133,35 @@ body {
   min-height: 0;
 }
 
+.pos-main {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 28px var(--pos-space-500) 36px;
+}
+
+.pos-main:focus {
+  outline: none;
+}
+
+@media (max-width: 720px) {
+  .pos-header,
+  .pos-main {
+    padding-left: var(--pos-space-200);
+    padding-right: var(--pos-space-200);
+  }
+}
+
+/* ---- Navigation ------------------------------------------------------------------------------ */
+
 .pos-nav {
   flex: 0 0 232px;
   padding: 16px 8px;
-  border-right: 1px solid var(--ds-border, #091e4224);
-  background: var(--ds-surface-sunken, #f7f8f9);
+  border-right: 1px solid var(--pos-border);
+  background: var(--pos-surface);
 }
 
 .pos-nav ul {
@@ -95,8 +174,8 @@ body {
   display: block;
   min-height: 24px;
   padding: 6px 12px;
-  border-radius: 3px;
-  color: var(--ds-text-subtle, #44546f);
+  border-radius: var(--pos-radius-control);
+  color: var(--pos-text-subtle);
   text-decoration: none;
 }
 
@@ -106,8 +185,7 @@ body {
 
 .pos-nav__link[aria-current='page'],
 .pos-nav__link--active {
-  background: var(--ds-background-selected, #e9f2ff);
-  color: var(--ds-text-selected, #0c66e4);
+  color: var(--pos-accent-text);
   font-weight: 600;
 }
 
@@ -115,21 +193,14 @@ body {
   padding-left: 12px;
 }
 
-.pos-main {
-  flex: 1;
-  min-width: 0;
-  padding: 24px 32px;
-}
-
-.pos-main:focus {
-  outline: none;
-}
+/* ---- Type ------------------------------------------------------------------------------------ */
 
 .pos-page-title {
-  margin: 0 0 16px;
+  margin: 0 0 var(--pos-space-200);
   font-size: 24px;
-  font-weight: 500;
-  line-height: 1.2;
+  font-weight: 650;
+  line-height: 28px;
+  letter-spacing: -0.01em;
 }
 
 .pos-page-title:focus {
@@ -137,49 +208,294 @@ body {
 }
 
 .pos-page-intro {
-  margin: 0 0 24px;
-  color: var(--ds-text-subtle, #44546f);
+  margin: 0 0 var(--pos-space-300);
+  color: var(--pos-text-subtle);
 }
 
 .pos-section {
-  margin: 0 0 24px;
+  margin: 0 0 var(--pos-space-300);
 }
 
 .pos-section__title {
-  margin: 0 0 8px;
+  margin: 0 0 var(--pos-space-100);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 650;
+  line-height: 20px;
 }
 
+/* Stage label inside a card: small caps, subtlest. */
+.pos-eyebrow {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pos-text-subtlest);
+}
+
+/* One line of help under a field or a row: 12/16, subtle, at most ~12 words. */
+.pos-help {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-subtle {
+  color: var(--pos-text-subtle);
+}
+
+/* ---- Page header pattern ---------------------------------------------------------------------
+ * <header class="pos-pagehead">
+ *   <div class="pos-pagehead__main">
+ *     <nav class="pos-crumbs">…</nav>
+ *     <div class="pos-pagehead__title"><h1 class="pos-page-title">…</h1> lozenge</div>
+ *     <div class="pos-pagehead__meta">chips · facts</div>
+ *   </div>
+ *   <div class="pos-pagehead__aside">progress card or primary action</div>
+ * </header>
+ */
+.pos-pagehead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--pos-space-300);
+  margin: 0 0 var(--pos-space-300);
+}
+
+.pos-pagehead__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pos-space-100);
+  min-width: 0;
+}
+
+.pos-pagehead__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pos-space-150);
+}
+
+.pos-pagehead__title .pos-page-title {
+  margin: 0;
+}
+
+.pos-pagehead__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pos-space-100) 10px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-pagehead__aside {
+  flex: 0 0 auto;
+}
+
+.pos-crumbs {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--pos-text-subtlest);
+}
+
+.pos-crumbs a {
+  text-decoration: none;
+}
+
+.pos-crumbs a:hover {
+  text-decoration: underline;
+}
+
+/* ---- Cards ---------------------------------------------------------------------------------- */
+
+.pos-card {
+  margin: 0 0 var(--pos-space-150);
+  padding: var(--pos-space-200) 20px;
+  border: 1px solid var(--pos-border);
+  border-radius: var(--pos-radius-card);
+  background: var(--pos-surface);
+}
+
+.pos-card--flush {
+  padding: var(--pos-space-100) 0 var(--pos-space-150);
+}
+
+.pos-card__title {
+  margin: 0 0 var(--pos-space-150);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 20px;
+}
+
+.pos-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--pos-space-100);
+  margin-top: var(--pos-space-150);
+  padding-top: var(--pos-space-150);
+  border-top: 1px solid var(--pos-border-soft);
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+/* Main column and right rail (two-thirds / one-third), stacked on narrow screens. */
+.pos-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--pos-space-300);
+  align-items: start;
+}
+
+.pos-rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pos-space-200);
+}
+
+.pos-rail > .pos-card {
+  margin: 0;
+}
+
+@media (max-width: 960px) {
+  .pos-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- Lozenges: one tone per state ------------------------------------------------------------
+ * done = success, waiting = information, turn = warning, refused = danger,
+ * restricted = discovery, neutral = later. `--bold` for the one item that needs you now.
+ */
+.pos-lozenge {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ds-text-subtle, #44546f);
+  background: var(--ds-background-neutral, #f1f2f4);
+}
+
+.pos-lozenge--done {
+  color: var(--ds-text-success, #216e4e);
+  background: var(--ds-background-success, #dcfff1);
+}
+
+.pos-lozenge--waiting {
+  color: var(--ds-text-information, #0055cc);
+  background: var(--ds-background-information, #e9f2ff);
+}
+
+.pos-lozenge--turn {
+  color: var(--ds-text-warning, #a54800);
+  background: var(--ds-background-warning, #fff7d6);
+}
+
+.pos-lozenge--refused {
+  color: var(--ds-text-danger, #ae2e24);
+  background: var(--ds-background-danger, #ffeceb);
+}
+
+.pos-lozenge--restricted {
+  color: var(--ds-text-discovery, #5e4db2);
+  background: var(--ds-background-discovery, #f3f0ff);
+}
+
+.pos-lozenge--turn.pos-lozenge--bold {
+  color: var(--ds-text-warning-inverse, #172b4d);
+  background: var(--ds-background-warning-bold, #f5cd47);
+}
+
+.pos-lozenge--done.pos-lozenge--bold {
+  color: var(--ds-text-inverse, #ffffff);
+  background: var(--ds-background-success-bold, #1f845a);
+}
+
+.pos-lozenge--waiting.pos-lozenge--bold {
+  color: var(--ds-text-inverse, #ffffff);
+  background: var(--ds-background-information-bold, #1d7afc);
+}
+
+.pos-lozenge--refused.pos-lozenge--bold {
+  color: var(--ds-text-inverse, #ffffff);
+  background: var(--ds-background-danger-bold, #c9372c);
+}
+
+.pos-lozenge--restricted.pos-lozenge--bold {
+  color: var(--ds-text-inverse, #ffffff);
+  background: var(--ds-background-discovery-bold, #6e5dc6);
+}
+
+/* ---- Feedback and controls ------------------------------------------------------------------ */
+
 .pos-banner {
-  margin: 0 0 16px;
-  padding: 8px 12px;
+  margin: 0 0 var(--pos-space-200);
+  padding: var(--pos-space-100) var(--pos-space-150);
   border-left: 4px solid var(--ds-border-warning, #e56910);
+  border-radius: 4px;
   background: var(--ds-background-warning, #fff7d6);
 }
 
 .pos-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
   min-width: 24px;
   min-height: 32px;
   padding: 0 12px;
-  border: 1px solid var(--ds-border, #091e4224);
-  border-radius: 3px;
+  border: 0;
+  border-radius: var(--pos-radius-control);
   background: var(--ds-background-neutral, #091e420f);
   color: var(--ds-text, #172b4d);
   font: inherit;
+  font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
 }
 
+.pos-button:hover {
+  background: var(--ds-background-neutral-hovered, #091e4224);
+}
+
 .pos-button--primary {
-  border-color: transparent;
+  min-height: 36px;
+  padding: 0 16px;
   background: var(--ds-background-brand-bold, #0c66e4);
   color: var(--ds-text-inverse, #ffffff);
 }
 
+.pos-button--primary:hover {
+  background: var(--ds-background-brand-bold-hovered, #0055cc);
+  color: var(--ds-text-inverse, #ffffff);
+}
+
 .pos-button--subtle {
-  border-color: transparent;
   background: transparent;
   color: var(--ds-link, #0c66e4);
+}
+
+.pos-button--subtle:hover {
+  background: var(--ds-background-neutral-subtle-hovered, #091e420f);
+}
+
+.pos-button[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .pos-dl {
@@ -190,7 +506,7 @@ body {
 }
 
 .pos-dl dt {
-  color: var(--ds-text-subtle, #44546f);
+  color: var(--pos-text-subtle);
 }
 
 .pos-dl dd {
@@ -199,7 +515,7 @@ body {
 
 .pos-updated {
   margin: 12px 0 0;
-  color: var(--ds-text-subtlest, #626f86);
+  color: var(--pos-text-subtlest);
   font-size: 12px;
 }
 
@@ -211,6 +527,25 @@ body {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   user-select: all;
+}
+
+/* "Technical details" and "Why?" disclosures: closed by default, subtle. */
+.pos-details {
+  margin: var(--pos-space-100) 0 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-details > summary {
+  min-height: 24px;
+  color: var(--ds-link, #0c66e4);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pos-details[open] > summary {
+  margin-bottom: var(--pos-space-100);
 }
 
 .pos-admin__back {
@@ -253,7 +588,7 @@ body {
   min-height: 32px;
   padding: 4px 8px;
   border: 1px solid var(--ds-border-input, #8590a2);
-  border-radius: 3px;
+  border-radius: var(--pos-radius-control);
   background: var(--ds-background-input, #ffffff);
   color: var(--ds-text, #172b4d);
   font: inherit;
@@ -297,8 +632,9 @@ body {
 .pos-role {
   margin: 0 0 16px;
   padding: 12px 16px;
-  border: 1px solid var(--ds-border, #091e4224);
-  border-radius: 3px;
+  border: 1px solid var(--pos-border);
+  border-radius: var(--pos-radius-card);
+  background: var(--pos-surface);
 }
 
 .pos-role__meta,
@@ -402,7 +738,7 @@ body {
   columns: 2 220px;
 }
 
-/* Lists of records and cards (sources, procedures, executions). */
+/* ---- Lists of records and cards (sources, procedures, executions) ---------------------------- */
 .pos-list,
 .pos-clauses {
   margin: 0;
@@ -411,24 +747,26 @@ body {
 }
 
 .pos-source,
-.pos-clause,
-.pos-card {
-  margin: 0 0 12px;
-  padding: 12px 16px;
-  border: 1px solid var(--ds-border, #dcdfe4);
-  border-radius: 3px;
+.pos-clause {
+  margin: 0 0 var(--pos-space-150);
+  padding: var(--pos-space-200) 20px;
+  border: 1px solid var(--pos-border);
+  border-radius: var(--pos-radius-card);
+  background: var(--pos-surface);
 }
 
 .pos-source__title,
 .pos-clause__title {
   margin: 0 0 4px;
   font-size: 16px;
+  font-weight: 650;
+  line-height: 20px;
 }
 
 .pos-source__meta,
 .pos-clause__path {
   margin: 0;
-  color: var(--ds-text-subtle, #44546f);
+  color: var(--pos-text-subtle);
   font-weight: 400;
 }
 
@@ -450,61 +788,105 @@ body {
 .pos-table {
   width: 100%;
   border-collapse: collapse;
+  background: var(--pos-surface);
 }
 
 .pos-table th,
 .pos-table td {
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--ds-border, #dcdfe4);
+  padding: var(--pos-space-100) var(--pos-space-150);
+  border-bottom: 1px solid var(--pos-border);
   text-align: start;
   vertical-align: top;
 }
 
-.pos-tabs {
-  display: flex;
-  gap: 4px;
-  margin: 0 0 16px;
-  padding: 0;
-  list-style: none;
-  border-bottom: 1px solid var(--ds-border, #dcdfe4);
+.pos-table thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pos-text-subtlest);
 }
 
+/* ---- Tabs: underline, accent marks the current one ------------------------------------------- */
+.pos-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pos-space-300);
+  margin: 0 0 var(--pos-space-200);
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--pos-border);
+}
+
+.pos-tabs a,
+.pos-tabs .pos-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pos-text-subtle);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.pos-tabs a:hover {
+  background: transparent;
+  color: var(--pos-text);
+}
+
+.pos-tabs a[aria-current='page'],
 .pos-tab[aria-selected='true'] {
-  border-bottom: 2px solid var(--ds-border-selected, #0c66e4);
+  color: var(--pos-accent-text);
   font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--pos-accent);
 }
 
 .pos-split {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 16px;
+  gap: var(--pos-space-200);
 }
 
-/* Jira issue panel (T17-030): compact run list and the scope chip. */
+/* ---- Jira issue panel (T17-030): compact run list and the scope chip ------------------------- */
 .pos-panel-runs {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--pos-space-200, 16px);
+  gap: var(--pos-space-200);
 }
+
 .pos-panel-run {
-  border: 1px solid var(--pos-border, #dcdfe4);
-  border-radius: 4px;
-  padding: var(--pos-space-150, 12px);
+  border: 1px solid var(--pos-border);
+  border-radius: var(--pos-radius-card);
+  padding: var(--pos-space-150);
+  background: var(--pos-surface);
 }
+
 .pos-chip-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--pos-space-100, 8px);
+  gap: 6px;
 }
+
 .pos-chip {
-  display: inline-block;
-  border-radius: 3px;
-  padding: 2px 6px;
-  background: var(--pos-surface-sunken, #f1f2f4);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--pos-text);
+  background: var(--pos-surface-sunken);
+}
+
+a.pos-chip {
+  color: var(--ds-link, #0c66e4);
+  font-weight: 600;
+  text-decoration: none;
 }
