@@ -817,6 +817,89 @@ export interface AggregateLock {
     } | null>;
 }
 
+// @public (undocumented)
+export const AI_EFFORTS: readonly ["low", "medium", "high", "xhigh", "max"];
+
+// @public (undocumented)
+export const AI_PROVIDER_ERROR_CODES: readonly ["UNAVAILABLE", "RATE_LIMITED", "TIMEOUT", "AUTH", "BAD_REQUEST", "OVERLOADED"];
+
+// @public
+export const AI_PROVIDER_KEYS: readonly ["anthropic", "forge-llm", "ollama", "fake"];
+
+// @public
+export type AiAbortSignal = {
+    readonly aborted: boolean;
+};
+
+// @public (undocumented)
+export type AiCallMeta = {
+    readonly requestedModel: string;
+    readonly servedModel: string;
+    readonly fallbackUsed: boolean;
+    readonly requestId: string | null;
+    readonly durationMs: number;
+    readonly usage: AiUsage;
+    readonly sdkRetries: number | null;
+};
+
+// @public (undocumented)
+export type AiEffort = (typeof AI_EFFORTS)[number];
+
+// @public
+export type AiJsonSchema = Readonly<Record<string, unknown>>;
+
+// @public
+export type AiOutputIssue = {
+    readonly path: string;
+    readonly code: string;
+};
+
+// @public (undocumented)
+export type AiProvider = {
+    readonly key: AiProviderKey;
+    readonly model: string;
+    generateStructured<T>(req: StructuredGenerationRequest<T>, signal: AiAbortSignal): Promise<StructuredGenerationResult<T>>;
+    health(): Promise<AiProviderHealth>;
+};
+
+// @public
+export class AiProviderError extends Error {
+    constructor(code: AiProviderErrorCode, options?: {
+        readonly retryable?: boolean;
+        readonly retryAfterMs?: number;
+        readonly requestId?: string;
+    });
+    // (undocumented)
+    readonly code: AiProviderErrorCode;
+    // (undocumented)
+    readonly requestId: string | undefined;
+    // (undocumented)
+    readonly retryable: boolean;
+    // (undocumented)
+    readonly retryAfterMs: number | undefined;
+}
+
+// @public (undocumented)
+export type AiProviderErrorCode = (typeof AI_PROVIDER_ERROR_CODES)[number];
+
+// @public (undocumented)
+export type AiProviderHealth = {
+    readonly status: 'OK' | 'DEGRADED' | 'UNAVAILABLE';
+    readonly checkedAt: Instant;
+    readonly detail?: string;
+};
+
+// @public (undocumented)
+export type AiProviderKey = (typeof AI_PROVIDER_KEYS)[number];
+
+// @public (undocumented)
+export type AiUsage = {
+    readonly inputTokens: number;
+    readonly outputTokens: number;
+    readonly cacheReadInputTokens: number;
+    readonly cacheCreationInputTokens: number;
+};
+
 // @public
 export const APP_CONTEXT_GRANT_CLASSES: readonly ["CONTEXT_REFRESH_BACKGROUND", "JIRA_ISSUE_CREATE_LINK"];
 
@@ -3292,6 +3375,7 @@ export const ContextDeclarationV1: z.ZodObject<{
                 decimal: "decimal";
             }>;
             values: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            nullable: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strict>>;
         sources: z.ZodOptional<z.ZodArray<z.ZodString>>;
         maxAgeSeconds: z.ZodOptional<z.ZodNumber>;
@@ -3469,6 +3553,7 @@ export const ContextFactDeclV1: z.ZodObject<{
             decimal: "decimal";
         }>;
         values: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        nullable: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>>;
     sources: z.ZodOptional<z.ZodArray<z.ZodString>>;
     maxAgeSeconds: z.ZodOptional<z.ZodNumber>;
@@ -3490,6 +3575,7 @@ export const ContextFactFieldDecl: z.ZodObject<{
         decimal: "decimal";
     }>;
     values: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    nullable: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>;
 
 // @public (undocumented)
@@ -6218,6 +6304,479 @@ export const DraftContributor: z.ZodObject<{
 // @public (undocumented)
 export type DraftContributor = z.output<typeof DraftContributor>;
 
+// @public
+export const DRAFTING_FALLBACK_REASONS: readonly ["REQUESTED", "AI_NOT_CONFIGURED", "DAILY_CAP_REACHED", "PROVIDER_FAILED", "OUTPUT_REJECTED", "DEADLINE_EXCEEDED"];
+
+// @public
+export const DRAFTING_KINDS: readonly ["FULL", "PATCH"];
+
+// @public
+export const DRAFTING_MODES: readonly ["AI", "SKELETON"];
+
+// @public (undocumented)
+export const DRAFTING_PASS_KEYS: readonly ["OUTLINE", "RULES", "COMPILE_REPAIR"];
+
+// @public (undocumented)
+export const DRAFTING_PASS_STATUSES: readonly ["SUCCEEDED", "FAILED", "SKIPPED"];
+
+// @public
+export const DRAFTING_PLACEHOLDERS: readonly ["ROLE_MAPPING", "EVIDENCE_CONTRACT", "CONDITION", "STEP"];
+
+// @public
+export const DRAFTING_REVIEW_ITEM_KINDS: readonly ["EMBEDDED_INSTRUCTION", "UNGROUNDED_ITEM", "GROUNDING_MISMATCH", "UNBOUND_ROLE", "UNBOUND_EVIDENCE_CONTRACT", "UNBOUND_CONDITION", "MISSING_ROLE", "AMBIGUITY", "UNMAPPED_CLAUSE", "CLAUSE_REMOVED", "UNKNOWN_REFERENCE", "REMAINING_DIAGNOSTIC", "SKELETON_PLACEHOLDER"];
+
+// @public (undocumented)
+export const DRAFTING_REVIEW_SEVERITIES: readonly ["BLOCKING", "ADVISORY"];
+
+// @public (undocumented)
+export const DRAFTING_RUN_STATUSES: readonly ["QUEUED", "RUNNING", "SUCCEEDED", "FAILED"];
+
+// @public
+export const DRAFTING_STAGES: readonly ["QUEUED", "PREPARING", "PASS_OUTLINE", "PASS_RULES", "GROUNDING", "ASSEMBLING", "COMPILING", "REPAIRING", "SAVING", "DONE"];
+
+// @public (undocumented)
+export const DraftingDiagnosticView: z.ZodObject<{
+    code: z.ZodString;
+    severity: z.ZodEnum<{
+        ERROR: "ERROR";
+        WARNING: "WARNING";
+        INFO: "INFO";
+        HINT: "HINT";
+    }>;
+    pointer: z.ZodString;
+    message: z.ZodString;
+    fixHint: z.ZodNullable<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DraftingDiagnosticView = z.output<typeof DraftingDiagnosticView>;
+
+// @public
+export const DraftingDocumentMarker: z.ZodObject<{
+    provenanceClass: z.ZodEnum<{
+        AUTHORITATIVE_SOURCE: "AUTHORITATIVE_SOURCE";
+        USER_PROVIDED: "USER_PROVIDED";
+        DERIVED: "DERIVED";
+        AI_SUGGESTION: "AI_SUGGESTION";
+        UNVERIFIED_EXTERNAL: "UNVERIFIED_EXTERNAL";
+    }>;
+    runId: z.ZodType<`exr_${string}`, string, z.core.$ZodTypeInternals<`exr_${string}`, string>>;
+    mode: z.ZodEnum<{
+        AI: "AI";
+        SKELETON: "SKELETON";
+    }>;
+    kind: z.ZodEnum<{
+        FULL: "FULL";
+        PATCH: "PATCH";
+    }>;
+    snapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+    model: z.ZodNullable<z.ZodString>;
+    promptHash: z.ZodNullable<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DraftingDocumentMarker = z.output<typeof DraftingDocumentMarker>;
+
+// @public (undocumented)
+export const DraftingExtractionMarker: z.ZodObject<{
+    provenanceClass: z.ZodEnum<{
+        AUTHORITATIVE_SOURCE: "AUTHORITATIVE_SOURCE";
+        USER_PROVIDED: "USER_PROVIDED";
+        DERIVED: "DERIVED";
+        AI_SUGGESTION: "AI_SUGGESTION";
+        UNVERIFIED_EXTERNAL: "UNVERIFIED_EXTERNAL";
+    }>;
+    runId: z.ZodType<`exr_${string}`, string, z.core.$ZodTypeInternals<`exr_${string}`, string>>;
+    item: z.ZodString;
+    grounding: z.ZodOptional<z.ZodEnum<{
+        EXPLICIT_SOURCE: "EXPLICIT_SOURCE";
+        INFERRED_INTERPRETATION: "INFERRED_INTERPRETATION";
+        UNGROUNDED_SUGGESTION: "UNGROUNDED_SUGGESTION";
+    }>>;
+    status: z.ZodLiteral<"PROPOSED">;
+    placeholder: z.ZodOptional<z.ZodEnum<{
+        STEP: "STEP";
+        ROLE_MAPPING: "ROLE_MAPPING";
+        EVIDENCE_CONTRACT: "EVIDENCE_CONTRACT";
+        CONDITION: "CONDITION";
+    }>>;
+    conditionText: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DraftingExtractionMarker = z.output<typeof DraftingExtractionMarker>;
+
+// @public (undocumented)
+export const DraftingFallbackReason: z.ZodEnum<{
+    REQUESTED: "REQUESTED";
+    AI_NOT_CONFIGURED: "AI_NOT_CONFIGURED";
+    DAILY_CAP_REACHED: "DAILY_CAP_REACHED";
+    PROVIDER_FAILED: "PROVIDER_FAILED";
+    OUTPUT_REJECTED: "OUTPUT_REJECTED";
+    DEADLINE_EXCEEDED: "DEADLINE_EXCEEDED";
+}>;
+
+// @public (undocumented)
+export type DraftingFallbackReason = z.infer<typeof DraftingFallbackReason>;
+
+// @public (undocumented)
+export const DraftingKind: z.ZodEnum<{
+    FULL: "FULL";
+    PATCH: "PATCH";
+}>;
+
+// @public (undocumented)
+export type DraftingKind = z.infer<typeof DraftingKind>;
+
+// @public (undocumented)
+export const DraftingMode: z.ZodEnum<{
+    AI: "AI";
+    SKELETON: "SKELETON";
+}>;
+
+// @public (undocumented)
+export type DraftingMode = z.infer<typeof DraftingMode>;
+
+// @public (undocumented)
+export const DraftingPassKey: z.ZodEnum<{
+    OUTLINE: "OUTLINE";
+    RULES: "RULES";
+    COMPILE_REPAIR: "COMPILE_REPAIR";
+}>;
+
+// @public (undocumented)
+export type DraftingPassKey = z.infer<typeof DraftingPassKey>;
+
+// @public (undocumented)
+export const DraftingPassStatus: z.ZodEnum<{
+    FAILED: "FAILED";
+    SKIPPED: "SKIPPED";
+    SUCCEEDED: "SUCCEEDED";
+}>;
+
+// @public (undocumented)
+export type DraftingPassStatus = z.infer<typeof DraftingPassStatus>;
+
+// @public (undocumented)
+export const DraftingPassView: z.ZodObject<{
+    key: z.ZodEnum<{
+        OUTLINE: "OUTLINE";
+        RULES: "RULES";
+        COMPILE_REPAIR: "COMPILE_REPAIR";
+    }>;
+    round: z.ZodNumber;
+    status: z.ZodEnum<{
+        FAILED: "FAILED";
+        SKIPPED: "SKIPPED";
+        SUCCEEDED: "SUCCEEDED";
+    }>;
+    calls: z.ZodNumber;
+    inputTokens: z.ZodNumber;
+    outputTokens: z.ZodNumber;
+    durationMs: z.ZodNumber;
+    itemCount: z.ZodNumber;
+    failure: z.ZodNullable<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DraftingPassView = z.output<typeof DraftingPassView>;
+
+// @public (undocumented)
+export const DraftingPlaceholder: z.ZodEnum<{
+    STEP: "STEP";
+    ROLE_MAPPING: "ROLE_MAPPING";
+    EVIDENCE_CONTRACT: "EVIDENCE_CONTRACT";
+    CONDITION: "CONDITION";
+}>;
+
+// @public (undocumented)
+export type DraftingPlaceholder = z.infer<typeof DraftingPlaceholder>;
+
+// @public (undocumented)
+export const DraftingReviewItem: z.ZodObject<{
+    id: z.ZodString;
+    kind: z.ZodEnum<{
+        EMBEDDED_INSTRUCTION: "EMBEDDED_INSTRUCTION";
+        UNGROUNDED_ITEM: "UNGROUNDED_ITEM";
+        GROUNDING_MISMATCH: "GROUNDING_MISMATCH";
+        UNBOUND_ROLE: "UNBOUND_ROLE";
+        UNBOUND_EVIDENCE_CONTRACT: "UNBOUND_EVIDENCE_CONTRACT";
+        UNBOUND_CONDITION: "UNBOUND_CONDITION";
+        MISSING_ROLE: "MISSING_ROLE";
+        AMBIGUITY: "AMBIGUITY";
+        UNMAPPED_CLAUSE: "UNMAPPED_CLAUSE";
+        CLAUSE_REMOVED: "CLAUSE_REMOVED";
+        UNKNOWN_REFERENCE: "UNKNOWN_REFERENCE";
+        REMAINING_DIAGNOSTIC: "REMAINING_DIAGNOSTIC";
+        SKELETON_PLACEHOLDER: "SKELETON_PLACEHOLDER";
+    }>;
+    severity: z.ZodEnum<{
+        BLOCKING: "BLOCKING";
+        ADVISORY: "ADVISORY";
+    }>;
+    code: z.ZodString;
+    clauseIds: z.ZodArray<z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>>;
+    item: z.ZodNullable<z.ZodString>;
+    pointer: z.ZodNullable<z.ZodString>;
+    detail: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DraftingReviewItem = z.output<typeof DraftingReviewItem>;
+
+// @public (undocumented)
+export const DraftingReviewItemKind: z.ZodEnum<{
+    EMBEDDED_INSTRUCTION: "EMBEDDED_INSTRUCTION";
+    UNGROUNDED_ITEM: "UNGROUNDED_ITEM";
+    GROUNDING_MISMATCH: "GROUNDING_MISMATCH";
+    UNBOUND_ROLE: "UNBOUND_ROLE";
+    UNBOUND_EVIDENCE_CONTRACT: "UNBOUND_EVIDENCE_CONTRACT";
+    UNBOUND_CONDITION: "UNBOUND_CONDITION";
+    MISSING_ROLE: "MISSING_ROLE";
+    AMBIGUITY: "AMBIGUITY";
+    UNMAPPED_CLAUSE: "UNMAPPED_CLAUSE";
+    CLAUSE_REMOVED: "CLAUSE_REMOVED";
+    UNKNOWN_REFERENCE: "UNKNOWN_REFERENCE";
+    REMAINING_DIAGNOSTIC: "REMAINING_DIAGNOSTIC";
+    SKELETON_PLACEHOLDER: "SKELETON_PLACEHOLDER";
+}>;
+
+// @public (undocumented)
+export type DraftingReviewItemKind = z.infer<typeof DraftingReviewItemKind>;
+
+// @public (undocumented)
+export const DraftingReviewSeverity: z.ZodEnum<{
+    BLOCKING: "BLOCKING";
+    ADVISORY: "ADVISORY";
+}>;
+
+// @public (undocumented)
+export type DraftingReviewSeverity = z.infer<typeof DraftingReviewSeverity>;
+
+// @public (undocumented)
+export const DraftingRunStatus: z.ZodEnum<{
+    RUNNING: "RUNNING";
+    FAILED: "FAILED";
+    SUCCEEDED: "SUCCEEDED";
+    QUEUED: "QUEUED";
+}>;
+
+// @public (undocumented)
+export type DraftingRunStatus = z.infer<typeof DraftingRunStatus>;
+
+// @public (undocumented)
+export const DraftingRunSummary: z.ZodObject<{
+    runId: z.ZodType<`exr_${string}`, string, z.core.$ZodTypeInternals<`exr_${string}`, string>>;
+    snapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+    procedureId: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
+    baseVersionId: z.ZodNullable<z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>>;
+    requestedMode: z.ZodEnum<{
+        AI: "AI";
+        SKELETON: "SKELETON";
+    }>;
+    mode: z.ZodEnum<{
+        AI: "AI";
+        SKELETON: "SKELETON";
+    }>;
+    kind: z.ZodEnum<{
+        FULL: "FULL";
+        PATCH: "PATCH";
+    }>;
+    status: z.ZodEnum<{
+        RUNNING: "RUNNING";
+        FAILED: "FAILED";
+        SUCCEEDED: "SUCCEEDED";
+        QUEUED: "QUEUED";
+    }>;
+    stage: z.ZodEnum<{
+        DONE: "DONE";
+        QUEUED: "QUEUED";
+        PREPARING: "PREPARING";
+        PASS_OUTLINE: "PASS_OUTLINE";
+        PASS_RULES: "PASS_RULES";
+        GROUNDING: "GROUNDING";
+        ASSEMBLING: "ASSEMBLING";
+        COMPILING: "COMPILING";
+        REPAIRING: "REPAIRING";
+        SAVING: "SAVING";
+    }>;
+    fallbackReason: z.ZodNullable<z.ZodEnum<{
+        REQUESTED: "REQUESTED";
+        AI_NOT_CONFIGURED: "AI_NOT_CONFIGURED";
+        DAILY_CAP_REACHED: "DAILY_CAP_REACHED";
+        PROVIDER_FAILED: "PROVIDER_FAILED";
+        OUTPUT_REJECTED: "OUTPUT_REJECTED";
+        DEADLINE_EXCEEDED: "DEADLINE_EXCEEDED";
+    }>>;
+    draftId: z.ZodNullable<z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>>;
+    reviewItemCount: z.ZodNumber;
+    uncoveredClauseCount: z.ZodNumber;
+    createdAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    completedAt: z.ZodNullable<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DraftingRunSummary = z.output<typeof DraftingRunSummary>;
+
+// @public (undocumented)
+export const DraftingRunView: z.ZodObject<{
+    runId: z.ZodType<`exr_${string}`, string, z.core.$ZodTypeInternals<`exr_${string}`, string>>;
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    snapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+    baseSnapshotId: z.ZodNullable<z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>>;
+    procedureId: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
+    baseVersionId: z.ZodNullable<z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>>;
+    requestedMode: z.ZodEnum<{
+        AI: "AI";
+        SKELETON: "SKELETON";
+    }>;
+    mode: z.ZodEnum<{
+        AI: "AI";
+        SKELETON: "SKELETON";
+    }>;
+    kind: z.ZodEnum<{
+        FULL: "FULL";
+        PATCH: "PATCH";
+    }>;
+    status: z.ZodEnum<{
+        RUNNING: "RUNNING";
+        FAILED: "FAILED";
+        SUCCEEDED: "SUCCEEDED";
+        QUEUED: "QUEUED";
+    }>;
+    stage: z.ZodEnum<{
+        DONE: "DONE";
+        QUEUED: "QUEUED";
+        PREPARING: "PREPARING";
+        PASS_OUTLINE: "PASS_OUTLINE";
+        PASS_RULES: "PASS_RULES";
+        GROUNDING: "GROUNDING";
+        ASSEMBLING: "ASSEMBLING";
+        COMPILING: "COMPILING";
+        REPAIRING: "REPAIRING";
+        SAVING: "SAVING";
+    }>;
+    fallbackReason: z.ZodNullable<z.ZodEnum<{
+        REQUESTED: "REQUESTED";
+        AI_NOT_CONFIGURED: "AI_NOT_CONFIGURED";
+        DAILY_CAP_REACHED: "DAILY_CAP_REACHED";
+        PROVIDER_FAILED: "PROVIDER_FAILED";
+        OUTPUT_REJECTED: "OUTPUT_REJECTED";
+        DEADLINE_EXCEEDED: "DEADLINE_EXCEEDED";
+    }>>;
+    passes: z.ZodArray<z.ZodObject<{
+        key: z.ZodEnum<{
+            OUTLINE: "OUTLINE";
+            RULES: "RULES";
+            COMPILE_REPAIR: "COMPILE_REPAIR";
+        }>;
+        round: z.ZodNumber;
+        status: z.ZodEnum<{
+            FAILED: "FAILED";
+            SKIPPED: "SKIPPED";
+            SUCCEEDED: "SUCCEEDED";
+        }>;
+        calls: z.ZodNumber;
+        inputTokens: z.ZodNumber;
+        outputTokens: z.ZodNumber;
+        durationMs: z.ZodNumber;
+        itemCount: z.ZodNumber;
+        failure: z.ZodNullable<z.ZodString>;
+    }, z.core.$strict>>;
+    coverage: z.ZodObject<{
+        total: z.ZodNumber;
+        covered: z.ZodArray<z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>>;
+        uncovered: z.ZodArray<z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>>;
+    }, z.core.$strict>;
+    reviewItems: z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        kind: z.ZodEnum<{
+            EMBEDDED_INSTRUCTION: "EMBEDDED_INSTRUCTION";
+            UNGROUNDED_ITEM: "UNGROUNDED_ITEM";
+            GROUNDING_MISMATCH: "GROUNDING_MISMATCH";
+            UNBOUND_ROLE: "UNBOUND_ROLE";
+            UNBOUND_EVIDENCE_CONTRACT: "UNBOUND_EVIDENCE_CONTRACT";
+            UNBOUND_CONDITION: "UNBOUND_CONDITION";
+            MISSING_ROLE: "MISSING_ROLE";
+            AMBIGUITY: "AMBIGUITY";
+            UNMAPPED_CLAUSE: "UNMAPPED_CLAUSE";
+            CLAUSE_REMOVED: "CLAUSE_REMOVED";
+            UNKNOWN_REFERENCE: "UNKNOWN_REFERENCE";
+            REMAINING_DIAGNOSTIC: "REMAINING_DIAGNOSTIC";
+            SKELETON_PLACEHOLDER: "SKELETON_PLACEHOLDER";
+        }>;
+        severity: z.ZodEnum<{
+            BLOCKING: "BLOCKING";
+            ADVISORY: "ADVISORY";
+        }>;
+        code: z.ZodString;
+        clauseIds: z.ZodArray<z.ZodType<`cls_${string}`, string, z.core.$ZodTypeInternals<`cls_${string}`, string>>>;
+        item: z.ZodNullable<z.ZodString>;
+        pointer: z.ZodNullable<z.ZodString>;
+        detail: z.ZodString;
+    }, z.core.$strict>>;
+    diagnostics: z.ZodObject<{
+        errors: z.ZodNumber;
+        warnings: z.ZodNumber;
+        remaining: z.ZodArray<z.ZodObject<{
+            code: z.ZodString;
+            severity: z.ZodEnum<{
+                ERROR: "ERROR";
+                WARNING: "WARNING";
+                INFO: "INFO";
+                HINT: "HINT";
+            }>;
+            pointer: z.ZodString;
+            message: z.ZodString;
+            fixHint: z.ZodNullable<z.ZodString>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>;
+    draftId: z.ZodNullable<z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>>;
+    counts: z.ZodObject<{
+        items: z.ZodNumber;
+        groundingFailures: z.ZodNumber;
+        repairRounds: z.ZodNumber;
+        providerCalls: z.ZodNumber;
+    }, z.core.$strict>;
+    tokens: z.ZodObject<{
+        input: z.ZodNumber;
+        output: z.ZodNumber;
+    }, z.core.$strict>;
+    latencyMs: z.ZodNullable<z.ZodNumber>;
+    provider: z.ZodNullable<z.ZodObject<{
+        key: z.ZodString;
+        model: z.ZodString;
+    }, z.core.$strict>>;
+    promptHashes: z.ZodRecord<z.ZodString, z.ZodString>;
+    error: z.ZodNullable<z.ZodObject<{
+        code: z.ZodString;
+        reason: z.ZodString;
+    }, z.core.$strict>>;
+    createdAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    startedAt: z.ZodNullable<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    completedAt: z.ZodNullable<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DraftingRunView = z.output<typeof DraftingRunView>;
+
+// @public (undocumented)
+export const DraftingStage: z.ZodEnum<{
+    DONE: "DONE";
+    QUEUED: "QUEUED";
+    PREPARING: "PREPARING";
+    PASS_OUTLINE: "PASS_OUTLINE";
+    PASS_RULES: "PASS_RULES";
+    GROUNDING: "GROUNDING";
+    ASSEMBLING: "ASSEMBLING";
+    COMPILING: "COMPILING";
+    REPAIRING: "REPAIRING";
+    SAVING: "SAVING";
+}>;
+
+// @public (undocumented)
+export type DraftingStage = z.infer<typeof DraftingStage>;
+
 // @public (undocumented)
 export const DraftOrigin: z.ZodEnum<{
     CHANGE_REVIEW: "CHANGE_REVIEW";
@@ -7197,6 +7756,32 @@ export const EVIDENCE_QUERIES: {
                     reviewerRole: z.ZodOptional<z.ZodObject<{
                         roleKey: z.ZodString;
                     }, z.core.$strict>>;
+                    fields: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        name: z.ZodString;
+                        valueType: z.ZodEnum<{
+                            string: "string";
+                            boolean: "boolean";
+                            object: "object";
+                            integer: "integer";
+                            enum: "enum";
+                            date: "date";
+                            datetime: "datetime";
+                            text: "text";
+                            decimal: "decimal";
+                            json: "json";
+                            list: "list";
+                            objectList: "objectList";
+                        }>;
+                        required: z.ZodBoolean;
+                        options: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                        maxLength: z.ZodOptional<z.ZodNumber>;
+                        default: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+                        defaultSource: z.ZodOptional<z.ZodEnum<{
+                            SCOPE: "SCOPE";
+                            FINDINGS: "FINDINGS";
+                        }>>;
+                        scopeDimension: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strict>>>;
                 }, z.core.$strict>;
                 current: z.ZodArray<z.ZodObject<{
                     evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
@@ -7888,6 +8473,37 @@ export const EvidenceFieldType: z.ZodEnum<{
 
 // @public (undocumented)
 export type EvidenceFieldType = z.infer<typeof EvidenceFieldType>;
+
+// @public
+export const EvidenceFormField: z.ZodObject<{
+    name: z.ZodString;
+    valueType: z.ZodEnum<{
+        string: "string";
+        boolean: "boolean";
+        object: "object";
+        integer: "integer";
+        enum: "enum";
+        date: "date";
+        datetime: "datetime";
+        text: "text";
+        decimal: "decimal";
+        json: "json";
+        list: "list";
+        objectList: "objectList";
+    }>;
+    required: z.ZodBoolean;
+    options: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    maxLength: z.ZodOptional<z.ZodNumber>;
+    default: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+    defaultSource: z.ZodOptional<z.ZodEnum<{
+        SCOPE: "SCOPE";
+        FINDINGS: "FINDINGS";
+    }>>;
+    scopeDimension: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type EvidenceFormField = z.output<typeof EvidenceFormField>;
 
 // @public (undocumented)
 export const EvidenceFreshness: z.ZodObject<{
@@ -9809,6 +10425,14 @@ export const GetDiagnosticCatalogParams: z.ZodObject<{}, z.core.$strict>;
 // @public (undocumented)
 export type GetDiagnosticCatalogParams = z.output<typeof GetDiagnosticCatalogParams>;
 
+// @public (undocumented)
+export const GetDraftingRunParams: z.ZodObject<{
+    runId: z.ZodType<`exr_${string}`, string, z.core.$ZodTypeInternals<`exr_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetDraftingRunParams = z.output<typeof GetDraftingRunParams>;
+
 // @public
 export const GetEligibleVersionPreviewParams: z.ZodObject<{
     procedureKey: z.ZodString;
@@ -10462,6 +11086,32 @@ export const GetRequiredEvidenceResult: z.ZodObject<{
             reviewerRole: z.ZodOptional<z.ZodObject<{
                 roleKey: z.ZodString;
             }, z.core.$strict>>;
+            fields: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                name: z.ZodString;
+                valueType: z.ZodEnum<{
+                    string: "string";
+                    boolean: "boolean";
+                    object: "object";
+                    integer: "integer";
+                    enum: "enum";
+                    date: "date";
+                    datetime: "datetime";
+                    text: "text";
+                    decimal: "decimal";
+                    json: "json";
+                    list: "list";
+                    objectList: "objectList";
+                }>;
+                required: z.ZodBoolean;
+                options: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                maxLength: z.ZodOptional<z.ZodNumber>;
+                default: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+                defaultSource: z.ZodOptional<z.ZodEnum<{
+                    SCOPE: "SCOPE";
+                    FINDINGS: "FINDINGS";
+                }>>;
+                scopeDimension: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>>>;
         }, z.core.$strict>;
         current: z.ZodArray<z.ZodObject<{
             evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
@@ -11642,6 +12292,24 @@ export const IssueSecurityAttestation: z.ZodObject<{
     note: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
 
+// @public
+export const IssueSecurityAttestations: z.ZodObject<{
+    registers: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        registerKey: z.ZodString;
+        status: z.ZodLiteral<"ATTESTED">;
+        projectIds: z.ZodArray<z.ZodString>;
+        attestedBy: z.ZodString;
+        attestedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        verifiedViaApi: z.ZodBoolean;
+    }, z.core.$strict>, z.ZodObject<{
+        registerKey: z.ZodString;
+        status: z.ZodLiteral<"NOT_VERIFIED">;
+    }, z.core.$strict>], "status">>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type IssueSecurityAttestations = z.output<typeof IssueSecurityAttestations>;
+
 // @public (undocumented)
 export const IssueStatusCategory: z.ZodEnum<{
     IN_PROGRESS: "IN_PROGRESS";
@@ -11878,6 +12546,14 @@ export const ListDeadLetterItemsParams: z.ZodObject<{
 export type ListDeadLetterItemsParams = z.output<typeof ListDeadLetterItemsParams>;
 
 // @public (undocumented)
+export const ListDraftingRunsParams: z.ZodObject<{
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ListDraftingRunsParams = z.output<typeof ListDraftingRunsParams>;
+
+// @public (undocumented)
 export const ListEvidenceParams: z.ZodObject<{
     runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
     obligationKey: z.ZodOptional<z.ZodString>;
@@ -11942,6 +12618,9 @@ export const ListFeatureFlagsParams: z.ZodObject<{
 
 // @public (undocumented)
 export type ListFeatureFlagsParams = z.output<typeof ListFeatureFlagsParams>;
+
+// @public
+export const ListIssueSecurityAttestationsParams: z.ZodObject<{}, z.core.$strict>;
 
 // @public
 export const ListProceduresParams: z.ZodObject<{
@@ -15909,6 +16588,30 @@ export const RecordInstallationUpgradedResult: z.ZodObject<{
 // @public (undocumented)
 export type RecordInstallationUpgradedResult = z.output<typeof RecordInstallationUpgradedResult>;
 
+// @public
+export const RecordIssueSecurityAttestationPayload: z.ZodObject<{}, z.core.$strict>;
+
+// @public (undocumented)
+export type RecordIssueSecurityAttestationPayload = z.output<typeof RecordIssueSecurityAttestationPayload>;
+
+// @public (undocumented)
+export const RecordIssueSecurityAttestationResult: z.ZodObject<{
+    registers: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        registerKey: z.ZodString;
+        status: z.ZodLiteral<"ATTESTED">;
+        projectIds: z.ZodArray<z.ZodString>;
+        attestedBy: z.ZodString;
+        attestedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+        verifiedViaApi: z.ZodBoolean;
+    }, z.core.$strict>, z.ZodObject<{
+        registerKey: z.ZodString;
+        status: z.ZodLiteral<"NOT_VERIFIED">;
+    }, z.core.$strict>], "status">>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RecordIssueSecurityAttestationResult = IssueSecurityAttestations;
+
 // @public (undocumented)
 export const RecordObligationDispositionPayload: z.ZodObject<{
     runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
@@ -16126,6 +16829,41 @@ export const RefreshSourceResult: z.ZodObject<{
 
 // @public (undocumented)
 export type RefreshSourceResult = z.infer<typeof RefreshSourceResult>;
+
+// @public
+export const RegisterAttestation: z.ZodObject<{
+    registerKey: z.ZodString;
+    status: z.ZodLiteral<"ATTESTED">;
+    projectIds: z.ZodArray<z.ZodString>;
+    attestedBy: z.ZodString;
+    attestedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    verifiedViaApi: z.ZodBoolean;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type RegisterAttestation = z.output<typeof RegisterAttestation>;
+
+// @public
+export const RegisterAttestationMissing: z.ZodObject<{
+    registerKey: z.ZodString;
+    status: z.ZodLiteral<"NOT_VERIFIED">;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export const RegisterAttestationStatus: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    registerKey: z.ZodString;
+    status: z.ZodLiteral<"ATTESTED">;
+    projectIds: z.ZodArray<z.ZodString>;
+    attestedBy: z.ZodString;
+    attestedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    verifiedViaApi: z.ZodBoolean;
+}, z.core.$strict>, z.ZodObject<{
+    registerKey: z.ZodString;
+    status: z.ZodLiteral<"NOT_VERIFIED">;
+}, z.core.$strict>], "status">;
+
+// @public (undocumented)
+export type RegisterAttestationStatus = z.output<typeof RegisterAttestationStatus>;
 
 // @public
 export const RegisterBindingV1: z.ZodObject<{
@@ -16549,6 +17287,32 @@ export const RequiredEvidenceItem: z.ZodObject<{
         reviewerRole: z.ZodOptional<z.ZodObject<{
             roleKey: z.ZodString;
         }, z.core.$strict>>;
+        fields: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            name: z.ZodString;
+            valueType: z.ZodEnum<{
+                string: "string";
+                boolean: "boolean";
+                object: "object";
+                integer: "integer";
+                enum: "enum";
+                date: "date";
+                datetime: "datetime";
+                text: "text";
+                decimal: "decimal";
+                json: "json";
+                list: "list";
+                objectList: "objectList";
+            }>;
+            required: z.ZodBoolean;
+            options: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            maxLength: z.ZodOptional<z.ZodNumber>;
+            default: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+            defaultSource: z.ZodOptional<z.ZodEnum<{
+                SCOPE: "SCOPE";
+                FINDINGS: "FINDINGS";
+            }>>;
+            scopeDimension: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>>;
     }, z.core.$strict>;
     current: z.ZodArray<z.ZodObject<{
         evidenceId: z.ZodType<`evd_${string}`, string, z.core.$ZodTypeInternals<`evd_${string}`, string>>;
@@ -20586,6 +21350,35 @@ export const StartExecutionResult: z.ZodObject<{
 export type StartExecutionResult = z.output<typeof StartExecutionResult>;
 
 // @public
+export const StartProcedureDraftingPayload: z.ZodObject<{
+    sourceId: z.ZodType<`src_${string}`, string, z.core.$ZodTypeInternals<`src_${string}`, string>>;
+    snapshotId: z.ZodOptional<z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>>;
+    procedureId: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
+    mode: z.ZodEnum<{
+        AI: "AI";
+        SKELETON: "SKELETON";
+    }>;
+    baseVersionId: z.ZodOptional<z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type StartProcedureDraftingPayload = z.output<typeof StartProcedureDraftingPayload>;
+
+// @public (undocumented)
+export const StartProcedureDraftingResult: z.ZodObject<{
+    runId: z.ZodType<`exr_${string}`, string, z.core.$ZodTypeInternals<`exr_${string}`, string>>;
+    status: z.ZodLiteral<"QUEUED">;
+    kind: z.ZodEnum<{
+        FULL: "FULL";
+        PATCH: "PATCH";
+    }>;
+    snapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type StartProcedureDraftingResult = z.output<typeof StartProcedureDraftingResult>;
+
+// @public
 export const StartStepPayload: z.ZodObject<{
     runId: z.ZodType<`run_${string}`, string, z.core.$ZodTypeInternals<`run_${string}`, string>>;
     stepId: z.ZodType<`stp_${string}`, string, z.core.$ZodTypeInternals<`stp_${string}`, string>>;
@@ -21033,6 +21826,59 @@ export type StoredDecision = {
         readonly restrictionCount: number;
         readonly authorityMode: DecisionAuthorityMode;
     };
+};
+
+// @public (undocumented)
+export type StructuredGenerationRequest<T> = {
+    readonly purpose: 'EXTRACTION_PASS' | 'DRAFTING';
+    readonly system: {
+        readonly id: string;
+        readonly version: string;
+        readonly text: string;
+    };
+    readonly stableContext: string | null;
+    readonly instruction: string;
+    readonly schema: {
+        readonly id: string;
+        readonly version: string;
+        readonly zod: z.ZodType<T>;
+        readonly jsonSchema: AiJsonSchema;
+    };
+    readonly effort: AiEffort;
+    readonly maxOutputTokens: number;
+    readonly timeoutMs: number;
+    readonly repair?: {
+        readonly issues: readonly AiOutputIssue[];
+    };
+    readonly trace: {
+        readonly tenantIdHash: string;
+        readonly runId: string;
+        readonly pass: string;
+        readonly chunk: number;
+        readonly correlationId: string;
+    };
+};
+
+// @public (undocumented)
+export type StructuredGenerationResult<T> = {
+    readonly kind: 'OK';
+    readonly value: T;
+    readonly meta: AiCallMeta;
+} | {
+    readonly kind: 'REFUSAL';
+    readonly category: string | null;
+    readonly explanation: string | null;
+    readonly meta: AiCallMeta;
+}
+/** The reply hit the output limit; the partial output is discarded, never parsed. */
+| {
+    readonly kind: 'TRUNCATED';
+    readonly meta: AiCallMeta;
+} | {
+    readonly kind: 'INVALID_OUTPUT';
+    readonly issues: readonly AiOutputIssue[];
+    readonly outputHash: Sha256;
+    readonly meta: AiCallMeta;
 };
 
 // @public
@@ -22632,6 +23478,9 @@ export const zRationale: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string,
 
 // @public (undocumented)
 export const zReason: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+
+// @public
+export const zRegisterKey: z.ZodString;
 
 // @public (undocumented)
 export const zReleaseNotes: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;

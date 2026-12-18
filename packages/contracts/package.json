@@ -60,6 +60,11 @@
       "@procedureos/source": "./src/qualification/index.ts",
       "types": "./dist/qualification/index.d.ts",
       "import": "./dist/qualification/index.js"
+    },
+    "./extraction": {
+      "@procedureos/source": "./src/extraction/index.ts",
+      "types": "./dist/extraction/index.d.ts",
+      "import": "./dist/extraction/index.js"
     }
   },
   "files": [
