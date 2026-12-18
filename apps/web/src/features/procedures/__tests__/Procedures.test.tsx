@@ -533,6 +533,56 @@ describe('Version comparison (Tier 1b, S06 semantic diff through S09)', () => {
     ).toEqual(['NODE_ADDED', 'EVIDENCE_CHANGED', 'DISPLAY_ONLY']);
   });
 
+  it('names list items, keeps bare change codes in the lozenge and hides untraced clause lines', async () => {
+    const untraced = { provenance: { from: [], to: [] } };
+    const codes = okResponse({
+      from: side('1.0.0'),
+      to: side('1.1.0'),
+      identical: false,
+      material: true,
+      nodeMapping: [],
+      changes: [
+        change('0', 'EVIDENCE_CHANGED', true, {
+          ...untraced,
+          subject: { kind: 'evidence', id: '0' },
+          detail: 'ADDED',
+        }),
+        change('t18', 'CONDITION_CHANGED', true, {
+          ...untraced,
+          subject: { kind: 'transition', id: 't18' },
+          detail: 'MODIFIED',
+        }),
+        change('changeResponsePolicy', 'EFFECTIVITY_CHANGED', true, {
+          ...untraced,
+          subject: { kind: 'effectivity', id: 'changeResponsePolicy' },
+          detail: 'CHANGE_RESPONSE_POLICY',
+        }),
+      ],
+      counts: { EVIDENCE_CHANGED: 1, CONDITION_CHANGED: 1, EFFECTIVITY_CHANGED: 1 },
+    });
+    const { container } = await mountShell(
+      path,
+      detailRoutes({
+        listProcedureVersions: versionsOf(V11, V10),
+        getProcedureVersionDiff: codes,
+      }),
+    );
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="diff-summary"]')).not.toBeNull();
+    });
+    const evidence = find(main(container), '[data-class-group="EVIDENCE_CHANGED"]');
+    expect(evidence.textContent).toContain('Evidence 1');
+    expect(evidence.textContent).toContain('Added');
+    expect(find(main(container), '[data-class-group="CONDITION_CHANGED"]').textContent).toContain(
+      'Transition T18',
+    );
+    const effectivity = find(main(container), '[data-class-group="EFFECTIVITY_CHANGED"]');
+    expect(effectivity.textContent).toContain('Change response policy');
+    expect(effectivity.textContent).not.toContain('CHANGE_RESPONSE_POLICY');
+    expect(main(container).querySelector('.pos-diff__detail')).toBeNull();
+    expect(main(container).querySelector('[data-testid="clauses-before"]')).toBeNull();
+  });
+
   it('asks for a second published version when there is only one', async () => {
     const { container, requests } = await mountShell(
       path,

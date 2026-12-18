@@ -78,8 +78,37 @@ const ARROW = '\u2192';
 
 type ChangeKind = 'added' | 'changed' | 'removed';
 
-const kindOf = (diffClass: DiffClass): ChangeKind =>
-  diffClass === 'NODE_ADDED' ? 'added' : diffClass === 'NODE_REMOVED' ? 'removed' : 'changed';
+/** The compiler's generic change codes; the lozenge already says them. */
+const CHANGE_CODES: ReadonlySet<string> = new Set(['ADDED', 'REMOVED', 'MODIFIED']);
+
+const kindOf = (change: ProcedureVersionDiffChange): ChangeKind => {
+  if (change.class === 'NODE_ADDED' || change.detail === 'ADDED') return 'added';
+  if (change.class === 'NODE_REMOVED' || change.detail === 'REMOVED') return 'removed';
+  return 'changed';
+};
+
+/** A subject people can read: list items are numbered under their kind, transitions keep their ID. */
+function subjectLabel(
+  subject: ProcedureVersionDiffChange['subject'],
+  humanize: (key: string) => string,
+): string {
+  if (/^\d+$/.test(subject.id))
+    return `${humanize(subject.kind)} ${String(Number(subject.id) + 1)}`;
+  if (/^t\d+$/i.test(subject.id)) return `${humanize(subject.kind)} ${subject.id.toUpperCase()}`;
+  return humanize(subject.id);
+}
+
+/** The detail line, or nothing when it only repeats the lozenge or the subject. */
+function detailText(
+  detail: string,
+  title: string,
+  humanize: (key: string) => string,
+): string | undefined {
+  if (detail.trim() === '' || CHANGE_CODES.has(detail)) return undefined;
+  if (!/^[A-Z0-9_]+$/.test(detail)) return detail;
+  const words = humanize(detail);
+  return words.toLowerCase() === title.toLowerCase() ? undefined : words;
+}
 
 const KIND_TONE: Readonly<Record<ChangeKind, StateTone>> = {
   added: 'done',
@@ -96,7 +125,10 @@ const KIND_LABELS: Readonly<Record<ChangeKind, MessageId>> = {
 function ChangeItem({ change }: { change: ProcedureVersionDiffChange }): React.JSX.Element {
   const humanize = useHumanize();
   const t = useT();
-  const kind = kindOf(change.class);
+  const kind = kindOf(change);
+  const title = subjectLabel(change.subject, humanize);
+  const detail = detailText(change.detail, title, humanize);
+  const traced = change.provenance.from.length > 0 || change.provenance.to.length > 0;
   return (
     <li
       className="pos-diff__change"
@@ -108,23 +140,29 @@ function ChangeItem({ change }: { change: ProcedureVersionDiffChange }): React.J
         <Lozenge tone={KIND_TONE[kind]}>
           <Msg id={KIND_LABELS[kind]} />
         </Lozenge>
-        <strong>{humanize(change.subject.id)}</strong>
+        <strong>{title}</strong>
       </p>
-      <p className="pos-diff__detail">{change.detail}</p>
-      <p className="pos-diff__clauses">
-        <span className="pos-diff__clauses-label">
-          <Msg id="pos.procedures.diff.clauses" />
-        </span>
-        <span className="pos-diff__side" data-testid="clauses-before">
-          <Clauses anchors={change.provenance.from} />
-        </span>
-        <span className="pos-diff__arrow" role="img" aria-label={t('pos.procedures.diff.becomes')}>
-          {ARROW}
-        </span>
-        <span className="pos-diff__side" data-testid="clauses-after">
-          <Clauses anchors={change.provenance.to} />
-        </span>
-      </p>
+      {detail === undefined ? null : <p className="pos-diff__detail">{detail}</p>}
+      {traced ? (
+        <p className="pos-diff__clauses">
+          <span className="pos-diff__clauses-label">
+            <Msg id="pos.procedures.diff.clauses" />
+          </span>
+          <span className="pos-diff__side" data-testid="clauses-before">
+            <Clauses anchors={change.provenance.from} />
+          </span>
+          <span
+            className="pos-diff__arrow"
+            role="img"
+            aria-label={t('pos.procedures.diff.becomes')}
+          >
+            {ARROW}
+          </span>
+          <span className="pos-diff__side" data-testid="clauses-after">
+            <Clauses anchors={change.provenance.to} />
+          </span>
+        </p>
+      ) : null}
     </li>
   );
 }
@@ -196,7 +234,7 @@ function Diff({
               </span>
               <span className="pos-diff__counts" data-testid="diff-counts">
                 {(['added', 'changed', 'removed'] as const).map((kind) => {
-                  const count = material.filter((c) => kindOf(c.class) === kind).length;
+                  const count = material.filter((c) => kindOf(c) === kind).length;
                   return count === 0 ? null : (
                     <Lozenge key={kind} tone={KIND_TONE[kind]}>
                       <Msg id={KIND_LABELS[kind]} /> {count}
