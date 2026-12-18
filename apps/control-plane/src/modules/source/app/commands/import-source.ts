@@ -8,6 +8,7 @@ import {
   SourceVersionDetected,
   zSha256,
   zSnpId,
+  workspaceDataOrigin,
   zSrcId,
 } from '@procedureos/contracts';
 import type {
@@ -270,7 +271,7 @@ async function writeSnapshot(
     block_count: snapshot.model.blocks.length,
     clause_count: snapshot.clauses.length,
     warnings: JSON.stringify(snapshot.warnings),
-    data_origin: 'LIVE',
+    data_origin: workspaceDataOrigin(ctx.trusted),
   });
   await insertClauses(
     ctx.tx,
@@ -400,7 +401,7 @@ export async function importPage(
       current_snapshot_id: snapshotId,
       latest_imported_version: page.version,
       clause_id_pattern: override ?? null,
-      data_origin: 'LIVE',
+      data_origin: workspaceDataOrigin(ctx.trusted),
       created_by_account_id: accountIdOf(ctx),
       created_at: ctx.now,
       updated_at: ctx.now,

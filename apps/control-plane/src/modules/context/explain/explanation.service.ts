@@ -110,6 +110,8 @@ export class ExplanationService {
     if (snapshot === null) notices.add('RETENTION_EXPIRED');
     else if (snapshot.sandbox) notices.add('SANDBOX_DATA');
     if (snapshot?.dataOrigin === 'SYNTHETIC') notices.add('SYNTHETIC_DATA');
+    // Sample workspaces resolve context from fixtures only (judge path A1).
+    if (ctx.workspace === 'SAMPLE') notices.add('SAMPLE_CONTEXT');
 
     const sourcesVisible =
       snapshot !== null && (await this.#sourcesVisible(ctx, snapshot, notices));

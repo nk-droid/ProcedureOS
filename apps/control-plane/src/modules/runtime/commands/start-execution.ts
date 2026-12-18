@@ -3,6 +3,7 @@ import {
   RUNTIME_COMMANDS,
   StartExecutionPayload,
   sha256Canonical,
+  workspaceDataOrigin,
 } from '@procedureos/contracts';
 import type {
   Instant,
@@ -126,7 +127,8 @@ export function startExecutionCommand(deps: StartExecutionDeps) {
           procedureId: pinned.procedureId,
           procedureVersionId: selection.versionId,
           versionLabel: pinned.semver,
-          dataOrigin: payload.namespace === undefined ? 'LIVE' : 'SYNTHETIC',
+          // Demo namespaces and sample workspaces hold synthetic runs only.
+          dataOrigin: payload.namespace === undefined ? workspaceDataOrigin(trusted) : 'SYNTHETIC',
           initiatedBy,
           scopeVersionId: payload.qualificationScopeVersionId ?? null,
           inputs: typed.values,

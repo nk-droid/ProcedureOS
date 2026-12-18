@@ -55,6 +55,11 @@ export type Workspace = (typeof WORKSPACES)[number];
 /** The real Atlassian account operating a sample persona (`SAMPLE` contexts only). */
 export type WorkspaceOperator = { readonly accountId: string };
 
+/** The data origin of rows a context writes: a sample workspace holds synthetic data only. */
+export function workspaceDataOrigin(ctx: { readonly workspace: Workspace }): 'LIVE' | 'SYNTHETIC' {
+  return ctx.workspace === 'SAMPLE' ? 'SYNTHETIC' : 'LIVE';
+}
+
 export type TrustedContext = {
   /** Derived from cloudId + environment (D-14); for `SAMPLE`, the live tenant's sample tenant. */
   readonly tenantId: TenantId;

@@ -34,6 +34,7 @@ const NOTICE_LABELS: Readonly<Record<ExplanationNotice, MessageId>> = {
   DIRECT_SOURCE_FALLBACK: 'pos.execution.trace.notice.direct',
   SANDBOX_DATA: 'pos.execution.trace.notice.sandbox',
   SYNTHETIC_DATA: 'pos.execution.trace.notice.synthetic',
+  SAMPLE_CONTEXT: 'pos.execution.trace.notice.sampleContext',
 };
 
 const FACT_STATE_LABELS = {

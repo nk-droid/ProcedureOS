@@ -700,6 +700,7 @@
   "pos.execution.trace.notice.direct": "Read from the source product directly, not through the Teamwork Graph.",
   "pos.execution.trace.notice.limited": "Sources are limited to what you can open.",
   "pos.execution.trace.notice.retention": "Some source detail has passed its retention period.",
+  "pos.execution.trace.notice.sampleContext": "Sample context, not from your Jira.",
   "pos.execution.trace.notice.sandbox": "Sandbox data.",
   "pos.execution.trace.notice.synthetic": "Synthetic data.",
   "pos.execution.trace.notice.tolerance": "Verified at the time shown, within the freshness tolerance.",

@@ -18,6 +18,8 @@ export const EXPLANATION_NOTICES = [
   'DIRECT_SOURCE_FALLBACK',
   'SANDBOX_DATA',
   'SYNTHETIC_DATA',
+  /** The context came from sample fixtures, not the viewer's Jira (judge path A1). */
+  'SAMPLE_CONTEXT',
 ] as const;
 export const ExplanationNotice = z.enum(EXPLANATION_NOTICES);
 export type ExplanationNotice = z.infer<typeof ExplanationNotice>;

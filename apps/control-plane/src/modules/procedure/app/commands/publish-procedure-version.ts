@@ -8,6 +8,7 @@ import {
   formatInstant,
   sha256Canonical,
   sha256Of,
+  workspaceDataOrigin,
 } from '@procedureos/contracts';
 import type {
   GateResult,
@@ -267,7 +268,7 @@ export function publishProcedureVersionCommand(deps: PublishDeps = {}) {
         ...(version.baseVersionId === null ? {} : { baseVersionId: version.baseVersionId }),
         releaseNotesHash: sha256Of(content.releaseNotes),
         candidateHash: version.candidateHash,
-        dataOrigin: 'LIVE',
+        dataOrigin: workspaceDataOrigin(trusted),
       } as ReleaseManifest);
       const signed = await signManifest(
         trusted,
