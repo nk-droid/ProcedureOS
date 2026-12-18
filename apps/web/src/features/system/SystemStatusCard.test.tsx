@@ -52,6 +52,11 @@ describe('SystemStatusCard', () => {
       expect(container.textContent).toContain('1.2.3');
     });
     expect(container.querySelector('h2')?.textContent).toBe('Control plane');
+    expect(container.querySelector('.pos-home__status-line')?.textContent).toBe('Connected');
+    // The table is folded behind "Technical details".
+    const details = container.querySelector('details[data-testid="system-details"]');
+    expect(details?.hasAttribute('open')).toBe(false);
+    expect(details?.querySelector('dl')).not.toBeNull();
     expect(container.textContent).toContain('abcdef1');
     expect(container.textContent).toContain('UI_GLOBAL_PAGE');
     expect(container.textContent).toContain(SERVER_CORRELATION_ID);

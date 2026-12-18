@@ -73,6 +73,9 @@ describe('workspace routing (S17-DR-013, S17-DR-017)', () => {
       '/v1/query/getMyCapabilities',
       '/v1/query/getSystemStatus',
       '/v1/query/getTenantSettings',
+      '/v1/query/listExecutions',
+      '/v1/query/listProcedures',
+      '/v1/query/listSources',
     ]);
     expect(document.activeElement).toBe(document.body);
     expect(announcer(container)?.textContent).toBe('');
