@@ -24,7 +24,7 @@ import {
   TENANT_ADMIN_IMPLIES,
 } from '@procedureos/contracts';
 import type { PermissionKey, RoleTemplateKey, TenantCapabilityState } from '@procedureos/contracts';
-import { harnessTransport } from '../src/app/harness/transport.js';
+import { harnessTransport, setHarnessDraftingShape } from '../src/app/harness/transport.js';
 
 const here = (p: string): string => fileURLToPath(new URL(p, import.meta.url));
 const STATIC_ROOT = here('../../forge/static');
@@ -54,6 +54,8 @@ type Scenario = {
   readonly landmarks: readonly string[];
   /** `localStorage` entries set before the page loads (for example the sample-mode choice). */
   readonly storage?: Readonly<Record<string, string>>;
+  /** Which drafting run the harness serves: running, succeeded or skeleton. */
+  readonly draftingShape?: string;
   /** Label of a button to click once the landmarks show, before the screenshot. */
   readonly click?: string;
   /** Strings that must appear after the click. */
@@ -180,6 +182,28 @@ const SCENARIOS: readonly Scenario[] = [
       'pos.route.admin.title',
     ),
   }),
+  // The AI drafter's run view (judge path B5).
+  WORKSPACE('draft run running', {
+    path: '/sources/src_01JHARNESS0000000000000000',
+    draftingShape: 'running',
+    landmarks: [text('pos.drafting.panel.title')],
+    click: text('pos.drafting.runs.view'),
+    afterClick: [text('pos.drafting.run.stage.rules'), text('pos.drafting.run.stage.grounding')],
+  }),
+  WORKSPACE('draft run succeeded', {
+    path: '/sources/src_01JHARNESS0000000000000000',
+    draftingShape: 'succeeded',
+    landmarks: [text('pos.drafting.panel.title')],
+    click: text('pos.drafting.runs.view'),
+    afterClick: [text('pos.drafting.review.kind.unboundRole'), text('pos.drafting.run.open')],
+  }),
+  WORKSPACE('draft run skeleton', {
+    path: '/sources/src_01JHARNESS0000000000000000',
+    draftingShape: 'skeleton',
+    landmarks: [text('pos.drafting.panel.title')],
+    click: text('pos.drafting.runs.view'),
+    afterClick: [text('pos.drafting.fallback.aiNotConfigured')],
+  }),
   // The sample workspace (judge path A): entry card, banner with persona switcher, checklist.
   WORKSPACE('sample entry', {
     landmarks: [text('pos.sample.entry.title'), text('pos.sample.entry.body')],
@@ -271,6 +295,7 @@ async function answerInvoke(scenarioName: string, payload: InvokePayload) {
     headers: payload.headers ?? {},
     body: (payload.body ?? {}) as Record<string, unknown>,
   };
+  setHarnessDraftingShape(scenario?.draftingShape ?? 'succeeded');
   const response = await harnessTransport(request);
   let body = response.body as { ok?: boolean; result?: Record<string, unknown> };
   if (operation === 'getMyCapabilities' && scenario?.tenant !== undefined && body.result) {

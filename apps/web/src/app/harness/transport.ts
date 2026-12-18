@@ -105,7 +105,7 @@ const RESULTS: Readonly<Record<string, unknown>> = {
   },
 };
 
-const SAMPLE_TENANT = 'tnt_01JSAMPLE00000000000000000';
+const SAMPLE_TENANT = 'tnt_01JSAMPLE0000000000000000';
 const SAMPLE_PERSONAS = [
   { key: 'requester-author', displayName: 'Maya Okafor', roles: ['Procurement Requester'] },
   { key: 'quality-reviewer', displayName: 'Tomas Lindqvist', roles: ['Quality Reviewer'] },
@@ -160,9 +160,185 @@ function sampleResult(name: string, inSample: boolean): unknown {
   }
 }
 
+const RUN_ID = 'exr_01JHARNESS0000000000000000';
+const SOURCE_ID = 'src_01JHARNESS0000000000000000';
+const SNAPSHOT_ID = 'snp_01JHARNESS0000000000000000';
+const CLAUSE = (n: number) => `cls_01JHARNESS${String(n).padStart(12, '0')}`;
+
+/** A drafting run for the smoke scenarios; the run's own ID picks the state to show. */
+function draftingRun(shape: string): Record<string, unknown> {
+  const base = {
+    runId: RUN_ID,
+    sourceId: SOURCE_ID,
+    snapshotId: SNAPSHOT_ID,
+    baseSnapshotId: null,
+    procedureId: 'prc_01JHARNESS0000000000000000',
+    baseVersionId: null,
+    requestedMode: 'AI',
+    mode: 'AI',
+    kind: 'FULL',
+    status: 'SUCCEEDED',
+    stage: 'DONE',
+    fallbackReason: null,
+    passes: [],
+    coverage: { total: 6, covered: [1, 2, 3, 4, 5].map(CLAUSE), uncovered: [CLAUSE(6)] },
+    reviewItems: [
+      {
+        id: 'UNBOUND_ROLE:1',
+        kind: 'UNBOUND_ROLE',
+        severity: 'ADVISORY',
+        code: 'ROLE-01',
+        clauseIds: [CLAUSE(2)],
+        item: 'step:collectIdentity',
+        pointer: '/steps/0',
+        detail: 'This role has no role mapping yet.',
+      },
+      {
+        id: 'UNBOUND_CONDITION:1',
+        kind: 'UNBOUND_CONDITION',
+        severity: 'BLOCKING',
+        code: 'COND-01',
+        clauseIds: [CLAUSE(4)],
+        item: 'rule:enhancedReview',
+        pointer: '/decisionRules/rules/0',
+        detail: 'The condition is written in words and needs an expression.',
+      },
+    ],
+    diagnostics: { errors: 0, warnings: 1, remaining: [] },
+    draftId: 'drf_01JHARNESS0000000000000000',
+    counts: { items: 11, groundingFailures: 0, repairRounds: 1, providerCalls: 4 },
+    tokens: { input: 5200, output: 1400 },
+    latencyMs: 18400,
+    provider: { key: 'ollama', model: 'demo-model' },
+    promptHashes: {},
+    error: null,
+    createdAt: NOW,
+    startedAt: NOW,
+    completedAt: NOW,
+  };
+  if (shape === 'running') {
+    return { ...base, status: 'RUNNING', stage: 'PASS_RULES', draftId: null, completedAt: null };
+  }
+  if (shape === 'skeleton') {
+    return {
+      ...base,
+      mode: 'SKELETON',
+      fallbackReason: 'AI_NOT_CONFIGURED',
+      coverage: { total: 6, covered: [1, 2, 3, 4, 5, 6].map(CLAUSE), uncovered: [] },
+      reviewItems: [
+        {
+          id: 'SKELETON_PLACEHOLDER:1',
+          kind: 'SKELETON_PLACEHOLDER',
+          severity: 'ADVISORY',
+          code: 'SKEL-01',
+          clauseIds: [CLAUSE(1)],
+          item: 'step:clause1',
+          pointer: '/steps/0',
+          detail: 'A placeholder step for you to write.',
+        },
+      ],
+      counts: { items: 6, groundingFailures: 0, repairRounds: 0, providerCalls: 0 },
+      tokens: { input: 0, output: 0 },
+      provider: null,
+    };
+  }
+  return base;
+}
+
 /** Loading the sample takes a few seconds on the server; the harness imitates that. */
 const SAMPLE_LOAD_MS = 3_000;
 const EMPTY_PAGE = { items: [] };
+
+/** The drafting reads: `?shape` is carried in the source ID's query, so scenarios pick a state. */
+let draftingShape = 'succeeded';
+export function setHarnessDraftingShape(shape: string): void {
+  draftingShape = shape;
+}
+function draftingResult(name: string, _body: unknown): unknown {
+  switch (name) {
+    case 'getSource':
+      return {
+        sourceId: SOURCE_ID,
+        sourceType: 'CONFLUENCE_PAGE',
+        externalId: '123456',
+        status: 'ACTIVE',
+        title: 'Supplier Qualification SOP',
+        url: null,
+        currentSnapshotId: SNAPSHOT_ID,
+        latestImportedVersion: 1,
+        syncStatus: null,
+        dataOrigin: 'SYNTHETIC',
+        namespace: null,
+        updatedAt: NOW,
+        revision: 1,
+        sync: null,
+        snapshots: [
+          {
+            snapshotId: SNAPSHOT_ID,
+            sourceVersion: 1,
+            contentHash: `sha256:${'a'.repeat(64)}`,
+            clauseCount: 6,
+            retrievedAt: NOW,
+            normalizerVersion: 'norm@1.0.0',
+            segmenterVersion: 'seg@1.0.0',
+          },
+        ],
+      };
+    case 'getDraftingRun':
+      return draftingRun(draftingShape);
+    case 'listDraftingRuns':
+      return {
+        items: [
+          {
+            runId: RUN_ID,
+            snapshotId: SNAPSHOT_ID,
+            procedureId: 'prc_01JHARNESS0000000000000000',
+            baseVersionId: null,
+            requestedMode: 'AI',
+            mode: draftingShape === 'skeleton' ? 'SKELETON' : 'AI',
+            kind: 'FULL',
+            status: draftingShape === 'running' ? 'RUNNING' : 'SUCCEEDED',
+            stage: draftingShape === 'running' ? 'PASS_RULES' : 'DONE',
+            fallbackReason: draftingShape === 'skeleton' ? 'AI_NOT_CONFIGURED' : null,
+            draftId: draftingShape === 'running' ? null : 'drf_01JHARNESS0000000000000000',
+            reviewItemCount: 2,
+            uncoveredClauseCount: 1,
+            createdAt: NOW,
+            completedAt: draftingShape === 'running' ? null : NOW,
+          },
+        ],
+      };
+    case 'getSourceClauses':
+      return {
+        items: [1, 2, 3, 4, 5, 6].map((n) => ({
+          clauseId: CLAUSE(n),
+          snapshotId: SNAPSHOT_ID,
+          sourceId: SOURCE_ID,
+          seq: n,
+          anchor: `id:SQ-3.${String(n)}`,
+          lineageKey: `id:SQ-3.${String(n)}`,
+          explicitClauseId: `SQ-3.${String(n)}`,
+          ordinal: n,
+          structureKind: 'PARAGRAPH',
+          blockIds: [`b${String(n)}`],
+          spans: [],
+          textLength: 20,
+          contentHash: `sha256:${'a'.repeat(64)}`,
+          looseHash: `sha256:${'a'.repeat(64)}`,
+          operativeHint: 'OPERATIVE',
+          predecessorClauseId: null,
+          matchKind: null,
+          matchSimilarity: null,
+          textChange: null,
+          origin: 'SOURCE_VERBATIM',
+          headingPath: ['Supplier qualification'],
+          text: 'Suppliers shall hold a current certificate.',
+        })),
+      };
+    default:
+      return undefined;
+  }
+}
 
 export function harnessTransport(request: TransportRequest): Promise<TransportResponse> {
   const name = request.path.slice(request.path.lastIndexOf('/') + 1);
@@ -170,6 +346,7 @@ export function harnessTransport(request: TransportRequest): Promise<TransportRe
   const result =
     RESULTS[name] ??
     sampleResult(name, inSample) ??
+    draftingResult(name, request.body) ??
     (['listProcedures', 'listExecutions', 'listSources'].includes(name) ? EMPTY_PAGE : undefined);
   const body =
     result === undefined
