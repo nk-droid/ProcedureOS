@@ -55,6 +55,9 @@ export async function sweepTenant(
 function sweepContext(ctx: PlatformJobContext, tenantId: TenantId, environment: Environment) {
   const trusted: TrustedContext = {
     tenantId,
+    // The sweep only re-enqueues jobs and makes no Atlassian call; runtime rows take their data
+    // origin from the run, so a sample tenant's runs stay SYNTHETIC.
+    workspace: 'LIVE',
     installationId: '',
     cloudId: '',
     environment,

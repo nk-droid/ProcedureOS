@@ -83,6 +83,10 @@ const JobMetaSchema = z.looseObject({
   cloudId: z.string().max(256).optional(),
   /** The accountId the job acts for: the user whose request scheduled it. */
   onBehalfOf: z.string().min(1).max(128).optional(),
+  /** Set only for jobs a `SAMPLE` request scheduled: the job runs in that workspace too. */
+  workspace: z.literal('SAMPLE').optional(),
+  /** The real account operating the sample persona that scheduled the job. */
+  operatorAccountId: z.string().min(1).max(128).optional(),
   continuationOf: ContinuationSchema.optional(),
   firstFailedAt: z.string().max(40).optional(),
   /** A replay of this dead-letter item: its outcome resolves or reopens the item (§5.10). */
@@ -327,6 +331,14 @@ export class KernelJobScheduler implements JobScheduler {
         ? {}
         : { installationId: context.installationId, cloudId: context.cloudId }),
       ...(onBehalfOf === undefined ? {} : { onBehalfOf }),
+      ...(context?.workspace === 'SAMPLE'
+        ? {
+            workspace: 'SAMPLE' as const,
+            ...(context.operator === undefined
+              ? {}
+              : { operatorAccountId: context.operator.accountId }),
+          }
+        : {}),
       ...(job.continuationOf === undefined ? {} : { continuationOf: job.continuationOf }),
       ...(job.replayOf === undefined ? {} : { dlqId: job.replayOf }),
       ...(traceparent === undefined ? {} : { traceparent }),

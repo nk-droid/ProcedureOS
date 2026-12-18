@@ -59,6 +59,7 @@ function ctx(
 ): TrustedContext {
   return {
     tenantId,
+    workspace: 'LIVE',
     installationId: 'ins-1',
     cloudId: 'cloud-1',
     environment: 'development',

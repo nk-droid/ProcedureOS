@@ -44,9 +44,27 @@ export type Principal =
   /** Worker continuing work a user command already authorized. */
   | { readonly type: 'SYSTEM_JOB'; readonly jobKey: string; readonly onBehalfOf?: string };
 
+/**
+ * Which data a request acts on (judge path A1/A2). `LIVE`: the installation's own tenant, read
+ * from Atlassian as the caller. `SAMPLE`: the synthetic sample tenant the live tenant points to,
+ * acted on as a synthetic persona; no Atlassian call is ever made with such a context.
+ */
+export const WORKSPACES = ['LIVE', 'SAMPLE'] as const;
+export type Workspace = (typeof WORKSPACES)[number];
+
+/** The real Atlassian account operating a sample persona (`SAMPLE` contexts only). */
+export type WorkspaceOperator = { readonly accountId: string };
+
 export type TrustedContext = {
-  /** Derived from cloudId + environment (D-14). */
+  /** Derived from cloudId + environment (D-14); for `SAMPLE`, the live tenant's sample tenant. */
   readonly tenantId: TenantId;
+  /** Set by the kernel only: `SAMPLE` comes from the context builder's sample routing. */
+  readonly workspace: Workspace;
+  /**
+   * `SAMPLE` only: the verified account behind the persona `principal`. Audit rows record it
+   * beside the persona.
+   */
+  readonly operator?: WorkspaceOperator;
   readonly installationId: string;
   readonly cloudId: string;
   readonly environment: Environment;

@@ -274,6 +274,7 @@ async function provision(site: Site): Promise<TenantId> {
     { cloudId, environmentId: FIT_TEST.environmentId, installationId },
     {
       context: {
+        workspace: 'LIVE',
         installationId,
         cloudId,
         environment: base.environment,

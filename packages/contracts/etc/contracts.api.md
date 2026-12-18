@@ -22849,6 +22849,8 @@ export type TruncationReason = z.infer<typeof TruncationReason>;
 // @public (undocumented)
 export type TrustedContext = {
     readonly tenantId: TenantId;
+    readonly workspace: Workspace;
+    readonly operator?: WorkspaceOperator;
     readonly installationId: string;
     readonly cloudId: string;
     readonly environment: Environment;
@@ -23311,6 +23313,17 @@ export const WithdrawProcedureSubmissionResult: z.ZodObject<{
 
 // @public (undocumented)
 export type WithdrawProcedureSubmissionResult = z.output<typeof WithdrawProcedureSubmissionResult>;
+
+// @public (undocumented)
+export type Workspace = (typeof WORKSPACES)[number];
+
+// @public
+export type WorkspaceOperator = {
+    readonly accountId: string;
+};
+
+// @public
+export const WORKSPACES: readonly ["LIVE", "SAMPLE"];
 
 // @public (undocumented)
 export const zAccountId: z.ZodString;

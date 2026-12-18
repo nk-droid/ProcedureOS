@@ -110,6 +110,7 @@ function contextFor(
 ): TrustedContext {
   return {
     tenantId,
+    workspace: 'LIVE',
     installationId,
     cloudId,
     environment,

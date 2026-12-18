@@ -30,6 +30,7 @@ const writer = (overrides: Partial<AuditWriterOptions> = {}) =>
 
 const ctx = (principal: Principal = { type: 'USER', accountId: 'acc-1' }): TrustedContext => ({
   tenantId: tenant,
+  workspace: 'LIVE',
   installationId: 'ins-1',
   cloudId: 'cloud-1',
   environment: 'development',
@@ -194,6 +195,7 @@ describe('append', () => {
   it('works in a lifecycle transaction once the tenant is bound', async () => {
     const base = ctx();
     const lifecycle: UnboundContext = {
+      workspace: 'LIVE',
       installationId: base.installationId,
       cloudId: base.cloudId,
       environment: base.environment,

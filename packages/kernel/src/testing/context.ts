@@ -7,6 +7,7 @@ export const TEST_CORRELATION_ID = 'cor_01JF0000000000000000000002' as Correlati
 export function trustedContext(overrides: Partial<TrustedContext> = {}): TrustedContext {
   return {
     tenantId: TEST_TENANT_ID,
+    workspace: 'LIVE',
     installationId: 'installation-0001',
     cloudId: 'cloud-0001',
     environment: 'development',

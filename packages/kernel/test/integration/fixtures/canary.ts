@@ -895,6 +895,7 @@ export function callerContext(
 ): TrustedContext {
   return {
     tenantId,
+    workspace: 'LIVE',
     installationId: canaries.next('identity', 'ctx.installationId'),
     cloudId: canaries.next('identity', 'ctx.cloudId'),
     environment: 'development',

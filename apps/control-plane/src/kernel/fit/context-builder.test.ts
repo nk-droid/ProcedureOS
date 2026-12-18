@@ -81,6 +81,7 @@ describe('ContextBuilder (S02 design §5.2, context-builder)', () => {
     expect(built.bound).toBe(true);
     expect(built.context).toEqual({
       tenantId: TENANT,
+      workspace: 'LIVE',
       installationId: FIT_TEST.installationId,
       cloudId: FIT_TEST.cloudId,
       environment: 'development',

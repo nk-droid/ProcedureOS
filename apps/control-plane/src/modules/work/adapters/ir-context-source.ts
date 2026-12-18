@@ -26,6 +26,8 @@ export function workSystemContexts(deps: {
 }): SystemContexts {
   return (tenantId) => ({
     tenantId,
+    // Reads only (the pinned IR, cached role mappings): no Atlassian call, no row written.
+    workspace: 'LIVE',
     installationId: '',
     cloudId: '',
     environment: deps.environment,

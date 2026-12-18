@@ -389,6 +389,11 @@ function jobTrustedContext(meta: JobMeta, environment: Environment, now: Instant
   const { onBehalfOf, continuationOf } = meta;
   return {
     tenantId: meta.tenantId as TenantId,
+    // A job a sample request scheduled stays in the sample workspace, with its operator.
+    workspace: meta.workspace ?? 'LIVE',
+    ...(meta.operatorAccountId === undefined
+      ? {}
+      : { operator: { accountId: meta.operatorAccountId } }),
     // Empty when the job was scheduled outside a request (a kernel transaction).
     installationId: meta.installationId ?? '',
     cloudId: meta.cloudId ?? '',

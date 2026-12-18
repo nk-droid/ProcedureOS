@@ -39,6 +39,7 @@ export function contextFor(
   const actsForUser = principal.type === 'USER' || principal.type === 'AGENT_ON_BEHALF_OF_USER';
   return {
     tenantId: TENANT,
+    workspace: 'LIVE',
     installationId: 'installation-1',
     cloudId: 'cloud-1',
     environment: 'development',

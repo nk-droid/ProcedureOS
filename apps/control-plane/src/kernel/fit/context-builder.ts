@@ -134,6 +134,7 @@ export class ContextBuilder {
     // A user token is kept only when the surface acts for a user.
     if (principal.type === 'APP') tokens.dropUserToken();
     const context: UnboundRequestContext = {
+      workspace: 'LIVE',
       installationId: fit.installationId,
       cloudId: fit.cloudId,
       environment: fit.environment.type,

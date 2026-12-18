@@ -128,6 +128,7 @@ export const RUN_ID = testId('run', 1);
 export function contextFor(accountId: string): TrustedContext {
   return {
     tenantId: TENANT_ID,
+    workspace: 'LIVE',
     installationId: 'installation-0001',
     cloudId: 'cloud-0001',
     environment: 'development',

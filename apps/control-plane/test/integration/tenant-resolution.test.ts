@@ -32,6 +32,7 @@ const KEY: TenantResolverKey = {
 function request(overrides: Partial<TenantResolutionRequest> = {}): TenantResolutionRequest {
   const base = trustedContext();
   const context: Omit<TrustedContext, 'tenantId'> = {
+    workspace: 'LIVE',
     installationId: KEY.installationId,
     cloudId: KEY.cloudId,
     environment: base.environment,
