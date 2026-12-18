@@ -74,6 +74,10 @@ import type {
   GetMyCapabilitiesParams,
   GetMyCapabilitiesResult,
   GetRoleMappingParams,
+  PublishSampleSopRevisionResult,
+  SampleTourProgress,
+  SampleWorkspaceLoadResult,
+  SampleWorkspaceView,
   GetRoleMappingResult,
   InstallationDetails,
   IssueSecurityAttestations,
@@ -181,6 +185,9 @@ export type QueryCatalog = {
   // S11 human work (contracts under `@procedureos/contracts/work`).
   getTaskDetail: { params: GetTaskDetailParams; result: TaskDetailView };
   getApprovalHistory: { params: GetApprovalHistoryParams; result: GetApprovalHistoryResult };
+  // Sample workspace (judge path A1 to A3): any signed-in user.
+  getSampleWorkspace: { params: Record<string, never>; result: SampleWorkspaceView };
+  getSampleTourProgress: { params: Record<string, never>; result: SampleTourProgress };
   // S13 qualification read (`qualification.read`): the current record of a run, after a reload.
   getQualificationStatus: { params: GetQualificationStatusParams; result: QualificationStatusView };
 };
@@ -255,6 +262,12 @@ export type CommandCatalog = {
   linkExecutionToIssue: {
     payload: LinkExecutionToIssuePayload;
     result: LinkExecutionToIssueResult;
+  };
+  loadSampleWorkspace: { payload: Record<string, never>; result: SampleWorkspaceLoadResult };
+  resetSampleWorkspace: { payload: Record<string, never>; result: SampleWorkspaceLoadResult };
+  publishSampleSopRevision: {
+    payload: Record<string, never>;
+    result: PublishSampleSopRevisionResult;
   };
 };
 export type CommandName = keyof CommandCatalog;

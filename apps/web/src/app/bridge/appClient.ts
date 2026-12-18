@@ -12,6 +12,7 @@ export function createAppPosClient(options: {
   readonly harness: boolean;
   readonly onError?: PosClientOptions['onError'];
   readonly onCommandSuccess?: PosClientOptions['onCommandSuccess'];
+  readonly requestHeaders?: PosClientOptions['requestHeaders'];
 }): PosClient {
   let transport: Transport = forgeRemoteTransport;
   let validateResult: PosClientOptions['validateResult'];
@@ -35,5 +36,6 @@ export function createAppPosClient(options: {
     ...(options.onCommandSuccess === undefined
       ? {}
       : { onCommandSuccess: options.onCommandSuccess }),
+    ...(options.requestHeaders === undefined ? {} : { requestHeaders: options.requestHeaders }),
   });
 }

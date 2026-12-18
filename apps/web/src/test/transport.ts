@@ -4,6 +4,8 @@ import type { DataLayer } from '../app/AppDataProvider.js';
 import { createPosClient } from '../app/bridge/posClient.js';
 import type { Transport, TransportRequest, TransportResponse } from '../app/bridge/transport.js';
 import { createPosQueryClient } from '../app/query/queryClient.js';
+import { createSampleStore } from '../app/sample/sampleStore.js';
+import type { SampleStore } from '../app/sample/sampleStore.js';
 
 export const SERVER_CORRELATION_ID = `cor_${'01JSERVER'.padEnd(26, '0')}`;
 
@@ -64,10 +66,12 @@ export function fakeTransport(
 export function testDataLayer(
   transport: Transport,
   queryClient: QueryClient = createPosQueryClient(),
+  sample: SampleStore = createSampleStore({ storage: null }),
 ): DataLayer {
   return createDataLayer(
     (hooks) => createPosClient({ transport, guardMode: 'throw', ...hooks }),
     queryClient,
+    sample,
   );
 }
 

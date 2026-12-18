@@ -46,6 +46,8 @@ export type PosClientOptions = {
   readonly onError?: (error: PosError, operation: OperationRef) => void;
   /** Runs after a command succeeds, e.g. to invalidate the queries it declares (S17-DR-010). */
   readonly onCommandSuccess?: (name: CommandName, ok: Ok<unknown>) => void;
+  /** Extra headers per operation, read at send time (the sample workspace headers). */
+  readonly requestHeaders?: (operation: OperationRef) => Readonly<Record<string, string>>;
 };
 
 export type QueryCallOptions = {
@@ -166,6 +168,8 @@ function send(
 
 export function createPosClient(options: PosClientOptions): PosClient {
   const { transport, guardMode, ulidSource, validateResult, onError, onCommandSuccess } = options;
+  const extraHeaders = (operation: OperationRef): Readonly<Record<string, string>> =>
+    options.requestHeaders?.(operation) ?? {};
   const queryTimeout = options.timeoutsMs?.query ?? QUERY_TIMEOUT_MS;
   const commandTimeout = options.timeoutsMs?.command ?? COMMAND_TIMEOUT_MS;
 
@@ -205,7 +209,7 @@ export function createPosClient(options: PosClientOptions): PosClient {
           transport,
           {
             path: `/v1/query/${name}`,
-            headers: { [CORRELATION_HEADER]: correlationId },
+            headers: { ...extraHeaders(operation), [CORRELATION_HEADER]: correlationId },
             body: buildQueryEnvelope(name, safeParams, page),
           },
           correlationId,
@@ -245,7 +249,7 @@ export function createPosClient(options: PosClientOptions): PosClient {
               transport,
               {
                 path: `/v1/cmd/${name}`,
-                headers: { [CORRELATION_HEADER]: correlationId },
+                headers: { ...extraHeaders(operation), [CORRELATION_HEADER]: correlationId },
                 body: envelope,
               },
               correlationId,

@@ -27,6 +27,8 @@ import {
   RoleView,
   SearchPrincipalsResult,
   SystemStatus,
+  SampleTourProgress,
+  SampleWorkspaceView,
   TenantSettingsView,
   ListProcedureVersionsResult,
   ProcedureVersionDiffView,
@@ -90,6 +92,8 @@ const RESULT_SCHEMAS: Readonly<Record<QueryName, Schema>> = {
   getDecisionExplanation: PermissionFilteredExplanation,
   getTaskDetail: TaskDetailView,
   getApprovalHistory: GetApprovalHistoryResult,
+  getSampleWorkspace: SampleWorkspaceView,
+  getSampleTourProgress: SampleTourProgress,
   getQualificationStatus: QualificationStatusView,
 };
 

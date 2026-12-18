@@ -186,6 +186,10 @@ export const COMMAND_INVALIDATIONS: Readonly<
   raiseDeviation: ['listDeviations', 'getExecutionSummary', 'getOverviewDashboard'],
   classifyDeviation: ['getDeviation', 'listDeviations'],
   requestWaiver: ['getDeviation', 'listDeviations', 'getExecutionSummary'],
+  // The sample commands change what a whole workspace shows; the data layer also resets the cache.
+  loadSampleWorkspace: ['getSampleWorkspace', 'getSampleTourProgress'],
+  resetSampleWorkspace: ['getSampleWorkspace', 'getSampleTourProgress'],
+  publishSampleSopRevision: [...SOURCE_STATE, 'getSampleWorkspace', 'getSampleTourProgress'],
   decideWaiver: ['getDeviation', 'listDeviations', 'getExecutionSummary', 'getTaskView'],
 };
 
