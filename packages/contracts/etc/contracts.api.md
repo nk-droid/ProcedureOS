@@ -1372,6 +1372,7 @@ export type AuditEventView = {
     readonly payloadSchema: string | null;
     readonly dataOrigin: DataOrigin;
     readonly namespace: string | null;
+    readonly operatorRef?: string;
     readonly eventHash: Sha256;
 };
 
@@ -3527,6 +3528,7 @@ export const ContextDossier: z.ZodObject<{
         DIRECT_SOURCE_FALLBACK: "DIRECT_SOURCE_FALLBACK";
         SANDBOX_DATA: "SANDBOX_DATA";
         SYNTHETIC_DATA: "SYNTHETIC_DATA";
+        SAMPLE_CONTEXT: "SAMPLE_CONTEXT";
     }>>;
 }, z.core.$strict>;
 
@@ -5245,7 +5247,7 @@ export const DEEP_LINK_ROUTES: {
     readonly adminSection: {
         readonly path: string;
         readonly params: {
-            readonly section: DeepLinkEnumSpec<"validation" | "sources" | "settings" | "jobs" | "installation" | "scopes" | "health" | "products" | "graph" | "agents" | "retention" | "audit" | "roles" | "sample-data">;
+            readonly section: DeepLinkEnumSpec<"validation" | "sources" | "settings" | "jobs" | "installation" | "scopes" | "health" | "roles" | "products" | "graph" | "agents" | "retention" | "audit" | "sample-data">;
         };
         readonly query: Readonly<Record<string, never>>;
     };
@@ -9687,7 +9689,7 @@ export type ExplainedFact = z.output<typeof ExplainedFact>;
 export const EXPLANATION_MESSAGE_KEY_PATTERN: RegExp;
 
 // @public
-export const EXPLANATION_NOTICES: readonly ["SOURCES_LIMITED_TO_VIEWER_ACCESS", "VERIFIED_AT_WITH_TOLERANCE", "VISIBILITY_CHECK_UNAVAILABLE", "RETENTION_EXPIRED", "DIRECT_SOURCE_FALLBACK", "SANDBOX_DATA", "SYNTHETIC_DATA"];
+export const EXPLANATION_NOTICES: readonly ["SOURCES_LIMITED_TO_VIEWER_ACCESS", "VERIFIED_AT_WITH_TOLERANCE", "VISIBILITY_CHECK_UNAVAILABLE", "RETENTION_EXPIRED", "DIRECT_SOURCE_FALLBACK", "SANDBOX_DATA", "SYNTHETIC_DATA", "SAMPLE_CONTEXT"];
 
 // @public (undocumented)
 export const ExplanationChain: z.ZodObject<{
@@ -9779,6 +9781,7 @@ export const ExplanationNotice: z.ZodEnum<{
     DIRECT_SOURCE_FALLBACK: "DIRECT_SOURCE_FALLBACK";
     SANDBOX_DATA: "SANDBOX_DATA";
     SYNTHETIC_DATA: "SYNTHETIC_DATA";
+    SAMPLE_CONTEXT: "SAMPLE_CONTEXT";
 }>;
 
 // @public (undocumented)
@@ -11320,6 +11323,12 @@ export const GetRoleParams: z.ZodObject<{
 // @public (undocumented)
 export type GetRoleParams = z.output<typeof GetRoleParams>;
 
+// @public
+export const GetSampleTourProgressParams: z.ZodObject<{}, z.core.$strict>;
+
+// @public
+export const GetSampleWorkspaceParams: z.ZodObject<{}, z.core.$strict>;
+
 // @public (undocumented)
 export const GetSourceClausesParams: z.ZodObject<{
     snapshotId: z.ZodType<`snp_${string}`, string, z.core.$ZodTypeInternals<`snp_${string}`, string>>;
@@ -12756,6 +12765,9 @@ export const ListTenantUsersParams: z.ZodObject<{
 
 // @public (undocumented)
 export type ListTenantUsersParams = z.output<typeof ListTenantUsersParams>;
+
+// @public
+export const LoadSampleWorkspacePayload: z.ZodObject<{}, z.core.$strict>;
 
 // @public (undocumented)
 export const MAPPING_CONFLICT_STATUSES: readonly ["NONE", "CONFLICT_DETECTED", "CONFLICT_RESOLVED"];
@@ -14289,6 +14301,7 @@ export const PermissionFilteredExplanation: z.ZodObject<{
         DIRECT_SOURCE_FALLBACK: "DIRECT_SOURCE_FALLBACK";
         SANDBOX_DATA: "SANDBOX_DATA";
         SYNTHETIC_DATA: "SYNTHETIC_DATA";
+        SAMPLE_CONTEXT: "SAMPLE_CONTEXT";
     }>>;
     consistency: z.ZodObject<{
         verifiedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
@@ -15565,6 +15578,18 @@ export const PublishProcedureVersionResult: z.ZodObject<{
 
 // @public (undocumented)
 export type PublishProcedureVersionResult = z.output<typeof PublishProcedureVersionResult>;
+
+// @public
+export const PublishSampleSopRevisionPayload: z.ZodObject<{}, z.core.$strict>;
+
+// @public (undocumented)
+export const PublishSampleSopRevisionResult: z.ZodObject<{
+    sopPageVersion: z.ZodLiteral<2>;
+    changed: z.ZodBoolean;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type PublishSampleSopRevisionResult = z.output<typeof PublishSampleSopRevisionResult>;
 
 // @public
 export const QUALIFICATION_CHECK_CODES: readonly ["SOD_VIOLATION", "DISPOSITION_NOT_PERMITTED", "DECISION_SUPERSEDED", "SCOPE_AMBIGUOUS", "CONTEXT_INCOMPLETE", "CONTEXT_STALE", "CONTEXT_CONFLICT", "HOLD_ACTIVE", "OBLIGATION_UNSATISFIED", "CONFLICT_STALE_REVISION", "ADAPTER_CAPABILITY_INSUFFICIENT"];
@@ -17397,6 +17422,9 @@ export type RequiredEvidenceItem = z.output<typeof RequiredEvidenceItem>;
 
 // @public
 export const RESERVED_INPUT_NAMES: readonly ["tenantId", "accountId", "installationId", "cloudId", "principal"];
+
+// @public (undocumented)
+export const ResetSampleWorkspacePayload: z.ZodObject<{}, z.core.$strict>;
 
 // @public
 export function resolvedMaxAge(contract: Pick<ContextContractShape, 'freshness'>, source: SourceDecl): number | undefined;
@@ -19724,6 +19752,156 @@ export type RuntimeTypedValue = {
     readonly t: 'object';
     readonly v: Readonly<Record<string, RuntimeTypedValue>>;
 };
+
+// @public (undocumented)
+export const SAMPLE_CONTEXT_LABEL = "Sample context, not from your Jira";
+
+// @public
+export const SAMPLE_PERSONA_HEADER = "x-pos-persona";
+
+// @public
+export const SAMPLE_PERSONA_KEYS: readonly ["requester-author", "quality-reviewer", "control-owner"];
+
+// @public
+export const SAMPLE_TOUR_STEPS: readonly ["SEE_SOP_CLAUSES", "WATCH_COMPILER_REFUSE", "TRY_EARLY_DECISION", "RECORD_RESTRICTED_DECISION", "IMPORT_SOP_REVISION", "DRAFT_WITH_AI"];
+
+// @public
+export const SAMPLE_WORKSPACE_HEADER = "x-pos-workspace";
+
+// @public
+export const SAMPLE_WORKSPACE_LABEL = "Sample \u00B7 synthetic data";
+
+// @public (undocumented)
+export const SAMPLE_WORKSPACE_STATUSES: readonly ["NONE", "LOADING", "READY", "FAILED"];
+
+// @public (undocumented)
+export const SamplePersonaKey: z.ZodEnum<{
+    "requester-author": "requester-author";
+    "quality-reviewer": "quality-reviewer";
+    "control-owner": "control-owner";
+}>;
+
+// @public (undocumented)
+export type SamplePersonaKey = z.output<typeof SamplePersonaKey>;
+
+// @public
+export const SamplePersonaView: z.ZodObject<{
+    key: z.ZodEnum<{
+        "requester-author": "requester-author";
+        "quality-reviewer": "quality-reviewer";
+        "control-owner": "control-owner";
+    }>;
+    displayName: z.ZodString;
+    roles: z.ZodArray<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SamplePersonaView = z.output<typeof SamplePersonaView>;
+
+// @public (undocumented)
+export const SampleTourProgress: z.ZodObject<{
+    steps: z.ZodArray<z.ZodObject<{
+        key: z.ZodEnum<{
+            SEE_SOP_CLAUSES: "SEE_SOP_CLAUSES";
+            WATCH_COMPILER_REFUSE: "WATCH_COMPILER_REFUSE";
+            TRY_EARLY_DECISION: "TRY_EARLY_DECISION";
+            RECORD_RESTRICTED_DECISION: "RECORD_RESTRICTED_DECISION";
+            IMPORT_SOP_REVISION: "IMPORT_SOP_REVISION";
+            DRAFT_WITH_AI: "DRAFT_WITH_AI";
+        }>;
+        done: z.ZodBoolean;
+    }, z.core.$strict>>;
+    completed: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SampleTourProgress = z.output<typeof SampleTourProgress>;
+
+// @public (undocumented)
+export const SampleTourStep: z.ZodEnum<{
+    SEE_SOP_CLAUSES: "SEE_SOP_CLAUSES";
+    WATCH_COMPILER_REFUSE: "WATCH_COMPILER_REFUSE";
+    TRY_EARLY_DECISION: "TRY_EARLY_DECISION";
+    RECORD_RESTRICTED_DECISION: "RECORD_RESTRICTED_DECISION";
+    IMPORT_SOP_REVISION: "IMPORT_SOP_REVISION";
+    DRAFT_WITH_AI: "DRAFT_WITH_AI";
+}>;
+
+// @public (undocumented)
+export type SampleTourStep = z.output<typeof SampleTourStep>;
+
+// @public (undocumented)
+export const SampleWorkspaceCounts: z.ZodObject<{
+    sources: z.ZodNumber;
+    procedures: z.ZodNumber;
+    procedureVersions: z.ZodNumber;
+    drafts: z.ZodNumber;
+    runs: z.ZodNumber;
+    qualificationRecords: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export const SampleWorkspaceLoadResult: z.ZodObject<{
+    status: z.ZodEnum<{
+        READY: "READY";
+        LOADING: "LOADING";
+    }>;
+    sampleTenantId: z.ZodType<`tnt_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}`, string>>;
+    created: z.ZodBoolean;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SampleWorkspaceLoadResult = z.output<typeof SampleWorkspaceLoadResult>;
+
+// @public (undocumented)
+export const SampleWorkspaceStatus: z.ZodEnum<{
+    NONE: "NONE";
+    READY: "READY";
+    FAILED: "FAILED";
+    LOADING: "LOADING";
+}>;
+
+// @public (undocumented)
+export type SampleWorkspaceStatus = z.output<typeof SampleWorkspaceStatus>;
+
+// @public (undocumented)
+export const SampleWorkspaceView: z.ZodObject<{
+    workspace: z.ZodEnum<{
+        LIVE: "LIVE";
+        SAMPLE: "SAMPLE";
+    }>;
+    status: z.ZodEnum<{
+        NONE: "NONE";
+        READY: "READY";
+        FAILED: "FAILED";
+        LOADING: "LOADING";
+    }>;
+    sampleTenantId: z.ZodOptional<z.ZodType<`tnt_${string}`, string, z.core.$ZodTypeInternals<`tnt_${string}`, string>>>;
+    loadedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
+    label: z.ZodLiteral<"Sample · synthetic data">;
+    contextLabel: z.ZodLiteral<"Sample context, not from your Jira">;
+    personas: z.ZodArray<z.ZodObject<{
+        key: z.ZodEnum<{
+            "requester-author": "requester-author";
+            "quality-reviewer": "quality-reviewer";
+            "control-owner": "control-owner";
+        }>;
+        displayName: z.ZodString;
+        roles: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>>;
+    counts: z.ZodOptional<z.ZodObject<{
+        sources: z.ZodNumber;
+        procedures: z.ZodNumber;
+        procedureVersions: z.ZodNumber;
+        drafts: z.ZodNumber;
+        runs: z.ZodNumber;
+        qualificationRecords: z.ZodNumber;
+    }, z.core.$strict>>;
+    sopPageVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SampleWorkspaceView = z.output<typeof SampleWorkspaceView>;
 
 // @public (undocumented)
 export const SAVE_KINDS: readonly ["AUTOSAVE", "EXPLICIT", "CHECKPOINT", "MERGE", "RECOVERY", "SYSTEM"];
@@ -23316,6 +23494,11 @@ export type WithdrawProcedureSubmissionResult = z.output<typeof WithdrawProcedur
 
 // @public (undocumented)
 export type Workspace = (typeof WORKSPACES)[number];
+
+// @public
+export function workspaceDataOrigin(ctx: {
+    readonly workspace: Workspace;
+}): 'LIVE' | 'SYNTHETIC';
 
 // @public
 export type WorkspaceOperator = {
