@@ -1,11 +1,12 @@
 import { useId } from 'react';
-import { EmptyState, ErrorState } from '@procedureos/ui-kit';
+import { ErrorState } from '@procedureos/ui-kit';
 import { Msg } from '../../app/i18n/Msg.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
 import type { IssueRef } from '../../app/surface.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { LinkedRun } from './LinkedRun.js';
 import { StartFromIssue } from './StartFromIssue.js';
+import './issue-panel.css';
 
 function Runs({ issueId }: { issueId: string }): React.JSX.Element {
   const links = usePosQuery('getIssueLinks', { jiraIssueId: issueId });
@@ -21,11 +22,9 @@ function Runs({ issueId }: { issueId: string }): React.JSX.Element {
         isEmpty={(ok) => ok.result.links.length === 0}
         headingLevel={3}
         empty={
-          <EmptyState
-            headingLevel={3}
-            title={<Msg id="pos.issuePanel.empty.title" />}
-            description={<Msg id="pos.issuePanel.empty" />}
-          />
+          <p className="pos-panel-muted">
+            <Msg id="pos.issuePanel.empty.title" />
+          </p>
         }
       >
         {(ok) => (

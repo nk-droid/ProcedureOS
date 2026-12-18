@@ -21,10 +21,15 @@ vi.mock('../../../app/routing/crossSurface.js', () => ({
   openInWorkspace: (route: string) => openInWorkspace(route),
 }));
 
+const requestJira = vi.fn();
+vi.mock('@forge/bridge', () => ({ requestJira }));
+
 let view: Rendered | undefined;
 beforeEach(() => {
   openInWorkspace.mockReset();
   openInWorkspace.mockResolvedValue(undefined);
+  requestJira.mockReset();
+  requestJira.mockRejectedValue(new Error('no Jira here'));
 });
 afterEach(() => {
   view?.unmount();
@@ -68,6 +73,11 @@ async function mount(
     </AppDataProvider>,
   );
   const container = view.container;
+  if (issue !== 'none') {
+    await waitFor(() => {
+      expect(container.textContent).not.toContain('Reading the scope');
+    });
+  }
   return { container, requests: fake.requests };
 }
 const text = (container: HTMLElement, selector: string) =>
@@ -282,5 +292,84 @@ describe('Jira issue panel (T17-030)', () => {
     expect(problems).toContain('Supplier site: This field is required.');
     expect(problems).toContain('Declared criticality: This field is required.');
     expect(problems).not.toContain('CUSTOM');
+  });
+
+  describe('scope prefilled from the issue fields', () => {
+    const issueBody = (extra: Record<string, unknown> = {}) => ({
+      key: 'QR-101',
+      names: {
+        customfield_10001: 'POS Supplier ID',
+        customfield_10002: 'POS Supplier Site ID',
+        customfield_10003: 'POS Receiving Plant ID',
+        customfield_10004: 'POS Component ID',
+        customfield_10005: 'POS Component Revision',
+        components: 'Components',
+      },
+      fields: {
+        customfield_10001: 'SUP-ACME',
+        customfield_10002: 'SUP-ACME-SITE-01',
+        customfield_10003: { value: 'NS-PLANT-01' },
+        customfield_10004: 'BRK-17',
+        customfield_10005: 'C',
+        components: [{ name: 'ignored' }],
+        ...extra,
+      },
+    });
+    const reply = (body: unknown) => ({ ok: true, status: 200, json: () => Promise.resolve(body) });
+    const noRuns = runRoutes({ getIssueLinks: okResponse({ links: [] }) });
+
+    it('shows the values as a summary and sends them without typing', async () => {
+      requestJira.mockResolvedValue(reply(issueBody()));
+      const { container, requests } = await mount({
+        ...noRuns,
+        startExecution: errResponse('NO_ELIGIBLE_VERSION'),
+      });
+      expect(requestJira).toHaveBeenCalledWith('/rest/api/3/issue/10101?expand=names', {
+        headers: { Accept: 'application/json' },
+      });
+      expect(text(container, '[data-testid="scope-summary"]')).toContain(
+        'From this issue' + 'SUP-ACME · SUP-ACME-SITE-01 · NS-PLANT-01 · BRK-17 · rev C',
+      );
+      expect(container.querySelector('input[name="supplierId"]')).toBeNull();
+      await click(container.querySelector<HTMLButtonElement>('button[type="submit"]') ?? undefined);
+      await waitFor(() => {
+        expect(named(requests, 'startExecution')).toHaveLength(1);
+      });
+      expect(bodyOf(named(requests, 'startExecution')[0])?.payload).toMatchObject({
+        inputs: {
+          qualificationRequestKey: 'QR-101',
+          supplierId: 'SUP-ACME',
+          supplierSiteId: 'SUP-ACME-SITE-01',
+          receivingPlantId: 'NS-PLANT-01',
+          componentId: 'BRK-17',
+          componentRevision: 'C',
+        },
+      });
+    });
+
+    it('reveals the inputs, filled, behind Edit', async () => {
+      requestJira.mockResolvedValue(reply(issueBody()));
+      const { container } = await mount(noRuns);
+      await click(buttonNamed(container, 'Edit'));
+      expect(findField(container, 'input[name="supplierId"]').value).toBe('SUP-ACME');
+      await setFieldValue(findField(container, 'input[name="componentRevision"]'), 'D');
+      expect(findField(container, 'input[name="componentRevision"]').value).toBe('D');
+      expect(container.querySelector('[data-testid="scope-summary"]')).toBeNull();
+    });
+
+    it('shows the inputs with what was found when a value is missing', async () => {
+      requestJira.mockResolvedValue(reply(issueBody({ customfield_10003: null })));
+      const { container } = await mount(noRuns);
+      expect(container.querySelector('[data-testid="scope-summary"]')).toBeNull();
+      expect(findField(container, 'input[name="supplierId"]').value).toBe('SUP-ACME');
+      expect(findField(container, 'input[name="receivingPlantId"]').value).toBe('');
+    });
+
+    it('falls back to empty inputs when Jira cannot be read', async () => {
+      requestJira.mockResolvedValue({ ok: false, status: 403, json: () => Promise.resolve({}) });
+      const { container } = await mount(noRuns);
+      expect(container.querySelector('[data-testid="scope-summary"]')).toBeNull();
+      expect(findField(container, 'input[name="supplierId"]').value).toBe('');
+    });
   });
 });

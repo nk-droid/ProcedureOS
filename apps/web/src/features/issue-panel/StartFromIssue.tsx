@@ -6,7 +6,9 @@ import { useCommand } from '../../app/state/useCommand.js';
 import { Disclosure } from '../../app/ui/Disclosure.js';
 import { Field } from '../../app/ui/Field.js';
 import { StartInputProblems } from '../executions/StartInputProblems.js';
+import { useIssueScope } from './issueScope.js';
 import { SCOPE_DIMENSIONS } from './scope.js';
+import './issue-panel.css';
 
 /** The procedure the demo qualification runs; the user can name another. */
 export const DEFAULT_PROCEDURE_KEY = 'manufacturing.scoped-supplier-qualification';
@@ -37,6 +39,10 @@ export function StartFromIssue({
   const [criticality, setCriticality] = useState('');
   const [procedureKey, setProcedureKey] = useState(DEFAULT_PROCEDURE_KEY);
   const [inputs, setInputs] = useState<Readonly<Record<string, string>>>({});
+  const [editing, setEditing] = useState(false);
+  const { scope, loading } = useIssueScope(issueId);
+  const values: Readonly<Record<string, string>> = { ...scope, ...inputs };
+  const complete = SCOPE_DIMENSIONS.every(({ name }) => (values[name] ?? '').trim() !== '');
   const link = useCommand('linkExecutionToIssue');
   const start = useCommand('startExecution', {
     onSuccess: (ok) => {
@@ -53,7 +59,7 @@ export function StartFromIssue({
     event.preventDefault();
     if (!ready || busy) return;
     const filled = Object.fromEntries(
-      Object.entries(inputs).filter(([, value]) => value.trim() !== ''),
+      Object.entries(values).filter(([, value]) => value.trim() !== ''),
     );
     start.submit({
       payload: {
@@ -73,11 +79,8 @@ export function StartFromIssue({
       <h2 id={headingId} className="pos-section__title">
         <Msg id="pos.issuePanel.start.title" />
       </h2>
-      <p className="pos-help">
-        <Msg id="pos.issuePanel.start.help" />
-      </p>
       <form
-        className="pos-form"
+        className="pos-form pos-panel-start"
         noValidate
         onSubmit={onSubmit}
         aria-label={t('pos.issuePanel.start.title')}
@@ -98,26 +101,52 @@ export function StartFromIssue({
             )}
           </Field>
         </Disclosure>
-        <fieldset className="pos-fieldset">
-          <legend>
-            <Msg id="pos.execution.start.scope" />
-          </legend>
-          {SCOPE_DIMENSIONS.map((field) => (
-            <Field key={field.name} label={field.label}>
-              {(ids) => (
-                <input
-                  {...ids}
-                  className="pos-input"
-                  name={field.name}
-                  autoComplete="off"
-                  value={inputs[field.name] ?? ''}
-                  onChange={(event) => {
-                    setInputs({ ...inputs, [field.name]: event.target.value });
-                  }}
-                />
-              )}
-            </Field>
-          ))}
+        <div className="pos-panel-scope">
+          {loading ? (
+            <p className="pos-panel-muted">
+              <Msg id="pos.issuePanel.scope.reading" />
+            </p>
+          ) : complete && !editing ? (
+            <div className="pos-panel-scope__summary" data-testid="scope-summary">
+              <span className="pos-panel-scope__label">
+                <Msg id="pos.issuePanel.scope.fromIssue" />
+              </span>
+              <span className="pos-panel-scope__values">
+                {SCOPE_DIMENSIONS.map(({ name }) => {
+                  const value = values[name] ?? '';
+                  return name === 'componentRevision' ? `rev ${value}` : value;
+                }).join(' \u00b7 ')}
+              </span>
+              <button
+                type="button"
+                className="pos-button pos-button--subtle"
+                onClick={() => {
+                  setEditing(true);
+                }}
+              >
+                <Msg id="pos.issuePanel.scope.edit" />
+              </button>
+            </div>
+          ) : (
+            <div className="pos-panel-scope__fields">
+              {SCOPE_DIMENSIONS.map((field) => (
+                <Field key={field.name} label={field.label}>
+                  {(ids) => (
+                    <input
+                      {...ids}
+                      className="pos-input"
+                      name={field.name}
+                      autoComplete="off"
+                      value={values[field.name] ?? ''}
+                      onChange={(event) => {
+                        setInputs({ ...inputs, [field.name]: event.target.value });
+                      }}
+                    />
+                  )}
+                </Field>
+              ))}
+            </div>
+          )}
           <div className="pos-field">
             <label className="pos-field__label" htmlFor={criticalityId}>
               <Msg id="pos.execution.start.criticality" />
@@ -139,11 +168,11 @@ export function StartFromIssue({
               ))}
             </select>
           </div>
-        </fieldset>
+        </div>
         <StartInputProblems command={start} />
         <CommandFeedback command={start} headingLevel={3} />
         <CommandFeedback command={link} headingLevel={3} />
-        <div className="pos-form__actions">
+        <div className="pos-panel-start__actions">
           <button
             type="submit"
             className={`pos-button ${primary ? 'pos-button--primary' : 'pos-button--subtle'}`}
