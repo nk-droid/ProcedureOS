@@ -358,7 +358,7 @@ describe('Execution Center and start action', () => {
       baseRoutes({ listExecutions: page([summary]) }),
     );
     await waitFor(() => {
-      expect(main(container).textContent).toContain('ENHANCED');
+      expect(main(container).textContent).toContain('Enhanced');
     });
     const link = [...main(container).querySelectorAll('a')].find(
       (a) => a.getAttribute('href') === path,

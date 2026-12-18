@@ -94,7 +94,7 @@ export function GlobalNav({
           ) : null}
         </div>
       ) : null}
-      {active === undefined || active.sub.length === 0 ? null : (
+      {active === undefined || active.sub.length < 2 ? null : (
         <div className="pos-nav__subrow">
           <ul className="pos-nav__sub" aria-label={t(active.labelId)}>
             {active.sub.map((sub) => (

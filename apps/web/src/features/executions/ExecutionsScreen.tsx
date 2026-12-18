@@ -10,21 +10,25 @@ import type { ScreenProps } from '../../app/routing/screens.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { Disclosure } from '../../app/ui/Disclosure.js';
 import { PosTime } from '../../app/ui/PosTime.js';
+import { useHumanize } from '../../app/ui/humanize.js';
 import { StartExecutionForm } from './StartExecutionForm.js';
 
 /** Execution Center (T17-021 thin): start a run and open the runs of the tenant. */
 
 function Row({ run }: { run: ExecutionSummary }): React.JSX.Element {
+  const humanize = useHumanize();
   return (
     <tr>
       <th scope="row">
-        <Link to={buildDeepLink('execution', { runId: run.runId })}>{run.procedure.key}</Link>{' '}
+        <Link to={buildDeepLink('execution', { runId: run.runId })}>
+          {humanize(run.procedure.key)}
+        </Link>{' '}
         <Msg id="pos.execution.version" values={{ version: run.procedure.versionLabel }} />
       </th>
       <td>
         <StatusBadge domain="execution" value={run.state} />
       </td>
-      <td>{run.route ?? ''}</td>
+      <td>{run.route === undefined ? '' : humanize(run.route)}</td>
       <td>
         <PosTime instant={run.updatedAt} />
       </td>
@@ -39,7 +43,7 @@ export function ExecutionsScreen({ title }: ScreenProps): React.JSX.Element {
     <>
       <PageHeader title={title} />
       <section className="pos-section" aria-labelledby={headingId}>
-        <h2 id={headingId} className="pos-section__title">
+        <h2 id={headingId} className="pos-visually-hidden">
           <Msg id="pos.execution.list.title" />
         </h2>
         <DataBoundary
