@@ -111,3 +111,23 @@
   font-size: 13px;
   color: var(--ds-text-subtle, #44546f);
 }
+
+/* The refused decision: a danger card that says nothing was changed and lists what is still open. */
+.pos-refusal {
+  padding: var(--pos-space-150);
+  border: 1px solid var(--ds-border-danger, #e2483d);
+  border-left-width: 4px;
+  border-radius: var(--pos-radius-card);
+  background: var(--ds-background-danger, #ffeceb);
+}
+
+.pos-refusal__title {
+  margin: 0 0 4px;
+  font-size: 15px;
+  color: var(--ds-text-danger, #ae2e24);
+}
+
+.pos-refusal__list {
+  margin: 8px 0;
+  padding-left: 20px;
+}

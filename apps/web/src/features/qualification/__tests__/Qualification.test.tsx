@@ -85,7 +85,9 @@ describe('Qualification decision and record (T17-028, SEQ-07, SEQ-08)', () => {
       ),
     ).toEqual(['containmentEvidence', 'independentReview']);
     expect(panel.textContent).toContain('cor_01JSERVER');
-    expect(panel.textContent).toContain('kept in the audit trail');
+    expect(panel.textContent).toContain('Decision not recorded');
+    expect(panel.textContent).toContain('2 steps are still open. Nothing was changed.');
+    expect(panel.textContent).toContain('Containment evidence');
     expect(main(container).querySelector('[data-testid="qualification-record"]')).toBeNull();
     // What was typed stays, and the request carried the revisions and scope the user looked at.
     expect(findField(container, 'textarea[name="rationale"]').value).toBe(

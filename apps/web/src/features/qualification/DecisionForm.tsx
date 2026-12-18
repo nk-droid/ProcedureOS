@@ -6,12 +6,17 @@ import type {
   QualificationDisposition,
   RecordQualificationDecisionResult,
 } from '@procedureos/contracts';
-import { ErrorState } from '@procedureos/ui-kit';
 import { Msg, useT } from '../../app/i18n/Msg.js';
 import { CommandFeedback } from '../../app/state/OutcomeUnknown.js';
 import { useCommand } from '../../app/state/useCommand.js';
+import { usePosQuery } from '../../app/query/usePosQuery.js';
+import { TechnicalDetails } from '../../app/ui/Disclosure.js';
 import { Field } from '../../app/ui/Field.js';
+import { useHumanize } from '../../app/ui/humanize.js';
+import { useAccountName } from '../../app/ui/useAccountName.js';
+import { runPeople } from '../executions/RunRail.js';
 import { qualificationReasonMessageId } from './reasons.js';
+import './qualification.css';
 
 /*
  * The control owner's "record qualification decision" action (T17-028 thin, S13
@@ -52,6 +57,13 @@ export function missingObligations(
   return [...new Set(keys)];
 }
 
+function PersonOption({ accountId }: { accountId: string }): React.JSX.Element {
+  const name = useAccountName(accountId);
+  return <option value={accountId}>{name}</option>;
+}
+
+const SOMEONE_ELSE = '__someone_else__';
+
 export function DecisionForm({
   run,
   stepId,
@@ -62,6 +74,13 @@ export function DecisionForm({
   onRecorded: (record: RecordQualificationDecisionResult) => void;
 }): React.JSX.Element {
   const t = useT();
+  const humanize = useHumanize();
+  const timeline = usePosQuery('getExecutionTimeline', {
+    runId: run.runId,
+    includeRejected: true,
+  });
+  const people = runPeople(timeline.data?.result.entries ?? []);
+  const [otherOwner, setOtherOwner] = useState(false);
   const summaryId = useId();
   const permitted = (run.currentDecision?.permittedDispositions ?? []).filter(isDecidable);
   const options: readonly Decidable[] = permitted.length > 0 ? permitted : DECIDABLE;
@@ -190,19 +209,47 @@ export function DecisionForm({
             />
           )}
         </Field>
-        <Field label="pos.qualdecision.qualityOwner">
-          {(ids) => (
-            <input
-              {...ids}
-              className="pos-input"
-              name="namedQualityOwnerAccountId"
-              value={qualityOwner}
-              onChange={(event) => {
-                setQualityOwner(event.target.value);
-              }}
-            />
-          )}
-        </Field>
+        {people.length > 0 ? (
+          <Field label="pos.qualdecision.qualityOwner">
+            {(ids) => (
+              <select
+                {...ids}
+                className="pos-input"
+                name="qualityOwnerChoice"
+                value={otherOwner ? SOMEONE_ELSE : qualityOwner}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setOtherOwner(value === SOMEONE_ELSE);
+                  setQualityOwner(value === SOMEONE_ELSE ? '' : value);
+                }}
+              >
+                <option value="">{t('pos.qualdecision.qualityOwner.none')}</option>
+                {people.map((accountId) => (
+                  <PersonOption key={accountId} accountId={accountId} />
+                ))}
+                <option value={SOMEONE_ELSE}>{t('pos.qualdecision.qualityOwner.other')}</option>
+              </select>
+            )}
+          </Field>
+        ) : null}
+        {people.length === 0 || otherOwner ? (
+          <Field
+            label="pos.qualdecision.qualityOwnerOther"
+            hint="pos.qualdecision.qualityOwnerHint"
+          >
+            {(ids) => (
+              <input
+                {...ids}
+                className="pos-input"
+                name="namedQualityOwnerAccountId"
+                value={qualityOwner}
+                onChange={(event) => {
+                  setQualityOwner(event.target.value);
+                }}
+              />
+            )}
+          </Field>
+        ) : null}
         <Field label="pos.qualdecision.followUp" hint="pos.qualdecision.followUpHint">
           {(ids) => (
             <input
@@ -242,38 +289,31 @@ export function DecisionForm({
       ) : (
         <div
           id={summaryId}
+          className="pos-refusal"
+          role="alert"
           data-testid="qualification-rejection"
           data-error-code="OBLIGATION_UNSATISFIED"
         >
-          <ErrorState
-            tone="warning"
-            announce
-            headingLevel={5}
-            title={<Msg id="pos.qualdecision.rejected.title" />}
-            message={<Msg id="pos.qualdecision.rejected.message" />}
-            remediation={
-              missing.length === 0 ? undefined : (
-                <>
-                  <p>
-                    <Msg id="pos.qualdecision.rejected.missing" />
-                  </p>
-                  <ul className="pos-list" data-testid="missing-obligations">
-                    {missing.map((key) => (
-                      <li key={key} data-obligation={key}>
-                        <code className="pos-code">{key}</code>
-                      </li>
-                    ))}
-                  </ul>
-                  <p>
-                    <Msg id="pos.qualdecision.rejected.audit" />
-                  </p>
-                </>
-              )
-            }
-            {...(decide.view?.correlationId === undefined
-              ? {}
-              : { correlationId: decide.view.correlationId })}
-          />
+          <h5 className="pos-refusal__title">
+            <Msg id="pos.qualdecision.rejected.title" />
+          </h5>
+          <p>
+            <Msg id="pos.qualdecision.rejected.count" values={{ count: missing.length }} />
+          </p>
+          {missing.length === 0 ? null : (
+            <ul className="pos-refusal__list" data-testid="missing-obligations">
+              {missing.map((key) => (
+                <li key={key} data-obligation={key}>
+                  {humanize(key)}
+                </li>
+              ))}
+            </ul>
+          )}
+          {decide.view?.correlationId === undefined ? null : (
+            <TechnicalDetails>
+              <code className="pos-code">{decide.view.correlationId}</code>
+            </TechnicalDetails>
+          )}
         </div>
       )}
       {reasons.length === 0 ? null : (
