@@ -288,6 +288,18 @@ describe('resolver privileges', () => {
     );
     expect(rows).toEqual([
       {
+        proname: 'current_data_origin',
+        owner: 'pos_tenant_resolver',
+        secdef: true,
+        config: ['search_path=pg_catalog, pg_temp'],
+      },
+      {
+        proname: 'provision_sample_tenant',
+        owner: 'pos_tenant_resolver',
+        secdef: true,
+        config: ['search_path=pg_catalog, pg_temp'],
+      },
+      {
         proname: 'provision_tenant',
         owner: 'pos_tenant_resolver',
         secdef: true,

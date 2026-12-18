@@ -131,6 +131,9 @@ import {
   readTenantSettings,
   resolveInstallation,
   touchLastSeen,
+  provisionSampleTenant,
+  readTenantKind,
+  retireSampleTenant,
   writeTenantSettings,
 } from '../../src/modules/tenancy/infra/tenancy-repository.js';
 import { registryRecorder } from '../../src/kernel/metrics.js';
@@ -447,6 +450,22 @@ async function seed(site: Site): Promise<Tenant> {
         },
       ),
   );
+  // The sample workspace (migration 0032): a SAMPLE tenant of this one, the pointer to it and a
+  // state row, so the raw SQL probes below find a row of each tenant in both tables.
+  const sampleTenantId = ids.next('tnt');
+  await sql(
+    `INSERT INTO public.tenants (id, cloud_id, environment, provisioned_via, data_region, kind,
+       sample_of_tenant_id)
+     SELECT $1, $2, environment, 'SAMPLE_WORKSPACE', data_region, 'SAMPLE', id
+       FROM public.tenants WHERE id = $3`,
+    [sampleTenantId, `sample-${only.repeat(26)}`, tenantId],
+  );
+  await sql(
+    `INSERT INTO public.sample_workspaces (tenant_id, sample_tenant_id, status, loaded_by, loaded_at)
+     VALUES ($1, $2, 'READY', $3, now())`,
+    [tenantId, sampleTenantId, ADMIN],
+  );
+  await sql('INSERT INTO public.sample_workspace_state (tenant_id) VALUES ($1)', [tenantId]);
   return {
     site,
     tenantId,
@@ -480,7 +499,7 @@ const S03_TABLES: readonly S03Table[] = [
   {
     table: 'public.tenants',
     tenantColumn: 'id',
-    sameKey: `environment = 'development'`,
+    sameKey: `environment = 'development' AND kind = 'LIVE'`,
     touch: 'updated_at',
     row: () => ({
       id: ids.next('tnt'),
@@ -613,6 +632,25 @@ const S03_TABLES: readonly S03Table[] = [
       correlation_id: ids.next('cor'),
       created_by: BY_ADMIN,
     }),
+  },
+  {
+    table: 'public.sample_workspaces',
+    tenantColumn: 'tenant_id',
+    sameKey: `status = 'READY'`,
+    touch: 'updated_at',
+    row: (t) => ({
+      tenant_id: t.tenantId,
+      sample_tenant_id: t.tenantId,
+      status: 'LOADING',
+      loaded_by: ADMIN,
+    }),
+  },
+  {
+    table: 'public.sample_workspace_state',
+    tenantColumn: 'tenant_id',
+    sameKey: 'sop_page_version = 1',
+    touch: 'updated_at',
+    row: (t) => ({ tenant_id: t.tenantId }),
   },
 ];
 
@@ -983,6 +1021,72 @@ function repositoryCases(): readonly RepositoryCase[] {
       },
       app: async ({ a, inA }) => {
         expect(await inA((tx) => activateTenant(tx, a.tenantId, NOW))).toBe(true);
+      },
+    },
+    {
+      fn: 'tenancy/infra/tenancy-repository#provisionSampleTenant',
+      arrange: ({ a }) =>
+        sql(`UPDATE public.tenants SET status = 'ACTIVE' WHERE id = $1`, [a.tenantId]),
+      // The function takes its owner from the bound tenant: A can only ever create a sample of A.
+      rls: async ({ a, inA }) => {
+        const id = await inA((tx) =>
+          provisionSampleTenant(tx, {
+            tenantId: ids.next('tnt'),
+            cloudId: `sample-${'r'.repeat(26)}`,
+          }),
+        );
+        expect(
+          await sql('SELECT sample_of_tenant_id AS owner FROM public.tenants WHERE id = $1', [id]),
+        ).toEqual([{ owner: a.tenantId }]);
+      },
+      app: async ({ a, inA }) => {
+        const id = await inA((tx) =>
+          provisionSampleTenant(tx, {
+            tenantId: ids.next('tnt'),
+            cloudId: `sample-${'p'.repeat(26)}`,
+          }),
+        );
+        expect(
+          await sql('SELECT sample_of_tenant_id AS owner FROM public.tenants WHERE id = $1', [id]),
+        ).toEqual([{ owner: a.tenantId }]);
+      },
+    },
+    {
+      fn: 'tenancy/infra/tenancy-repository#readTenantKind',
+      rls: async ({ b, inA }) => {
+        expect(await inA((tx) => readTenantKind(tx, b.tenantId))).toBeNull();
+      },
+      app: async ({ a, inA }) => {
+        expect(await inA((tx) => readTenantKind(tx, a.tenantId))).toEqual({
+          kind: 'LIVE',
+          sampleOf: null,
+        });
+      },
+    },
+    {
+      fn: 'tenancy/infra/tenancy-repository#retireSampleTenant',
+      rls: async ({ a, b, inA }) => {
+        const [sample] = await sql<{ id: string }>(
+          'SELECT sample_tenant_id AS id FROM public.sample_workspaces WHERE tenant_id = $1',
+          [b.tenantId],
+        );
+        expect(
+          await inA((tx) =>
+            retireSampleTenant(tx, {
+              tenantId: sample?.id as TenantId,
+              supersededBy: a.tenantId,
+              now: NOW,
+            }),
+          ),
+        ).toBe(false);
+      },
+      app: async ({ a, inA }) => {
+        // A live tenant is never retired as a sample.
+        expect(
+          await inA((tx) =>
+            retireSampleTenant(tx, { tenantId: a.tenantId, supersededBy: a.tenantId, now: NOW }),
+          ),
+        ).toBe(false);
       },
     },
     {
@@ -1795,7 +1899,17 @@ describe('INV-01 S03-DR-012: references between S03 tables', () => {
         'tenants_policy_version_fk',
       ]),
     );
-    for (const key of between) {
+    // The only keys that name another tenant on purpose: a sample tenant's live owner, and the live
+    // tenant's pointer to its sample (migration 0032). Both point from a live/sample pair inward.
+    const crossTenant: Readonly<Record<string, string>> = {
+      tenants_sample_of_fk: 'sample_of_tenant_id->id',
+      sample_workspaces_sample_fk: 'sample_tenant_id->id',
+    };
+    for (const [name, pair] of Object.entries(crossTenant)) {
+      const key = between.find((k) => k.name === name);
+      expect(key?.cols.map((col, i) => `${col}->${key.refs[i] ?? ''}`)).toEqual([pair]);
+    }
+    for (const key of between.filter((k) => !(k.name in crossTenant))) {
       const pairs = key.cols.map((col, i) => `${col}->${key.refs[i] ?? ''}`);
       expect({ key: key.name, pairs }).toEqual({
         key: key.name,
