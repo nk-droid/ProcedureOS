@@ -10,6 +10,8 @@
  *   Primary buttons stay Atlassian brand blue.
  * - Type scale: page title 24/28 650, section 16/20 650, body 14/20, help 12/16 subtle.
  * - Surfaces: page `--pos-page`, cards `.pos-card` (surface, 1px border, 12px radius).
+ * - Layout: one centred content column (`--pos-content-max`); cards take its full width, form
+ *   fields fill their container up to `--pos-field-max`, text areas the full width.
  */
 :root {
   color-scheme: light;
@@ -33,6 +35,10 @@
   --pos-space-300: 24px;
   --pos-space-400: 32px;
   --pos-space-500: 40px;
+  --pos-content-max: 1200px;
+  --pos-gutter: var(--pos-space-500);
+  --pos-field-max: 640px;
+  --pos-field-short: 260px;
   font-family:
     var(--ds-font-family-body, -apple-system),
     -apple-system,
@@ -108,7 +114,7 @@ a:hover {
   top: 8px;
 }
 
-/* ---- Frame: top bar, full-width main ------------------------------------------------------ */
+/* ---- Frame: top bar, one centred content column ------------------------------------------- */
 
 .pos-app {
   display: flex;
@@ -121,7 +127,7 @@ a:hover {
   display: flex;
   align-items: center;
   gap: var(--pos-space-100);
-  padding: 0 var(--pos-space-500);
+  padding: 0 var(--pos-gutter);
   border-bottom: 1px solid var(--pos-border);
   background: var(--pos-surface);
   font-weight: 600;
@@ -134,14 +140,21 @@ a:hover {
   min-height: 0;
 }
 
+/* Contextual entries (issue panel, macro, admin page) sit inside the product's own column. */
 .pos-main {
   flex: 1;
   min-width: 0;
   box-sizing: border-box;
   width: 100%;
-  max-width: 1440px;
+  margin: 0;
+  padding: var(--pos-space-100) var(--pos-space-050) var(--pos-space-300);
+}
+
+/* The global page: the same centred column as the top bar. */
+.pos-layout > .pos-main {
+  max-width: calc(var(--pos-content-max) + 2 * var(--pos-gutter));
   margin: 0 auto;
-  padding: 28px var(--pos-space-500) 36px;
+  padding: 28px var(--pos-gutter) 48px;
 }
 
 .pos-main:focus {
@@ -149,10 +162,8 @@ a:hover {
 }
 
 @media (max-width: 720px) {
-  .pos-header,
-  .pos-main {
-    padding-left: var(--pos-space-200);
-    padding-right: var(--pos-space-200);
+  :root {
+    --pos-gutter: var(--pos-space-200);
   }
 }
 
@@ -166,7 +177,7 @@ a:hover {
   align-items: stretch;
   column-gap: var(--pos-space-400);
   width: 100%;
-  max-width: 1440px;
+  max-width: var(--pos-content-max);
   margin: 0 auto;
 }
 
@@ -672,30 +683,67 @@ a:hover {
   color: var(--ds-text-subtle, #44546f);
 }
 
+/* Forms fill their container: single-line fields up to `--pos-field-max`, text areas in full. */
 .pos-form {
-  max-width: 560px;
+  max-width: none;
 }
 
 .pos-field {
-  margin: 0 0 16px;
+  margin: 0 0 var(--pos-space-200);
 }
 
 .pos-field__label {
   display: block;
-  margin: 0 0 4px;
+  margin: 0 0 6px;
   font-weight: 600;
 }
 
 .pos-input {
   box-sizing: border-box;
   width: 100%;
-  min-height: 32px;
-  padding: 4px 8px;
+  max-width: var(--pos-field-max);
+  min-height: 36px;
+  padding: 7px 10px;
   border: 1px solid var(--ds-border-input, #8590a2);
   border-radius: var(--pos-radius-control);
   background: var(--ds-background-input, #ffffff);
   color: var(--ds-text, #172b4d);
   font: inherit;
+  line-height: 20px;
+}
+
+/* Text areas take the card's full width; dates, times and numbers stay short. */
+textarea.pos-input {
+  display: block;
+  max-width: none;
+  min-height: 80px;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
+input.pos-input[type='date'],
+input.pos-input[type='datetime-local'],
+input.pos-input[type='time'],
+input.pos-input[type='number'] {
+  max-width: var(--pos-field-short);
+}
+
+.pos-input:hover {
+  background: var(--ds-background-input-hovered, #f7f8f9);
+}
+
+.pos-input:focus,
+.pos-input:focus-visible {
+  outline: none;
+  border-color: var(--ds-border-focused, #388bff);
+  box-shadow: inset 0 0 0 1px var(--ds-border-focused, #388bff);
+}
+
+.pos-input:disabled {
+  border-color: var(--ds-border-disabled, #091e420f);
+  background: var(--ds-background-disabled, #091e4208);
+  color: var(--ds-text-disabled, #091e424f);
+  cursor: not-allowed;
 }
 
 .pos-input[aria-invalid='true'] {
