@@ -373,6 +373,19 @@ describe('Execution Center and start action', () => {
     });
   });
 
+  it('puts the runs first and folds the start form away', async () => {
+    const { container } = await mountShell('/executions', baseRoutes({ listExecutions: page([]) }));
+    await waitFor(() => {
+      expect(main(container).textContent).toContain('No runs yet');
+    });
+    const start = main(container).querySelector('[data-testid="start-run"]');
+    expect(start?.tagName).toBe('DETAILS');
+    expect(start?.hasAttribute('open')).toBe(false);
+    expect(start?.querySelector('form')).not.toBeNull();
+    const list = main(container).querySelector('section h2');
+    expect(list?.compareDocumentPosition(start as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('starts a run from a Jira issue key and opens it', async () => {
     const { container, requests, history } = await mountShell(
       '/executions',

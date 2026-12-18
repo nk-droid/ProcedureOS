@@ -25,7 +25,10 @@ const INPUT_FIELDS: readonly { name: string; label: MessageId }[] = [
 ];
 const CRITICALITIES = ['low', 'medium', 'high', 'critical'] as const;
 
-export function StartExecutionForm(): React.JSX.Element {
+/** `headingHidden` keeps the heading for assistive technology when a disclosure already names the form. */
+export function StartExecutionForm({
+  headingHidden = false,
+}: { headingHidden?: boolean } = {}): React.JSX.Element {
   const t = useT();
   const { navigate } = useRouter();
   const headingId = useId();
@@ -61,7 +64,7 @@ export function StartExecutionForm(): React.JSX.Element {
 
   return (
     <section className="pos-section" aria-labelledby={headingId}>
-      <h2 id={headingId} className="pos-section__title">
+      <h2 id={headingId} className={headingHidden ? 'pos-visually-hidden' : 'pos-section__title'}>
         <Msg id="pos.execution.start.title" />
       </h2>
       <form

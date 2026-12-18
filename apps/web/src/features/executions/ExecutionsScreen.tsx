@@ -8,6 +8,7 @@ import { Link } from '../../app/routing/Router.js';
 import { PageHeader } from '../../app/routing/screens.js';
 import type { ScreenProps } from '../../app/routing/screens.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
+import { Disclosure } from '../../app/ui/Disclosure.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 import { StartExecutionForm } from './StartExecutionForm.js';
 
@@ -37,7 +38,6 @@ export function ExecutionsScreen({ title }: ScreenProps): React.JSX.Element {
   return (
     <>
       <PageHeader title={title} />
-      <StartExecutionForm />
       <section className="pos-section" aria-labelledby={headingId}>
         <h2 id={headingId} className="pos-section__title">
           <Msg id="pos.execution.list.title" />
@@ -82,6 +82,9 @@ export function ExecutionsScreen({ title }: ScreenProps): React.JSX.Element {
           )}
         </DataBoundary>
       </section>
+      <Disclosure summary={<Msg id="pos.execution.start.title" />} testId="start-run">
+        <StartExecutionForm headingHidden />
+      </Disclosure>
     </>
   );
 }
