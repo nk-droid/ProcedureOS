@@ -3,17 +3,15 @@ import { token } from '@atlaskit/tokens';
 
 export type ActionAppearance = 'default' | 'primary';
 
-// Minimum 24×24 target (S17-DR-059); the browser focus ring is kept.
+// 32 px high like the app's buttons; minimum 24×24 target (S17-DR-059); the focus ring is kept.
 function buttonStyle(appearance: ActionAppearance, disabled: boolean): CSSProperties {
   const primary = appearance === 'primary';
   return {
-    minWidth: token('space.300'),
+    minWidth: token('space.400'),
     minHeight: token('space.400'),
     paddingInline: token('space.150'),
-    borderWidth: token('border.width'),
-    borderStyle: 'solid',
-    borderColor: primary ? token('color.border.brand') : token('color.border'),
-    borderRadius: token('radius.small'),
+    borderStyle: 'none',
+    borderRadius: token('radius.medium'),
     backgroundColor: disabled
       ? token('color.background.disabled')
       : primary
@@ -23,9 +21,9 @@ function buttonStyle(appearance: ActionAppearance, disabled: boolean): CSSProper
       ? token('color.text.disabled')
       : primary
         ? token('color.text.inverse')
-        : token('color.text'),
+        : token('color.text.subtle'),
     font: token('font.body'),
-    fontWeight: token('font.weight.medium'),
+    fontWeight: token('font.weight.semibold'),
     cursor: disabled ? 'not-allowed' : 'pointer',
   };
 }

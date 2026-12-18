@@ -566,32 +566,44 @@ a:hover {
   background: var(--ds-background-warning, #fff7d6);
 }
 
+/*
+ * Buttons: 32 px. Default is the quiet secondary (neutral fill), `--primary` the one action that
+ * moves the work on, `--subtle` a link-like action. Disabled reads as unavailable; busy (the
+ * label already says "Recording…") keeps its colour, dimmed, with a progress cursor.
+ */
 .pos-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   box-sizing: border-box;
-  min-width: 24px;
+  min-width: 32px;
   min-height: 32px;
   padding: 0 12px;
   border: 0;
   border-radius: var(--pos-radius-control);
   background: var(--ds-background-neutral, #091e420f);
-  color: var(--ds-text, #172b4d);
+  color: var(--ds-text-subtle, #44546f);
   font: inherit;
   font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
+  transition: background-color 120ms ease;
 }
 
 .pos-button:hover {
   background: var(--ds-background-neutral-hovered, #091e4224);
+  color: var(--ds-text, #172b4d);
+}
+
+.pos-button:active {
+  background: var(--ds-background-neutral-pressed, #091e424f);
 }
 
 .pos-button--primary {
-  min-height: 36px;
-  padding: 0 16px;
+  padding: 0 14px;
   background: var(--ds-background-brand-bold, #0c66e4);
   color: var(--ds-text-inverse, #ffffff);
 }
@@ -601,6 +613,10 @@ a:hover {
   color: var(--ds-text-inverse, #ffffff);
 }
 
+.pos-button--primary:active {
+  background: var(--ds-background-brand-bold-pressed, #09326c);
+}
+
 .pos-button--subtle {
   background: transparent;
   color: var(--ds-link, #0c66e4);
@@ -608,11 +624,31 @@ a:hover {
 
 .pos-button--subtle:hover {
   background: var(--ds-background-neutral-subtle-hovered, #091e420f);
+  color: var(--ds-link, #0c66e4);
 }
 
+.pos-button:disabled,
 .pos-button[aria-disabled='true'] {
+  background: var(--ds-background-disabled, #091e4208);
+  color: var(--ds-text-disabled, #091e424f);
   cursor: not-allowed;
-  opacity: 0.6;
+}
+
+.pos-button--subtle:disabled,
+.pos-button--subtle[aria-disabled='true'] {
+  background: transparent;
+}
+
+/* A primary action in flight: still the primary colour, dimmed, so it reads as "working". */
+.pos-button--primary:disabled,
+.pos-button--primary[aria-disabled='true'] {
+  background: var(--ds-background-brand-bold, #0c66e4);
+  color: var(--ds-text-inverse, #ffffff);
+  opacity: 0.55;
+}
+
+.pos-button[aria-busy='true'] {
+  cursor: progress;
 }
 
 .pos-dl {
