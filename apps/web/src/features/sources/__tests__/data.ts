@@ -72,5 +72,14 @@ export const CLAUSES = [
   ),
 ];
 
+/** A paragraph the source gave no clause id: its anchor is a hash path. */
+export const UNNUMBERED = {
+  ...clause(3, 'x', 'A free paragraph without a number.', 'Intro'),
+  anchor: 'h:_/p2~388badbf',
+  lineageKey: 'h:_/p2~388badbf',
+  explicitClauseId: null,
+  headingPath: [],
+};
+
 export const PROCEDURE_ID = uid('prc', '01JPRC1');
 export const COMPILATION_ID = uid('cmp', '01JCMP1');

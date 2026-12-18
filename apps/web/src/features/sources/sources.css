@@ -200,8 +200,8 @@
 
 .pos-sdiff__entry {
   display: grid;
-  grid-template-columns: 92px 72px minmax(0, 1fr);
-  align-items: baseline;
+  grid-template-columns: minmax(92px, 150px) minmax(72px, max-content) minmax(0, 1fr);
+  align-items: start;
   gap: var(--pos-space-150);
   padding: 9px 14px;
 }
@@ -212,6 +212,9 @@
 
 .pos-sdiff__entry .pos-lozenge {
   justify-self: start;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .pos-sdiff__text {
@@ -461,7 +464,9 @@
 }
 
 .pos-cite__id {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 12px;
+  font-weight: 500;
   color: var(--pos-text);
 }

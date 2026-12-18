@@ -4,6 +4,7 @@ import type { ClauseView, PrefixedId, SourceView } from '@procedureos/contracts'
 import { EmptyState, NotAvailableState } from '@procedureos/ui-kit';
 import { Msg, useT } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
+import { useHumanize } from '../../app/ui/humanize.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
 import type { PageTitle } from '../../app/routing/routes.js';
 import { Link } from '../../app/routing/Router.js';
@@ -13,8 +14,8 @@ import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { TechnicalDetails } from '../../app/ui/Disclosure.js';
 import { Lozenge } from '../../app/ui/Lozenge.js';
 import { PosTime } from '../../app/ui/PosTime.js';
-import { groupByKind } from './provenance.js';
-import type { Citation, CitationKind } from './provenance.js';
+import { elementKey, elementOf, groupByKind } from './provenance.js';
+import type { Citation, CitationElement } from './provenance.js';
 import { useClauseProvenance } from './useClauseProvenance.js';
 import type { ProvenanceState } from './useClauseProvenance.js';
 import './sources.css';
@@ -26,26 +27,57 @@ import './sources.css';
  * requirements and roles of the compiled procedure that cite it (CMP-012).
  */
 
-const KIND_LABELS: Readonly<Record<CitationKind, MessageId>> = {
+const KIND_LABELS: Readonly<Record<CitationElement, MessageId>> = {
   rule: 'pos.sources.cite.rule',
   obligation: 'pos.sources.cite.obligation',
   evidence: 'pos.sources.cite.evidence',
   role: 'pos.sources.cite.role',
-  other: 'pos.sources.cite.other',
+  policy: 'pos.sources.cite.policy',
+  contextRequirement: 'pos.sources.cite.contextRequirement',
+  contextFact: 'pos.sources.cite.contextFact',
+  scope: 'pos.sources.cite.scope',
+  decisionRules: 'pos.sources.cite.decisionRules',
+  step: 'pos.sources.cite.step',
 };
 
-/** The clause's heading line (it starts with its ID) and the text under it. */
-function clauseParts(clause: ClauseView): { title: string; body: string } {
+/** The number in an unnumbered paragraph's id: `h:_/p2~388badbf` is paragraph 2. */
+export function paragraphNumber(id: string): number | undefined {
+  const match = /\/p(\d+)(?:~|$)/.exec(id);
+  return match?.[1] === undefined ? undefined : Number(match[1]);
+}
+
+/**
+ * The clause's heading line (it starts with its ID) and the text under it. A clause without an
+ * explicit id is named in words, never by its raw anchor.
+ */
+function clauseParts(clause: ClauseView): {
+  title: string | null;
+  number: number | undefined;
+  raw: string;
+  body: string;
+} {
   const id = clause.explicitClauseId ?? clause.anchor;
   const newline = clause.text.indexOf('\n');
   const first = newline < 0 ? '' : clause.text.slice(0, newline).trim();
-  return first !== '' && first.startsWith(id)
-    ? { title: first, body: clause.text.slice(newline + 1).trim() }
-    : { title: id, body: clause.text };
+  if (first !== '' && first.startsWith(id)) {
+    return {
+      title: first,
+      number: undefined,
+      raw: id,
+      body: clause.text.slice(newline + 1).trim(),
+    };
+  }
+  if (clause.explicitClauseId === null) {
+    const number = paragraphNumber(id);
+    const path = number === undefined ? clause.headingPath.at(-1) : undefined;
+    return { title: path ?? null, number, raw: id, body: clause.text };
+  }
+  return { title: id, number: undefined, raw: id, body: clause.text };
 }
 
 function Citations({ citations }: { citations: readonly Citation[] }): React.JSX.Element {
   const t = useT();
+  const humanize = useHumanize();
   return (
     <ul className="pos-cites pos-clause__cites">
       {groupByKind(citations).flatMap(([kind, list]) =>
@@ -55,10 +87,13 @@ function Citations({ citations }: { citations: readonly Citation[] }): React.JSX
             className="pos-cite"
             data-kind={kind}
           >
-            <span className="pos-cite__kind">{t(KIND_LABELS[kind])}</span>{' '}
-            <code className="pos-cite__id" title={citation.pointer}>
-              {citation.id}
-            </code>
+            <span className="pos-cite__kind">{t(KIND_LABELS[elementOf(citation)])}</span>{' '}
+            <span
+              className="pos-cite__id"
+              title={citation.pointer === '' ? citation.id : citation.pointer}
+            >
+              {citation.label ?? humanize(elementKey(citation))}
+            </span>
           </li>
         )),
       )}
@@ -73,6 +108,7 @@ function ClauseRow({
   clause: ClauseView;
   provenance: ProvenanceState;
 }): React.JSX.Element {
+  const t = useT();
   const headingId = useId();
   const textId = useId();
   const textRef = useRef<HTMLParagraphElement>(null);
@@ -80,7 +116,12 @@ function ClauseRow({
   const [overflows, setOverflows] = useState(false);
   const citations =
     provenance.status === 'READY' ? (provenance.citations.get(clause.anchor) ?? []) : [];
-  const { title, body } = clauseParts(clause);
+  const { title: rawTitle, number, raw, body } = clauseParts(clause);
+  const title =
+    rawTitle ??
+    (number === undefined
+      ? t('pos.sources.clause.unnamed')
+      : t('pos.sources.clause.paragraph', { number }));
   // The text is held to one line; the toggle appears only when that line actually cuts it off.
   useLayoutEffect(() => {
     const element = textRef.current;
@@ -104,7 +145,7 @@ function ClauseRow({
       data-cited={citations.length > 0}
     >
       <div className="pos-srcclause__head">
-        <h3 id={headingId} className="pos-srcclause__title">
+        <h3 id={headingId} className="pos-srcclause__title" title={raw}>
           {title}
         </h3>
         {clause.headingPath.length === 0 ? null : (

@@ -19,7 +19,14 @@ import {
   SUMMARY_BASE,
   VERSION_DRAFT,
 } from '../../__tests__/procedureData.js';
-import { CLAUSES, SNAPSHOT_ID, SOURCE_ID, SOURCE_SUMMARY, SOURCE_VIEW } from './data.js';
+import {
+  CLAUSES,
+  SNAPSHOT_ID,
+  UNNUMBERED,
+  SOURCE_ID,
+  SOURCE_SUMMARY,
+  SOURCE_VIEW,
+} from './data.js';
 
 afterEach(unmountShell);
 
@@ -146,9 +153,9 @@ describe('Source detail with clause provenance (SEQ-02)', () => {
     );
     const card = main(container).querySelector('[data-clause="id:SQ-4.5"]');
     const text = card?.textContent ?? '';
-    expect(text).toContain('applicableQualityRisk');
-    expect(text).toContain('containmentRecord');
-    expect(text).toContain('qualityEngineer');
+    expect(text).toContain('Open quality risk on this scope');
+    expect(text).toContain('Containment record');
+    expect(text).toContain('Quality engineer');
     expect(text).toContain('Rule');
     expect(text).toContain('Evidence');
     expect(text).toContain('Role');
@@ -163,6 +170,48 @@ describe('Source detail with clause provenance (SEQ-02)', () => {
       compilationId: COMPILATION_ID,
       include: ['ir'],
     });
+  });
+
+  it('names unnumbered paragraphs and cited elements in words', async () => {
+    const target = (kind: string, id: string, pointer: string) => ({ kind, id, pointer });
+    const entry = (t: object) => ({
+      target: t,
+      clauses: [{ anchor: 'h:_/p2~388badbf', snapshotId: null }],
+      grounding: 'AUTHOR',
+    });
+    const ir = {
+      ...IR,
+      provenance: [
+        entry(target('other', '/roles/complianceReviewer', '/roles/complianceReviewer')),
+        entry(target('other', '/policies/approvalAuthority', '/policies/approvalAuthority')),
+        entry(target('other', 'collectSupplierIdentity', '/steps/0')),
+        entry(target('rule', 'applicableQualityRisk', '/decisionRules/0')),
+      ],
+    };
+    const { container } = await mountShell(
+      `/sources/${SOURCE_ID}`,
+      baseRoutes({
+        ...detailRoutes,
+        getSourceClauses: page([...CLAUSES, UNNUMBERED]),
+        getCompilationResult: okResponse({ ...SUMMARY_BASE, ir }),
+      }),
+    );
+    await waitFor(() => {
+      expect(
+        main(container).querySelector('[data-clause="h:_/p2~388badbf"] .pos-cite'),
+      ).not.toBeNull();
+    });
+    const card = main(container).querySelector('[data-clause="h:_/p2~388badbf"]');
+    expect(card?.querySelector('h3')?.textContent).toBe('Paragraph 2');
+    expect(card?.querySelector('h3')?.getAttribute('title')).toBe('h:_/p2~388badbf');
+    const chips = [...(card?.querySelectorAll('.pos-cite') ?? [])].map((c) => c.textContent);
+    expect(chips).toEqual([
+      'Rule Open quality risk on this scope',
+      'Role Compliance reviewer',
+      'Policy Approval authority',
+      'Step Collect supplier identity',
+    ]);
+    expect(card?.querySelector('.pos-cite__id')?.getAttribute('title')).toBe('/decisionRules/0');
   });
 
   it('can limit the list to cited clauses', async () => {
