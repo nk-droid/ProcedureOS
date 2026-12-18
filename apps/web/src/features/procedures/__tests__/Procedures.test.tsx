@@ -123,7 +123,9 @@ describe('Procedure detail (T17-017, SEQ-03)', () => {
   it('shows a diagnostic with code, message, location and fix before the correction', async () => {
     const { container } = await mountShell(path, detailRoutes());
     await waitFor(() => {
-      expect(main(container).querySelector('[data-testid="diagnostics"] table')).not.toBeNull();
+      expect(
+        main(container).querySelector('[data-testid="diagnostics"] .pos-diag__entries'),
+      ).not.toBeNull();
     });
     const row = main(container).querySelector('[data-severity="ERROR"]');
     expect(row?.textContent).toContain('UNREACHABLE_UNKNOWN_PATH');

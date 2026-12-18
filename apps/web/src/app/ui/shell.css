@@ -657,7 +657,7 @@ a:hover {
 
 .pos-dl {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 4px 16px;
   margin: 0;
 }
@@ -668,6 +668,7 @@ a:hover {
 
 .pos-dl dd {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .pos-updated {
@@ -684,6 +685,7 @@ a:hover {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   user-select: all;
+  overflow-wrap: anywhere;
 }
 
 /*

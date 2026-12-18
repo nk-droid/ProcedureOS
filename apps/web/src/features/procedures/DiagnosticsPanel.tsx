@@ -13,7 +13,7 @@ import './procedures.css';
 
 /*
  * Compile diagnostics (T17-017 thin, S06 `getCompilationResult`): one status line, then each error
- * or warning as a card with the suggested fix. The full table (code, message, location as a JSON
+ * or warning as a card with the suggested fix. Each one in full (code, message, location as a JSON
  * Pointer, fix) is under "Technical details". The notice that compilation checks structure, not
  * business correctness, comes from the server's `semanticBoundaryNotice` and is said once.
  */
@@ -25,21 +25,46 @@ const SEVERITY_LABELS: Readonly<Record<CompilerDiagnosticView['severity'], Messa
   HINT: 'pos.procedures.diagnostics.severity.hint',
 };
 
-function DiagnosticRow({ diagnostic }: { diagnostic: CompilerDiagnosticView }): React.JSX.Element {
+function DiagnosticEntry({
+  diagnostic,
+}: {
+  diagnostic: CompilerDiagnosticView;
+}): React.JSX.Element {
   return (
-    <tr data-severity={diagnostic.severity}>
-      <td>
-        <Msg id={SEVERITY_LABELS[diagnostic.severity]} />
-      </td>
-      <td>
-        <code className="pos-code">{diagnostic.code}</code>
-      </td>
-      <td>{diagnostic.message}</td>
-      <td>
-        <code className="pos-code">{diagnostic.pointer === '' ? '/' : diagnostic.pointer}</code>
-      </td>
-      <td>{diagnostic.fixHint ?? <Msg id="pos.procedures.diagnostics.noFix" />}</td>
-    </tr>
+    <li className="pos-diag__entry" data-severity={diagnostic.severity}>
+      <dl className="pos-dl">
+        <dt>
+          <Msg id="pos.procedures.diagnostics.col.severity" />
+        </dt>
+        <dd>
+          <Msg id={SEVERITY_LABELS[diagnostic.severity]} />
+        </dd>
+        <dt>
+          <Msg id="pos.procedures.diagnostics.col.code" />
+        </dt>
+        <dd>
+          <code className="pos-code">{diagnostic.code}</code>
+        </dd>
+        <dt>
+          <Msg id="pos.procedures.diagnostics.col.message" />
+        </dt>
+        <dd>{diagnostic.message}</dd>
+        <dt>
+          <Msg id="pos.procedures.diagnostics.col.location" />
+        </dt>
+        <dd>
+          <code className="pos-code">{diagnostic.pointer === '' ? '/' : diagnostic.pointer}</code>
+        </dd>
+        {diagnostic.fixHint === null ? null : (
+          <>
+            <dt>
+              <Msg id="pos.procedures.diagnostics.col.fix" />
+            </dt>
+            <dd>{diagnostic.fixHint}</dd>
+          </>
+        )}
+      </dl>
+    </li>
   );
 }
 
@@ -76,35 +101,14 @@ function TechnicalTable({
       description={<Msg id="pos.procedures.diagnostics.empty" />}
     />
   ) : (
-    <table className="pos-table">
-      <thead>
-        <tr>
-          <th scope="col">
-            <Msg id="pos.procedures.diagnostics.col.severity" />
-          </th>
-          <th scope="col">
-            <Msg id="pos.procedures.diagnostics.col.code" />
-          </th>
-          <th scope="col">
-            <Msg id="pos.procedures.diagnostics.col.message" />
-          </th>
-          <th scope="col">
-            <Msg id="pos.procedures.diagnostics.col.location" />
-          </th>
-          <th scope="col">
-            <Msg id="pos.procedures.diagnostics.col.fix" />
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {diagnostics.map((diagnostic, index) => (
-          <DiagnosticRow
-            key={`${diagnostic.code}:${diagnostic.pointer}:${String(index)}`}
-            diagnostic={diagnostic}
-          />
-        ))}
-      </tbody>
-    </table>
+    <ul className="pos-diag__entries">
+      {diagnostics.map((diagnostic, index) => (
+        <DiagnosticEntry
+          key={`${diagnostic.code}:${diagnostic.pointer}:${String(index)}`}
+          diagnostic={diagnostic}
+        />
+      ))}
+    </ul>
   );
 }
 

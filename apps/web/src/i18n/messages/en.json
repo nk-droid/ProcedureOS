@@ -798,7 +798,6 @@
   "pos.procedures.diagnostics.empty": "The compiler reported nothing for this version.",
   "pos.procedures.diagnostics.empty.title": "No diagnostics",
   "pos.procedures.diagnostics.fails": "Does not compile",
-  "pos.procedures.diagnostics.noFix": "No suggested fix",
   "pos.procedures.diagnostics.severity.error": "Error",
   "pos.procedures.diagnostics.severity.hint": "Hint",
   "pos.procedures.diagnostics.severity.info": "Info",

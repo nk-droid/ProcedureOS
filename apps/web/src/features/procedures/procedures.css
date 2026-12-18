@@ -777,3 +777,21 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Technical details: one compact entry per diagnostic; long hashes wrap instead of widening the rail. */
+.pos-diag__entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pos-space-100);
+  margin: var(--pos-space-100) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pos-diag__entry {
+  padding: var(--pos-space-100) var(--pos-space-150);
+  border: 1px solid var(--pos-border);
+  border-radius: var(--pos-radius-card);
+  background: var(--pos-surface);
+  font-size: 12px;
+}
