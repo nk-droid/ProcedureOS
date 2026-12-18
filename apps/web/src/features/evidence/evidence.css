@@ -1,0 +1,165 @@
+/* Evidence form: the form beside "The reviewer's checks" preview, and the assessment chips. */
+.pos-evidence-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: var(--pos-space-200);
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .pos-evidence-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pos-evidence-form__main > * + * {
+  margin-top: var(--pos-space-150);
+}
+
+.pos-scope-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  background: var(--pos-surface-sunken);
+  color: var(--pos-text);
+}
+
+.pos-scope-line__note {
+  color: var(--ds-text-subtle, #44546f);
+  font-size: 12px;
+}
+
+.pos-value-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px minmax(0, 2fr) auto;
+  gap: 8px;
+  align-items: start;
+  margin-bottom: 8px;
+}
+
+@media (max-width: 760px) {
+  .pos-value-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pos-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  min-height: 32px;
+  padding: 3px 6px;
+  border: 1px solid var(--pos-border);
+  border-radius: 4px;
+  background: var(--pos-surface);
+}
+
+.pos-tags__input {
+  flex: 1 1 80px;
+  min-width: 80px;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  background: transparent;
+}
+
+.pos-tags__remove {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  padding: 0;
+}
+
+.pos-segmented {
+  display: inline-flex;
+  border: 1px solid var(--pos-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.pos-segmented__option {
+  border: 0;
+  padding: 6px 12px;
+  font: inherit;
+  cursor: pointer;
+  background: var(--pos-surface);
+  color: var(--pos-text);
+}
+
+.pos-segmented__option[aria-pressed='true'] {
+  background: var(--ds-background-selected, #e9f2ff);
+  color: var(--ds-text-selected, #0c66e4);
+  font-weight: 600;
+}
+
+.pos-checks-panel {
+  padding: var(--pos-space-150);
+  border: 1px solid var(--pos-border);
+  border-radius: var(--pos-radius-card);
+  background: var(--pos-surface-sunken);
+}
+
+.pos-checks-panel__list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.pos-checks-panel__item {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 13px;
+}
+
+.pos-checks-panel__mark {
+  font-weight: 700;
+}
+
+.pos-checks-panel__item--pass .pos-checks-panel__mark {
+  color: var(--ds-text-success, #216e4e);
+}
+
+.pos-checks-panel__item--todo .pos-checks-panel__mark {
+  color: var(--ds-text-subtle, #44546f);
+}
+
+.pos-check-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.pos-check-chip {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--ds-text-success, #216e4e);
+  background: var(--ds-background-success, #dcfff1);
+}
+
+.pos-check-chip--fail {
+  color: var(--ds-text-danger, #ae2e24);
+  background: var(--ds-background-danger, #ffeceb);
+}
+
+.pos-check-chip--muted {
+  color: var(--ds-text-subtle, #44546f);
+  background: var(--ds-background-neutral, #f1f2f4);
+}

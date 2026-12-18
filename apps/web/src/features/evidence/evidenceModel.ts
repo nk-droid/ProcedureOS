@@ -16,7 +16,17 @@ export function submittableTypes(item: RequiredEvidenceItem): readonly Submittab
 export const isSubmittable = (type: EvidenceType): type is SubmittableType =>
   (R1_EVIDENCE_TYPES as readonly string[]).includes(type);
 
-export type FieldRow = { readonly id: number; readonly key: string; readonly value: string };
+export type FieldKind = 'text' | 'number' | 'list' | 'date';
+
+export type FieldRow = {
+  readonly id: number;
+  readonly key: string;
+  readonly value: string;
+  /** How the value is entered; absent means `text`. */
+  readonly kind?: FieldKind;
+  /** The entries of a `list` row. */
+  readonly tags?: readonly string[];
+};
 
 type Json = string | number | boolean | Json[] | { [key: string]: Json };
 
@@ -40,12 +50,35 @@ export function parseFieldValue(raw: string): Json {
   return text;
 }
 
+/** A number input's text: a whole number is sent as a number, a decimal as text (as the server takes it). */
+function numberValue(raw: string): Json {
+  const text = raw.trim();
+  return /^-?\d{1,15}$/.test(text) ? Number(text) : text;
+}
+
+/** The value a row sends, or undefined when it is empty. */
+export function rowValue(row: FieldRow): Json | undefined {
+  switch (row.kind ?? 'text') {
+    case 'list':
+      return (row.tags ?? []).length === 0 ? undefined : [...(row.tags ?? [])];
+    case 'number':
+      return row.value.trim() === '' ? undefined : numberValue(row.value);
+    case 'date': {
+      const time = new Date(row.value).getTime();
+      return row.value === '' || Number.isNaN(time) ? undefined : new Date(time).toISOString();
+    }
+    case 'text':
+      return row.value.trim() === '' ? undefined : parseFieldValue(row.value);
+  }
+}
+
 /** The structured fields to send: rows with a name and a value. */
 export function structuredFields(rows: readonly FieldRow[]): Record<string, Json> {
   const fields: Record<string, Json> = {};
   for (const row of rows) {
     const key = row.key.trim();
-    if (key !== '' && row.value.trim() !== '') fields[key] = parseFieldValue(row.value);
+    const value = rowValue(row);
+    if (key !== '' && value !== undefined) fields[key] = value;
   }
   return fields;
 }

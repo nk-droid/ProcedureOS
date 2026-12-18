@@ -37,3 +37,19 @@ describe('evidence field values (beat 6 sample evidence)', () => {
     });
   });
 });
+
+describe('typed value rows (payload shape)', () => {
+  it('sends a list as an array, a whole number as a number, a decimal as text and a date as ISO', () => {
+    const rows = [
+      { id: 0, key: 'lots', value: '', kind: 'list' as const, tags: ['A', 'B'] },
+      { id: 1, key: 'count', value: '4', kind: 'number' as const },
+      { id: 2, key: 'torque', value: '480.5', kind: 'number' as const },
+      { id: 3, key: 'at', value: '2026-12-01T10:00', kind: 'date' as const },
+      { id: 4, key: 'empty', value: '', kind: 'list' as const, tags: [] },
+    ];
+    const fields = structuredFields(rows);
+    expect(fields).toMatchObject({ lots: ['A', 'B'], count: 4, torque: '480.5' });
+    expect(fields.at).toBe(new Date('2026-12-01T10:00').toISOString());
+    expect(fields).not.toHaveProperty('empty');
+  });
+});

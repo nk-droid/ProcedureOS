@@ -6,19 +6,25 @@ import type {
   RequiredEvidenceItem,
 } from '@procedureos/contracts';
 import { Msg, useT } from '../../app/i18n/Msg.js';
+import type { MessageId } from '../../app/i18n/messages.js';
 import { fieldErrorMessageId } from '../../app/state/fieldErrors.js';
 import { CommandFeedback } from '../../app/state/OutcomeUnknown.js';
 import { useCommand } from '../../app/state/useCommand.js';
 import { Field } from '../../app/ui/Field.js';
+import { useHumanize } from '../../app/ui/humanize.js';
 import { CheckResults } from './CheckResults.js';
+import { TagInput } from './TagInput.js';
+import './evidence.css';
 import { stepsFor, structuredFields, submittableTypes } from './evidenceModel.js';
-import type { FieldRow, SubmittableType } from './evidenceModel.js';
+import type { FieldKind, FieldRow, SubmittableType } from './evidenceModel.js';
 
 /*
  * Submits structured or attestation evidence for one obligation (T12-032 thin, S12 `submitEvidence`).
  * The server judges the evidence: the form shows its answer (checks, method, acceptance, gate
  * reasons) and never computes acceptance. Input stays after any rejection.
  */
+
+const KINDS: readonly FieldKind[] = ['text', 'number', 'list', 'date'];
 
 const emptyRow = (id: number): FieldRow => ({ id, key: '', value: '' });
 
@@ -36,6 +42,7 @@ export function EvidenceSubmitForm({
   refreshing: boolean;
 }): React.JSX.Element | null {
   const t = useT();
+  const humanize = useHumanize();
   const types = submittableTypes(item);
   const steps = stepsFor(item, run);
   const [type, setType] = useState<SubmittableType>(types[0] ?? 'STRUCTURED_VALUE');
@@ -66,6 +73,14 @@ export function EvidenceSubmitForm({
   const incomplete =
     step === undefined ||
     (type === 'STRUCTURED_VALUE' ? Object.keys(fields).length === 0 : statement.trim() === '');
+  const scopeParts = Object.values(run.scopeDimensions ?? {});
+  const checks: readonly { id: MessageId; pass: boolean }[] = [
+    type === 'STRUCTURED_VALUE'
+      ? { id: 'pos.evidence.preview.values', pass: Object.keys(fields).length > 0 }
+      : { id: 'pos.evidence.preview.statement', pass: statement.trim() !== '' },
+    { id: 'pos.evidence.preview.step', pass: step !== undefined },
+    { id: 'pos.evidence.preview.scope', pass: scopeParts.length > 0 || run.scope !== undefined },
+  ];
   const validation = submit.phase === 'REJECTED' && submit.error?.code === 'VALIDATION_FAILED';
 
   const onSubmit = (event: FormEvent<HTMLFormElement>): void => {
@@ -99,157 +114,228 @@ export function EvidenceSubmitForm({
       data-testid="evidence-submit-form"
       data-obligation={item.obligationKey}
     >
-      <h5 className="pos-section__title">
-        <Msg id="pos.evidence.submit.title" />
-      </h5>
-      {types.length > 1 ? (
-        <Field label="pos.evidence.submit.type">
-          {(ids) => (
-            <select
-              {...ids}
-              className="pos-input"
-              name="type"
-              value={type}
-              onChange={(event) => {
-                setType(event.target.value as SubmittableType);
-              }}
-            >
-              {types.map((option) => (
-                <option key={option} value={option}>
-                  {t(
-                    option === 'STRUCTURED_VALUE'
-                      ? 'pos.evidence.type.structured'
-                      : 'pos.evidence.type.attestation',
+      <div className="pos-evidence-form">
+        <div className="pos-evidence-form__main">
+          <h5 className="pos-section__title">
+            <Msg id="pos.evidence.submit.title" />
+          </h5>
+          {scopeParts.length === 0 ? null : (
+            <p className="pos-scope-line" data-testid="evidence-scope">
+              <span>{scopeParts.join(' · ')}</span>
+              <span className="pos-scope-line__note">
+                <Msg id="pos.evidence.submit.scopeNote" />
+              </span>
+            </p>
+          )}
+          {types.length > 1 ? (
+            <Field label="pos.evidence.submit.type">
+              {(ids) => (
+                <select
+                  {...ids}
+                  className="pos-input"
+                  name="type"
+                  value={type}
+                  onChange={(event) => {
+                    setType(event.target.value as SubmittableType);
+                  }}
+                >
+                  {types.map((option) => (
+                    <option key={option} value={option}>
+                      {t(
+                        option === 'STRUCTURED_VALUE'
+                          ? 'pos.evidence.type.structured'
+                          : 'pos.evidence.type.attestation',
+                      )}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          ) : null}
+          {steps.length > 1 ? (
+            <Field label="pos.evidence.submit.step">
+              {(ids) => (
+                <select
+                  {...ids}
+                  className="pos-input"
+                  name="stepId"
+                  value={step?.stepId ?? ''}
+                  onChange={(event) => {
+                    setStepId(event.target.value);
+                  }}
+                >
+                  {steps.map((option) => (
+                    <option key={option.stepId} value={option.stepId}>
+                      {humanize(option.nodeId)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          ) : null}
+          {type === 'ATTESTATION' ? (
+            <Field label="pos.evidence.submit.statement" hint="pos.evidence.submit.statementHint">
+              {(ids) => (
+                <textarea
+                  {...ids}
+                  className="pos-input"
+                  name="statement"
+                  rows={3}
+                  value={statement}
+                  onChange={(event) => {
+                    setStatement(event.target.value);
+                  }}
+                />
+              )}
+            </Field>
+          ) : null}
+          <fieldset className="pos-field">
+            <legend className="pos-field__label">
+              <Msg
+                id={
+                  type === 'ATTESTATION'
+                    ? 'pos.evidence.submit.fieldsOptional'
+                    : 'pos.evidence.submit.fields'
+                }
+              />
+            </legend>
+            <p className="pos-field__hint">
+              <Msg id="pos.evidence.submit.fieldsHint" />
+            </p>
+            {rows.map((row, index) => {
+              const kind = row.kind ?? 'text';
+              const patch = (change: Partial<FieldRow>): void => {
+                setRows(rows.map((r) => (r.id === row.id ? { ...r, ...change } : r)));
+              };
+              const valueLabel = t('pos.evidence.submit.fieldValue', { n: index + 1 });
+              return (
+                <div key={row.id} className="pos-value-row" data-row={index}>
+                  <input
+                    className="pos-input"
+                    name={`field-key-${String(index)}`}
+                    aria-label={t('pos.evidence.submit.fieldName', { n: index + 1 })}
+                    value={row.key}
+                    onChange={(event) => {
+                      patch({ key: event.target.value });
+                    }}
+                  />
+                  <select
+                    className="pos-input"
+                    aria-label={t('pos.evidence.submit.fieldKind', { n: index + 1 })}
+                    value={kind}
+                    onChange={(event) => {
+                      patch({ kind: event.target.value as FieldKind });
+                    }}
+                  >
+                    {KINDS.map((option) => (
+                      <option key={option} value={option}>
+                        {t(`pos.evidence.kind.${option}`)}
+                      </option>
+                    ))}
+                  </select>
+                  {kind === 'list' ? (
+                    <TagInput
+                      label={valueLabel}
+                      tags={row.tags ?? []}
+                      onChange={(tags) => {
+                        patch({ tags });
+                      }}
+                    />
+                  ) : (
+                    <input
+                      className="pos-input"
+                      name={`field-value-${String(index)}`}
+                      type={
+                        kind === 'number' ? 'number' : kind === 'date' ? 'datetime-local' : 'text'
+                      }
+                      {...(kind === 'number' ? { step: 'any' } : {})}
+                      aria-label={valueLabel}
+                      value={row.value}
+                      onChange={(event) => {
+                        patch({ value: event.target.value });
+                      }}
+                    />
                   )}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-      ) : null}
-      {steps.length > 1 ? (
-        <Field label="pos.evidence.submit.step">
-          {(ids) => (
-            <select
-              {...ids}
-              className="pos-input"
-              name="stepId"
-              value={step?.stepId ?? ''}
-              onChange={(event) => {
-                setStepId(event.target.value);
+                  {rows.length > 1 ? (
+                    <button
+                      type="button"
+                      className="pos-button pos-button--subtle"
+                      onClick={() => {
+                        setRows(rows.filter((r) => r.id !== row.id));
+                      }}
+                    >
+                      <Msg id="pos.evidence.submit.removeField" values={{ n: index + 1 }} />
+                    </button>
+                  ) : null}
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              className="pos-button pos-button--subtle"
+              onClick={() => {
+                setRows([...rows, emptyRow(nextId)]);
+                setNextId(nextId + 1);
               }}
             >
-              {steps.map((option) => (
-                <option key={option.stepId} value={option.stepId}>
-                  {option.nodeId}
-                </option>
+              <Msg id="pos.evidence.submit.addField" />
+            </button>
+          </fieldset>
+          {validation ? (
+            <ul id={errorsId} role="alert" className="pos-field__error">
+              {submit.error.fieldErrors.map((error) => (
+                <li key={`${error.path}:${error.code}`}>
+                  <code className="pos-code">{error.path}</code>{' '}
+                  <Msg id={fieldErrorMessageId(error.code)} />
+                </li>
               ))}
-            </select>
-          )}
-        </Field>
-      ) : null}
-      {type === 'ATTESTATION' ? (
-        <Field label="pos.evidence.submit.statement" hint="pos.evidence.submit.statementHint">
-          {(ids) => (
-            <textarea
-              {...ids}
-              className="pos-input"
-              name="statement"
-              rows={3}
-              value={statement}
-              onChange={(event) => {
-                setStatement(event.target.value);
-              }}
+            </ul>
+          ) : (
+            <CommandFeedback
+              command={submit}
+              headingLevel={6}
+              onRefresh={onRefresh}
+              refreshing={refreshing}
             />
           )}
-        </Field>
-      ) : null}
-      <fieldset className="pos-field">
-        <legend className="pos-field__label">
-          <Msg
-            id={
-              type === 'ATTESTATION'
-                ? 'pos.evidence.submit.fieldsOptional'
-                : 'pos.evidence.submit.fields'
-            }
-          />
-        </legend>
-        <p className="pos-field__hint">
-          <Msg id="pos.evidence.submit.fieldsHint" />
-        </p>
-        {rows.map((row, index) => (
-          <div key={row.id} className="pos-field-row" data-row={index}>
-            <input
-              className="pos-input"
-              name={`field-key-${String(index)}`}
-              aria-label={t('pos.evidence.submit.fieldName', { n: index + 1 })}
-              value={row.key}
-              onChange={(event) => {
-                setRows(rows.map((r) => (r.id === row.id ? { ...r, key: event.target.value } : r)));
-              }}
-            />{' '}
-            <input
-              className="pos-input"
-              name={`field-value-${String(index)}`}
-              aria-label={t('pos.evidence.submit.fieldValue', { n: index + 1 })}
-              value={row.value}
-              onChange={(event) => {
-                setRows(
-                  rows.map((r) => (r.id === row.id ? { ...r, value: event.target.value } : r)),
-                );
-              }}
-            />{' '}
-            {rows.length > 1 ? (
-              <button
-                type="button"
-                className="pos-button pos-button--subtle"
-                onClick={() => {
-                  setRows(rows.filter((r) => r.id !== row.id));
-                }}
-              >
-                <Msg id="pos.evidence.submit.removeField" values={{ n: index + 1 }} />
-              </button>
-            ) : null}
+          <div className="pos-form__actions">
+            <button
+              type="submit"
+              className="pos-button pos-button--primary"
+              aria-disabled={incomplete || submit.submitting || undefined}
+            >
+              <Msg
+                id={
+                  submit.submitting
+                    ? 'pos.evidence.submit.submitting'
+                    : 'pos.evidence.submit.action'
+                }
+              />
+            </button>
           </div>
-        ))}
-        <button
-          type="button"
-          className="pos-button pos-button--subtle"
-          onClick={() => {
-            setRows([...rows, emptyRow(nextId)]);
-            setNextId(nextId + 1);
-          }}
-        >
-          <Msg id="pos.evidence.submit.addField" />
-        </button>
-      </fieldset>
-      {validation ? (
-        <ul id={errorsId} role="alert" className="pos-field__error">
-          {submit.error.fieldErrors.map((error) => (
-            <li key={`${error.path}:${error.code}`}>
-              <code className="pos-code">{error.path}</code>{' '}
-              <Msg id={fieldErrorMessageId(error.code)} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <CommandFeedback
-          command={submit}
-          headingLevel={6}
-          onRefresh={onRefresh}
-          refreshing={refreshing}
-        />
-      )}
-      <div className="pos-form__actions">
-        <button
-          type="submit"
-          className="pos-button pos-button--primary"
-          aria-disabled={incomplete || submit.submitting || undefined}
-        >
-          <Msg
-            id={submit.submitting ? 'pos.evidence.submit.submitting' : 'pos.evidence.submit.action'}
-          />
-        </button>
+        </div>
+        <aside className="pos-checks-panel" data-testid="evidence-preview">
+          <h5 className="pos-eyebrow">
+            <Msg id="pos.evidence.preview.title" />
+          </h5>
+          <ul className="pos-checks-panel__list">
+            {checks.map((check) => (
+              <li
+                key={check.id}
+                className={`pos-checks-panel__item pos-checks-panel__item--${check.pass ? 'pass' : 'todo'}`}
+                data-pass={String(check.pass)}
+              >
+                <span className="pos-checks-panel__mark" aria-hidden="true">
+                  {check.pass ? '\u2713' : '\u25CB'}
+                </span>
+                <Msg id={check.id} />
+              </li>
+            ))}
+          </ul>
+          <p className="pos-help">
+            <Msg id="pos.evidence.preview.note" />
+          </p>
+        </aside>
       </div>
       {result === undefined ? null : (
         <div role="status" data-testid="evidence-submitted">
