@@ -38,6 +38,33 @@ const tenantRow = (tenant: TenantId): readonly CrossTenantParent[] => [
   },
 ];
 
+/** A live tenant and its SAMPLE tenant (migration 0032), for the sample workspace pointer. */
+const sampleTenantIds = new Map<TenantId, string>();
+const sampleTenantOf = (tenant: TenantId): string => {
+  let id = sampleTenantIds.get(tenant);
+  if (id === undefined) {
+    id = ids.next('tnt');
+    sampleTenantIds.set(tenant, id);
+  }
+  return id;
+};
+const sampleParents = (tenant: TenantId): readonly CrossTenantParent[] => [
+  ...tenantRow(tenant),
+  {
+    table: 'public.tenants',
+    row: {
+      id: sampleTenantOf(tenant),
+      cloud_id: `sample-${sampleTenantOf(tenant).slice(4).toLowerCase()}`,
+      environment: 'development',
+      status: 'ACTIVE',
+      provisioned_via: 'SAMPLE_WORKSPACE',
+      data_region: 'aws:us-west-2',
+      kind: 'SAMPLE',
+      sample_of_tenant_id: tenant,
+    },
+  },
+];
+
 /** One custom role per tenant, with an ID derived from the tenant's. */
 const roleIdOf = (tenant: TenantId) => `rol_${tenant.slice(4)}`;
 const roleRow = (tenant: TenantId): CrossTenantParent => ({
@@ -1235,6 +1262,46 @@ const TENANT_TABLES: readonly CrossTenantTable[] = [
       attested_at: new Date('2026-12-18T10:00:00.000Z'),
       verified_via_api: true,
     }),
+  },
+  {
+    table: 'public.extraction_runs',
+    parents: tenantRow,
+    row: () => ({
+      id: ids.next('exr'),
+      source_id: ids.next('src'),
+      snapshot_id: ids.next('snp'),
+      procedure_id: ids.next('prc'),
+      requested_mode: 'AI',
+      mode: 'AI',
+      kind: 'FULL',
+      status: 'QUEUED',
+      stage: 'QUEUED',
+      requested_by: 'user:557058:admin',
+      correlation_id: ids.next('cor'),
+    }),
+  },
+  {
+    table: 'public.extraction_ai_usage',
+    parents: tenantRow,
+    row: (n) => ({
+      usage_date: new Date(Date.UTC(2026, 11, 1 + n)).toISOString().slice(0, 10),
+      calls: n,
+    }),
+  },
+  {
+    // The live tenant's pointer names its sample tenant, seeded beside it.
+    table: 'public.sample_workspaces',
+    parents: sampleParents,
+    row: (_n, tenant) => ({
+      sample_tenant_id: sampleTenantOf(tenant),
+      status: 'LOADING',
+      loaded_by: '557058:admin',
+    }),
+  },
+  {
+    table: 'public.sample_workspace_state',
+    parents: tenantRow,
+    row: () => ({ sop_page_version: 1 }),
   },
   {
     table: 'public.kernel_test_rls_ref',
