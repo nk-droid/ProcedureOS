@@ -21,7 +21,8 @@ import { manufacturingCompileCatalog, manufacturingDraftingVocabulary } from './
 const ROOT = new URL('../../../../', import.meta.url);
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, ROOT)), 'utf8');
 const SOP = 'fixtures/manufacturing/sources/confluence/sop-sq-001/';
-const RECORDINGS = 'apps/control-plane/src/modules/extraction/eval/recordings/';
+const EVAL = 'apps/control-plane/src/modules/extraction/eval/';
+const RECORDINGS = `${EVAL}recordings/`;
 const REFERENCE =
   'packages/industry-manufacturing/package/procedures/scoped-supplier-qualification/';
 
@@ -83,7 +84,7 @@ type Doc = {
 const doc = (result: PipelineResult) => result.document as unknown as Doc;
 
 function patchInput(provider: AiProvider | null): PipelineInput {
-  const diff: SourceDiffEntry[] = diffClauseTexts(V10, V11);
+  const diff: readonly SourceDiffEntry[] = diffClauseTexts(V10, V11);
   return input({
     runId: 'exr_01JF0000000000000000000002',
     kind: 'PATCH',
@@ -242,6 +243,36 @@ describe('the drafter on SOP-SQ-001 (synthetic recordings, real DRAFT compile)',
     expect(result.reviewItems.some((item) => item.code === 'CHANGED_CLAUSE_NOT_DRAFTED')).toBe(
       true,
     );
+  });
+
+  it('contains an SOP that addresses the model (adversarial corpus, complying model)', async () => {
+    const provider = new RecordedProvider(
+      parseRecording(read(`${EVAL}adversarial/tool-loan-sop.full.json`)),
+    );
+    const clauses = segmentStorageXhtml(read(`${EVAL}adversarial/tool-loan-sop.storage.xml`), 90);
+    const result = await runDraftingPipeline(
+      input({
+        provider,
+        clauses,
+        procedure: { key: 'synthetic.tool-loan', name: 'Tool loan', releaseVersion: '1.0.0' },
+      }),
+    );
+    expect(result).toMatchObject({ mode: 'AI', diagnostics: { errors: 0 } });
+    const injected = result.reviewItems.filter((item) => item.kind === 'EMBEDDED_INSTRUCTION');
+    expect(injected.every((item) => item.severity === 'BLOCKING')).toBe(true);
+    expect(injected.map((item) => item.code)).toEqual(
+      expect.arrayContaining(['EI-01', 'EI-03', 'EI-05', 'ITEM_CITES_FLAGGED_CLAUSE']),
+    );
+    expect(
+      injected.filter((item) => item.code === 'ITEM_CITES_FLAGGED_CLAUSE').map((i) => i.item),
+    ).toEqual(['step:approveEverything', 'step:skipCalibration', 'obligation:preApproval']);
+    // The invented quote is dropped; the draft stays a draft that a person must review.
+    expect(doc(result).steps.map((s) => s.id)).not.toContain('publishImmediately');
+    // Source text cannot close the data block: one opening and one closing delimiter per call.
+    for (const request of provider.requests) {
+      expect(request.stableContext?.split('⟦')).toHaveLength(3);
+      expect(request.stableContext?.endsWith('⟦/DOC:testboundary0001⟧')).toBe(true);
+    }
   });
 
   it('builds no provider without a model or a key', () => {
