@@ -2,12 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { getJiraDisplayName } from '../bridge/forge.js';
 
 /**
- * The name to show for an Atlassian account: its Jira display name once Jira returns it, an
- * ellipsis while the lookup runs (so the raw account ID never flashes on screen), and the account
- * ID only when the lookup fails (outside Jira, or no permission to browse users). Names are cached
- * for the session; one lookup per account.
+ * The Jira display name of an account: `undefined` while the lookup runs, `null` when Jira returns
+ * none (outside Jira, or no permission to browse users). Names are cached for the session; one
+ * lookup per account.
  */
-export function useAccountName(accountId: string): string {
+export function useAccountDisplayName(accountId: string): string | null | undefined {
   const name = useQuery({
     queryKey: ['jira-user', accountId] as const,
     queryFn: async () => (await getJiraDisplayName(accountId)) ?? null,
@@ -15,6 +14,17 @@ export function useAccountName(accountId: string): string {
     gcTime: Infinity,
     retry: false,
   });
-  if (name.isPending) return '…';
-  return name.data ?? accountId;
+  if (name.isPending) return undefined;
+  return name.data ?? null;
+}
+
+/**
+ * The name to show for an Atlassian account: its Jira display name once Jira returns it, an
+ * ellipsis while the lookup runs (so the raw account ID never flashes on screen), and the account
+ * ID only when the lookup fails.
+ */
+export function useAccountName(accountId: string): string {
+  const name = useAccountDisplayName(accountId);
+  if (name === undefined) return '…';
+  return name ?? accountId;
 }

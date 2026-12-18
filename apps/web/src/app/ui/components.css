@@ -1,0 +1,346 @@
+/*
+ * Styles of the shared components in `src/app/ui` (Lozenge is in shell.css). Static stylesheet,
+ * no inline style (Custom UI CSP) [VERIFY: SPK-01 Q08]; colours are Atlassian tokens or the accent.
+ */
+
+/* ---- ProgressRing / ProgressSegments -------------------------------------------------------- */
+.pos-ring {
+  flex: 0 0 auto;
+}
+
+.pos-ring__track {
+  stroke: var(--pos-surface-sunken);
+}
+
+.pos-ring__value {
+  stroke: var(--pos-accent);
+}
+
+.pos-ring__text {
+  fill: var(--pos-text);
+  font-weight: 700;
+}
+
+.pos-segments {
+  display: flex;
+  gap: 4px;
+  min-width: 80px;
+}
+
+.pos-segments__seg {
+  flex: 1 1 0;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--pos-border);
+}
+
+.pos-segments__seg--done {
+  background: var(--pos-accent);
+}
+
+.pos-segments__seg--current {
+  background: var(--ds-background-warning-bold, #f5cd47);
+}
+
+.pos-segments__seg--refused {
+  background: var(--ds-background-danger-bold, #c9372c);
+}
+
+/* A progress card: ring plus "N of M done" and who is next. */
+.pos-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--pos-space-200);
+  padding: var(--pos-space-150) 20px var(--pos-space-150) 14px;
+  border: 1px solid var(--pos-border);
+  border-radius: 14px;
+  background: var(--pos-surface);
+}
+
+.pos-progress__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pos-progress__count {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.pos-progress__next {
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-progress__next strong {
+  color: var(--ds-text-warning, #a54800);
+}
+
+/* ---- Avatar / PersonChip -------------------------------------------------------------------- */
+.pos-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  font-weight: 700;
+  color: var(--ds-text, #172b4d);
+  background: var(--ds-background-accent-gray-subtler, #dcdfe4);
+}
+
+.pos-avatar--medium {
+  width: 30px;
+  height: 30px;
+  font-size: 11px;
+}
+
+.pos-avatar--small {
+  width: 22px;
+  height: 22px;
+  font-size: 9px;
+}
+
+.pos-avatar--c0 {
+  background: var(--ds-background-accent-yellow-subtler, #f8e6a0);
+}
+
+.pos-avatar--c1 {
+  background: var(--ds-background-accent-blue-subtler, #cce0ff);
+}
+
+.pos-avatar--c2 {
+  background: var(--ds-background-accent-purple-subtler, #dfd8fd);
+}
+
+.pos-avatar--c3 {
+  background: var(--ds-background-accent-teal-subtler, #c6edfb);
+}
+
+.pos-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pos-person__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.pos-person__detail {
+  flex: 0 1 auto;
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pos-space-150);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---- StepGroup / StepRow -------------------------------------------------------------------- */
+.pos-stage__head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 14px 24px 6px;
+}
+
+.pos-stage__count {
+  font-size: 12px;
+  color: var(--pos-text-subtlest);
+}
+
+.pos-steps {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The line joining the state icons of a stage. */
+.pos-steps::before {
+  content: '';
+  position: absolute;
+  left: 34px;
+  top: 18px;
+  bottom: 18px;
+  width: 2px;
+  background: var(--pos-border-soft);
+}
+
+.pos-step {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 9px 24px;
+}
+
+.pos-step__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 22px;
+  box-sizing: border-box;
+  height: 22px;
+  margin-top: 1px;
+  border: 2px solid var(--ds-border-bold, #8590a2);
+  border-radius: 50%;
+  background: var(--pos-surface);
+}
+
+.pos-step__icon--done {
+  border: 0;
+  background: var(--ds-background-success-bold, #1f845a);
+}
+
+.pos-step__check {
+  stroke: var(--ds-icon-inverse, #ffffff);
+}
+
+.pos-step__icon--waiting {
+  border-color: var(--ds-border-information, #1d7afc);
+}
+
+.pos-step__icon--turn {
+  border-color: var(--ds-background-warning-bold, #f5cd47);
+}
+
+.pos-step__icon--refused {
+  border-color: var(--ds-border-danger, #e2483d);
+}
+
+.pos-step__icon--restricted {
+  border-color: var(--ds-border-discovery, #8270db);
+}
+
+.pos-step__body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--pos-space-150);
+  min-width: 0;
+  padding: 1px 0;
+}
+
+.pos-step__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pos-step__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pos-step--neutral .pos-step__title {
+  color: var(--pos-text-subtle);
+}
+
+.pos-step__detail {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-step__card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px var(--pos-space-200);
+  border-radius: 10px;
+  background: var(--ds-background-warning, #fff7d6);
+}
+
+.pos-step__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--pos-space-150);
+}
+
+.pos-step--expanded .pos-step__head .pos-step__title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.pos-step__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* An embedded task card inside an expanded step sits flat on the step's card. */
+.pos-step__card .pos-card {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+/* ---- "Why this route" chain ------------------------------------------------------------------ */
+.pos-chain {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pos-chain__link {
+  display: flex;
+  gap: var(--pos-space-150);
+}
+
+.pos-chain__rail {
+  display: flex;
+  flex: 0 0 28px;
+  flex-direction: column;
+  align-items: center;
+}
+
+.pos-chain__tag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--pos-text-subtle);
+  background: var(--pos-surface-sunken);
+}
+
+.pos-chain__line {
+  flex: 1;
+  width: 2px;
+  min-height: 12px;
+  background: var(--pos-border-soft);
+}
+
+.pos-chain__link:last-child .pos-chain__line {
+  display: none;
+}
+
+.pos-chain__text {
+  padding: 4px 0 14px;
+  overflow-wrap: anywhere;
+}

@@ -7,6 +7,7 @@ import { enableForgeTheme } from './bridge/forge.js';
 import type { Entry } from './surface.js';
 import './ui/design-tokens.css';
 import './ui/shell.css';
+import './ui/components.css';
 
 /**
  * Mounts an entry into `#root` (`entries/<entry>/index.html`) and asks the host for its colour

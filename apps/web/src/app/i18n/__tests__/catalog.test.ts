@@ -24,6 +24,8 @@ const SERVER_PREFIXES = [
   'pos.iam.',
   'pos.tenant.',
 ];
+// `pos.key.<key>`: people's words for an internal key, looked up by the key (`useHumanize`).
+const RENAME_PREFIXES = ['pos.key.'];
 const KEY_LITERAL = /["'](pos\.[A-Za-z0-9_.]+)["']/g;
 
 const source = readFileSync(CATALOG_FILE, 'utf8');
@@ -59,7 +61,9 @@ describe('en message catalog', () => {
 
   it('has no unused UI keys', () => {
     const unused = keys.filter(
-      (key) => !referenced.has(key) && !SERVER_PREFIXES.some((prefix) => key.startsWith(prefix)),
+      (key) =>
+        !referenced.has(key) &&
+        ![...SERVER_PREFIXES, ...RENAME_PREFIXES].some((prefix) => key.startsWith(prefix)),
     );
     expect(unused).toStrictEqual([]);
   });
