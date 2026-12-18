@@ -260,7 +260,7 @@ export function DecisionForm({
                 )}
               </Field>
             ) : null}
-            <div className="pos-fieldgrid__wide">
+            <div>
               <Field label="pos.qualdecision.followUp" hint="pos.qualdecision.followUpHint">
                 {(ids) => (
                   <input

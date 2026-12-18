@@ -6,6 +6,7 @@ import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { useHumanize } from '../../app/ui/humanize.js';
 import { PosTime } from '../../app/ui/PosTime.js';
+import '../evidence/evidence.css';
 import { EXECUTION_SLOTS } from './slots.js';
 
 /*
@@ -18,7 +19,7 @@ function RequiredItem({ item }: { item: RequiredEvidenceItem }): React.JSX.Eleme
   const humanize = useHumanize();
   return (
     <li
-      className="pos-card"
+      className="pos-card pos-required-item"
       data-obligation={item.obligationKey}
       data-satisfied={item.gate.satisfied}
     >

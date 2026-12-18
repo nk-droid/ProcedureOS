@@ -292,3 +292,17 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The required-evidence summary above the forms: tight rows, not stacked cards. */
+.pos-required-item {
+  padding: 10px 16px;
+}
+
+.pos-required-item > * {
+  margin-top: 0;
+  margin-bottom: 2px;
+}
+
+.pos-required-item .pos-source__title {
+  margin-bottom: 0;
+}

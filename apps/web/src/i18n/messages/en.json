@@ -512,6 +512,7 @@
   "pos.evidence.assess.reject": "Reject",
   "pos.evidence.assess.statement": "Statement",
   "pos.evidence.assess.statementHint": "What you checked. It is recorded with your name.",
+  "pos.evidence.assess.summary": "Evidence being assessed",
   "pos.evidence.assess.title": "Assess version {version}",
   "pos.evidence.check.applicability": "Applies to this scope",
   "pos.evidence.check.freshness": "Fresh enough",

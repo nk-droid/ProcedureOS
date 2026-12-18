@@ -107,7 +107,7 @@ function Item({
           nextAction.kind === 'ASSESS' && nextAction.permitted && evidence.acceptance === 'PENDING';
         const summary = (
           <>
-            <h5 className={assessing ? 'pos-eyebrow pos-aside__title' : 'pos-section__title'}>
+            <h5 className="pos-section__title">
               <Msg id="pos.evidence.version" values={{ version: evidence.versionNo }} />
             </h5>
             <CheckResults
@@ -130,6 +130,9 @@ function Item({
                   refreshing={refreshing}
                 />
                 <aside className="pos-aside" data-testid="evidence-under-review">
+                  <h5 className="pos-eyebrow pos-aside__title">
+                    <Msg id="pos.evidence.assess.summary" />
+                  </h5>
                   {summary}
                 </aside>
               </div>
