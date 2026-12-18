@@ -52,6 +52,12 @@ type Scenario = {
   readonly within?: string;
   /** Strings that must all appear in the page text. */
   readonly landmarks: readonly string[];
+  /** `localStorage` entries set before the page loads (for example the sample-mode choice). */
+  readonly storage?: Readonly<Record<string, string>>;
+  /** Label of a button to click once the landmarks show, before the screenshot. */
+  readonly click?: string;
+  /** Strings that must appear after the click. */
+  readonly afterClick?: readonly string[];
 };
 
 const BASE_CONTEXT = {
@@ -98,7 +104,7 @@ const SCENARIOS: readonly Scenario[] = [
       text('pos.shell.productName'),
       text('pos.route.overview.title'),
       text('pos.system.title'),
-      text('pos.system.verified'),
+      text('pos.system.connected'),
     ],
   }),
   {
@@ -173,6 +179,29 @@ const SCENARIOS: readonly Scenario[] = [
       'pos.route.integrations.title',
       'pos.route.admin.title',
     ),
+  }),
+  // The sample workspace (judge path A): entry card, banner with persona switcher, checklist.
+  WORKSPACE('sample entry', {
+    landmarks: [text('pos.sample.entry.title'), text('pos.sample.entry.body')],
+  }),
+  WORKSPACE('sample loading', {
+    landmarks: [text('pos.sample.entry.load')],
+    click: text('pos.sample.entry.load'),
+    afterClick: [text('pos.sample.entry.loading'), text('pos.sample.entry.loadingHint')],
+  }),
+  WORKSPACE('sample checklist', {
+    storage: {
+      'procedureos.sample': JSON.stringify({ mode: 'sample', persona: 'quality-reviewer' }),
+    },
+    landmarks: [text('pos.sample.banner.label'), text('pos.sample.checklist.title')],
+  }),
+  WORKSPACE('sample reset confirm', {
+    storage: {
+      'procedureos.sample': JSON.stringify({ mode: 'sample', persona: 'requester-author' }),
+    },
+    landmarks: [text('pos.sample.reset.action')],
+    click: text('pos.sample.reset.action'),
+    afterClick: [text('pos.sample.reset.question')],
   }),
 ];
 
@@ -260,6 +289,7 @@ async function answerInvoke(scenarioName: string, payload: InvokePayload) {
 /** Injected before any page script: the Forge bridge as `@forge/bridge` finds it. */
 function bridgeSource(scenario: Scenario): string {
   return `(() => {
+  for (const [k, v] of Object.entries(${JSON.stringify(scenario.storage ?? {})})) localStorage.setItem(k, v);
   const context = ${JSON.stringify(scenario.context)};
   const listeners = [];
   const history = {
@@ -420,11 +450,27 @@ async function runScenario(port: number, debugPort: number, scenario: Scenario):
     body = await pageText();
     if (body.trim() !== '' && missing(body).length === 0) break;
   }
+  for (const m of missing(body)) problems.push(`landmark missing: "${m}"`);
+  if (scenario.click !== undefined) {
+    await sleep(800); // let the first capability load settle; the screen remounts once when it lands
+    const clicked = await evaluate(
+      `(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent === ${JSON.stringify(scenario.click)}); b?.click(); return b !== undefined; })()`,
+    );
+    if (clicked !== true) problems.push(`no button "${scenario.click}" to click`);
+    await sleep(Number(process.env['UI_SMOKE_CLICK_WAIT_MS'] ?? '600'));
+  }
   await sleep(300); // let late errors surface
   body = await pageText();
+  if (scenario.click === undefined) {
+    for (const m of missing(body))
+      if (!problems.some((x) => x.endsWith(`"${m}"`))) problems.push(`landmark missing: "${m}"`);
+  }
+  for (const m of scenario.afterClick ?? []) {
+    if (!body.includes(m))
+      problems.push(`after click, landmark missing: "${m}" in ${body.slice(0, 1200)}`);
+  }
   const rootLength = await evaluate("document.getElementById('root')?.innerHTML.length ?? -1");
   if (typeof rootLength !== 'number' || rootLength <= 0) problems.push('#root is empty');
-  for (const m of missing(body)) problems.push(`landmark missing: "${m}"`);
   mkdirSync(SHOTS, { recursive: true });
   const png = await cdp.send('Page.captureScreenshot', { format: 'png' });
   const slug = scenario.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
@@ -485,7 +531,11 @@ async function main(): Promise<number> {
       }
     }
     if (!ready) throw new Error('Chrome did not open its DevTools port');
-    for (const scenario of SCENARIOS) results.push(await runScenario(port, debugPort, scenario));
+    const only = process.env['UI_SMOKE_ONLY'];
+    for (const scenario of SCENARIOS) {
+      if (only !== undefined && !scenario.name.includes(only)) continue;
+      results.push(await runScenario(port, debugPort, scenario));
+    }
   } finally {
     const exited = new Promise<void>((resolve) =>
       proc.once('exit', () => {
