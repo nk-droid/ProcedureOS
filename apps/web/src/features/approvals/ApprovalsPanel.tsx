@@ -1,10 +1,14 @@
 import { useId, useRef, useState } from 'react';
 import type { ApprovalOutcome, ExecutionView, PrefixedId } from '@procedureos/contracts';
 import type { DecideApprovalResult } from '@procedureos/contracts/work';
-import { EmptyState, StatusBadge } from '@procedureos/ui-kit';
+import { EmptyState } from '@procedureos/ui-kit';
 import { Msg } from '../../app/i18n/Msg.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
+import { TechnicalDetails } from '../../app/ui/Disclosure.js';
+import { useHumanize } from '../../app/ui/humanize.js';
+import { Lozenge } from '../../app/ui/Lozenge.js';
+import { SEP } from '../../app/ui/Sep.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 import { useAccountName } from '../../app/ui/useAccountName.js';
 import { DecisionDialog, OUTCOME_LABELS } from './DecisionDialog.js';
@@ -30,6 +34,7 @@ function ApprovalCard({
   run: ExecutionView;
 }): React.JSX.Element {
   const headingId = useId();
+  const humanize = useHumanize();
   const task = usePosQuery('getTaskDetail', { stepId });
   const [open, setOpen] = useState(false);
   const [decided, setDecided] = useState<
@@ -58,11 +63,26 @@ function ApprovalCard({
                 {detail.title}
               </h4>
               <p className="pos-source__meta">
-                <StatusBadge domain="step" value={detail.state} />
+                <Lozenge
+                  tone={resolved ? 'done' : detail.actions.decide.allowed ? 'turn' : 'waiting'}
+                >
+                  <Msg
+                    id={
+                      resolved
+                        ? 'pos.approvals.state.decided'
+                        : detail.actions.decide.allowed
+                          ? 'pos.approvals.state.turn'
+                          : 'pos.approvals.state.waiting'
+                    }
+                  />
+                </Lozenge>
                 {approval === undefined ? null : (
                   <>
                     {' '}
-                    <Msg id="pos.approvals.needsRole" values={{ role: approval.roleKey }} />
+                    <Msg
+                      id="pos.approvals.needsRole"
+                      values={{ role: humanize(approval.roleKey) }}
+                    />
                   </>
                 )}
                 {detail.dueAt === undefined ? null : (
@@ -95,13 +115,13 @@ function ApprovalCard({
                   {detail.actions.decide.allowed ? null : (
                     <p className="pos-field__hint" data-testid="approval-advisory">
                       <Msg id="pos.approvals.advisory" />
-                      {detail.actions.decide.reasonCode === undefined ? null : (
-                        <>
-                          {' '}
-                          <code className="pos-code">{detail.actions.decide.reasonCode}</code>
-                        </>
-                      )}
                     </p>
+                  )}
+                  {detail.actions.decide.allowed ||
+                  detail.actions.decide.reasonCode === undefined ? null : (
+                    <TechnicalDetails>
+                      <code className="pos-code">{detail.actions.decide.reasonCode}</code>
+                    </TechnicalDetails>
                   )}
                   {open ? (
                     <DecisionDialog
@@ -169,15 +189,20 @@ function History({ runId }: { runId: PrefixedId<'run'> }): React.JSX.Element {
                 data-record={record.approvalRecordId}
                 data-outcome={record.outcome}
               >
-                <p>
+                <p className="pos-approval-line">
                   <strong>
                     <Actor display={record.actorDisplay} />
-                  </strong>{' '}
+                  </strong>
                   {record.outcome === undefined ? null : (
-                    <Msg id={OUTCOME_LABELS[record.outcome]} />
-                  )}{' '}
-                  <PosTime instant={record.decidedAt} showZone />{' '}
-                  <code className="pos-code">{record.countState}</code>
+                    <>
+                      {SEP}
+                      <Lozenge tone={record.outcome === 'APPROVE' ? 'done' : 'refused'}>
+                        <Msg id={OUTCOME_LABELS[record.outcome]} />
+                      </Lozenge>
+                    </>
+                  )}
+                  {SEP}
+                  <PosTime instant={record.decidedAt} showZone />
                 </p>
                 {record.commentVisible && record.comment !== undefined ? (
                   <p data-testid="approval-comment">{record.comment}</p>
@@ -186,6 +211,9 @@ function History({ runId }: { runId: PrefixedId<'run'> }): React.JSX.Element {
                     <Msg id="pos.approvals.comment.hidden" />
                   </p>
                 )}
+                <TechnicalDetails>
+                  <code className="pos-code">{record.countState}</code>
+                </TechnicalDetails>
               </li>
             ))}
           </ul>

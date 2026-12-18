@@ -56,7 +56,7 @@ describe('Approvals and the decision dialog (T17-024, SEQ-08)', () => {
     });
     const card = find(main(container), '[data-testid="approval-request"]').textContent;
     expect(card).toContain('Finance approval');
-    expect(card).toContain('Decision by financeApprover');
+    expect(card).toContain('Decision by Finance approver');
     await waitFor(() => {
       expect(main(container).querySelector('[data-record]')).not.toBeNull();
     });
@@ -217,7 +217,11 @@ describe('Approvals and the decision dialog (T17-024, SEQ-08)', () => {
     await waitFor(() => {
       expect(main(container).querySelector('[data-testid="approval-advisory"]')).not.toBeNull();
     });
-    expect(find(main(container), '[data-testid="approval-advisory"]').textContent).toContain(
+    // The code is folded into "Technical details", not the advisory sentence.
+    expect(find(main(container), '[data-testid="approval-advisory"]').textContent).not.toContain(
+      'SOD_VIOLATION',
+    );
+    expect(find(main(container), '[data-testid="technical-details"]').textContent).toContain(
       'SOD_VIOLATION',
     );
     expect(buttonNamed(container, 'Decide')).toBeDefined();
