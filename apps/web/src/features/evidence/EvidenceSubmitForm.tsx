@@ -24,7 +24,13 @@ import type { FieldKind, FieldRow, SubmittableType } from './evidenceModel.js';
  * reasons) and never computes acceptance. Input stays after any rejection.
  */
 
-const KINDS: readonly FieldKind[] = ['text', 'number', 'list', 'date'];
+const KIND_LABELS: Readonly<Record<FieldKind, MessageId>> = {
+  text: 'pos.evidence.kind.text',
+  number: 'pos.evidence.kind.number',
+  list: 'pos.evidence.kind.list',
+  date: 'pos.evidence.kind.date',
+};
+const KINDS = Object.keys(KIND_LABELS) as readonly FieldKind[];
 
 const emptyRow = (id: number): FieldRow => ({ id, key: '', value: '' });
 
@@ -229,7 +235,7 @@ export function EvidenceSubmitForm({
                   >
                     {KINDS.map((option) => (
                       <option key={option} value={option}>
-                        {t(`pos.evidence.kind.${option}`)}
+                        {t(KIND_LABELS[option])}
                       </option>
                     ))}
                   </select>
