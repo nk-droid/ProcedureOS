@@ -17,6 +17,16 @@ export {
 } from './app/queries/source-queries.js';
 export type { SourceQueryDeps } from './app/queries/source-queries.js';
 export { readClauseRefs, readSnapshotRef } from './app/source-service.js';
+export {
+  diffClauseTexts,
+  readLatestSnapshot,
+  readPreviousSnapshot,
+  readSnapshotClauses,
+  readSnapshotHead,
+  readSourcePage,
+  segmentStorageXhtml,
+} from './app/drafting-reads.js';
+export type { SnapshotClauseText, SnapshotHead } from './app/drafting-reads.js';
 export { ViewerAccessService } from './app/viewer-access.js';
 export { GatewayConfluenceSource } from './adapters/confluence-source.adapter.js';
 export { ContentAddressedSnapshotStore } from './adapters/snapshot-blob.store.js';

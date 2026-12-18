@@ -33,3 +33,9 @@ export { draftDocumentReader } from './app/draft-document.js';
 export { createVersionReader } from './app/version-reader.js';
 export { readPdlDocument } from './infra/version-repository.js';
 export type { PublishedArtifact } from './app/version-reader.js';
+export {
+  readDraftingBaseDocument,
+  readDraftingBaseVersion,
+  readDraftingProcedure,
+} from './app/drafting-reads.js';
+export type { DraftingBaseVersion, DraftingProcedure } from './app/drafting-reads.js';
