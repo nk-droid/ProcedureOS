@@ -279,7 +279,7 @@ describe('the evidence demo path', () => {
       await api.query(user(SUBMITTER), 'getRequiredEvidence', { runId: view.runId }),
     );
     const [item] = required['required'] as {
-      contract: { ref: string; acceptedTypes: string[] };
+      contract: { ref: string; acceptedTypes: string[]; fields?: unknown };
       gate: { satisfied: boolean; reasonCodes: string[] };
       nextAction: { kind: string };
     }[];
@@ -287,6 +287,10 @@ describe('the evidence demo path', () => {
       ref: CONTRACT.ref,
       acceptedTypes: CONTRACT.acceptedTypes,
     });
+    // The contract's fields come with it, typed, so the form needs no free-form rows.
+    expect(item?.contract.fields).toEqual([
+      { name: 'reviewedOn', valueType: 'datetime', required: true },
+    ]);
     expect(item?.gate.satisfied).toBe(false);
     expect(item?.gate.reasonCodes).not.toContain('CONTRACT_NOT_REGISTERED');
     expect(item?.nextAction.kind).toBe('SUBMIT');

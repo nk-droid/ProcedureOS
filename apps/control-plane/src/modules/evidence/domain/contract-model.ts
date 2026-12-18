@@ -143,6 +143,7 @@ export type PackageEvidenceField = {
   readonly const?: string | number | boolean;
   readonly maxLength?: number;
   readonly pattern?: string;
+  readonly items?: { readonly type: string };
 };
 
 type Localized = string | Readonly<Record<string, string>>;

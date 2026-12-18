@@ -1,7 +1,11 @@
 import type { Clock, Environment, IdGenerator } from '@procedureos/contracts';
 import type { Database, KernelAuditReader } from '@procedureos/kernel';
 import type { AuditQueryDeps } from '../modules/audit/index.js';
-import { ExplanationService, REGISTRY_ACTOR } from '../modules/context/index.js';
+import {
+  ExplanationService,
+  REGISTRY_ACTOR,
+  readContextSnapshot,
+} from '../modules/context/index.js';
 import type {
   ContextQueryDeps,
   ContextRegistry,
@@ -288,6 +292,17 @@ export function composeExecution(deps: ExecutionCompositionDeps): ComposedExecut
         runScope: async (tx, loaded) => {
           const { ir } = await versions.pinnedArtifact(tx, loaded.state.run.procedureVersionId);
           return stringValues(boundScopeValues(ir, inputValues(loaded)));
+        },
+        sourceFindings: async (tx, loaded) => {
+          const snapshotId = loaded.state.run.currentSnapshotId;
+          if (snapshotId === null) return null;
+          const stored = await readContextSnapshot(tx, loaded.header.tenantId, snapshotId);
+          for (const fact of Object.values(stored?.snapshot.facts ?? {})) {
+            const value = fact.fields['sourceFindingIds']?.value;
+            if (Array.isArray(value))
+              return value.filter((v): v is string => typeof v === 'string');
+          }
+          return null;
         },
       });
       const qualification =

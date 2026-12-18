@@ -30,6 +30,8 @@ export type EvidenceRunView = {
   readonly requesterAccountId: string | null;
   /** The run's value for each scope dimension it has resolved; absent dimensions are unresolved. */
   readonly scopeDimensions: Readonly<Record<string, string>>;
+  /** The run's applicable source finding references (`jira:issue:<id>`), when its context holds them. */
+  readonly sourceFindingIds?: readonly string[];
   readonly obligation: ExecutionObligationView;
 };
 
@@ -94,6 +96,16 @@ export type EvidenceContractSource = {
     procedureVersionId: PrefixedId<'pv'>,
     ref: string,
   ): Promise<EvidenceContractDefinitionV1 | null>;
+  /**
+   * Fields the definition keeps opaque (`json`) that the authored contract says are lists or
+   * objects, by field name. `null` when the source cannot tell.
+   */
+  shapes?(
+    tx: Tx,
+    tenantId: TenantId,
+    procedureVersionId: PrefixedId<'pv'>,
+    ref: string,
+  ): Promise<Readonly<Record<string, 'list' | 'objectList' | 'object'>> | null>;
 };
 
 /** Outcome of one verifier run (design §4.4); verifiers are side-effect free and return `UNABLE` when unsure. */

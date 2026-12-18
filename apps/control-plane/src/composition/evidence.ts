@@ -52,6 +52,7 @@ function view(
   loaded: LoadedRun,
   obligation: ExecObligation,
   scope: Readonly<Record<string, string>>,
+  sourceFindingIds?: readonly string[] | null,
 ): EvidenceRunView {
   const { run } = loaded.state;
   const stepIds = loaded.state.steps
@@ -96,6 +97,7 @@ function view(
     obligationRevision: run.revisions.obligation,
     requesterAccountId: loaded.header.requesterAccountId,
     scopeDimensions: { ...scopeDimensions(loaded), ...scope },
+    ...(sourceFindingIds === undefined || sourceFindingIds === null ? {} : { sourceFindingIds }),
     obligation: obligationView,
   };
 }
@@ -123,6 +125,8 @@ export function composeEvidenceRunReader(deps: {
    * version binds the dimensions to its inputs; evidence claims are matched against it.
    */
   readonly runScope?: (tx: Tx, loaded: LoadedRun) => Promise<Readonly<Record<string, string>>>;
+  /** The applicable source finding references of the run's current context snapshot. */
+  readonly sourceFindings?: (tx: Tx, loaded: LoadedRun) => Promise<readonly string[] | null>;
 }): EvidenceRunReader {
   const scopeOf = (tx: Tx, loaded: LoadedRun) =>
     deps.runScope === undefined ? Promise.resolve({}) : deps.runScope(tx, loaded);
@@ -161,11 +165,15 @@ export function composeEvidenceRunReader(deps: {
       const { revisions } = loaded.state.run;
       const open = loaded.state.obligations.filter(isOpen);
       const scope = open.length === 0 ? {} : await scopeOf(tx, loaded);
+      const findings =
+        open.length === 0 || deps.sourceFindings === undefined
+          ? null
+          : await deps.sourceFindings(tx, loaded);
       return {
         executionRevision: revisions.execution,
         decisionRevision: revisions.decision,
         obligationRevision: revisions.obligation,
-        open: open.map((o) => view(loaded, o, scope)),
+        open: open.map((o) => view(loaded, o, scope, findings)),
         resolved: loaded.state.obligations
           .filter((o) => !isOpen(o) && o.activationState === 'ACTIVATED_BY_CURRENT_DECISION')
           .map((o) => ({ obligationId: o.obligationId, obligationKey: o.key, status: o.status })),
@@ -313,22 +321,48 @@ export function evidenceContractSource(deps: {
   };
   readonly catalog?: CompileCatalog;
 }): EvidenceContractSource {
+  type Resolved =
+    | { readonly kind: 'pdl'; readonly pdl: PdlEvidenceContract }
+    | { readonly kind: 'package'; readonly authored: PackageEvidenceContract }
+    | null;
+  const resolve = async (
+    tx: Tx,
+    procedureVersionId: PrefixedId<'pv'>,
+    ref: string,
+  ): Promise<Resolved> => {
+    const ir = (await deps.artifacts.pinnedArtifact(tx, procedureVersionId)).ir as IrEvidence;
+    const inline = ir.evidenceContracts?.find((c) => c.ref === ref);
+    if (inline !== undefined) return { kind: 'pdl', pdl: inline.normalized as PdlEvidenceContract };
+    const pinned = ir.dependencies?.refs?.find((r) => r.ref === ref && r.kind === 'evidence');
+    const origin = typeof pinned?.origin === 'string' ? PACKAGE_ORIGIN.exec(pinned.origin) : null;
+    if (pinned === undefined || origin?.[1] === undefined || origin[2] === undefined) return null;
+    const installed = deps.catalog?.package(origin[1], origin[2])?.exports.evidenceContracts;
+    const resolved = installed?.[ref];
+    if (resolved === undefined) return null;
+    if (resolved.hash !== pinned.contentHash) {
+      throw new DomainRejection('EVIDENCE_INVALID', { reason: 'CONTRACT_HASH_MISMATCH' });
+    }
+    const authored = ManufacturingEvidenceContract.parse(resolved.content);
+    return { kind: 'package', authored: authored as PackageEvidenceContract };
+  };
   return {
     async load(tx, _tenantId, procedureVersionId, ref) {
-      const ir = (await deps.artifacts.pinnedArtifact(tx, procedureVersionId)).ir as IrEvidence;
-      const inline = ir.evidenceContracts?.find((c) => c.ref === ref);
-      if (inline !== undefined) return fromPdlContract(inline.normalized as PdlEvidenceContract);
-      const pinned = ir.dependencies?.refs?.find((r) => r.ref === ref && r.kind === 'evidence');
-      const origin = typeof pinned?.origin === 'string' ? PACKAGE_ORIGIN.exec(pinned.origin) : null;
-      if (pinned === undefined || origin?.[1] === undefined || origin[2] === undefined) return null;
-      const installed = deps.catalog?.package(origin[1], origin[2])?.exports.evidenceContracts;
-      const resolved = installed?.[ref];
-      if (resolved === undefined) return null;
-      if (resolved.hash !== pinned.contentHash) {
-        throw new DomainRejection('EVIDENCE_INVALID', { reason: 'CONTRACT_HASH_MISMATCH' });
+      const found = await resolve(tx, procedureVersionId, ref);
+      if (found === null) return null;
+      return found.kind === 'pdl'
+        ? fromPdlContract(found.pdl)
+        : fromPackageContract(found.authored);
+    },
+    async shapes(tx, _tenantId, procedureVersionId, ref) {
+      const found = await resolve(tx, procedureVersionId, ref);
+      if (found?.kind !== 'package') return null;
+      const out: Record<string, 'list' | 'objectList' | 'object'> = {};
+      for (const [name, field] of Object.entries(found.authored.fields)) {
+        if (field.type === 'array')
+          out[name] = field.items?.type === 'object' ? 'objectList' : 'list';
+        else if (field.type === 'object') out[name] = 'object';
       }
-      const authored = ManufacturingEvidenceContract.parse(resolved.content);
-      return fromPackageContract(authored as PackageEvidenceContract);
+      return out;
     },
   };
 }

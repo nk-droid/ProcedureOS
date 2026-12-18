@@ -2,6 +2,7 @@ import { EVIDENCE_QUERIES, formatInstant } from '@procedureos/contracts';
 import type {
   EvidenceContractDefinitionV1,
   EvidenceCurrentItem,
+  EvidenceFormField,
   Instant,
   PrefixedId,
   RequiredEvidenceItem,
@@ -80,6 +81,70 @@ function nextAction(
   return { kind: item.length === 0 ? 'SUBMIT' : 'REPLACE', permitted: true };
 }
 
+const DATE_ONLY = '^\\d{4}-\\d{2}-\\d{2}$';
+const LONG_TEXT = 500;
+
+/**
+ * The contract's fields as a form needs them, with what the server knows as defaults: scope-bound
+ * fields from the run's scope dimensions, and the finding references from the run's context.
+ */
+function formFields(
+  def: EvidenceContractDefinitionV1,
+  run: EvidenceRunView,
+  shapes: Readonly<Record<string, 'list' | 'objectList' | 'object'>> | null,
+): EvidenceFormField[] {
+  const scopeOf = new Map<string, string>();
+  for (const d of def.scopeBinding.dimensions) {
+    if (d.claimFrom.startsWith('fields.'))
+      scopeOf.set(d.claimFrom.slice('fields.'.length), d.dimension);
+  }
+  const findings = run.sourceFindingIds ?? [];
+  return Object.entries(def.fields).map(([name, spec]): EvidenceFormField => {
+    const base = { name, required: spec.required };
+    const dimension = scopeOf.get(name);
+    const scoped = dimension === undefined ? undefined : run.scopeDimensions[dimension];
+    if (dimension !== undefined && scoped !== undefined && spec.type === 'string') {
+      return {
+        ...base,
+        valueType: 'string',
+        default: scoped,
+        defaultSource: 'SCOPE',
+        scopeDimension: dimension,
+      };
+    }
+    switch (spec.type) {
+      case 'string':
+        return {
+          ...base,
+          valueType:
+            spec.pattern === DATE_ONLY
+              ? 'date'
+              : (spec.maxLength ?? 0) >= LONG_TEXT
+                ? 'text'
+                : 'string',
+          ...(spec.maxLength === undefined ? {} : { maxLength: spec.maxLength }),
+        };
+      case 'datetime_utc':
+        return { ...base, valueType: 'datetime' };
+      case 'integer':
+      case 'decimal':
+      case 'boolean':
+        return { ...base, valueType: spec.type };
+      case 'enum':
+        return { ...base, valueType: 'enum', options: [...(spec.values ?? [])] };
+      case 'json': {
+        const shape = shapes?.[name] ?? 'json';
+        // The run's source findings belong to the field the contract checks them against.
+        return name === 'findingRefs' && shape === 'list' && findings.length > 0
+          ? { ...base, valueType: 'list', default: [...findings], defaultSource: 'FINDINGS' }
+          : { ...base, valueType: shape };
+      }
+      case 'duration':
+        return { ...base, valueType: 'string' };
+    }
+  });
+}
+
 function requiredItem(
   run: EvidenceRunView,
   def: EvidenceContractDefinitionV1 | null,
@@ -87,6 +152,7 @@ function requiredItem(
   heads: Awaited<ReturnType<EvidenceRepository['gateHeads']>>,
   current: EvidenceCurrentItem[],
   atMs: number,
+  shapes: Readonly<Record<string, 'list' | 'objectList' | 'object'>> | null = null,
 ): RequiredEvidenceItem {
   const o = run.obligation;
   const verdict = evaluateGate(
@@ -119,6 +185,7 @@ function requiredItem(
               roleKey: def.verification.reviewerAuthority.roleBinding.replace(/^role-mapping:/, ''),
             },
           }),
+      ...(def === null ? {} : { fields: formFields(def, run, shapes) }),
     },
     current,
     gate: {
@@ -172,7 +239,16 @@ export function getRequiredEvidenceQuery(deps: EvidenceQueryDeps) {
         const current = rows
           .filter((r) => headIds.has(r.record.id) && r.record.record_kind !== 'WITHDRAWAL')
           .map((r) => toCurrentItem(r.record, r.assessment));
-        required.push(requiredItem(run, def, ref, heads, current, atMs));
+        const shapes =
+          def === null || deps.contracts?.shapes === undefined
+            ? null
+            : await deps.contracts
+                .shapes(tx, trusted.tenantId, run.procedureVersionId, ref)
+                .catch((error: unknown) => {
+                  if (error instanceof DomainRejection) return null;
+                  throw error;
+                });
+        required.push(requiredItem(run, def, ref, heads, current, atMs, shapes));
       }
       return {
         runRevision: listed.executionRevision,

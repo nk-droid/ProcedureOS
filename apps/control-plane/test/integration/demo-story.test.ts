@@ -388,6 +388,35 @@ describe('the R1 demo story (SEQ-03–SEQ-08)', () => {
   });
 
   it('U1 submits the containment evidence and U2, not the submitter, accepts it (SEQ-08)', async () => {
+    // Before any submission the form gets the contract's typed fields, defaulted from the run.
+    const requiredNow = ok(
+      await api.query(caller(U1), 'getRequiredEvidence', { runId: story.runId }),
+    ) as {
+      required: {
+        contract: { ref: string; fields?: Record<string, unknown>[] };
+      }[];
+    };
+    const fieldList = requiredNow.required.find(
+      (r) => r.contract.ref === 'evidence:scoped-containment@1.0.0',
+    )?.contract.fields;
+    const byName = new Map((fieldList ?? []).map((f) => [String(f['name']), f] as const));
+    expect(byName.size).toBe(12);
+    expect(byName.get('supplierId')).toMatchObject({
+      default: QR_101.supplierId,
+      defaultSource: 'SCOPE',
+    });
+    expect(byName.get('findingRefs')).toMatchObject({
+      valueType: 'list',
+      default: ['jira:issue:10204'],
+      defaultSource: 'FINDINGS',
+    });
+    expect(byName.get('suspectBatchIds')).toMatchObject({ valueType: 'list' });
+    expect(byName.get('quarantinedQuantity')).toMatchObject({ valueType: 'decimal' });
+    expect(byName.get('containmentEffectiveAt')).toMatchObject({ valueType: 'datetime' });
+    expect(byName.get('containmentStatus')).toMatchObject({
+      valueType: 'enum',
+      options: ['CONTAINED'],
+    });
     const containment = await collectEvidence(
       'collectContainment',
       'containment',

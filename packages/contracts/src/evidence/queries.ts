@@ -46,6 +46,36 @@ export const EvidenceNextAction = z.strictObject({
   permitted: z.boolean(),
 });
 
+/**
+ * One field of the evidence contract, for a form that renders typed inputs. `default` is what the
+ * server knows: a scope-bound field from the run's scope (`defaultSource: 'SCOPE'`) or the run's
+ * source finding references (`'FINDINGS'`). Additive: older clients ignore it.
+ */
+export const EvidenceFormField = z.strictObject({
+  name: z.string().min(1).max(64),
+  valueType: z.enum([
+    'string',
+    'text',
+    'integer',
+    'decimal',
+    'boolean',
+    'datetime',
+    'date',
+    'enum',
+    'list',
+    'objectList',
+    'object',
+    'json',
+  ]),
+  required: z.boolean(),
+  options: z.array(z.string().max(64)).max(200).optional(),
+  maxLength: z.number().int().min(1).optional(),
+  default: z.union([z.string().max(4000), z.array(z.string().max(500)).max(500)]).optional(),
+  defaultSource: z.enum(['SCOPE', 'FINDINGS']).optional(),
+  scopeDimension: z.string().max(64).optional(),
+});
+export type EvidenceFormField = z.output<typeof EvidenceFormField>;
+
 export const RequiredEvidenceItem = z.strictObject({
   obligationId: zId('obl'),
   obligationKey: z.string().min(1).max(128),
@@ -59,6 +89,7 @@ export const RequiredEvidenceItem = z.strictObject({
     acceptedTypes: z.array(EvidenceType).max(8),
     acceptableMethods: z.array(EvidenceVerificationMethod).max(4),
     reviewerRole: z.strictObject({ roleKey: z.string().max(128) }).optional(),
+    fields: z.array(EvidenceFormField).max(64).optional(),
   }),
   current: z.array(EvidenceCurrentItem).max(50),
   gate: z.strictObject({
