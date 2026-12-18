@@ -104,11 +104,11 @@ function subjectLabel(
   return humanize(lastPart(id));
 }
 
-/** The last name in a dotted or slashed reference. */
+/** The last name in a dotted, slashed or kind-prefixed reference ("node:evidence:faiReport"). */
 function lastPart(ref: string): string {
   return (
     ref
-      .split(/[./]/)
+      .split(/[./:]/)
       .filter((part) => part !== '')
       .at(-1) ?? ref
   );

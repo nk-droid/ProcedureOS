@@ -559,6 +559,14 @@ describe('Version comparison (Tier 1b, S06 semantic diff through S09)', () => {
           subject: { kind: 'dependency', id: 'procedureos.manufacturing.supplier-quality@1.1.0' },
           detail: 'ADDED',
         }),
+        change('contract', 'DEPENDENCY_CHANGED', true, {
+          ...untraced,
+          subject: {
+            kind: 'dependency',
+            id: 'inspectFirstArticle:evidence:firstArticleInspection@1.1.0',
+          },
+          detail: 'ADDED',
+        }),
         change('edge', 'CONDITION_CHANGED', true, {
           ...untraced,
           subject: { kind: 'edge', id: 't38' },
@@ -573,7 +581,7 @@ describe('Version comparison (Tier 1b, S06 semantic diff through S09)', () => {
       counts: {
         EVIDENCE_CHANGED: 1,
         CONDITION_CHANGED: 2,
-        DEPENDENCY_CHANGED: 1,
+        DEPENDENCY_CHANGED: 2,
         EFFECTIVITY_CHANGED: 1,
       },
     });
@@ -598,6 +606,9 @@ describe('Version comparison (Tier 1b, S06 semantic diff through S09)', () => {
     );
     expect(find(main(container), '[data-class-group="DEPENDENCY_CHANGED"]').textContent).toContain(
       'Supplier quality 1.1.0',
+    );
+    expect(find(main(container), '[data-class-group="DEPENDENCY_CHANGED"]').textContent).toContain(
+      'First article inspection 1.1.0',
     );
     const effectivity = find(main(container), '[data-class-group="EFFECTIVITY_CHANGED"]');
     expect(effectivity.textContent).toContain('Change response policy');
