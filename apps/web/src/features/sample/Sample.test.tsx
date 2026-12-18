@@ -150,7 +150,9 @@ describe('sample entry card', () => {
       {
         getSampleWorkspace: () =>
           okResponse(
-            workspaceView(sample.getState().mode === 'sample' ? 'SAMPLE' : 'LIVE', 'READY'),
+            sample.getState().mode === 'sample'
+              ? workspaceView('SAMPLE', 'READY')
+              : workspaceView('LIVE', 'NONE'),
           ),
         loadSampleWorkspace: okResponse({ status: 'READY', sampleTenantId: TENANT, created: true }),
         getSampleTourProgress: okResponse(tour(0)),
@@ -159,6 +161,11 @@ describe('sample entry card', () => {
     );
     await waitFor(() => {
       expect(button(container, 'Try it with sample data')).toBeDefined();
+      expect(named(requests, 'getMyCapabilities').length).toBeGreaterThan(0);
+    });
+    // The screen remounts once when capabilities land; let that pass before clicking.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
     });
     await click(button(container, 'Try it with sample data'));
     await waitFor(() => {
