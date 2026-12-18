@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { token } from '@atlaskit/tokens';
 import { STATUS_ICONS } from '../../tokens/statusIcons.js';
 import type { StatusIcon, Tone } from '../../tokens/statusTones.js';
-import { TONE_BORDERS, TONE_COLORS } from '../../tokens/toneStyles.js';
+import { TONE_COLORS } from '../../tokens/toneStyles.js';
 import type { HeadingLevel } from './SectionHeading.js';
 
 /**
@@ -25,7 +25,7 @@ const headingStyle: CSSProperties = {
 const contentStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
-  gap: token('space.100'),
+  gap: token('space.050'),
   flexGrow: 1,
   minWidth: token('space.0'),
 };
@@ -33,23 +33,33 @@ const actionsStyle: CSSProperties = {
   display: 'flex',
   flexWrap: 'wrap',
   gap: token('space.100'),
-  marginBlockStart: token('space.050'),
+  marginBlockStart: token('space.100'),
 };
+const iconStyle = (tone: StateTone): CSSProperties => ({
+  display: 'inline-flex',
+  flexShrink: 0,
+  color: TONE_COLORS.subtle[tone].icon,
+});
 
+/*
+ * A neutral state (empty, loading, not available) is a quiet card; a state that asks for attention
+ * (information, warning, danger) is a tinted panel without a border, like a section message.
+ */
 function panelStyle(tone: StateTone): CSSProperties {
+  const tinted = tone !== 'neutral';
   return {
     display: 'flex',
     gap: token('space.150'),
     alignItems: 'flex-start',
+    boxSizing: 'border-box',
     maxWidth: '40rem',
-    marginBlock: token('space.200'),
+    marginBlock: token('space.150'),
     padding: token('space.200'),
     borderWidth: token('border.width'),
     borderStyle: 'solid',
-    borderColor: token('color.border'),
-    borderInlineStart: `${token('border.width.selected')} solid ${TONE_BORDERS[tone]}`,
-    borderRadius: token('radius.small'),
-    backgroundColor: token('elevation.surface'),
+    borderColor: tinted ? 'transparent' : token('color.border'),
+    borderRadius: token('radius.medium'),
+    backgroundColor: tinted ? TONE_COLORS.subtle[tone].background : token('elevation.surface'),
     color: token('color.text'),
     font: token('font.body'),
   };
@@ -64,6 +74,8 @@ export type StatePanelProps = {
   readonly role?: 'alert' | 'status' | undefined;
   readonly actions?: ReactNode;
   readonly children?: ReactNode;
+  /** After the actions: folded technical details. */
+  readonly footer?: ReactNode;
   readonly testId: string;
   /** The region state this panel renders, for DOM assertions. */
   readonly state: string;
@@ -78,6 +90,7 @@ export function StatePanel({
   role,
   actions,
   children,
+  footer,
   testId,
   state,
 }: StatePanelProps): React.JSX.Element {
@@ -93,7 +106,7 @@ export function StatePanel({
       data-pos-state={state}
       data-pos-tone={tone}
     >
-      <span style={{ display: 'inline-flex', color: TONE_COLORS.subtle[tone].icon }}>
+      <span style={iconStyle(tone)}>
         <Icon label="" />
       </span>
       <div style={contentStyle}>
@@ -104,6 +117,7 @@ export function StatePanel({
         {actions === undefined || actions === null ? null : (
           <div style={actionsStyle}>{actions}</div>
         )}
+        {footer}
       </div>
     </section>
   );
