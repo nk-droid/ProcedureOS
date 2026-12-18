@@ -1,3 +1,4 @@
+import { Lozenge, type StateTone } from '../../app/ui/Lozenge.js';
 import { useId, useState } from 'react';
 import type { SourceDiff, SourceView } from '@procedureos/contracts';
 import { Msg, useT } from '../../app/i18n/Msg.js';
@@ -16,6 +17,13 @@ import { useAffectedVersions } from './useAffectedVersions.js';
  * procedure versions cite a changed clause. The diff is advisory: it says what changed on the
  * page, not whether the change matters.
  */
+
+const KIND_TONES: Readonly<Record<string, StateTone>> = {
+  ADDED: 'done',
+  MODIFIED: 'turn',
+  MODIFIED_MOVED: 'turn',
+  REMOVED: 'refused',
+};
 
 const KIND_LABELS: Readonly<Record<string, MessageId>> = {
   ADDED: 'pos.sources.changes.kind.added',
@@ -135,9 +143,9 @@ function Compare({
             const text = textOf.get(anchor);
             return (
               <li key={`${entry.kind}:${anchor}`} className="pos-change" data-kind={entry.kind}>
-                <strong>
+                <Lozenge tone={KIND_TONES[entry.kind] ?? 'neutral'}>
                   <Msg id={KIND_LABELS[entry.kind] ?? 'pos.sources.changes.kind.other'} />
-                </strong>{' '}
+                </Lozenge>{' '}
                 <code className="pos-code">{clauseLabel(anchor)}</code>
                 {text === undefined ? null : (
                   <span className="pos-change__text"> {snippet(text)}</span>
@@ -188,9 +196,19 @@ export function SourceChanges({
       </h3>
       <p role="status" className="pos-changes__status" data-testid="source-sync">
         {imported === null ? null : newer ? (
-          <Msg id="pos.sources.changes.newer" values={{ latest: latest, imported }} />
+          <>
+            <Lozenge tone="turn">
+              <Msg id="pos.sources.changes.pageChanged" />
+            </Lozenge>{' '}
+            <Msg id="pos.sources.changes.newer" values={{ latest: latest, imported }} />
+          </>
         ) : checked ? (
-          <Msg id="pos.sources.changes.upToDate" values={{ version: imported }} />
+          <>
+            <Lozenge tone="done">
+              <Msg id="pos.sources.changes.upToDateLozenge" />
+            </Lozenge>{' '}
+            <Msg id="pos.sources.changes.upToDate" values={{ version: imported }} />
+          </>
         ) : (
           <Msg id="pos.sources.changes.notChecked" values={{ version: imported }} />
         )}

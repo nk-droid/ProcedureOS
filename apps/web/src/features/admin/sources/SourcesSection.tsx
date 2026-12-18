@@ -5,6 +5,8 @@ import { usePosQuery } from '../../../app/query/usePosQuery.js';
 import { DataBoundary } from '../../../app/state/DataBoundary.js';
 import { useCommand } from '../../../app/state/useCommand.js';
 import type { CommandController } from '../../../app/state/useCommand.js';
+import { WhyDisclosure } from '../../../app/ui/Disclosure.js';
+import { Lozenge } from '../../../app/ui/Lozenge.js';
 import { PosTime } from '../../../app/ui/PosTime.js';
 import { useAccountName } from '../../../app/ui/useAccountName.js';
 import { useAdminRoleName } from '../AdminLayout.js';
@@ -43,9 +45,9 @@ function RegisterRow({ register }: { register: RegisterAttestationStatus }): Rea
       {register.status === 'ATTESTED' ? (
         <>
           <td>
-            <span className="pos-chip">
+            <Lozenge tone="done">
               <Msg id="pos.admin.sources.status.attested" />
-            </span>
+            </Lozenge>
           </td>
           <td>
             <AttestedBy accountId={register.attestedBy} />
@@ -57,9 +59,9 @@ function RegisterRow({ register }: { register: RegisterAttestationStatus }): Rea
       ) : (
         <>
           <td>
-            <span className="pos-chip">
+            <Lozenge tone="turn">
               <Msg id="pos.admin.sources.status.notVerified" />
-            </span>
+            </Lozenge>
           </td>
           <td colSpan={2}>
             <Msg id="pos.admin.sources.notVerifiedHint" />
@@ -101,9 +103,14 @@ export function SourcesSection(): React.JSX.Element {
       <h2 id="pos-sources-security" className="pos-section__title">
         <Msg id="pos.admin.sources.security.title" />
       </h2>
-      <p className="pos-page-intro">
+      <p className="pos-help">
         <Msg id="pos.admin.sources.security.intro" />
       </p>
+      <WhyDisclosure>
+        <p>
+          <Msg id="pos.admin.sources.security.why" />
+        </p>
+      </WhyDisclosure>
       <DataBoundary query={attestations} target="area" headingLevel={3} requiredRole={adminRole}>
         {(ok) => (
           <>
