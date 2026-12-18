@@ -77,6 +77,8 @@ export const DRAFTING_REVIEW_ITEM_KINDS = [
   'UNMAPPED_CLAUSE',
   /** A clause of the base version's snapshot that the new snapshot no longer has. */
   'CLAUSE_REMOVED',
+  /** A base-version element whose cited clause changed wording. */
+  'CLAUSE_CHANGED',
   /** An item that refers to a step, role or rule that does not exist. */
   'UNKNOWN_REFERENCE',
   /** A compiler diagnostic the repair rounds did not resolve. */
