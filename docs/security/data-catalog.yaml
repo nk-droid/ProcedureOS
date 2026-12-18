@@ -2342,12 +2342,85 @@ tables:
     mutability: I
     tenantScoped: true
   # ---------- S07 ----------
-  - table: extraction_runs # prompt payload references are RESTRICTED (S01 design §5.8)
+  - table: extraction_runs # drafter runs; no clause text, prompt or reply is stored
     schema: public
     owner: S07
     classification: CONFIDENTIAL
     mutability: M
     tenantScoped: true
+    columns:
+      - name: id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: tenant_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: source_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: snapshot_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: procedure_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: draft_id
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: mode
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: status
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: fallback_reason
+        classification: INTERNAL
+        personalData: false
+        loggable: true
+        aiAllowed: false
+        exportable: true
+      - name: requested_by
+        classification: CONFIDENTIAL
+        personalData: true
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: review_items
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
+      - name: diagnostics
+        classification: CONFIDENTIAL
+        personalData: false
+        loggable: false
+        aiAllowed: false
+        exportable: true
   - table: extraction_items
     schema: public
     owner: S07
@@ -2358,6 +2431,12 @@ tables:
     schema: public
     owner: S07
     classification: CONFIDENTIAL
+    mutability: M
+    tenantScoped: true
+  - table: extraction_ai_usage # model calls per tenant and UTC day (POS_AI_DAILY_CALL_CAP)
+    schema: public
+    owner: S07
+    classification: INTERNAL
     mutability: M
     tenantScoped: true
   # ---------- S08 ----------
