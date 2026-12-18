@@ -103,8 +103,28 @@ describe('loadConfig', () => {
       PUBLISHER_BATCH_SIZE: 100,
       PUBLISHER_POLL_MS: 1_000,
       AUDIT_HOT_MONTHS: 13,
+      OLLAMA_HOST: 'https://ollama.com',
+      POS_AI_DAILY_CALL_CAP: 200,
     });
     expect(worker).not.toHaveProperty('rateLimits');
+    expect(worker.OLLAMA_API_KEY).toBeUndefined();
+    const drafting = loadConfig(
+      'worker',
+      {
+        ...LOCAL_BASE,
+        DATABASE_URL_APP: 'postgres://h/db',
+        DATABASE_URL_KERNEL: 'postgres://h/db',
+        OLLAMA_HOST: 'http://localhost:11434',
+        OLLAMA_API_KEY: 'k-not-a-real-key',
+        OLLAMA_MODEL: 'gpt-oss:120b',
+        POS_AI_DAILY_CALL_CAP: '5',
+      },
+      opts,
+    );
+    expect(drafting.OLLAMA_MODEL).toBe('gpt-oss:120b');
+    expect(drafting.POS_AI_DAILY_CALL_CAP).toBe(5);
+    expect(drafting.OLLAMA_API_KEY?.reveal()).toBe('k-not-a-real-key');
+    expect(JSON.stringify(drafting)).not.toContain('k-not-a-real-key');
     const migrate = loadConfig(
       'migrate',
       { ...LOCAL_BASE, DATABASE_URL_MIGRATOR: 'postgresql://h/db' },

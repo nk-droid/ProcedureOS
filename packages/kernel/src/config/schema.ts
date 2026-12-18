@@ -250,6 +250,23 @@ const workerSchema = z.object({
   AUDIT_HOT_MONTHS: int(1, 120).default(13),
   ARCHIVE_BUCKET: pattern(/^[a-z0-9][a-z0-9.-]+[a-z0-9]$/, 63, 'must be a bucket name').optional(),
   ARCHIVE_KMS_KEY_REF: pattern(KMS_KEY_REF, 600, 'must be a KMS key ARN or alias').optional(),
+  // AI drafter (judge-path plan §4 B1). Without a model or a key the drafter writes skeletons.
+  OLLAMA_HOST: z
+    .string()
+    .max(2048)
+    .refine(
+      (v) => URL.canParse(v) && /^https?:$/.test(new URL(v).protocol),
+      'must be an http(s) URL',
+    )
+    .default('https://ollama.com'),
+  OLLAMA_API_KEY: z
+    .string()
+    .min(1)
+    .max(512)
+    .transform((v) => new Secret(v))
+    .optional(),
+  OLLAMA_MODEL: pattern(/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/, 200, 'must be a model name').optional(),
+  POS_AI_DAILY_CALL_CAP: int(0, 100_000).default(200),
 });
 
 const migrateSchema = z.object({
