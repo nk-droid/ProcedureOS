@@ -92,7 +92,7 @@ describe('Jira issue panel (T17-030)', () => {
       expect(chip).toContain(value);
     }
     expect(text(container, '[data-testid="jira-status"]')).toContain('work tracking only');
-    expect(text(container, '[data-testid="run-next"]')).toContain('containmentReview');
+    expect(text(container, '[data-testid="run-next"]')).toContain('Containment review');
   });
 
   it('shows what blocks a run instead of the next step', async () => {

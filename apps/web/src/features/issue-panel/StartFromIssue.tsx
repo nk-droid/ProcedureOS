@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Msg, useT } from '../../app/i18n/Msg.js';
 import { CommandFeedback } from '../../app/state/OutcomeUnknown.js';
 import { useCommand } from '../../app/state/useCommand.js';
+import { Disclosure } from '../../app/ui/Disclosure.js';
 import { Field } from '../../app/ui/Field.js';
 import { StartInputProblems } from '../executions/StartInputProblems.js';
 import { SCOPE_DIMENSIONS } from './scope.js';
@@ -23,9 +24,12 @@ const CRITICALITIES = ['low', 'medium', 'high', 'critical'] as const;
 export function StartFromIssue({
   issueId,
   issueKey,
+  primary = true,
 }: {
   issueId: string;
   issueKey: string | undefined;
+  /** The one primary button of the view: false once a run exists. */
+  primary?: boolean;
 }): React.JSX.Element {
   const t = useT();
   const headingId = useId();
@@ -69,26 +73,31 @@ export function StartFromIssue({
       <h2 id={headingId} className="pos-section__title">
         <Msg id="pos.issuePanel.start.title" />
       </h2>
+      <p className="pos-help">
+        <Msg id="pos.issuePanel.start.help" />
+      </p>
       <form
         className="pos-form"
         noValidate
         onSubmit={onSubmit}
         aria-label={t('pos.issuePanel.start.title')}
       >
-        <Field label="pos.execution.start.procedure">
-          {(ids) => (
-            <input
-              {...ids}
-              className="pos-input"
-              name="procedureKey"
-              autoComplete="off"
-              value={procedureKey}
-              onChange={(event) => {
-                setProcedureKey(event.target.value);
-              }}
-            />
-          )}
-        </Field>
+        <Disclosure summary={<Msg id="pos.issuePanel.start.options" />}>
+          <Field label="pos.execution.start.procedure">
+            {(ids) => (
+              <input
+                {...ids}
+                className="pos-input"
+                name="procedureKey"
+                autoComplete="off"
+                value={procedureKey}
+                onChange={(event) => {
+                  setProcedureKey(event.target.value);
+                }}
+              />
+            )}
+          </Field>
+        </Disclosure>
         <fieldset className="pos-fieldset">
           <legend>
             <Msg id="pos.execution.start.scope" />
@@ -137,7 +146,7 @@ export function StartFromIssue({
         <div className="pos-form__actions">
           <button
             type="submit"
-            className="pos-button pos-button--primary"
+            className={`pos-button ${primary ? 'pos-button--primary' : 'pos-button--subtle'}`}
             aria-disabled={!ready || busy || undefined}
           >
             <Msg id={busy ? 'pos.issuePanel.start.starting' : 'pos.issuePanel.start.action'} />

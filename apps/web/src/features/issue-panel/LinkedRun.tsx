@@ -7,11 +7,18 @@ import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { openInWorkspace } from '../../app/routing/crossSurface.js';
 import { BlockReasons } from '../executions/BlockReasons.js';
 import { contextLabelId } from '../executions/contextLabel.js';
+import { TechnicalDetails } from '../../app/ui/Disclosure.js';
+import { useHumanize } from '../../app/ui/humanize.js';
+import { Lozenge } from '../../app/ui/Lozenge.js';
+import { ProgressSegments, type ProgressSegmentState } from '../../app/ui/Progress.js';
+import { DataBoundary } from '../../app/state/DataBoundary.js';
+import { QualificationStatusRecord } from '../qualification/QualificationStatusRecord.js';
 import { ScopeChip } from './ScopeChip.js';
-import { LABEL_SEP, scopeValues } from './scope.js';
+import { scopeValues } from './scope.js';
 
 /** One line of next-action summary: why the run is blocked, else the step it waits on. */
 function NextAction({ run }: { run: ExecutionView }): React.JSX.Element {
+  const humanize = useHumanize();
   if (run.blockReasons.length > 0) {
     return (
       <div data-testid="run-blocked">
@@ -25,9 +32,30 @@ function NextAction({ run }: { run: ExecutionView }): React.JSX.Element {
       {step === undefined ? (
         <Msg id="pos.issuePanel.run.nothingPending" />
       ) : (
-        <Msg id="pos.issuePanel.run.activeStep" values={{ step: step.nodeId }} />
+        <Msg id="pos.issuePanel.run.activeStep" values={{ step: humanize(step.nodeId) }} />
       )}
     </p>
+  );
+}
+
+/** One bar per obligation: met, still open, or breached. */
+function progressOf(run: ExecutionView): ProgressSegmentState[] {
+  const o = run.obligations;
+  const bar = (n: number, state: ProgressSegmentState): ProgressSegmentState[] =>
+    Array.from({ length: n }, () => state);
+  return [
+    ...bar(o.satisfied + o.waived, 'done'),
+    ...bar(o.breached, 'refused'),
+    ...bar(o.active + o.requiresReview, 'todo'),
+  ];
+}
+
+function Decision({ runId }: { runId: PrefixedId<'run'> }): React.JSX.Element {
+  const status = usePosQuery('getQualificationStatus', { runId });
+  return (
+    <DataBoundary query={status} target="resource" headingLevel={3}>
+      {(ok) => <QualificationStatusRecord status={ok.result} />}
+    </DataBoundary>
   );
 }
 
@@ -37,7 +65,7 @@ function OpenInWorkspace({ runId }: { runId: PrefixedId<'run'> }): React.JSX.Ele
     <>
       <button
         type="button"
-        className="pos-button pos-button--subtle"
+        className="pos-button pos-button--primary"
         onClick={() => {
           setFailed(false);
           openInWorkspace(buildDeepLink('execution', { runId })).catch(() => {
@@ -64,6 +92,7 @@ function OpenInWorkspace({ runId }: { runId: PrefixedId<'run'> }): React.JSX.Ele
  * leaves it out of the links, and one that vanished meanwhile reads as unavailable.
  */
 export function LinkedRun({ link }: { link: IssueLinkView }): React.JSX.Element {
+  const humanize = useHumanize();
   const run = usePosQuery('getExecution', { runId: link.runId });
   const decisionId = run.data?.result.currentDecision?.decisionId;
   const explanation = usePosQuery(
@@ -87,10 +116,12 @@ export function LinkedRun({ link }: { link: IssueLinkView }): React.JSX.Element 
   }
   const view = run.data.result;
   const label = contextLabelId(view, explanation.data?.result);
+  const segments = progressOf(view);
+  const enhanced = view.currentDecision?.route === 'ENHANCED';
   return (
     <li className="pos-panel-run" data-testid="linked-run" data-run-id={view.runId}>
       <p>
-        <strong>{view.procedure.key}</strong>{' '}
+        <strong>{humanize(view.procedure.key)}</strong>{' '}
         <Msg id="pos.execution.version" values={{ version: view.procedure.versionLabel }} />{' '}
         <StatusBadge domain="execution" value={view.state} />
         {label === null ? null : (
@@ -102,19 +133,31 @@ export function LinkedRun({ link }: { link: IssueLinkView }): React.JSX.Element 
           </>
         )}
       </p>
+      {segments.length === 0 ? null : <ProgressSegments segments={segments} />}
       <p data-testid="run-route">
-        <Msg id="pos.execution.header.route" />
-        {LABEL_SEP}
-        {view.currentDecision?.route ?? <Msg id="pos.execution.header.noRoute" />}
+        {view.currentDecision === undefined ? (
+          <Msg id="pos.execution.header.noRoute" />
+        ) : (
+          <Lozenge tone={enhanced ? 'turn' : 'neutral'}>{view.currentDecision.route}</Lozenge>
+        )}
       </p>
+      {enhanced ? (
+        <p className="pos-help">
+          <Msg id="pos.issuePanel.run.enhancedHelp" />
+        </p>
+      ) : null}
       <ScopeChip values={scopeValues(view.scopeDimensions)} />
       <NextAction run={view} />
+      {view.finalDecisionAck === undefined ? null : <Decision runId={view.runId} />}
       {link.issue?.statusName === undefined ? null : (
         <p data-testid="jira-status">
           <Msg id="pos.issuePanel.run.jiraStatus" values={{ status: link.issue.statusName }} />
         </p>
       )}
       <OpenInWorkspace runId={view.runId} />
+      <TechnicalDetails>
+        <code className="pos-code">{view.procedure.key}</code>
+      </TechnicalDetails>
     </li>
   );
 }

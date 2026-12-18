@@ -59,10 +59,16 @@ export function IssuePanel({ issue }: { issue: IssueRef | undefined }): React.JS
       </main>
     );
   }
+  return <Panel issue={issue} />;
+}
+
+function Panel({ issue }: { issue: IssueRef }): React.JSX.Element {
+  const links = usePosQuery('getIssueLinks', { jiraIssueId: issue.id });
+  const hasRuns = (links.data?.result.links.length ?? 0) > 0;
   return (
     <main className="pos-main" data-testid="issue-panel">
       <Runs issueId={issue.id} />
-      <StartFromIssue issueId={issue.id} issueKey={issue.key} />
+      <StartFromIssue issueId={issue.id} issueKey={issue.key} primary={!hasRuns} />
     </main>
   );
 }
