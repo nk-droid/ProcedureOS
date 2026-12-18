@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ExecutionView, PrefixedId, RequiredEvidenceItem } from '@procedureos/contracts';
 import { Msg } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
@@ -8,6 +9,8 @@ import type { StateTone } from '../../app/ui/Lozenge.js';
 import { CheckResults } from './CheckResults.js';
 import { EvidenceAssessmentForm } from './EvidenceAssessmentForm.js';
 import { EvidenceSubmitForm } from './EvidenceSubmitForm.js';
+import './choice.css';
+import './evidence.css';
 import { gateState } from './evidenceModel.js';
 import type { GateState } from './evidenceModel.js';
 
@@ -45,14 +48,51 @@ function Item({
 }): React.JSX.Element {
   const state = gateState(item);
   const { nextAction } = item;
+  // The viewer's turn opens the card; any other obligation is one line until it is asked for.
+  const mine =
+    nextAction.permitted && (nextAction.kind === 'SUBMIT' || nextAction.kind === 'ASSESS');
+  const [open, setOpen] = useState(mine);
+  const stateLozenge = (
+    <p className="pos-evidence-row__state" data-testid="evidence-state" data-state={state}>
+      <Lozenge tone={STATE_TONES[state]}>
+        <Msg id={STATE_LABELS[state]} />
+      </Lozenge>
+    </p>
+  );
+  if (!open) {
+    return (
+      <li
+        className="pos-card pos-evidence-row"
+        data-testid="evidence-action"
+        data-obligation={item.obligationKey}
+        data-collapsed="true"
+      >
+        <h4 className="pos-source__title pos-evidence-row__title">{item.contract.title}</h4>
+        {stateLozenge}
+        <button
+          type="button"
+          className="pos-button"
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          <Msg
+            id={
+              nextAction.kind === 'SUBMIT'
+                ? 'pos.execution.row.addEvidence'
+                : 'pos.evidence.row.details'
+            }
+          />
+        </button>
+      </li>
+    );
+  }
   return (
     <li className="pos-card" data-testid="evidence-action" data-obligation={item.obligationKey}>
-      <h4 className="pos-source__title">{item.contract.title}</h4>
-      <p data-testid="evidence-state" data-state={state}>
-        <Lozenge tone={STATE_TONES[state]}>
-          <Msg id={STATE_LABELS[state]} />
-        </Lozenge>
-      </p>
+      <div className="pos-evidence-card__head">
+        <h4 className="pos-source__title">{item.contract.title}</h4>
+        {stateLozenge}
+      </div>
       {item.gate.reasonCodes.length === 0 ? null : (
         <TechnicalDetails>
           {item.gate.reasonCodes.map((code) => (
@@ -62,30 +102,43 @@ function Item({
           ))}
         </TechnicalDetails>
       )}
-      {item.current.map((evidence) => (
-        <div key={evidence.evidenceId} data-evidence={evidence.evidenceId}>
-          <h5 className="pos-section__title">
-            <Msg id="pos.evidence.version" values={{ version: evidence.versionNo }} />
-          </h5>
-          <CheckResults
-            checks={evidence.checks}
-            method={evidence.method}
-            acceptance={evidence.acceptance}
-          />
-          {nextAction.kind === 'ASSESS' &&
-          nextAction.permitted &&
-          evidence.acceptance === 'PENDING' ? (
-            <EvidenceAssessmentForm
-              evidence={evidence}
-              obligationId={item.obligationId}
-              run={run}
-              obligationRevision={obligationRevision}
-              onRefresh={onRefresh}
-              refreshing={refreshing}
+      {item.current.map((evidence) => {
+        const assessing =
+          nextAction.kind === 'ASSESS' && nextAction.permitted && evidence.acceptance === 'PENDING';
+        const summary = (
+          <>
+            <h5 className={assessing ? 'pos-eyebrow pos-aside__title' : 'pos-section__title'}>
+              <Msg id="pos.evidence.version" values={{ version: evidence.versionNo }} />
+            </h5>
+            <CheckResults
+              checks={evidence.checks}
+              method={evidence.method}
+              acceptance={evidence.acceptance}
             />
-          ) : null}
-        </div>
-      ))}
+          </>
+        );
+        return (
+          <div key={evidence.evidenceId} data-evidence={evidence.evidenceId}>
+            {assessing ? (
+              <div className="pos-evidence-assess__split">
+                <EvidenceAssessmentForm
+                  evidence={evidence}
+                  obligationId={item.obligationId}
+                  run={run}
+                  obligationRevision={obligationRevision}
+                  onRefresh={onRefresh}
+                  refreshing={refreshing}
+                />
+                <aside className="pos-aside" data-testid="evidence-under-review">
+                  {summary}
+                </aside>
+              </div>
+            ) : (
+              summary
+            )}
+          </div>
+        );
+      })}
       {nextAction.kind === 'SUBMIT' && nextAction.permitted ? (
         <EvidenceSubmitForm
           item={item}

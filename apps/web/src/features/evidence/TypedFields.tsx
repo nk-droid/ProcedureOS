@@ -1,4 +1,6 @@
 import { useId } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { getJiraIssueKey } from '../../app/bridge/forge.js';
 import { Msg, useT } from '../../app/i18n/Msg.js';
 import { useHumanize } from '../../app/ui/humanize.js';
 import { TagInput } from './TagInput.js';
@@ -12,6 +14,18 @@ import type { FormField, TypedValue } from './evidenceModel.js';
  */
 
 const TEXT_ROWS = 3;
+
+/** A finding reference as the Jira issue key when Jira returns one, else the bare number. */
+function FindingRef({ reference }: { reference: string }): React.JSX.Element {
+  const issueId = reference.replace(/^jira:issue:/, '');
+  const key = useQuery({
+    queryKey: ['jira-issue-key', issueId] as const,
+    queryFn: async () => (await getJiraIssueKey(issueId)) ?? null,
+    staleTime: Infinity,
+    retry: false,
+  });
+  return <span className="pos-finding-card__ref">{key.data ?? `#${issueId}`}</span>;
+}
 
 function FieldControl({
   field,
@@ -55,7 +69,7 @@ function FieldControl({
                     });
                   }}
                 />
-                <span className="pos-finding-card__ref">{ref.replace(/^jira:issue:/, '#')}</span>
+                <FindingRef reference={ref} />
               </label>
             );
           })}

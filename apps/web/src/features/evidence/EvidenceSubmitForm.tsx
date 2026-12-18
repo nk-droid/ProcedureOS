@@ -14,12 +14,14 @@ import { Field } from '../../app/ui/Field.js';
 import { useHumanize } from '../../app/ui/humanize.js';
 import { CheckResults } from './CheckResults.js';
 import { TagInput } from './TagInput.js';
+import './choice.css';
 import './evidence.css';
 import { TypedFields } from './TypedFields.js';
 import {
   coversFindings,
   initialValues,
   isFindings,
+  isLocked,
   missingRequired,
   stepsFor,
   structuredFields,
@@ -140,7 +142,7 @@ export function EvidenceSubmitForm({
 
   return (
     <form
-      className="pos-form"
+      className="pos-form pos-wideform"
       noValidate
       onSubmit={onSubmit}
       aria-label={t('pos.evidence.submit.form', { title: item.contract.title })}
@@ -152,7 +154,7 @@ export function EvidenceSubmitForm({
           <h5 className="pos-section__title">
             <Msg id="pos.evidence.submit.title" />
           </h5>
-          {scopeParts.length === 0 ? null : (
+          {scopeParts.length === 0 || typed.some(isLocked) ? null : (
             <p className="pos-scope-line" data-testid="evidence-scope">
               <span>{scopeParts.join(' · ')}</span>
               <span className="pos-scope-line__note">
@@ -160,52 +162,54 @@ export function EvidenceSubmitForm({
               </span>
             </p>
           )}
-          {types.length > 1 ? (
-            <Field label="pos.evidence.submit.type">
-              {(ids) => (
-                <select
-                  {...ids}
-                  className="pos-input"
-                  name="type"
-                  value={type}
-                  onChange={(event) => {
-                    setType(event.target.value as SubmittableType);
-                  }}
-                >
-                  {types.map((option) => (
-                    <option key={option} value={option}>
-                      {t(
-                        option === 'STRUCTURED_VALUE'
-                          ? 'pos.evidence.type.structured'
-                          : 'pos.evidence.type.attestation',
-                      )}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-          ) : null}
-          {steps.length > 1 ? (
-            <Field label="pos.evidence.submit.step">
-              {(ids) => (
-                <select
-                  {...ids}
-                  className="pos-input"
-                  name="stepId"
-                  value={step?.stepId ?? ''}
-                  onChange={(event) => {
-                    setStepId(event.target.value);
-                  }}
-                >
-                  {steps.map((option) => (
-                    <option key={option.stepId} value={option.stepId}>
-                      {humanize(option.nodeId)}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-          ) : null}
+          <div className="pos-typed">
+            {types.length > 1 ? (
+              <Field label="pos.evidence.submit.type">
+                {(ids) => (
+                  <select
+                    {...ids}
+                    className="pos-input"
+                    name="type"
+                    value={type}
+                    onChange={(event) => {
+                      setType(event.target.value as SubmittableType);
+                    }}
+                  >
+                    {types.map((option) => (
+                      <option key={option} value={option}>
+                        {t(
+                          option === 'STRUCTURED_VALUE'
+                            ? 'pos.evidence.type.structured'
+                            : 'pos.evidence.type.attestation',
+                        )}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            ) : null}
+            {steps.length > 1 ? (
+              <Field label="pos.evidence.submit.step">
+                {(ids) => (
+                  <select
+                    {...ids}
+                    className="pos-input"
+                    name="stepId"
+                    value={step?.stepId ?? ''}
+                    onChange={(event) => {
+                      setStepId(event.target.value);
+                    }}
+                  >
+                    {steps.map((option) => (
+                      <option key={option.stepId} value={option.stepId}>
+                        {humanize(option.nodeId)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            ) : null}
+          </div>
           {type === 'ATTESTATION' ? (
             <Field label="pos.evidence.submit.statement" hint="pos.evidence.submit.statementHint">
               {(ids) => (

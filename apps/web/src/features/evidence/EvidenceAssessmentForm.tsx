@@ -4,6 +4,7 @@ import type { EvidenceCurrentItem, ExecutionView, PrefixedId } from '@procedureo
 import { Msg, useT } from '../../app/i18n/Msg.js';
 import { CommandFeedback } from '../../app/state/OutcomeUnknown.js';
 import { useCommand } from '../../app/state/useCommand.js';
+import './choice.css';
 import { Field } from '../../app/ui/Field.js';
 
 /*
@@ -64,7 +65,7 @@ export function EvidenceAssessmentForm({
 
   return (
     <form
-      className="pos-form"
+      className="pos-form pos-wideform"
       noValidate
       onSubmit={onSubmit}
       aria-label={t('pos.evidence.assess.form', { version: evidence.versionNo })}
@@ -77,24 +78,26 @@ export function EvidenceAssessmentForm({
         <legend className="pos-field__label">
           <Msg id="pos.evidence.assess.decision" />
         </legend>
-        {(['ACCEPTED', 'REJECTED'] as const).map((value) => (
-          <label key={value} className="pos-radio">
-            <input
-              type="radio"
-              name={`assessment-${evidence.evidenceId}`}
-              value={value}
-              checked={choice === value}
-              onChange={() => {
-                setChoice(value);
-              }}
-            />{' '}
-            <Msg
-              id={
-                value === 'ACCEPTED' ? 'pos.evidence.assess.accept' : 'pos.evidence.assess.reject'
-              }
-            />
-          </label>
-        ))}
+        <div className="pos-choice-group">
+          {(['ACCEPTED', 'REJECTED'] as const).map((value) => (
+            <label key={value} className="pos-choice">
+              <input
+                type="radio"
+                name={`assessment-${evidence.evidenceId}`}
+                value={value}
+                checked={choice === value}
+                onChange={() => {
+                  setChoice(value);
+                }}
+              />
+              <Msg
+                id={
+                  value === 'ACCEPTED' ? 'pos.evidence.assess.accept' : 'pos.evidence.assess.reject'
+                }
+              />
+            </label>
+          ))}
+        </div>
       </fieldset>
       <Field label="pos.evidence.assess.statement" hint="pos.evidence.assess.statementHint">
         {(ids) => (

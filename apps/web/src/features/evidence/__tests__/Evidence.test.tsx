@@ -206,6 +206,8 @@ describe('Required evidence submission (T12-032, SEQ-08)', () => {
     expect(main(done.container).querySelector('[data-testid="evidence-actions"]')).toBeNull();
     unmountShell();
     const denied = await mountShell(path, routes(pendingReview(false)));
+    await loaded(denied.container, '[data-collapsed="true"]');
+    await click(buttonNamed(denied.container, 'Details'));
     await loaded(denied.container, '[data-testid="evidence-not-permitted"]');
     expect(
       main(denied.container).querySelector('form[data-testid="evidence-assess-form"]'),
