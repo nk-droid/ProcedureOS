@@ -83,7 +83,7 @@ describe('GlobalNav (S17-DR-018 – S17-DR-020)', () => {
       getSystemStatus: 'hang',
     });
     await waitFor(() => {
-      expect(navLabels(container)).toEqual(['Overview', 'My Tasks']);
+      expect(navLabels(container)).toEqual(['Overview', 'My tasks']);
     });
     expect(container.querySelector('nav [role="status"]')?.textContent).toContain(
       'Navigation is limited',

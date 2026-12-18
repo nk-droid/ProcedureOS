@@ -91,7 +91,7 @@ describe('workspace routing (S17-DR-013, S17-DR-017)', () => {
     observer.observe(region, { childList: true, subtree: true });
 
     await go(history, '/executions');
-    expect(h1(container)?.textContent).toBe('Execution Center');
+    expect(h1(container)?.textContent).toBe('Runs');
     expect(document.activeElement).toBe(h1(container));
     await go(history, `/executions/${RUN}?tab=evidence`);
     expect(h1(container)?.textContent).toBe('Execution');
@@ -100,19 +100,19 @@ describe('workspace routing (S17-DR-013, S17-DR-017)', () => {
       history.back();
       await Promise.resolve();
     });
-    expect(h1(container)?.textContent).toBe('Execution Center');
+    expect(h1(container)?.textContent).toBe('Runs');
     expect(document.activeElement).toBe(h1(container));
 
     await act(async () => {
       await Promise.resolve();
     });
     observer.disconnect();
-    expect(added).toEqual(['Execution Center', 'Execution', 'Execution Center']);
+    expect(added).toEqual(['Runs', 'Execution', 'Runs']);
   });
 
   it('renders not-available for malformed IDs and unreleased routes without any query', async () => {
     const { history, container, requests } = await mountShell('/tasks');
-    expect(h1(container)?.textContent).toBe('My Tasks');
+    expect(h1(container)?.textContent).toBe('My tasks');
     // Only the shell's own capability and tenant-settings queries; the routes below add nothing.
     await waitFor(() => {
       expect(requests.map((request) => request.path).toSorted()).toEqual([
