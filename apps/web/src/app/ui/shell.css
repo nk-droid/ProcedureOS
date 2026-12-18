@@ -834,9 +834,13 @@ legend {
   margin: 0;
 }
 
+/* Up to three columns of fields, each at least 220 px wide. */
 .pos-fieldset {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(220px, calc((100% - 2 * var(--pos-space-200)) / 3)), 1fr)
+  );
   column-gap: var(--pos-space-200);
   margin: 0 0 var(--pos-space-100);
 }
