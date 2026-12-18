@@ -129,8 +129,8 @@ describe('Approvals and the decision dialog (T17-024, SEQ-08)', () => {
   });
 
   it.each([
-    ['SOD_VIOLATION', 'pos.error.sodViolation', 'Separation-of-duties'],
-    ['FORBIDDEN', 'pos.error.forbidden', 'do not have permission'],
+    ['SOD_VIOLATION', 'pos.error.sodViolation', 'Someone else must decide'],
+    ['FORBIDDEN', 'pos.error.forbidden', 'Your roles do not allow this'],
   ])(
     'shows the %s refusal with the server reason and keeps the comment',
     async (code, key, text) => {
@@ -149,11 +149,12 @@ describe('Approvals and the decision dialog (T17-024, SEQ-08)', () => {
       });
       const refusal = find(main(container), '[data-testid="approval-refusal"]');
       expect(refusal.getAttribute('data-error-code')).toBe(code);
-      expect(refusal.textContent).toContain(text);
-      expect(find(main(container), '[data-testid="approval-reasons"]').textContent).toContain(
+      expect(refusal.querySelector('h6')?.textContent).toBe(text);
+      // The server's reason is the panel's body; the correlation ID is under Technical details.
+      expect(find(refusal, '[data-testid="refusal-reason"]').textContent).toBe(
         'You are not an approver for this step.',
       );
-      expect(refusal.textContent).toContain('cor_01JSERVER');
+      expect(find(refusal, 'details').textContent).toContain('cor_01JSERVER');
       expect(findField(container, 'textarea[name="comment"]').value).toBe('Looks fine');
       expect(main(container).querySelector('[role="dialog"]')).not.toBeNull();
     },
@@ -170,9 +171,9 @@ describe('Approvals and the decision dialog (T17-024, SEQ-08)', () => {
     await click(buttonNamed(container, 'Review decision'));
     await click(buttonNamed(container, 'Confirm decision'));
     await waitFor(() => {
-      expect(main(container).querySelector('[data-testid="approval-reasons"]')).not.toBeNull();
+      expect(main(container).querySelector('[data-testid="refusal-reason"]')).not.toBeNull();
     });
-    expect(find(main(container), '[data-testid="approval-reasons"]').textContent).toContain(
+    expect(find(main(container), '[data-testid="refusal-reason"]').textContent).toContain(
       'already decided this approval',
     );
     expect(

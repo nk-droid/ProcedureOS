@@ -156,24 +156,8 @@ export function DecisionDialog({
               headingLevel={6}
               onRefresh={onRefresh}
               refreshing={refreshing}
+              reasonText={reasonMessageId}
             />
-            {refusal.reasons.length === 0 ? null : (
-              <ul className="pos-list" data-testid="approval-reasons">
-                {refusal.reasons.map((reason) => {
-                  const id = reasonMessageId(reason);
-                  return (
-                    <li key={reason}>
-                      <Msg id="pos.approvals.reason" />{' '}
-                      {id === undefined ? (
-                        <code className="pos-code">{reason}</code>
-                      ) : (
-                        <Msg id={id} />
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
           </div>
         )}
         {decide.phase === 'OUTCOME_UNKNOWN' || decide.phase === 'ACCEPTED_PENDING' ? (

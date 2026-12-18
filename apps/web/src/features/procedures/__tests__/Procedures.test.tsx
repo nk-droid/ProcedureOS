@@ -267,14 +267,43 @@ describe('Procedure detail (T17-017, SEQ-03)', () => {
     expect(named(requests, 'publishProcedureVersion')).toHaveLength(0);
     await click(buttonNamed(main(container), 'Publish'));
     await waitFor(() => {
-      expect(main(container).textContent).toContain(
-        'Separation-of-duties rules do not allow you to do this.',
-      );
+      expect(main(container).querySelector('[data-testid="pos-error-state"]')).not.toBeNull();
     });
+    // The panel names the rule, not a generic "not allowed"; the code waits behind a disclosure.
+    const panel = find(main(container), '[data-testid="pos-error-state"]');
+    expect(panel.querySelector('h5')?.textContent).toBe('Someone else must publish this');
+    expect(panel.textContent).toContain(
+      'You worked on this version. Separation of duties needs a different person to publish it.',
+    );
+    expect(panel.textContent).not.toContain('Separation-of-duties rules do not allow you');
+    expect(find(panel, 'details').textContent).toContain('SOD_VIOLATION');
+    expect(find(panel, 'details').textContent).toContain('cor_01JSERVER');
     expect(bodyOf(named(requests, 'publishProcedureVersion')[0])?.payload).toEqual({
       versionId: VERSION_ID,
       candidateHash: HASH,
     });
+  });
+
+  it('words a publish refused at the permission check as the same separate duty', async () => {
+    const { container } = await mountShell(
+      path,
+      detailRoutes({
+        listProcedureVersions: versionsOf(approved),
+        publishProcedureVersion: errResponse('FORBIDDEN', { messageKey: 'pos.error.forbidden' }),
+      }),
+    );
+    await waitFor(() => {
+      expect(buttonNamed(main(container), 'Publish version')).toBeDefined();
+    });
+    await click(buttonNamed(main(container), 'Publish version'));
+    await click(buttonNamed(main(container), 'Publish'));
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="pos-error-state"]')).not.toBeNull();
+    });
+    const panel = find(main(container), '[data-testid="pos-error-state"]');
+    expect(panel.querySelector('h5')?.textContent).toBe('Someone else must publish this');
+    expect(panel.textContent).toContain('Publishing is a separate duty from writing.');
+    expect(panel.textContent).not.toContain('You do not have access to this area');
   });
 
   it('publishes an approved version for a different person and shows the immutable hash', async () => {

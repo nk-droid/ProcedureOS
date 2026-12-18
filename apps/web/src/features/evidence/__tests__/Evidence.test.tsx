@@ -189,8 +189,9 @@ describe('Required evidence submission (T12-032, SEQ-08)', () => {
     await setFieldValue(findField(container, 'textarea[name="reason"]'), 'Missing lot numbers');
     await click(buttonNamed(container, 'Record assessment'));
     await waitFor(() => {
-      expect(main(container).textContent).toContain('Separation-of-duties');
+      expect(main(container).textContent).toContain('Someone else must review this evidence');
     });
+    expect(main(container).textContent).toContain('a different reviewer must accept or reject it');
     expect(bodyOf(named(requests, 'recordEvidenceAssessment')[0])?.payload).toMatchObject({
       acceptance: 'REJECTED',
       reason: 'Missing lot numbers',

@@ -147,13 +147,6 @@ export function DecisionForm({
     decide.phase === 'REJECTED' && decide.error?.code === 'OBLIGATION_UNSATISFIED'
       ? missingObligations(decide.error.fieldErrors)
       : undefined;
-  const reasons =
-    decide.phase === 'REJECTED' && decide.error !== undefined && missing === undefined
-      ? decide.error.fieldErrors
-          .filter((error) => error.code.startsWith('CUSTOM:'))
-          .map((error) => error.code.slice('CUSTOM:'.length))
-      : [];
-
   return (
     <form
       className="pos-form pos-wideform"
@@ -350,7 +343,11 @@ export function DecisionForm({
             </div>
           )}
           {missing === undefined ? (
-            <CommandFeedback command={decide} headingLevel={5} />
+            <CommandFeedback
+              command={decide}
+              headingLevel={5}
+              reasonText={qualificationReasonMessageId}
+            />
           ) : (
             <div
               id={summaryId}
@@ -380,23 +377,6 @@ export function DecisionForm({
                 </TechnicalDetails>
               )}
             </div>
-          )}
-          {reasons.length === 0 ? null : (
-            <ul className="pos-list" data-testid="qualification-reasons">
-              {reasons.map((reason) => {
-                const wording = qualificationReasonMessageId(reason);
-                return (
-                  <li key={reason}>
-                    <Msg id="pos.approvals.reason" />{' '}
-                    {wording === undefined ? (
-                      <code className="pos-code">{reason}</code>
-                    ) : (
-                      <Msg id={wording} />
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
           )}
         </div>
         <aside

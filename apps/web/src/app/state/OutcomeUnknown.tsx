@@ -1,9 +1,12 @@
+import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import { ErrorState, StaleState } from '@procedureos/ui-kit';
 import type { StateHeadingLevel } from '@procedureos/ui-kit';
 import type { CommandName } from '../bridge/operations.js';
 import { Msg } from '../i18n/Msg.js';
+import type { MessageId } from '../i18n/messages.js';
 import { useRequiredRoleName } from '../ui/ErrorState.js';
+import { refusalCopy, refusalReasons } from './refusalCopy.js';
 import type { CommandController } from './useCommand.js';
 
 /*
@@ -83,12 +86,18 @@ export type CommandFeedbackProps<C extends CommandName> = FeedbackProps<C> & {
   refreshing?: boolean;
   /** Extra actions on a definite rejection. */
   actions?: ReactNode;
+  /**
+   * Words an owner reason (`CUSTOM:<REASON>`) of this command. A worded reason is the panel's
+   * body; a reason without wording stays visible as its code under "Technical details".
+   */
+  reasonText?: (reason: string) => MessageId | undefined;
 };
 
 /**
  * The panel for the command's phase: rejected (mapped per §7; a stale revision offers a refresh
  * and keeps the input), outcome unknown, or accepted-pending. Nothing for idle, confirming,
- * submitting or succeeded: the caller renders those.
+ * submitting or succeeded: the caller renders those. A refusal names its rule (`refusalCopy`) and
+ * the server's reason; the code, reasons and correlation ID are folded into "Technical details".
  */
 export function CommandFeedback<C extends CommandName>({
   command,
@@ -96,6 +105,7 @@ export function CommandFeedback<C extends CommandName>({
   onRefresh,
   refreshing = false,
   actions,
+  reasonText,
 }: CommandFeedbackProps<C>): React.JSX.Element | null {
   const roleName = useRequiredRoleName();
   switch (command.phase) {
@@ -125,28 +135,54 @@ export function CommandFeedback<C extends CommandName>({
       />
     );
   }
+  const copy = refusalCopy(command.name, error);
+  const reasons = refusalReasons(error);
+  const worded = [
+    ...new Set(
+      reasons.flatMap((reason) => {
+        const id = reasonText?.(reason);
+        return id === undefined ? [] : [id];
+      }),
+    ),
+  ];
   const role = view.state === 'PERMISSION_DENIED' ? roleName(error) : undefined;
   return (
     <ErrorState
       tone={view.state === 'ERROR' ? 'danger' : 'warning'}
       announce
       headingLevel={headingLevel}
-      title={<Msg id={view.titleId} />}
+      title={<Msg id={copy?.titleId ?? view.titleId} />}
       message={
-        <>
-          <Msg id={view.messageId} />
-          {role === undefined ? null : (
-            <>
-              {' '}
-              <Msg id="pos.state.permissionDenied.requiredRole" values={{ role }} />
-            </>
-          )}
-        </>
+        worded.length > 0 ? (
+          <span data-testid="refusal-reason">
+            {worded.map((id, index) => (
+              <Fragment key={id}>
+                {index === 0 ? null : ' '}
+                <Msg id={id} />
+              </Fragment>
+            ))}
+          </span>
+        ) : (
+          <>
+            <Msg id={copy?.messageId ?? view.messageId} />
+            {role === undefined ? null : (
+              <>
+                {' '}
+                <Msg id="pos.state.permissionDenied.requiredRole" values={{ role }} />
+              </>
+            )}
+          </>
+        )
       }
       {...(view.remediationId === undefined
         ? {}
         : { remediation: <Msg id={view.remediationId} /> })}
       {...(view.correlationId === undefined ? {} : { correlationId: view.correlationId })}
+      details={
+        <code className="pos-code" data-testid="refusal-code">
+          {[error.code, ...reasons].join(' · ')}
+        </code>
+      }
       {...(actions === undefined ? {} : { actions })}
     />
   );

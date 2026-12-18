@@ -68,6 +68,8 @@ type Machine<C extends CommandName> = {
 };
 
 export type CommandController<C extends CommandName> = Omit<Machine<C>, 'request'> & {
+  /** The command this controller sends, so feedback can word its refusals. */
+  readonly name: C;
   /** A send is in flight: further submits are ignored. */
   readonly submitting: boolean;
   /** The confirm step is open. */
@@ -268,6 +270,7 @@ export function useCommand<C extends CommandName>(
   );
 
   return {
+    name,
     phase: machine.phase,
     reconciled: machine.reconciled,
     checking: machine.checking,

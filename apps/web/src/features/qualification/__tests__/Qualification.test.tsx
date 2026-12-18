@@ -283,12 +283,19 @@ describe('Qualification decision and record (T17-028, SEQ-07, SEQ-08)', () => {
     );
     await fillAndRecord(container);
     await waitFor(() => {
-      expect(main(container).querySelector('[data-testid="qualification-reasons"]')).not.toBeNull();
+      expect(main(container).querySelector('[data-testid="refusal-reason"]')).not.toBeNull();
     });
-    expect(main(container).textContent).toContain('Separation-of-duties');
-    const reasons = find(main(container), '[data-testid="qualification-reasons"]').textContent;
-    expect(reasons).toContain('You gave one of the independent reviews');
-    expect(reasons).not.toContain('DECIDER_NOT_INDEPENDENT');
+    // The rule is the title and the server's reason the body, inside the one panel.
+    const panel = find(main(container), '[data-testid="pos-error-state"]');
+    expect(panel.querySelector('h5')?.textContent).toBe('Someone else must decide');
+    const reason = find(panel, '[data-testid="refusal-reason"]').textContent;
+    expect(reason).toContain('You gave one of the independent reviews');
+    expect(reason).not.toContain('DECIDER_NOT_INDEPENDENT');
+    expect(panel.textContent).not.toContain('Separation-of-duties rules do not allow you');
+    // The codes and the correlation ID are folded away.
+    const details = find(panel, 'details').textContent;
+    expect(details).toContain('SOD_VIOLATION · DECIDER_NOT_INDEPENDENT');
+    expect(details).toContain('cor_01JSERVER');
     expect(main(container).querySelector('[data-testid="qualification-form"]')).not.toBeNull();
   });
 
