@@ -52,6 +52,11 @@ export type AtlassianTokens = {
   readonly currentContext: () => TrustedContext | undefined;
   /** Runs every dispatch inside its request's token scope. */
   readonly scoped: (dispatcher: RouteDispatcher) => RouteDispatcher;
+  /**
+   * Runs `fn` with `ctx` as the current context and no forwarded token: internal dispatches as
+   * another principal (the sample loader's personas) whose ports read the request context.
+   */
+  readonly runWithin: <T>(ctx: TrustedContext, fn: () => Promise<T>) => Promise<T>;
 };
 
 /** `read` is the vault reader the composition root claimed (`claimGatewayTokenReader`). */
@@ -68,6 +73,10 @@ export function composeAtlassianTokens(deps: {
     leases,
     provider,
     currentContext: () => contexts.getStore(),
+    runWithin: (ctx, fn) =>
+      scope.run({ cloudId: ctx.cloudId, receivedAt: ctx.receivedAt, read: () => null }, () =>
+        contexts.run(ctx, fn),
+      ),
     scoped: (dispatcher) => ({
       describe: (name) => dispatcher.describe(name),
       dispatch: (input) =>

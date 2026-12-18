@@ -6,6 +6,7 @@ import {
   Database,
   KernelAuditReader,
   KernelAuditWriter,
+  KernelOutboxWriter,
   SystemClock,
   UlidGenerator,
   loadConfigOrExit,
@@ -24,6 +25,7 @@ import {
 import { registerProcessCommands } from './composition/command-registry.js';
 import { composeCompiler } from './composition/compiler.js';
 import {
+  QUALITY_REGISTER_FIELDS,
   manufacturingCompileCatalog,
   manufacturingDraftingVocabulary,
 } from './composition/industry.js';
@@ -43,6 +45,7 @@ import { composeRunParticipation } from './composition/run-participation.js';
 import { RuntimeQueryRepository } from './modules/runtime/index.js';
 import { gatewayIssueSecurityCheck } from './modules/context/index.js';
 import { composeProcedurePorts } from './composition/procedure.js';
+import { composeSampleWorkspace } from './composition/sample.js';
 import { composeSource } from './composition/source.js';
 import { COMMAND_EVENTS, commandTelemetry, composeCommands } from './composition/commands.js';
 import { composeForgeEvents } from './composition/events.js';
@@ -206,13 +209,6 @@ async function main(): Promise<void> {
     clockSkewSeconds: config.FIT_CLOCK_SKEW_SECONDS,
     maxLifetimeSeconds: config.FIT_MAX_LIFETIME_SECONDS,
   });
-  const contextBuilder = new ContextBuilder({
-    surfaces: new SurfaceRegistry(S01_SURFACES),
-    tenants,
-    clock,
-    onResolved: tenancy.onResolution,
-  });
-
   // Forwarded Atlassian tokens reach the gateway only through this scope (S15 design §5.4).
   const atlassianTokens = composeAtlassianTokens({ clock, read: claimGatewayTokenReader() });
 
@@ -249,9 +245,37 @@ async function main(): Promise<void> {
     tokens: atlassianTokens.provider,
     hooks: gatewayLogHooks(logger),
   });
-  const jira = composeJiraClients({ clock, tokens: atlassianTokens.provider, core: gatewayCore });
+  // The sample workspace (judge path A1-A3): sample contexts get fixture Jira and Confluence
+  // ports, never the gateway; its loader fills a sample tenant through the command bus.
+  const sample = composeSampleWorkspace({
+    db,
+    clock,
+    ids,
+    audit,
+    outbox: new KernelOutboxWriter({ ids, events: COMMAND_EVENTS }),
+    jira: composeJiraClients({ clock, tokens: atlassianTokens.provider, core: gatewayCore }),
+    registerFields: QUALITY_REGISTER_FIELDS,
+    within: atlassianTokens.runWithin,
+    policies: () => authorization.policies,
+    telemetry: {
+      onLoaded: ({ durationMs }) => {
+        logger.info({ durationMs }, 'sample.loaded');
+      },
+      onLoadFailed: ({ step, code, reason }) => {
+        logger.warn({ step, code, reason }, 'sample.load_failed');
+      },
+    },
+  });
+  const jira = sample.jira;
   // Confluence source import and reads (S04, T04-008/009) over the same gateway core.
-  const source = composeSource({ core: gatewayCore, metrics: late });
+  const source = composeSource({ core: gatewayCore, metrics: late, confluence: sample.confluence });
+  const contextBuilder = new ContextBuilder({
+    surfaces: new SurfaceRegistry(S01_SURFACES),
+    tenants,
+    clock,
+    onResolved: tenancy.onResolution,
+    sample: sample.routing,
+  });
   const auditReader = new KernelAuditReader({
     cursors: new CursorCodec(config.CURSOR_HMAC_KEYS, clock),
   });
@@ -384,6 +408,7 @@ async function main(): Promise<void> {
       },
     },
     extraction: extraction.commands,
+    sampleWorkspace: true,
   });
   // Kinds without a facts loader are omitted from capabilities until their modules register one.
   const { loaded, missing } = authorization.factsLoaders;
@@ -433,6 +458,7 @@ async function main(): Promise<void> {
     ...(integration === undefined ? {} : { integration }),
     procedure,
     extraction: true,
+    sampleWorkspace: {},
   });
   const commandBus = composeCommands({
     registry: commands,
@@ -449,6 +475,7 @@ async function main(): Promise<void> {
     onIdentityFieldsIgnored,
   });
   extraction.bind(commandBus.bus);
+  sample.bindBus(commandBus.bus);
   // S03-DR-051: refuse to start while any registration breaks the principal policy, and while an
   // operation is gated by a flag S6 cannot evaluate.
   composedOrExit(() => {
@@ -491,8 +518,10 @@ async function main(): Promise<void> {
     build,
     fitVerifier,
     contextBuilder,
-    commands: atlassianTokens.scoped(meteredDispatcher(commandBus.dispatcher, usage)),
-    queries: atlassianTokens.scoped(meteredDispatcher(queries.dispatcher, usage)),
+    commands: atlassianTokens.scoped(
+      meteredDispatcher(sample.commands(commandBus.dispatcher), usage),
+    ),
+    queries: atlassianTokens.scoped(meteredDispatcher(sample.queries(queries.dispatcher), usage)),
     events,
     pseudonymize: telemetryPseudonyms(config.TELEMETRY_PSEUDONYM_SALT),
     lag,

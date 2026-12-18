@@ -23,6 +23,11 @@ import { registerEvidenceCommands } from '../modules/evidence/index.js';
 import { registerExtractionCommands } from '../modules/extraction/index.js';
 import type { ExtractionCommandDeps } from '../modules/extraction/index.js';
 import type { EvidenceModuleDeps } from '../modules/evidence/index.js';
+import {
+  loadSampleWorkspaceCommand,
+  publishSampleSopRevisionCommand,
+  resetSampleWorkspaceCommand,
+} from '../modules/sample/index.js';
 
 export type ProcessCommandDeps = DeadLetterCommandDeps &
   AdministrationCommandDeps & {
@@ -52,6 +57,12 @@ export type ProcessCommandDeps = DeadLetterCommandDeps &
     readonly qualification?: QualificationModuleDeps;
     /** `startProcedureDrafting` (judge-path plan §4 B; `composeExtraction(...).commands`). */
     readonly extraction?: ExtractionCommandDeps;
+    /**
+     * Serves the sample workspace commands (judge path A1; `composeSampleWorkspace`), whose loader
+     * follows `loadSampleWorkspace` and `resetSampleWorkspace` up. Harnesses that do not compose
+     * the sample workspace leave them out.
+     */
+    readonly sampleWorkspace?: boolean;
   };
 
 /**
@@ -87,5 +98,11 @@ export function registerProcessCommands(
   for (const command of deps.runtime?.commands ?? []) registry.register(command);
   if (deps.work !== undefined) registerWorkCommands(registry, deps.work);
   if (deps.extraction !== undefined) registerExtractionCommands(registry, locks, deps.extraction);
+  if (deps.sampleWorkspace === true) {
+    registry
+      .registerKernel(loadSampleWorkspaceCommand({ directory: deps.directory }))
+      .registerKernel(resetSampleWorkspaceCommand({ directory: deps.directory }))
+      .registerKernel(publishSampleSopRevisionCommand());
+  }
   return registerAdministrationCommands(registry, locks, deps).seal();
 }

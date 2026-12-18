@@ -8,7 +8,11 @@ import {
   PgObjectStore,
   ViewerAccessService,
 } from '../modules/source/index.js';
-import type { ImportSourceDeps, SourceQueryDeps } from '../modules/source/index.js';
+import type {
+  ConfluenceSourcePort,
+  ImportSourceDeps,
+  SourceQueryDeps,
+} from '../modules/source/index.js';
 import { readTenantSiteUrl } from '../modules/tenancy/index.js';
 
 /** What `importSource` needs besides the audit payload registry. */
@@ -28,11 +32,14 @@ export type ComposedSource = {
 export function composeSource(deps: {
   readonly core: ConfluenceCore;
   readonly metrics: MetricRecorder;
+  /** Wraps the gateway port, as the sample workspace does (`ComposedSampleWorkspace.confluence`). */
+  readonly confluence?: (live: ConfluenceSourcePort) => ConfluenceSourcePort;
 }): ComposedSource {
-  const confluence = new GatewayConfluenceSource({
+  const gateway = new GatewayConfluenceSource({
     forImport: (call) => createConfluenceClient(deps.core, call),
     forMetadata: (call) => createConfluenceClient(deps.core, call),
   });
+  const confluence = deps.confluence === undefined ? gateway : deps.confluence(gateway);
   const integrity = {
     inc: (labels: { readonly kind: 'raw' | 'norm' }) => {
       deps.metrics.record((m) => {

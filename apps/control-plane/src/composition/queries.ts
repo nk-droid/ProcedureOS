@@ -67,6 +67,8 @@ import {
 import { runtimeQueries } from '../modules/runtime/index.js';
 import type { RuntimeQueryDeps } from '../modules/runtime/index.js';
 import { sourceQueries } from '../modules/source/index.js';
+import { getSampleTourProgressQuery, getSampleWorkspaceQuery } from '../modules/sample/index.js';
+import type { AiDraftedProcedureHook } from '../modules/sample/index.js';
 import type { SourceQueryDeps } from '../modules/source/index.js';
 import { composeAdminOverview } from './admin-overview.js';
 import type { AdminOverviewDeps } from './admin-overview.js';
@@ -114,6 +116,11 @@ export type QueryCompositionDeps = {
   readonly runtime?: Pick<RuntimeQueryDeps, 'state' | 'reads' | 'scopes'>;
   /** The AI drafter's run reads (`getDraftingRun`, `listDraftingRuns`); left out when false. */
   readonly extraction?: boolean;
+  /**
+   * The sample workspace queries (judge path A1, A3; `composeSampleWorkspace`); left out when
+   * absent. `aiDrafted` is the tour's sixth step, unwired (false) until the AI drafter lands.
+   */
+  readonly sampleWorkspace?: { readonly aiDrafted?: AiDraftedProcedureHook };
 };
 
 export type ComposedQueries = {
@@ -196,6 +203,11 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
       },
     };
     for (const query of runtimeQueries(runtime)) registry.register(query);
+  }
+  if (deps.sampleWorkspace !== undefined) {
+    registry
+      .registerKernel(getSampleWorkspaceQuery())
+      .registerKernel(getSampleTourProgressQuery(deps.sampleWorkspace.aiDrafted));
   }
   registry.seal();
   const bus = new QueryBus({
