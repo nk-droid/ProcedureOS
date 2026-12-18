@@ -5,6 +5,8 @@ import { Msg } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
+import { TechnicalDetails } from '../../app/ui/Disclosure.js';
+import { Lozenge } from '../../app/ui/Lozenge.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 
 /*
@@ -55,69 +57,104 @@ export function DiagnosticsPanel({
         {(ok) => {
           const view = ok.result;
           const diagnostics = view.diagnostics ?? [];
+          const problems = diagnostics.filter(
+            (d) => d.severity === 'ERROR' || d.severity === 'WARNING',
+          );
           return (
             <>
               <p role="status" data-testid="diagnostics-summary">
-                <Msg
-                  id="pos.procedures.diagnostics.summary"
-                  values={{
-                    errors: view.counts.error,
-                    warnings: view.counts.warning,
-                    compiler: view.compilerVersion,
-                  }}
-                />{' '}
-                <PosTime instant={view.createdAt} />
-              </p>
-              {view.counts.error === 0 ? (
-                <p data-testid="diagnostics-clean">
-                  <Msg id="pos.procedures.diagnostics.clean" />
-                </p>
-              ) : null}
-              {diagnostics.length === 0 ? (
-                <EmptyState
-                  headingLevel={4}
-                  title={<Msg id="pos.procedures.diagnostics.empty.title" />}
-                  description={<Msg id="pos.procedures.diagnostics.empty" />}
-                />
-              ) : (
-                <table className="pos-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">
-                        <Msg id="pos.procedures.diagnostics.col.severity" />
-                      </th>
-                      <th scope="col">
-                        <Msg id="pos.procedures.diagnostics.col.code" />
-                      </th>
-                      <th scope="col">
-                        <Msg id="pos.procedures.diagnostics.col.message" />
-                      </th>
-                      <th scope="col">
-                        <Msg id="pos.procedures.diagnostics.col.location" />
-                      </th>
-                      <th scope="col">
-                        <Msg id="pos.procedures.diagnostics.col.fix" />
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {diagnostics.map((diagnostic, index) => (
-                      <DiagnosticRow
-                        key={`${diagnostic.code}:${diagnostic.pointer}:${String(index)}`}
-                        diagnostic={diagnostic}
-                      />
-                    ))}
-                  </tbody>
-                </table>
-              )}
-              {view.diagnosticsTruncated ? (
-                <p className="pos-field__hint">
+                <Lozenge tone={view.counts.error === 0 ? 'done' : 'refused'}>
                   <Msg
-                    id="pos.procedures.diagnostics.truncated"
-                    values={{ total: view.diagnosticsTotal }}
+                    id={
+                      view.counts.error === 0
+                        ? 'pos.procedures.diagnostics.compiles'
+                        : 'pos.procedures.diagnostics.fails'
+                    }
                   />
+                </Lozenge>{' '}
+                <Msg
+                  id="pos.procedures.diagnostics.counts"
+                  values={{ errors: view.counts.error, warnings: view.counts.warning }}
+                />
+                {view.counts.error === 0 ? <span data-testid="diagnostics-clean" /> : null}
+              </p>
+              {problems.length === 0 ? null : (
+                <ul className="pos-list" data-testid="diagnostics-problems">
+                  {problems.map((diagnostic, index) => (
+                    <li
+                      key={`${diagnostic.code}:${diagnostic.pointer}:${String(index)}`}
+                      className="pos-card"
+                      data-human-severity={diagnostic.severity}
+                    >
+                      <Lozenge tone={diagnostic.severity === 'ERROR' ? 'refused' : 'turn'}>
+                        <Msg id={SEVERITY_LABELS[diagnostic.severity]} />
+                      </Lozenge>{' '}
+                      {diagnostic.message}
+                      {diagnostic.fixHint === null ? null : (
+                        <p className="pos-help">{diagnostic.fixHint}</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <TechnicalDetails testId="diagnostics-technical">
+                <p className="pos-help">
+                  <Msg
+                    id="pos.procedures.diagnostics.summary"
+                    values={{
+                      errors: view.counts.error,
+                      warnings: view.counts.warning,
+                      compiler: view.compilerVersion,
+                    }}
+                  />{' '}
+                  <PosTime instant={view.createdAt} />
                 </p>
-              ) : null}
+                {diagnostics.length === 0 ? (
+                  <EmptyState
+                    headingLevel={4}
+                    title={<Msg id="pos.procedures.diagnostics.empty.title" />}
+                    description={<Msg id="pos.procedures.diagnostics.empty" />}
+                  />
+                ) : (
+                  <table className="pos-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">
+                          <Msg id="pos.procedures.diagnostics.col.severity" />
+                        </th>
+                        <th scope="col">
+                          <Msg id="pos.procedures.diagnostics.col.code" />
+                        </th>
+                        <th scope="col">
+                          <Msg id="pos.procedures.diagnostics.col.message" />
+                        </th>
+                        <th scope="col">
+                          <Msg id="pos.procedures.diagnostics.col.location" />
+                        </th>
+                        <th scope="col">
+                          <Msg id="pos.procedures.diagnostics.col.fix" />
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {diagnostics.map((diagnostic, index) => (
+                        <DiagnosticRow
+                          key={`${diagnostic.code}:${diagnostic.pointer}:${String(index)}`}
+                          diagnostic={diagnostic}
+                        />
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                {view.diagnosticsTruncated ? (
+                  <p className="pos-field__hint">
+                    <Msg
+                      id="pos.procedures.diagnostics.truncated"
+                      values={{ total: view.diagnosticsTotal }}
+                    />
+                  </p>
+                ) : null}
+              </TechnicalDetails>
               <p className="pos-field__hint">
                 <Msg id="pos.compiler.semanticBoundary" />
               </p>
