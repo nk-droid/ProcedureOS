@@ -239,6 +239,91 @@ describe('Procedure detail (T17-017, SEQ-03)', () => {
     });
   });
 
+  it('records a request for changes chosen from the outcome buttons', async () => {
+    const inReview = {
+      ...VERSION_DRAFT,
+      state: 'IN_REVIEW',
+      draftId: undefined,
+      draftRevision: undefined,
+    };
+    const { container, requests } = await mountShell(
+      path,
+      detailRoutes({
+        listProcedureVersions: versionsOf(inReview),
+        recordProcedureReview: okResponse({
+          approvalId: uid('pap', '01JPAP1'),
+          counted: false,
+          independence: 'INDEPENDENT',
+          versionState: 'IN_REVIEW',
+          policyProgress: { counted: 0, required: 1, missingRoleKeys: [] },
+        }),
+      }),
+    );
+    await waitFor(() => {
+      expect(main(container).querySelector('fieldset legend')?.textContent).toBe('Decision');
+    });
+    const labels = [...main(container).querySelectorAll('fieldset label')].map(
+      (label) => label.textContent,
+    );
+    expect(labels).toEqual(['Approve', 'Request changes', 'Reject']);
+    await click(find(main(container), 'input[type="radio"][value="REQUEST_CHANGES"]'));
+    await setFieldValue(
+      findField(main(container), 'textarea[name="rationale"]'),
+      'SQ-5.2 is not cited.',
+    );
+    await click(buttonNamed(main(container), 'Record review'));
+    await waitFor(() => {
+      expect(named(requests, 'recordProcedureReview')).toHaveLength(1);
+    });
+    expect(bodyOf(named(requests, 'recordProcedureReview')[0])?.payload).toEqual({
+      versionId: VERSION_ID,
+      candidateHash: HASH,
+      outcome: 'REQUEST_CHANGES',
+      rationale: 'SQ-5.2 is not cited.',
+    });
+  });
+
+  it('heads the page with the procedure and offers one next step, for the newest open version', async () => {
+    const published = {
+      ...VERSION_DRAFT,
+      state: 'PUBLISHED',
+      draftId: undefined,
+      draftRevision: undefined,
+      publishedAt: NOW,
+    };
+    const inReview = {
+      ...published,
+      versionId: uid('pv', '01JPV2'),
+      semver: '1.1.0',
+      state: 'IN_REVIEW',
+      publishedAt: undefined,
+    };
+    const { container } = await mountShell(
+      path,
+      detailRoutes({
+        getProcedure: okResponse({ ...PROCEDURE, latestPublishedSemver: '1.0.0' }),
+        listProcedureVersions: versionsOf(inReview, published),
+      }),
+    );
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="next-step"]')).not.toBeNull();
+    });
+    expect(main(container).querySelector('h1')?.textContent).toBe(PROCEDURE.name);
+    expect(
+      main(container).querySelector('[data-testid="procedure-header"]')?.textContent,
+    ).toContain('Version 1.0.0');
+    const next = find(main(container), '[data-testid="next-step"]');
+    expect(next.textContent).toContain('Review version 1.1.0');
+    expect(main(container).querySelectorAll('[data-testid="next-step"]')).toHaveLength(1);
+    expect(buttonNamed(main(container), 'Publish version')).toBeUndefined();
+    expect(main(container).querySelector('[data-testid="version-in-use"]')).toBeNull();
+    expect(
+      [...main(container).querySelectorAll('[data-version]')].map((item) =>
+        item.getAttribute('data-version'),
+      ),
+    ).toEqual(['1.1.0', '1.0.0']);
+  });
+
   const approved = {
     ...VERSION_DRAFT,
     state: 'APPROVED',
@@ -433,10 +518,11 @@ describe('Version comparison (Tier 1b, S06 semantic diff through S09)', () => {
     const added = find(main(container), '[data-class-group="NODE_ADDED"]');
     expect(added.textContent).toContain('Step added');
     expect(added.textContent).toContain('Detail of inspectFirstArticle');
-    expect(find(added, '[data-testid="clauses-after"]').textContent).toBe('id:SQ-3.3');
+    // Clauses read as people know them: the explicit ID, without the `id:` anchor prefix.
+    expect(find(added, '[data-testid="clauses-after"]').textContent).toBe('SQ-3.3');
     expect(find(added, '[data-testid="clauses-before"]').textContent).toBe('none');
     const evidence = find(main(container), '[data-class-group="EVIDENCE_CHANGED"]');
-    expect(find(evidence, '[data-testid="clauses-before"]').textContent).toBe('id:SQ-3.1');
+    expect(find(evidence, '[data-testid="clauses-before"]').textContent).toBe('SQ-3.1');
     // A wording-only change is kept apart from the material ones.
     const rest = find(main(container), '[data-testid="diff-non-material"]');
     expect(rest.querySelector('[data-class-group="DISPLAY_ONLY"]')).not.toBeNull();

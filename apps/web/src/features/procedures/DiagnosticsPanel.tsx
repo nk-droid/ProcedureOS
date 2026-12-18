@@ -8,12 +8,13 @@ import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { TechnicalDetails } from '../../app/ui/Disclosure.js';
 import { Lozenge } from '../../app/ui/Lozenge.js';
 import { PosTime } from '../../app/ui/PosTime.js';
+import './procedures.css';
 
 /*
- * Compile diagnostics (T17-017 thin, S06 `getCompilationResult`): each diagnostic shows its code,
- * message, location (a JSON Pointer into the procedure) and the suggested fix. Zero errors is said
- * in words. The notice that compilation checks structure, not business correctness comes from the
- * server's `semanticBoundaryNotice`.
+ * Compile diagnostics (T17-017 thin, S06 `getCompilationResult`): one status line, then each error
+ * or warning as a card with the suggested fix. The full table (code, message, location as a JSON
+ * Pointer, fix) is under "Technical details". The notice that compilation checks structure, not
+ * business correctness, comes from the server's `semanticBoundaryNotice` and is said once.
  */
 
 const SEVERITY_LABELS: Readonly<Record<CompilerDiagnosticView['severity'], MessageId>> = {
@@ -41,121 +42,168 @@ function DiagnosticRow({ diagnostic }: { diagnostic: CompilerDiagnosticView }): 
   );
 }
 
+function ProblemCard({ diagnostic }: { diagnostic: CompilerDiagnosticView }): React.JSX.Element {
+  return (
+    <li className="pos-diag__problem" data-human-severity={diagnostic.severity}>
+      <p className="pos-diag__message">
+        <Lozenge tone={diagnostic.severity === 'ERROR' ? 'refused' : 'turn'}>
+          <Msg id={SEVERITY_LABELS[diagnostic.severity]} />
+        </Lozenge>
+        <span>{diagnostic.message}</span>
+      </p>
+      {diagnostic.fixHint === null ? null : (
+        <p className="pos-diag__fix">
+          <span className="pos-diag__fix-label">
+            <Msg id="pos.procedures.diagnostics.col.fix" />
+          </span>{' '}
+          {diagnostic.fixHint}
+        </p>
+      )}
+    </li>
+  );
+}
+
+function TechnicalTable({
+  diagnostics,
+}: {
+  diagnostics: readonly CompilerDiagnosticView[];
+}): React.JSX.Element {
+  return diagnostics.length === 0 ? (
+    <EmptyState
+      headingLevel={4}
+      title={<Msg id="pos.procedures.diagnostics.empty.title" />}
+      description={<Msg id="pos.procedures.diagnostics.empty" />}
+    />
+  ) : (
+    <table className="pos-table">
+      <thead>
+        <tr>
+          <th scope="col">
+            <Msg id="pos.procedures.diagnostics.col.severity" />
+          </th>
+          <th scope="col">
+            <Msg id="pos.procedures.diagnostics.col.code" />
+          </th>
+          <th scope="col">
+            <Msg id="pos.procedures.diagnostics.col.message" />
+          </th>
+          <th scope="col">
+            <Msg id="pos.procedures.diagnostics.col.location" />
+          </th>
+          <th scope="col">
+            <Msg id="pos.procedures.diagnostics.col.fix" />
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {diagnostics.map((diagnostic, index) => (
+          <DiagnosticRow
+            key={`${diagnostic.code}:${diagnostic.pointer}:${String(index)}`}
+            diagnostic={diagnostic}
+          />
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function DiagnosticsPanel({
   compilationId,
+  version,
+  headingLevel = 3,
+  card = false,
 }: {
   compilationId: PrefixedId<'cmp'>;
+  /** The version the compilation belongs to, said under the title. */
+  version?: string;
+  headingLevel?: 2 | 3;
+  /** Rendered as a card of its own (the detail rail); otherwise it sits inside one. */
+  card?: boolean;
 }): React.JSX.Element {
   const headingId = useId();
+  const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const result = usePosQuery('getCompilationResult', { compilationId, include: ['diagnostics'] });
   return (
-    <section className="pos-section" aria-labelledby={headingId} data-testid="diagnostics">
-      <h3 id={headingId} className="pos-section__title">
-        <Msg id="pos.procedures.diagnostics.title" />
-      </h3>
-      <DataBoundary query={result} target="resource" headingLevel={4}>
+    <section
+      className={card ? 'pos-pcard pos-diag' : 'pos-diag'}
+      aria-labelledby={headingId}
+      data-testid="diagnostics"
+    >
+      <div className="pos-pcard__head">
+        <div>
+          <Heading id={headingId} className="pos-pcard__title">
+            <Msg id="pos.procedures.diagnostics.title" />
+          </Heading>
+          {version === undefined ? null : (
+            <p className="pos-pcard__sub">
+              <Msg id="pos.procedures.version" values={{ version }} />
+            </p>
+          )}
+        </div>
+      </div>
+      <DataBoundary query={result} target="resource" headingLevel={headingLevel === 2 ? 3 : 4}>
         {(ok) => {
           const view = ok.result;
           const diagnostics = view.diagnostics ?? [];
           const problems = diagnostics.filter(
             (d) => d.severity === 'ERROR' || d.severity === 'WARNING',
           );
+          const clean = view.counts.error === 0;
           return (
             <>
-              <p role="status" data-testid="diagnostics-summary">
-                <Lozenge tone={view.counts.error === 0 ? 'done' : 'refused'}>
+              <p className="pos-diag__status" role="status" data-testid="diagnostics-summary">
+                <Lozenge tone={clean ? 'done' : 'refused'}>
                   <Msg
                     id={
-                      view.counts.error === 0
+                      clean
                         ? 'pos.procedures.diagnostics.compiles'
                         : 'pos.procedures.diagnostics.fails'
                     }
                   />
-                </Lozenge>{' '}
-                <Msg
-                  id="pos.procedures.diagnostics.counts"
-                  values={{ errors: view.counts.error, warnings: view.counts.warning }}
-                />
-                {view.counts.error === 0 ? <span data-testid="diagnostics-clean" /> : null}
+                </Lozenge>
+                <span className="pos-diag__counts">
+                  <Msg
+                    id="pos.procedures.diagnostics.counts"
+                    values={{ errors: view.counts.error, warnings: view.counts.warning }}
+                  />
+                </span>
+                {clean ? <span data-testid="diagnostics-clean" /> : null}
               </p>
               {problems.length === 0 ? null : (
-                <ul className="pos-list" data-testid="diagnostics-problems">
+                <ul className="pos-diag__problems" data-testid="diagnostics-problems">
                   {problems.map((diagnostic, index) => (
-                    <li
+                    <ProblemCard
                       key={`${diagnostic.code}:${diagnostic.pointer}:${String(index)}`}
-                      className="pos-card"
-                      data-human-severity={diagnostic.severity}
-                    >
-                      <Lozenge tone={diagnostic.severity === 'ERROR' ? 'refused' : 'turn'}>
-                        <Msg id={SEVERITY_LABELS[diagnostic.severity]} />
-                      </Lozenge>{' '}
-                      {diagnostic.message}
-                      {diagnostic.fixHint === null ? null : (
-                        <p className="pos-help">{diagnostic.fixHint}</p>
-                      )}
-                    </li>
+                      diagnostic={diagnostic}
+                    />
                   ))}
                 </ul>
               )}
-              <TechnicalDetails testId="diagnostics-technical">
-                <p className="pos-help">
-                  <Msg
-                    id="pos.procedures.diagnostics.summary"
-                    values={{
-                      errors: view.counts.error,
-                      warnings: view.counts.warning,
-                      compiler: view.compilerVersion,
-                    }}
-                  />{' '}
-                  <PosTime instant={view.createdAt} />
-                </p>
-                {diagnostics.length === 0 ? (
-                  <EmptyState
-                    headingLevel={4}
-                    title={<Msg id="pos.procedures.diagnostics.empty.title" />}
-                    description={<Msg id="pos.procedures.diagnostics.empty" />}
-                  />
-                ) : (
-                  <table className="pos-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">
-                          <Msg id="pos.procedures.diagnostics.col.severity" />
-                        </th>
-                        <th scope="col">
-                          <Msg id="pos.procedures.diagnostics.col.code" />
-                        </th>
-                        <th scope="col">
-                          <Msg id="pos.procedures.diagnostics.col.message" />
-                        </th>
-                        <th scope="col">
-                          <Msg id="pos.procedures.diagnostics.col.location" />
-                        </th>
-                        <th scope="col">
-                          <Msg id="pos.procedures.diagnostics.col.fix" />
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {diagnostics.map((diagnostic, index) => (
-                        <DiagnosticRow
-                          key={`${diagnostic.code}:${diagnostic.pointer}:${String(index)}`}
-                          diagnostic={diagnostic}
-                        />
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-                {view.diagnosticsTruncated ? (
-                  <p className="pos-field__hint">
+              <div className="pos-diag__foot">
+                <TechnicalDetails testId="diagnostics-technical">
+                  <p className="pos-help">
                     <Msg
-                      id="pos.procedures.diagnostics.truncated"
-                      values={{ total: view.diagnosticsTotal }}
-                    />
+                      id="pos.procedures.diagnostics.summary"
+                      values={{
+                        errors: view.counts.error,
+                        warnings: view.counts.warning,
+                        compiler: view.compilerVersion,
+                      }}
+                    />{' '}
+                    <PosTime instant={view.createdAt} />
                   </p>
-                ) : null}
-              </TechnicalDetails>
-              <p className="pos-field__hint">
+                  <TechnicalTable diagnostics={diagnostics} />
+                  {view.diagnosticsTruncated ? (
+                    <p className="pos-field__hint">
+                      <Msg
+                        id="pos.procedures.diagnostics.truncated"
+                        values={{ total: view.diagnosticsTotal }}
+                      />
+                    </p>
+                  ) : null}
+                </TechnicalDetails>
+              </div>
+              <p className="pos-pcard__note">
                 <Msg id="pos.compiler.semanticBoundary" />
               </p>
             </>

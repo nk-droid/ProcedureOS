@@ -1,0 +1,620 @@
+/*
+ * Procedure screens: the library table, the draft workbench and the procedure detail (versions
+ * timeline, next-step rail, compile check, what changed). Static stylesheet, no inline styles
+ * (Custom UI CSP). Colour is state only; tokens come from shell.css.
+ */
+
+/* ---- Detail header ---------------------------------------------------------------------------- */
+.pos-prochead__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pos-space-100) var(--pos-space-200);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-prochead__facts > li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pos-space-100);
+}
+
+.pos-prochead__facts .pos-avatar {
+  width: 22px;
+  height: 22px;
+  font-size: 9px;
+}
+
+.pos-prochead__facts .pos-person {
+  gap: 6px;
+}
+
+.pos-prochead__version {
+  font-weight: 600;
+  color: var(--pos-text);
+}
+
+/* ---- Cards with a title row ------------------------------------------------------------------- */
+.pos-pcard {
+  margin: 0 0 var(--pos-space-300);
+  padding: 20px var(--pos-space-300);
+  border: 1px solid var(--pos-border);
+  border-radius: var(--pos-radius-card);
+  background: var(--pos-surface);
+}
+
+.pos-rail > .pos-pcard {
+  margin: 0;
+  padding: var(--pos-space-200) 20px;
+}
+
+.pos-pcard__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pos-space-100) var(--pos-space-200);
+  margin: 0 0 var(--pos-space-200);
+}
+
+.pos-pcard__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 20px;
+}
+
+.pos-pcard__sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-pcard__eyebrow {
+  margin: 0 0 4px;
+}
+
+.pos-pcard__note {
+  margin: var(--pos-space-150) 0 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--pos-text-subtlest);
+}
+
+/* ---- Versions timeline ------------------------------------------------------------------------ */
+.pos-vtl {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pos-vtl__item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: 14px;
+  padding: 0 0 22px;
+}
+
+.pos-vtl__item:last-child {
+  padding-bottom: 0;
+}
+
+/* The line joining one version's marker to the next. */
+.pos-vtl__item::before {
+  content: '';
+  position: absolute;
+  top: 22px;
+  bottom: 0;
+  left: 9px;
+  width: 2px;
+  background: var(--pos-border-soft);
+}
+
+.pos-vtl__item:last-child::before {
+  display: none;
+}
+
+.pos-vtl__dot {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin: 3px 0 0 3px;
+  border: 2px solid var(--ds-border-bold, #8590a2);
+  border-radius: 50%;
+  background: var(--pos-surface);
+}
+
+.pos-vtl__dot--done {
+  border-color: var(--ds-background-success-bold, #1f845a);
+  background: var(--ds-background-success-bold, #1f845a);
+}
+
+.pos-vtl__dot--waiting {
+  border-color: var(--ds-border-information, #1d7afc);
+}
+
+.pos-vtl__dot--turn {
+  border-color: var(--ds-background-warning-bold, #f5cd47);
+  background: var(--ds-background-warning-bold, #f5cd47);
+}
+
+.pos-vtl__body {
+  min-width: 0;
+}
+
+.pos-vtl__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.pos-vtl__version {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 20px;
+}
+
+.pos-vtl__item[data-state='SUPERSEDED'] .pos-vtl__version,
+.pos-vtl__item[data-state='RETIRED'] .pos-vtl__version {
+  color: var(--pos-text-subtle);
+}
+
+.pos-vtl__when {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--pos-text-subtlest);
+}
+
+.pos-vtl__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-vtl__meta > li {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.pos-vtl__meta .pos-avatar {
+  width: 22px;
+  height: 22px;
+  font-size: 9px;
+}
+
+.pos-vtl__meta .pos-person {
+  gap: 6px;
+}
+
+.pos-vtl__meta .pos-person__name {
+  font-weight: 600;
+  color: var(--pos-text);
+}
+
+.pos-vtl__approvals {
+  gap: 8px;
+}
+
+.pos-vtl__approvals .pos-segments {
+  min-width: 40px;
+}
+
+.pos-vtl__notes {
+  margin: 8px 0 0;
+  color: var(--pos-text);
+}
+
+.pos-vtl__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 var(--pos-space-200);
+}
+
+.pos-vtl__foot .pos-button {
+  min-height: 24px;
+  margin-top: var(--pos-space-100);
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+/* ---- Next step (rail) ------------------------------------------------------------------------- */
+.pos-next__form {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.pos-next__form .pos-field {
+  margin-bottom: var(--pos-space-150);
+}
+
+.pos-next__progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 var(--pos-space-200);
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-next__progress .pos-segments {
+  flex: 0 0 72px;
+  min-width: 0;
+}
+
+.pos-next__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pos-space-150);
+  margin-top: var(--pos-space-50, 4px);
+}
+
+.pos-next__actions .pos-button--primary {
+  flex: 1 1 auto;
+}
+
+.pos-next__status {
+  margin: var(--pos-space-100) 0 0;
+  font-size: 13px;
+  color: var(--ds-text-success, #216e4e);
+}
+
+.pos-next__status:empty {
+  display: none;
+}
+
+.pos-next__hint {
+  margin: 0 0 var(--pos-space-150);
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-next__confirm {
+  margin: 0;
+  padding: var(--pos-space-150);
+  border-radius: 8px;
+  background: var(--ds-background-warning, #fff7d6);
+}
+
+.pos-next__confirm .pos-next__actions {
+  margin-top: var(--pos-space-100);
+}
+
+.pos-next__check {
+  margin: 0 0 var(--pos-space-150);
+}
+
+/* Review outcome: one choice of three, as buttons. */
+.pos-choice {
+  min-width: 0;
+  margin: 0 0 var(--pos-space-150);
+  padding: 0;
+  border: 0;
+}
+
+.pos-choice > legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.pos-choice__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pos-space-100);
+}
+
+.pos-choice__option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--pos-border);
+  border-radius: var(--pos-radius-control);
+  background: var(--pos-surface);
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.pos-choice__option:hover {
+  background: var(--ds-background-neutral-subtle-hovered, #091e420f);
+}
+
+.pos-choice__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.pos-choice__mark {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--ds-border-bold, #8590a2);
+  border-radius: 50%;
+  background: var(--pos-surface);
+}
+
+.pos-choice__option:has(.pos-choice__input:focus-visible) {
+  outline: 2px solid var(--ds-border-focused, #388bff);
+  outline-offset: 2px;
+}
+
+.pos-choice__option:has(.pos-choice__input:checked) {
+  border-color: var(--ds-border-selected, #0c66e4);
+  background: var(--ds-background-selected, #e9f2ff);
+}
+
+.pos-choice__option:has(.pos-choice__input:checked) .pos-choice__mark {
+  border-width: 4px;
+  border-color: var(--ds-border-selected, #0c66e4);
+}
+
+.pos-choice__option[data-outcome='APPROVE']:has(.pos-choice__input:checked) {
+  border-color: var(--ds-border-success, #22a06b);
+  background: var(--ds-background-success, #dcfff1);
+  color: var(--ds-text-success, #216e4e);
+}
+
+.pos-choice__option[data-outcome='APPROVE']:has(.pos-choice__input:checked) .pos-choice__mark {
+  border-color: var(--ds-background-success-bold, #1f845a);
+}
+
+.pos-choice__option[data-outcome='REQUEST_CHANGES']:has(.pos-choice__input:checked) {
+  border-color: var(--ds-border-warning, #e56910);
+  background: var(--ds-background-warning, #fff7d6);
+  color: var(--ds-text-warning, #a54800);
+}
+
+.pos-choice__option[data-outcome='REQUEST_CHANGES']:has(.pos-choice__input:checked)
+  .pos-choice__mark {
+  border-color: var(--ds-border-warning, #e56910);
+}
+
+.pos-choice__option[data-outcome='REJECT']:has(.pos-choice__input:checked) {
+  border-color: var(--ds-border-danger, #e2483d);
+  background: var(--ds-background-danger, #ffeceb);
+  color: var(--ds-text-danger, #ae2e24);
+}
+
+.pos-choice__option[data-outcome='REJECT']:has(.pos-choice__input:checked) .pos-choice__mark {
+  border-color: var(--ds-border-danger, #e2483d);
+}
+
+/* ---- Compile check ---------------------------------------------------------------------------- */
+.pos-diag__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+}
+
+.pos-diag__counts {
+  color: var(--pos-text-subtle);
+}
+
+.pos-diag__problems {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pos-space-100);
+  margin: var(--pos-space-150) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pos-diag__problem {
+  padding: 10px 14px;
+  border: 1px solid var(--pos-border);
+  border-left: 4px solid var(--ds-border-danger, #e2483d);
+  border-radius: 8px;
+  background: var(--pos-surface);
+}
+
+.pos-diag__problem[data-human-severity='WARNING'] {
+  border-left-color: var(--ds-border-warning, #e56910);
+}
+
+.pos-diag__message {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.pos-diag__message .pos-lozenge {
+  position: relative;
+  top: -1px;
+}
+
+.pos-diag__fix {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-diag__fix-label {
+  font-weight: 600;
+}
+
+.pos-diag__fix-label::after {
+  content: ':';
+}
+
+.pos-diag .pos-table {
+  font-size: 12px;
+}
+
+.pos-diag__foot {
+  margin-top: var(--pos-space-100);
+}
+
+/* ---- What changed ----------------------------------------------------------------------------- */
+.pos-diff__pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pos-space-100);
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-diff__pick .pos-input {
+  width: auto;
+  min-width: 92px;
+}
+
+.pos-diff__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0 0 var(--pos-space-050, 4px);
+  font-weight: 600;
+}
+
+.pos-diff__pinned {
+  margin: 0 0 var(--pos-space-200);
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-diff__groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pos-space-150);
+}
+
+.pos-diff__group {
+  border: 1px solid var(--pos-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.pos-diff__group-title {
+  margin: 0;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--pos-border-soft);
+  background: var(--pos-surface-sunken);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.pos-diff__count {
+  margin-left: 6px;
+  font-weight: 500;
+  color: var(--pos-text-subtle);
+}
+
+.pos-diff__changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pos-diff__change {
+  padding: 10px 14px;
+}
+
+.pos-diff__change + .pos-diff__change {
+  border-top: 1px solid var(--pos-border-soft);
+}
+
+.pos-diff__subject {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+}
+
+.pos-diff__detail {
+  margin: 4px 0 0;
+  color: var(--pos-text-subtle);
+}
+
+.pos-diff__clauses {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-diff__side {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.pos-diff__counts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pos-diff__rest {
+  margin-top: var(--pos-space-150);
+}
+
+.pos-clausechip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--pos-surface-sunken);
+  color: var(--pos-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.pos-diff__empty {
+  margin: 0;
+  color: var(--pos-text-subtle);
+}
+
+.pos-next__title {
+  margin-bottom: var(--pos-space-200);
+}
+
+.pos-diff__clauses-label {
+  font-weight: 600;
+}
+
+.pos-diff__arrow {
+  color: var(--pos-text-subtlest);
+}
+
+.pos-diff__none {
+  font-style: italic;
+}
+
+.pos-vtl__foot .pos-button[aria-pressed='true'] {
+  background: var(--ds-background-selected, #e9f2ff);
+}

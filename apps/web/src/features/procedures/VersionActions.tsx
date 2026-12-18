@@ -1,21 +1,37 @@
 import { useId, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import type { PrefixedId } from '@procedureos/contracts';
 import type { ProcedureVersionItem } from '../../app/bridge/proposedQueries.js';
 import { Msg, useT } from '../../app/i18n/Msg.js';
+import type { MessageId } from '../../app/i18n/messages.js';
 import { CommandFeedback } from '../../app/state/OutcomeUnknown.js';
 import { useCommand } from '../../app/state/useCommand.js';
 import { Field } from '../../app/ui/Field.js';
+import { ProgressSegments } from '../../app/ui/Progress.js';
+import './procedures.css';
 
 /*
- * What can be done to a version in its state (T17-017 thin): check a draft (`validateProcedure`),
- * submit it for review, record a review, publish an approved version. The buttons follow the
- * version's state only; whether the caller may act, and whether separation of duties allows it
- * (the author cannot publish their own version), is decided by the server and its reason is shown
- * as it came (S17-DR-019).
+ * The one thing to do next with a version (T17-017 thin), shown as a card in the detail rail:
+ * check a draft (`validateProcedure`) and submit it for review, record a review, or publish an
+ * approved version. The card follows the version's state only; whether the caller may act, and
+ * whether separation of duties allows it (the author cannot publish their own version), is decided
+ * by the server and its reason is shown as it came (S17-DR-019).
  */
 
 type OutcomeChoice = 'APPROVE' | 'REQUEST_CHANGES' | 'REJECT';
+
+const OUTCOMES: readonly (readonly [OutcomeChoice, MessageId])[] = [
+  ['APPROVE', 'pos.procedures.review.approve'],
+  ['REQUEST_CHANGES', 'pos.procedures.review.requestChanges'],
+  ['REJECT', 'pos.procedures.review.reject'],
+];
+
+/** The states a version can still move on from; the newest such version gets the card. */
+export const ACTIONABLE: ReadonlySet<ProcedureVersionItem['state']> = new Set([
+  'DRAFT',
+  'IN_REVIEW',
+  'APPROVED',
+]);
 
 function CheckDraft({
   version,
@@ -32,7 +48,7 @@ function CheckDraft({
   if (version.draftId === undefined || version.draftRevision === undefined) return null;
   const { draftId, draftRevision } = version;
   return (
-    <div className="pos-version-action">
+    <div className="pos-next__check">
       <button
         type="button"
         className="pos-button"
@@ -43,7 +59,7 @@ function CheckDraft({
       >
         <Msg id={check.submitting ? 'pos.procedures.check.checking' : 'pos.procedures.check'} />
       </button>
-      <CommandFeedback command={check} headingLevel={5} />
+      <CommandFeedback command={check} headingLevel={3} />
     </div>
   );
 }
@@ -83,7 +99,7 @@ function SubmitForReview({ version }: { version: ProcedureVersionItem }): React.
   };
   return (
     <form
-      className="pos-form pos-version-action"
+      className="pos-next__form"
       noValidate
       onSubmit={onSubmit}
       aria-label={t('pos.procedures.submit.title', { version: version.semver })}
@@ -115,8 +131,8 @@ function SubmitForReview({ version }: { version: ProcedureVersionItem }): React.
           />
         )}
       </Field>
-      <CommandFeedback command={submit} headingLevel={5} />
-      <div className="pos-form__actions">
+      <CommandFeedback command={submit} headingLevel={3} />
+      <div className="pos-next__actions">
         <button
           type="submit"
           className="pos-button pos-button--primary"
@@ -124,11 +140,47 @@ function SubmitForReview({ version }: { version: ProcedureVersionItem }): React.
         >
           <Msg id="pos.procedures.submit.action" />
         </button>
-        <p role="status" className="pos-form__status">
-          {done ? <Msg id="pos.procedures.submit.done" /> : null}
-        </p>
       </div>
+      <p role="status" className="pos-next__status">
+        {done ? <Msg id="pos.procedures.submit.done" /> : null}
+      </p>
     </form>
+  );
+}
+
+function OutcomeChoices({
+  value,
+  onChange,
+}: {
+  value: OutcomeChoice;
+  onChange: (value: OutcomeChoice) => void;
+}): React.JSX.Element {
+  const t = useT();
+  const name = useId();
+  return (
+    <fieldset className="pos-choice">
+      <legend className="pos-field__label">
+        <Msg id="pos.procedures.review.outcome" />
+      </legend>
+      <div className="pos-choice__options">
+        {OUTCOMES.map(([outcome, label]) => (
+          <label key={outcome} className="pos-choice__option" data-outcome={outcome}>
+            <input
+              className="pos-choice__input"
+              type="radio"
+              name={`outcome-${name}`}
+              value={outcome}
+              checked={value === outcome}
+              onChange={() => {
+                onChange(outcome);
+              }}
+            />
+            <span className="pos-choice__mark" aria-hidden="true" />
+            {t(label)}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -137,7 +189,6 @@ function RecordReview({ version }: { version: ProcedureVersionItem }): React.JSX
   const [outcome, setOutcome] = useState<OutcomeChoice>('APPROVE');
   const [rationale, setRationale] = useState('');
   const [done, setDone] = useState<OutcomeChoice | null>(null);
-  const outcomeId = useId();
   const review = useCommand('recordProcedureReview', {
     onSuccess: () => {
       setDone(outcome);
@@ -156,38 +207,35 @@ function RecordReview({ version }: { version: ProcedureVersionItem }): React.JSX
       },
     });
   };
+  const approvals = version.approvals;
   return (
     <form
-      className="pos-form pos-version-action"
+      className="pos-next__form"
       noValidate
       onSubmit={onSubmit}
       aria-label={t('pos.procedures.review.title', { version: version.semver })}
     >
-      <div className="pos-field">
-        <label className="pos-field__label" htmlFor={outcomeId}>
-          <Msg id="pos.procedures.review.outcome" />
-        </label>
-        <select
-          id={outcomeId}
-          className="pos-input"
-          name="outcome"
-          value={outcome}
-          onChange={(event) => {
-            setOutcome(event.target.value as OutcomeChoice);
-          }}
-        >
-          <option value="APPROVE">{t('pos.procedures.review.approve')}</option>
-          <option value="REQUEST_CHANGES">{t('pos.procedures.review.requestChanges')}</option>
-          <option value="REJECT">{t('pos.procedures.review.reject')}</option>
-        </select>
-      </div>
+      {approvals === undefined ? null : (
+        <p className="pos-next__progress">
+          <ProgressSegments
+            segments={Array.from({ length: approvals.required }, (_, index) =>
+              index < approvals.counted ? 'done' : 'todo',
+            )}
+          />
+          <Msg
+            id="pos.procedures.approvals"
+            values={{ counted: approvals.counted, required: approvals.required }}
+          />
+        </p>
+      )}
+      <OutcomeChoices value={outcome} onChange={setOutcome} />
       <Field label="pos.procedures.review.rationale">
         {(ids) => (
           <textarea
             {...ids}
             className="pos-input"
             name="rationale"
-            rows={2}
+            rows={3}
             value={rationale}
             onChange={(event) => {
               setRationale(event.target.value);
@@ -195,8 +243,8 @@ function RecordReview({ version }: { version: ProcedureVersionItem }): React.JSX
           />
         )}
       </Field>
-      <CommandFeedback command={review} headingLevel={5} />
-      <div className="pos-form__actions">
+      <CommandFeedback command={review} headingLevel={3} />
+      <div className="pos-next__actions">
         <button
           type="submit"
           className="pos-button pos-button--primary"
@@ -204,10 +252,10 @@ function RecordReview({ version }: { version: ProcedureVersionItem }): React.JSX
         >
           <Msg id="pos.procedures.review.action" />
         </button>
-        <p role="status" className="pos-form__status">
-          {done === null ? null : <Msg id="pos.procedures.review.done" />}
-        </p>
       </div>
+      <p role="status" className="pos-next__status">
+        {done === null ? null : <Msg id="pos.procedures.review.done" />}
+      </p>
     </form>
   );
 }
@@ -217,20 +265,20 @@ function Publish({ version }: { version: ProcedureVersionItem }): React.JSX.Elem
   const publish = useCommand('publishProcedureVersion', { confirm: true });
   const pending = publish.confirming || publish.submitting;
   return (
-    <div className="pos-version-action">
-      <p className="pos-field__hint">
+    <div>
+      <p className="pos-next__hint">
         <Msg id="pos.procedures.publish.sod" />
       </p>
       {pending ? (
         <div
-          className="pos-confirm"
+          className="pos-next__confirm"
           role="group"
           aria-label={t('pos.procedures.publish.label', { version: version.semver })}
         >
           <p className="pos-confirm__question">
             <Msg id="pos.procedures.publish.question" values={{ version: version.semver }} />
           </p>
-          <div className="pos-form__actions">
+          <div className="pos-next__actions">
             <button
               type="button"
               className="pos-button pos-button--primary"
@@ -259,20 +307,22 @@ function Publish({ version }: { version: ProcedureVersionItem }): React.JSX.Elem
           </div>
         </div>
       ) : (
-        <button
-          type="button"
-          className="pos-button pos-button--primary"
-          onClick={() => {
-            publish.submit({
-              payload: { versionId: version.versionId, candidateHash: version.candidateHash },
-            });
-          }}
-        >
-          <Msg id="pos.procedures.publish.action" />
-        </button>
+        <div className="pos-next__actions">
+          <button
+            type="button"
+            className="pos-button pos-button--primary"
+            onClick={() => {
+              publish.submit({
+                payload: { versionId: version.versionId, candidateHash: version.candidateHash },
+              });
+            }}
+          >
+            <Msg id="pos.procedures.publish.action" />
+          </button>
+        </div>
       )}
-      <CommandFeedback command={publish} headingLevel={5} />
-      <p role="status" className="pos-form__status">
+      <CommandFeedback command={publish} headingLevel={3} />
+      <p role="status" className="pos-next__status">
         {publish.phase === 'SUCCEEDED' ? (
           <Msg id="pos.procedures.publish.done" values={{ version: version.semver }} />
         ) : null}
@@ -281,6 +331,22 @@ function Publish({ version }: { version: ProcedureVersionItem }): React.JSX.Elem
   );
 }
 
+function NextCard({ title, children }: { title: string; children: ReactNode }): React.JSX.Element {
+  const headingId = useId();
+  return (
+    <section className="pos-pcard" aria-labelledby={headingId} data-testid="next-step">
+      <p className="pos-eyebrow pos-pcard__eyebrow">
+        <Msg id="pos.procedures.next" />
+      </p>
+      <h2 id={headingId} className="pos-pcard__title pos-next__title">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+/** The card for the version's next step; nothing once it is published or retired. */
 export function VersionActions({
   version,
   onChecked,
@@ -288,18 +354,28 @@ export function VersionActions({
   version: ProcedureVersionItem;
   onChecked: (compilationId: PrefixedId<'cmp'>) => void;
 }): React.JSX.Element | null {
+  const t = useT();
+  const values = { version: version.semver };
   switch (version.state) {
     case 'DRAFT':
       return (
-        <>
+        <NextCard title={t('pos.procedures.submit.title', values)}>
           <CheckDraft version={version} onChecked={onChecked} />
           <SubmitForReview version={version} />
-        </>
+        </NextCard>
       );
     case 'IN_REVIEW':
-      return <RecordReview version={version} />;
+      return (
+        <NextCard title={t('pos.procedures.review.title', values)}>
+          <RecordReview version={version} />
+        </NextCard>
+      );
     case 'APPROVED':
-      return <Publish version={version} />;
+      return (
+        <NextCard title={t('pos.procedures.publish.label', values)}>
+          <Publish version={version} />
+        </NextCard>
+      );
     case 'PUBLISHED':
     case 'SUPERSEDED':
     case 'SUSPENDED':

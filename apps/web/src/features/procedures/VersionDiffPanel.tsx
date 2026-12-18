@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { Fragment, useId, useState } from 'react';
 import type { DiffClass, PrefixedId } from '@procedureos/contracts';
 import type {
   ProcedureVersionDiffChange,
@@ -11,6 +11,7 @@ import { TechnicalDetails } from '../../app/ui/Disclosure.js';
 import { useHumanize } from '../../app/ui/humanize.js';
 import { Lozenge, type StateTone } from '../../app/ui/Lozenge.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
+import './procedures.css';
 
 /*
  * What changed between two published versions (Tier 1b, S06 semantic diff through S09's
@@ -52,20 +53,28 @@ const CLASS_LABELS: Readonly<Record<DiffClass, MessageId>> = {
   SCOPE_CHANGED: 'pos.procedures.diff.class.scopeChanged',
 };
 
+/** A clause as people know it: its explicit ID (`id:SQ-4.5` → `SQ-4.5`), else its anchor. */
+const clauseLabel = (anchor: string): string =>
+  anchor.startsWith('id:') ? anchor.slice(3) : anchor;
+
 function Clauses({ anchors }: { anchors: readonly string[] }): React.JSX.Element {
   return anchors.length === 0 ? (
-    <Msg id="pos.procedures.diff.noClauses" />
+    <span className="pos-diff__none">
+      <Msg id="pos.procedures.diff.noClauses" />
+    </span>
   ) : (
     <>
-      {anchors.map((anchor, index) => (
-        <span key={anchor}>
-          {index === 0 ? '' : ', '}
-          <code className="pos-code">{anchor}</code>
-        </span>
+      {anchors.map((anchor) => (
+        <code key={anchor} className="pos-clausechip" title={anchor}>
+          {clauseLabel(anchor)}
+        </code>
       ))}
     </>
   );
 }
+
+/** Between the clauses a change traced to before and after. */
+const ARROW = '\u2192';
 
 type ChangeKind = 'added' | 'changed' | 'removed';
 
@@ -86,40 +95,36 @@ const KIND_LABELS: Readonly<Record<ChangeKind, MessageId>> = {
 
 function ChangeItem({ change }: { change: ProcedureVersionDiffChange }): React.JSX.Element {
   const humanize = useHumanize();
+  const t = useT();
   const kind = kindOf(change.class);
   return (
-    <li data-change={change.id} data-class={change.class} data-kind={kind}>
-      <p>
+    <li
+      className="pos-diff__change"
+      data-change={change.id}
+      data-class={change.class}
+      data-kind={kind}
+    >
+      <p className="pos-diff__subject">
         <Lozenge tone={KIND_TONE[kind]}>
           <Msg id={KIND_LABELS[kind]} />
-        </Lozenge>{' '}
+        </Lozenge>
         <strong>{humanize(change.subject.id)}</strong>
       </p>
-      <p className="pos-help">{change.detail}</p>
-      <dl className="pos-dl">
-        <dt>
-          <Msg id="pos.procedures.diff.clausesBefore" />
-        </dt>
-        <dd data-testid="clauses-before">
+      <p className="pos-diff__detail">{change.detail}</p>
+      <p className="pos-diff__clauses">
+        <span className="pos-diff__clauses-label">
+          <Msg id="pos.procedures.diff.clauses" />
+        </span>
+        <span className="pos-diff__side" data-testid="clauses-before">
           <Clauses anchors={change.provenance.from} />
-        </dd>
-        <dt>
-          <Msg id="pos.procedures.diff.clausesAfter" />
-        </dt>
-        <dd data-testid="clauses-after">
+        </span>
+        <span className="pos-diff__arrow" role="img" aria-label={t('pos.procedures.diff.becomes')}>
+          {ARROW}
+        </span>
+        <span className="pos-diff__side" data-testid="clauses-after">
           <Clauses anchors={change.provenance.to} />
-        </dd>
-      </dl>
-      <TechnicalDetails testId="change-technical">
-        <dl className="pos-dl">
-          <dt>
-            <Msg id="pos.procedures.diff.location" />
-          </dt>
-          <dd>
-            <code className="pos-code">{change.path}</code>
-          </dd>
-        </dl>
-      </TechnicalDetails>
+        </span>
+      </p>
     </li>
   );
 }
@@ -140,21 +145,23 @@ function ChangeGroups({
   changes: readonly ProcedureVersionDiffChange[];
 }): React.JSX.Element {
   return (
-    <>
+    <div className="pos-diff__groups">
       {groupByClass(changes).map(([diffClass, group]) => (
-        <section key={diffClass} data-class-group={diffClass} className="pos-card">
-          <h4 className="pos-source__title">
-            <Msg id={CLASS_LABELS[diffClass]} />{' '}
-            <Msg id="pos.procedures.diff.count" values={{ count: group.length }} />
-          </h4>
-          <ul className="pos-list">
+        <section key={diffClass} data-class-group={diffClass} className="pos-diff__group">
+          <h3 className="pos-diff__group-title">
+            <Msg id={CLASS_LABELS[diffClass]} />
+            <span className="pos-diff__count">
+              <Msg id="pos.procedures.diff.count" values={{ count: group.length }} />
+            </span>
+          </h3>
+          <ul className="pos-diff__changes">
             {group.map((change) => (
               <ChangeItem key={change.id} change={change} />
             ))}
           </ul>
         </section>
       ))}
-    </>
+    </div>
   );
 }
 
@@ -167,51 +174,66 @@ function Diff({
   from: ProcedureVersionItem;
   to: ProcedureVersionItem;
 }): React.JSX.Element {
+  const humanize = useHumanize();
   const diff = usePosQuery('getProcedureVersionDiff', {
     procedureId,
     fromVersionId: from.versionId,
     toVersionId: to.versionId,
   });
   return (
-    <DataBoundary query={diff} target="resource" headingLevel={4}>
+    <DataBoundary query={diff} target="resource" headingLevel={3}>
       {(ok) => {
         const material = ok.result.changes.filter((change) => change.material);
         const other = ok.result.changes.filter((change) => !change.material);
         return (
           <>
-            <p className="pos-help" data-testid="diff-counts">
-              {(['added', 'changed', 'removed'] as const).map((kind) => {
-                const count = material.filter((c) => kindOf(c.class) === kind).length;
-                return count === 0 ? null : (
-                  <Lozenge key={kind} tone={KIND_TONE[kind]}>
-                    <Msg id={KIND_LABELS[kind]} /> {count}
-                  </Lozenge>
-                );
-              })}
-            </p>
-            <p role="status" data-testid="diff-summary">
-              <Msg
-                id="pos.procedures.diff.summary"
-                values={{ from: from.semver, to: to.semver, material: material.length }}
-              />
+            <p className="pos-diff__summary">
+              <span role="status" data-testid="diff-summary">
+                <Msg
+                  id="pos.procedures.diff.summary"
+                  values={{ from: from.semver, to: to.semver, material: material.length }}
+                />
+              </span>
+              <span className="pos-diff__counts" data-testid="diff-counts">
+                {(['added', 'changed', 'removed'] as const).map((kind) => {
+                  const count = material.filter((c) => kindOf(c.class) === kind).length;
+                  return count === 0 ? null : (
+                    <Lozenge key={kind} tone={KIND_TONE[kind]}>
+                      <Msg id={KIND_LABELS[kind]} /> {count}
+                    </Lozenge>
+                  );
+                })}
+              </span>
             </p>
             {ok.result.identical ? (
-              <p data-testid="diff-identical">
+              <p className="pos-diff__pinned" data-testid="diff-identical">
                 <Msg id="pos.procedures.diff.identical" />
               </p>
             ) : null}
-            <p className="pos-help" data-testid="diff-pinned">
+            <p className="pos-diff__pinned" data-testid="diff-pinned">
               <Msg id="pos.procedures.diff.pinned" values={{ from: from.semver }} />
             </p>
             <ChangeGroups changes={material} />
             {other.length === 0 ? null : (
-              <details data-testid="diff-non-material">
+              <details className="pos-details pos-diff__rest" data-testid="diff-non-material">
                 <summary>
                   <Msg id="pos.procedures.diff.nonMaterial" values={{ count: other.length }} />
                 </summary>
                 <ChangeGroups changes={other} />
               </details>
             )}
+            <TechnicalDetails testId="diff-technical">
+              <dl className="pos-dl">
+                {ok.result.changes.map((change) => (
+                  <Fragment key={change.id}>
+                    <dt>{humanize(change.subject.id)}</dt>
+                    <dd>
+                      <code className="pos-code">{change.path}</code>
+                    </dd>
+                  </Fragment>
+                ))}
+              </dl>
+            </TechnicalDetails>
           </>
         );
       }}
@@ -232,8 +254,8 @@ function VersionSelect({
 }): React.JSX.Element {
   const id = useId();
   return (
-    <div className="pos-field">
-      <label className="pos-field__label" htmlFor={id}>
+    <>
+      <label htmlFor={id}>
         <Msg id={label} />
       </label>
       <select
@@ -250,7 +272,7 @@ function VersionSelect({
           </option>
         ))}
       </select>
-    </div>
+    </>
   );
 }
 
@@ -263,45 +285,51 @@ export function VersionDiffPanel({
   items: readonly ProcedureVersionItem[];
 }): React.JSX.Element {
   const headingId = useId();
-  const t = useT();
   const comparable = comparableVersions(items);
   const [chosen, setChosen] = useState<{ from?: string; to?: string }>({});
   const to = comparable.find((v) => v.versionId === chosen.to) ?? comparable[0];
   const from =
     comparable.find((v) => v.versionId === chosen.from && v.versionId !== to?.versionId) ??
     comparable.find((v) => v.versionId !== to?.versionId);
+  const ready = to !== undefined && from !== undefined;
   return (
-    <section className="pos-section" aria-labelledby={headingId} data-testid="version-diff">
-      <h3 id={headingId} className="pos-section__title">
-        <Msg id="pos.procedures.diff.title" />
-      </h3>
-      {to === undefined || from === undefined ? (
-        <p>{t('pos.procedures.diff.needTwo')}</p>
+    <section className="pos-pcard" aria-labelledby={headingId} data-testid="version-diff">
+      <div className="pos-pcard__head">
+        <h2 id={headingId} className="pos-pcard__title">
+          <Msg id="pos.procedures.diff.title" />
+        </h2>
+        {ready ? (
+          <div className="pos-diff__pick">
+            <VersionSelect
+              label="pos.procedures.diff.from"
+              value={from.versionId}
+              versions={comparable}
+              onChange={(versionId) => {
+                setChosen({ ...chosen, from: versionId });
+              }}
+            />
+            <VersionSelect
+              label="pos.procedures.diff.to"
+              value={to.versionId}
+              versions={comparable}
+              onChange={(versionId) => {
+                setChosen({ ...chosen, to: versionId });
+              }}
+            />
+          </div>
+        ) : null}
+      </div>
+      {ready ? (
+        <Diff
+          key={`${from.versionId}:${to.versionId}`}
+          procedureId={procedureId}
+          from={from}
+          to={to}
+        />
       ) : (
-        <>
-          <VersionSelect
-            label="pos.procedures.diff.from"
-            value={from.versionId}
-            versions={comparable}
-            onChange={(versionId) => {
-              setChosen({ ...chosen, from: versionId });
-            }}
-          />
-          <VersionSelect
-            label="pos.procedures.diff.to"
-            value={to.versionId}
-            versions={comparable}
-            onChange={(versionId) => {
-              setChosen({ ...chosen, to: versionId });
-            }}
-          />
-          <Diff
-            key={`${from.versionId}:${to.versionId}`}
-            procedureId={procedureId}
-            from={from}
-            to={to}
-          />
-        </>
+        <p className="pos-diff__empty">
+          <Msg id="pos.procedures.diff.needTwo" />
+        </p>
       )}
     </section>
   );
