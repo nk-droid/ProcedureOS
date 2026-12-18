@@ -303,3 +303,165 @@
   font-size: 12px;
   line-height: 18px;
 }
+
+/* ---- Source detail: the clause list ----------------------------------------------------------- */
+.pos-clist {
+  padding-bottom: var(--pos-space-100);
+}
+
+.pos-clist__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pos-space-100) var(--pos-space-300);
+}
+
+.pos-clist__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pos-space-100) var(--pos-space-300);
+  font-size: 13px;
+}
+
+.pos-clist__pick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pos-space-100);
+  color: var(--pos-text-subtle);
+}
+
+.pos-clist__pick .pos-input {
+  width: auto;
+  max-width: 280px;
+}
+
+.pos-clist__only {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.pos-clist__status {
+  margin: 4px 0 var(--pos-space-150);
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-clist__rows {
+  margin: 0 calc(-1 * var(--pos-space-300));
+  border-top: 1px solid var(--pos-border-soft);
+}
+
+.pos-srcclause {
+  position: relative;
+  padding: 14px var(--pos-space-300);
+}
+
+.pos-srcclause + .pos-srcclause {
+  border-top: 1px solid var(--pos-border-soft);
+}
+
+/* A clause a compiled element cites: an information bar on its left edge. */
+.pos-srcclause[data-cited='true']::before {
+  content: '';
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--ds-border-information, #1d7afc);
+}
+
+.pos-srcclause__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px var(--pos-space-200);
+}
+
+.pos-srcclause__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 20px;
+}
+
+.pos-srcclause__path {
+  font-size: 12px;
+  color: var(--pos-text-subtlest);
+}
+
+.pos-srcclause__body {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pos-space-100);
+  margin: 2px 0 0;
+}
+
+.pos-srcclause__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--pos-text-subtle);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.pos-srcclause__text--line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pos-srcclause__more {
+  flex: 0 0 auto;
+  min-height: 20px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+.pos-srcclause__none {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--pos-text-subtlest);
+}
+
+.pos-srcclause .pos-cites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pos-cite {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid var(--pos-border);
+  border-radius: 4px;
+  background: var(--pos-surface);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.pos-cite__kind {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--pos-text-subtlest);
+}
+
+.pos-cite__id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--pos-text);
+}
