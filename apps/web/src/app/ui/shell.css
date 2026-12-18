@@ -8,7 +8,8 @@
  *   warning = your turn / attention, danger = refused, discovery = restricted, neutral = later.
  * - One accent (`--pos-accent`, teal) only for the app mark, the active tab and progress.
  *   Primary buttons stay Atlassian brand blue.
- * - Type scale: page title 24/28 650, section 16/20 650, body 14/20, help 12/16 subtle.
+ * - Type scale: page title 24/32 650, section 18/24 650, card 16/22 650, body 14/20, label 13/18
+ *   600, help 13/18 subtlest.
  * - Surfaces: page `--pos-page`, cards `.pos-card` (surface, 1px border, 12px radius).
  * - Layout: one centred content column (`--pos-content-max`); cards take its full width, form
  *   fields fill their container up to `--pos-field-max`, text areas the full width.
@@ -314,7 +315,7 @@ a:hover {
   margin: 0 0 var(--pos-space-200);
   font-size: 24px;
   font-weight: 650;
-  line-height: 28px;
+  line-height: 32px;
   letter-spacing: -0.01em;
 }
 
@@ -332,10 +333,11 @@ a:hover {
 }
 
 .pos-section__title {
-  margin: 0 0 var(--pos-space-100);
-  font-size: 16px;
+  margin: 0 0 var(--pos-space-150);
+  font-size: 18px;
   font-weight: 650;
-  line-height: 20px;
+  line-height: 24px;
+  letter-spacing: -0.005em;
 }
 
 /* Stage label inside a card: small caps, subtlest. */
@@ -349,12 +351,12 @@ a:hover {
   color: var(--pos-text-subtlest);
 }
 
-/* One line of help under a field or a row: 12/16, subtle, at most ~12 words. */
+/* One line of help under a field or a row: 13/18, quiet, at most ~12 words. */
 .pos-help {
   margin: 0;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--pos-text-subtle);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--pos-text-subtlest);
 }
 
 .pos-subtle {
@@ -442,7 +444,7 @@ a:hover {
   margin: 0 0 var(--pos-space-150);
   font-size: 16px;
   font-weight: 650;
-  line-height: 20px;
+  line-height: 22px;
 }
 
 .pos-card__foot {
@@ -695,7 +697,10 @@ a:hover {
 .pos-field__label {
   display: block;
   margin: 0 0 6px;
+  color: var(--pos-text-subtle);
+  font-size: 13px;
   font-weight: 600;
+  line-height: 18px;
 }
 
 .pos-input {
@@ -765,8 +770,10 @@ legend {
   display: block;
   margin: 0 0 6px;
   padding: 0;
-  color: var(--pos-text);
+  color: var(--pos-text-subtle);
+  font-size: 13px;
   font-weight: 600;
+  line-height: 18px;
 }
 
 .pos-form__group {
@@ -782,6 +789,9 @@ legend {
 
 .pos-fieldset > legend {
   margin: 0 0 var(--pos-space-150);
+  color: var(--pos-text);
+  font-size: 14px;
+  line-height: 20px;
 }
 
 /*
@@ -863,23 +873,27 @@ fieldset > label > input[type='radio']:focus-visible,
   accent-color: var(--ds-background-selected-bold, #0c66e4);
 }
 
+/* Help under a field: one quiet line, as wide as the form allows. */
 .pos-field__hint {
-  margin: 4px 0 0;
-  color: var(--ds-text-subtle, #44546f);
-  font-size: 12px;
+  margin: 6px 0 0;
+  color: var(--pos-text-subtlest);
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .pos-field__error {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
   color: var(--ds-text-danger, #ae2e24);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .pos-form__actions {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: var(--pos-space-150);
   align-items: center;
-  margin-top: 16px;
+  margin-top: 20px;
 }
 
 .pos-form__status {
