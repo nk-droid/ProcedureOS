@@ -18,8 +18,18 @@ function normalizeDimension(name: string): string {
   return name.toLowerCase().replace(/id$/, '');
 }
 
-/** The text of a Jira field value: a string, a number, or an option/user-like object. */
+/**
+ * The text of a Jira field value: a string, a number, an option/user-like object, or a labels
+ * field's list (its first entry).
+ */
 function textOf(value: unknown): string | undefined {
+  if (Array.isArray(value)) {
+    for (const entry of value as unknown[]) {
+      const text = textOf(entry);
+      if (text !== undefined) return text;
+    }
+    return undefined;
+  }
   if (typeof value === 'string') return value.trim() === '' ? undefined : value.trim();
   if (typeof value === 'number') return String(value);
   if (typeof value === 'object' && value !== null) {

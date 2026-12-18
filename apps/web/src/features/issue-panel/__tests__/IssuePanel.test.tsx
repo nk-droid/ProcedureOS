@@ -306,10 +306,11 @@ describe('Jira issue panel (T17-030)', () => {
         components: 'Components',
       },
       fields: {
-        customfield_10001: 'SUP-ACME',
+        // Labels fields come back as lists.
+        customfield_10001: ['SUP-ACME'],
         customfield_10002: 'SUP-ACME-SITE-01',
         customfield_10003: { value: 'NS-PLANT-01' },
-        customfield_10004: 'BRK-17',
+        customfield_10004: ['BRK-17'],
         customfield_10005: 'C',
         components: [{ name: 'ignored' }],
         ...extra,
