@@ -9,7 +9,7 @@ import type {
 } from './context-builder.js';
 import { SampleRoutingError } from './sample-routing.js';
 import { S01_SURFACES, SurfaceRegistry } from './surface-registry.js';
-import { TokenVault } from './token-vault.js';
+import { TokenVault, takeForwardedTokens } from './token-vault.js';
 import { FitVerificationError } from './types.js';
 import type { FitDerivedContext } from './types.js';
 
@@ -299,7 +299,11 @@ describe('ContextBuilder sample routing (judge path A2)', () => {
 
   it('moves a sample request to the sample tenant, as the persona, with the operator kept', async () => {
     const { builder } = setup({ sample: routing() });
-    const tokens = TokenVault.empty();
+    const tokens = takeForwardedTokens({
+      headers: { 'x-forge-oauth-user': 'Bearer user-token', 'x-forge-oauth-system': 'app-token' },
+      rawHeaders: ['x-forge-oauth-user', 'Bearer user-token', 'x-forge-oauth-system', 'app-token'],
+    });
+    expect(tokens.available).toEqual({ user: true, app: true });
     const built = await builder.build({
       ...withHeaders('sample', 'quality-reviewer'),
       tokens,
@@ -309,7 +313,8 @@ describe('ContextBuilder sample routing (judge path A2)', () => {
       workspace: 'SAMPLE',
       principal: { type: 'USER', accountId: 'sample:quality-reviewer' },
       operator: { accountId: FIT_TEST.accountId },
-      tokens: { user: false, app: false },
+      // Fixture access for the persona; the vault holds no token.
+      tokens: { user: true, app: true },
     });
     expect(tokens.available).toEqual({ user: false, app: false });
   });

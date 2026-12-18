@@ -187,7 +187,9 @@ export class ContextBuilder {
 
   /**
    * The live context moved to the live tenant's current sample tenant, acted as the persona, with
-   * the real account as operator. Forwarded tokens are dropped: sample ports are fixtures.
+   * the real account as operator. The forwarded tokens are cleared: sample ports are fixtures and
+   * the gateway refuses sample calls. `tokens` then says what the fixtures grant the persona (user
+   * and app access to the sample site), never that a real token is held.
    */
   async #sampleContext(live: TrustedContext, personaKey: string): Promise<TrustedContext> {
     const persona = this.#sample?.persona(personaKey);
@@ -204,7 +206,7 @@ export class ContextBuilder {
       workspace: 'SAMPLE',
       principal: persona,
       operator: { accountId: live.principal.accountId },
-      tokens: { user: false, app: false },
+      tokens: { user: true, app: true },
     };
   }
 
