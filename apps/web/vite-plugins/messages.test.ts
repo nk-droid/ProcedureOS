@@ -59,10 +59,11 @@ describe('precompiledMessages', () => {
 });
 
 describe('designTokenThemes', () => {
-  it('serves the light colour, spacing, typography and shape themes as CSS', () => {
+  it('serves the light and dark colour, spacing, typography and shape themes as CSS', () => {
     const css = designTokenThemes();
     for (const selector of [
       'html[data-color-mode="light"][data-theme~="light:light"]',
+      'html[data-color-mode="dark"][data-theme~="dark:dark"]',
       'html[data-theme~="spacing:spacing"]',
       'html[data-theme~="typography:typography"]',
       'html[data-theme~="shape:shape"]',

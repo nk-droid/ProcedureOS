@@ -31,6 +31,25 @@ export async function getForgeContext(): Promise<unknown> {
   return view.getContext();
 }
 
+/**
+ * Asks the Jira host to apply its colour theme (light or dark) to this frame: Forge sets
+ * `data-color-mode` on `<html>`, and the bundled light and dark token themes follow it. Best
+ * effort: outside Forge (tests, the local harness, the UI smoke) or on a host without theming the
+ * page stays light. [VERIFY: SPK-01] that `view.theme.enable()` only sets the attributes under
+ * the Custom UI CSP (no injected inline style) and that Jira dark mode reaches the frame.
+ */
+export async function enableForgeTheme(): Promise<boolean> {
+  try {
+    const { view } = await loadForgeBridge();
+    const theme = (view as { theme?: { enable?: () => Promise<unknown> } }).theme;
+    if (typeof theme?.enable !== 'function') return false;
+    await theme.enable();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The parts of Forge's page history (history v4 API) the router uses. */
 export type ForgeHistory = {
   readonly location: { readonly pathname: string; readonly search: string };
