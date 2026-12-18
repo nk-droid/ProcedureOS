@@ -293,8 +293,8 @@ describe('persona switcher', () => {
       expect(container.querySelectorAll('.pos-sample-bar__select option')).toHaveLength(3);
     });
     const select = container.querySelector<HTMLSelectElement>('.pos-sample-bar__select');
-    expect(select?.textContent).toContain('Tomas Lindqvist (Quality Reviewer)');
-    expect(select?.textContent).toContain('Priya Raman (Control Owner, Publisher)');
+    expect(select?.textContent).toContain('Tomas Lindqvist · Quality Reviewer');
+    expect(select?.textContent).toContain('Priya Raman · Control Owner, Publisher');
     expect(container.querySelector('.pos-sample-bar')?.textContent).toContain(
       'Sample workspace · synthetic data',
     );

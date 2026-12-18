@@ -335,7 +335,7 @@ describe('drafting run view', () => {
       expect(container.querySelector('[data-testid="coverage"]')).not.toBeNull();
     });
     const coverage = container.querySelector('[data-testid="coverage"]');
-    expect(coverage?.textContent).toContain('1 of 2 clauses covered');
+    expect(coverage?.textContent).toContain('1 of 2 rule clauses covered');
     expect(coverage?.textContent).toContain('SQ-4.5');
     const groups = [...container.querySelectorAll('.pos-draft__group')].map((g) =>
       g.getAttribute('data-kind'),
