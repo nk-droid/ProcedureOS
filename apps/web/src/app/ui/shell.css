@@ -40,6 +40,23 @@
   --pos-gutter: var(--pos-space-500);
   --pos-field-max: 640px;
   --pos-field-short: 260px;
+  background: var(--pos-page);
+}
+
+/* The dark palette: Atlassian dark tokens plus the accent's dark pair. */
+html[data-color-mode='dark'] {
+  color-scheme: dark;
+  --pos-accent: #6cc3e0;
+  --pos-accent-text: #6cc3e0;
+  --pos-on-accent: #0b2e38;
+}
+
+/*
+ * The 14/20 base is set on `body`, not the root: the Atlassian tokens (type, space, ui-kit panels)
+ * are in rem and expect the browser's 16 px root. A 14 px root shrank all of them by an eighth.
+ */
+body {
+  margin: 0;
   font-family:
     var(--ds-font-family-body, -apple-system),
     -apple-system,
@@ -53,19 +70,6 @@
   font-size: 14px;
   line-height: 20px;
   color: var(--pos-text);
-  background: var(--pos-page);
-}
-
-/* The dark palette: Atlassian dark tokens plus the accent's dark pair. */
-html[data-color-mode='dark'] {
-  color-scheme: dark;
-  --pos-accent: #6cc3e0;
-  --pos-accent-text: #6cc3e0;
-  --pos-on-accent: #0b2e38;
-}
-
-body {
-  margin: 0;
   background: var(--pos-page);
 }
 
