@@ -13,6 +13,7 @@ import type { ShellBoot } from './AppRoot.js';
 import { CapabilitiesProvider } from './capabilities/CapabilitiesProvider.js';
 import { Msg } from './i18n/Msg.js';
 import { TenantIntlProvider } from './i18n/TenantIntlProvider.js';
+import { SampleBanner } from '../features/sample/SampleBanner.js';
 import { GlobalNav } from './nav/GlobalNav.js';
 import type { NavContribution } from './nav/navModel.js';
 import { LANDING_ROUTE, createAppHistory } from './routing/history.js';
@@ -82,6 +83,7 @@ export function WorkspaceShell({
               <a className="pos-skip-link" href="#pos-main">
                 <Msg id="pos.shell.skipToMain" />
               </a>
+              <SampleBanner />
               <header className="pos-header">
                 <GlobalNav {...(contributions === undefined ? {} : { contributions })} />
               </header>

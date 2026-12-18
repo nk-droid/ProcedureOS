@@ -14,6 +14,7 @@ import { PosTime } from '../../app/ui/PosTime.js';
 import { SEP } from '../../app/ui/Sep.js';
 import { useHumanize } from '../../app/ui/humanize.js';
 import { ClaimAdministrationCard } from '../onboarding/ClaimAdministrationCard.js';
+import { SampleSection } from '../sample/SampleSection.js';
 import { SystemStatusCard } from '../system/SystemStatusCard.js';
 import './overview.css';
 
@@ -136,6 +137,7 @@ export function OverviewScreen({ title }: ScreenProps): React.JSX.Element {
         <Msg id="pos.overview.intro" />
       </p>
       <ClaimAdministrationCard />
+      <SampleSection liveIsEmpty={procedures.data?.result.items.length === 0} />
       <section className="pos-home__stats" aria-labelledby={statsId}>
         <h2 id={statsId} className="pos-visually-hidden">
           <Msg id="pos.overview.stats" />
