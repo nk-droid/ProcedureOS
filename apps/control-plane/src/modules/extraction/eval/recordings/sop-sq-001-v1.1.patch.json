@@ -1,0 +1,84 @@
+{
+  "synthetic": true,
+  "note": "SYNTHETIC recording, written by hand: the replies a model is expected to give for the change from SOP-SQ-001 v1.0 to v1.1 (a patch run on manufacturing.scoped-supplier-qualification 1.0.0). Not captured from any model. Only the changed clauses are shown to the model: SQ-3.3 (c001, first-article inspection) and SQ-7.3 (c002, a change-response rule the drafter does not model, so it stays an uncovered clause).",
+  "model": "recorded:sop-sq-001-v1.1",
+  "calls": [
+    {
+      "pass": "OUTLINE",
+      "usage": { "input": 2600, "output": 420 },
+      "durationMs": 4100,
+      "reply": {
+        "roles": [],
+        "steps": [
+          {
+            "key": "inspectFirstArticle",
+            "name": "Inspect the first article",
+            "instructions": "Attach the first-article dimensional inspection report with the drawing number and revision, checklist revision and gauge calibration references.",
+            "kind": "EVIDENCE_COLLECTION",
+            "roleKey": "procurementOwner",
+            "after": "collectContainment",
+            "branches": [],
+            "citations": [
+              {
+                "ref": "c001",
+                "quote": "a first-article dimensional inspection report is required in addition to receiving inspection"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          }
+        ],
+        "ends": [],
+        "issues": []
+      }
+    },
+    {
+      "pass": "RULES",
+      "usage": { "input": 3100, "output": 510 },
+      "durationMs": 4700,
+      "reply": {
+        "obligations": [
+          {
+            "key": "firstArticleInspection",
+            "label": "First-article inspection report",
+            "applicability": "BY_RULE",
+            "conditionText": "Component BRK-17 revision C received at Northstar Plant 01",
+            "ruleId": "applicableQualityRisk",
+            "stepKey": "inspectFirstArticle",
+            "evidenceContract": "evidence:first-article-inspection@1.1.0",
+            "approvalRoleKey": null,
+            "waivable": "UNSTATED",
+            "citations": [
+              {
+                "ref": "c001",
+                "quote": "a first-article dimensional inspection report is required"
+              },
+              {
+                "ref": "c001",
+                "quote": "it must be accepted by an authorized Supplier Quality Reviewer"
+              }
+            ],
+            "grounding": "INFERRED_INTERPRETATION"
+          }
+        ],
+        "evidence": [
+          {
+            "stepKey": "inspectFirstArticle",
+            "contract": "evidence:first-article-inspection@1.1.0",
+            "obligationKey": "firstArticleInspection",
+            "description": "First-article dimensional inspection report.",
+            "citations": [
+              {
+                "ref": "c001",
+                "quote": "The report must state the drawing number and drawing revision"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          }
+        ],
+        "policies": [],
+        "separations": [],
+        "issues": []
+      }
+    }
+  ]
+}

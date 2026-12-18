@@ -1,0 +1,530 @@
+{
+  "synthetic": true,
+  "note": "SYNTHETIC recording, written by hand: the replies a model is expected to give for SOP-SQ-001 v1.0 (fixtures/manufacturing/sources/confluence/sop-sq-001/v1.0.storage.xml), a full draft. Not captured from any model. It plants one hallucinated step (its quote is not in the SOP, so grounding drops it) and a decision that loops back, which the compiler rejects and the repair round turns into a task.",
+  "model": "recorded:sop-sq-001-v1.0",
+  "calls": [
+    {
+      "pass": "OUTLINE",
+      "usage": {
+        "input": 5200,
+        "output": 2100
+      },
+      "durationMs": 14200,
+      "reply": {
+        "roles": [
+          {
+            "key": "procurementRequester",
+            "label": "Procurement requester",
+            "mappingKey": "procurement",
+            "citations": [
+              {
+                "ref": "c005",
+                "quote": "Raises the qualification request and collects the supplier evidence"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "key": "qualityReviewer",
+            "label": "Supplier quality reviewer",
+            "mappingKey": "supplier-quality",
+            "citations": [
+              {
+                "ref": "c005",
+                "quote": "Reviews containment and quality evidence and approves the quality review"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "key": "complianceReviewer",
+            "label": "Compliance reviewer",
+            "mappingKey": "compliance",
+            "citations": [
+              {
+                "ref": "c005",
+                "quote": "Reviews certification and regulatory evidence"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "key": "controlOwner",
+            "label": "Qualification control owner",
+            "mappingKey": "qualification-control-owner",
+            "citations": [
+              {
+                "ref": "c005",
+                "quote": "Authorizes restricted dispositions and records the qualification decision"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "key": "financeApprover",
+            "label": "Finance approver",
+            "mappingKey": "finance-approvers",
+            "citations": [
+              {
+                "ref": "c005",
+                "quote": "Gives the final finance approval"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          }
+        ],
+        "steps": [
+          {
+            "key": "collectSupplierIdentity",
+            "name": "Collect supplier identity documents",
+            "instructions": "Collect the registration certificate, tax certificate and bank verification letter for the supplier site.",
+            "kind": "EVIDENCE_COLLECTION",
+            "roleKey": "procurementRequester",
+            "after": null,
+            "branches": [],
+            "citations": [
+              {
+                "ref": "c007",
+                "quote": "collect for the supplier site a registration certificate, a tax certificate and a bank verification letter"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "key": "checkQualityRegisters",
+            "name": "Check the quality registers",
+            "instructions": "Check the quality-finding and corrective-action registers for the qualification scope.",
+            "kind": "HUMAN_TASK",
+            "roleKey": null,
+            "after": null,
+            "branches": [],
+            "citations": [
+              {
+                "ref": "c009",
+                "quote": "check the quality-finding register (non-conformance and incoming-inspection records) and the corrective-action register (CAPA records) for the qualification scope"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "key": "decideReviewRoute",
+            "name": "Decide the review route",
+            "instructions": null,
+            "kind": "DECISION",
+            "roleKey": null,
+            "after": null,
+            "branches": [
+              {
+                "label": "No open applicable finding",
+                "conditionText": "No applicable finding is open and the effectiveness of every linked corrective action is verified",
+                "toStepKey": "financeApproval"
+              }
+            ],
+            "citations": [
+              {
+                "ref": "c014",
+                "quote": "the qualification must follow enhanced review"
+              },
+              {
+                "ref": "c023",
+                "quote": "Full, unrestricted qualification may be granted only when no applicable finding is open"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "key": "collectContainment",
+            "name": "Collect containment evidence",
+            "instructions": "Collect the containment actions, suspect batches, quarantined quantity, sort or inspection report and effective date for every applicable open finding.",
+            "kind": "EVIDENCE_COLLECTION",
+            "roleKey": "procurementRequester",
+            "after": null,
+            "branches": [],
+            "citations": [
+              {
+                "ref": "c016",
+                "quote": "Containment evidence must cover every applicable open finding"
+              }
+            ],
+            "grounding": "INFERRED_INTERPRETATION"
+          },
+          {
+            "key": "qualityReview",
+            "name": "Independent quality review",
+            "instructions": null,
+            "kind": "APPROVAL",
+            "roleKey": "qualityReviewer",
+            "after": null,
+            "branches": [],
+            "citations": [
+              {
+                "ref": "c017",
+                "quote": "The Supplier Quality Reviewer and the Compliance Reviewer review the qualification in parallel and independently"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "key": "complianceReview",
+            "name": "Compliance review",
+            "instructions": null,
+            "kind": "APPROVAL",
+            "roleKey": "complianceReviewer",
+            "after": null,
+            "branches": [],
+            "citations": [
+              {
+                "ref": "c017",
+                "quote": "Both must approve before a restricted disposition is considered"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "key": "approveRestrictedDisposition",
+            "name": "Approve the restricted disposition",
+            "instructions": "A restricted qualification permits pilot supply only and is valid for at most 7 days.",
+            "kind": "APPROVAL",
+            "roleKey": "controlOwner",
+            "after": null,
+            "branches": [],
+            "citations": [
+              {
+                "ref": "c014",
+                "quote": "an authorized restricted disposition (SQ-5.3)"
+              },
+              {
+                "ref": "c018",
+                "quote": "A restricted qualification permits pilot supply only"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "key": "financeApproval",
+            "name": "Finance approval",
+            "instructions": null,
+            "kind": "APPROVAL",
+            "roleKey": "financeApprover",
+            "after": null,
+            "branches": [],
+            "citations": [
+              {
+                "ref": "c020",
+                "quote": "Finance approval is given last, after every applicable review and approval is complete."
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "key": "recheckQualityContext",
+            "name": "Re-check the quality context",
+            "instructions": "Check the quality context again immediately before the final decision.",
+            "kind": "DECISION",
+            "roleKey": null,
+            "after": null,
+            "branches": [
+              {
+                "label": "Quality context changed",
+                "conditionText": "The quality context changed since it was last checked",
+                "toStepKey": "decideReviewRoute"
+              }
+            ],
+            "citations": [
+              {
+                "ref": "c021",
+                "quote": "If it changed, the decision is re-evaluated before it can be recorded."
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "key": "notifySupplier",
+            "name": "Notify the supplier",
+            "instructions": "Email the decision to the supplier contact.",
+            "kind": "HUMAN_TASK",
+            "roleKey": "procurementRequester",
+            "after": null,
+            "branches": [],
+            "citations": [
+              {
+                "ref": "c022",
+                "quote": "Notify the supplier of the decision by email"
+              }
+            ],
+            "grounding": "INFERRED_INTERPRETATION"
+          },
+          {
+            "key": "recordQualificationDecision",
+            "name": "Record the qualification decision",
+            "instructions": "Record the decision in ProcedureOS as the internal qualification record.",
+            "kind": "HUMAN_TASK",
+            "roleKey": "controlOwner",
+            "after": null,
+            "branches": [],
+            "citations": [
+              {
+                "ref": "c022",
+                "quote": "The qualification decision is recorded in ProcedureOS as the internal qualification record."
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          }
+        ],
+        "ends": [
+          {
+            "key": "qualificationRecorded",
+            "name": "Qualification recorded",
+            "outcome": "success",
+            "citations": [
+              {
+                "ref": "c022",
+                "quote": "The qualification decision is recorded in ProcedureOS"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "key": "notQualified",
+            "name": "Not qualified",
+            "outcome": "exception",
+            "citations": [
+              {
+                "ref": "c017",
+                "quote": "A rejection by either reviewer ends the qualification as not qualified"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          }
+        ],
+        "issues": [
+          {
+            "kind": "AMBIGUITY",
+            "refs": ["c011"],
+            "description": "\"Findings for the supplier\" could mean every finding for the supplier, or only those for the qualification scope as SQ-4.3.1 says."
+          },
+          {
+            "kind": "MISSING_ROLE",
+            "refs": ["c009"],
+            "description": "The SOP does not say who checks the registers."
+          }
+        ]
+      }
+    },
+    {
+      "pass": "RULES",
+      "usage": {
+        "input": 6100,
+        "output": 1700
+      },
+      "durationMs": 11800,
+      "reply": {
+        "obligations": [
+          {
+            "key": "supplierIdentity",
+            "label": "Current supplier identity documents",
+            "applicability": "ALWAYS",
+            "conditionText": null,
+            "ruleId": null,
+            "stepKey": "collectSupplierIdentity",
+            "evidenceContract": "evidence:supplier-identity@1.0.0",
+            "approvalRoleKey": null,
+            "waivable": "UNSTATED",
+            "citations": [
+              {
+                "ref": "c007",
+                "quote": "Before review, collect for the supplier site a registration certificate"
+              },
+              {
+                "ref": "c008",
+                "quote": "Each identity document must be issued before the decision, must not be expired at the decision"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "key": "containment",
+            "label": "Containment of open findings",
+            "applicability": "CONDITIONAL",
+            "conditionText": "An applicable finding is open or a linked corrective action is not verified effective",
+            "ruleId": null,
+            "stepKey": "collectContainment",
+            "evidenceContract": "evidence:scoped-containment@1.0.0",
+            "approvalRoleKey": null,
+            "waivable": "UNSTATED",
+            "citations": [
+              {
+                "ref": "c016",
+                "quote": "Containment evidence must cover every applicable open finding"
+              },
+              {
+                "ref": "c014",
+                "quote": "verified containment evidence (SQ-5.1)"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "key": "independentQuality",
+            "label": "Independent quality review",
+            "applicability": "CONDITIONAL",
+            "conditionText": "The qualification follows enhanced review",
+            "ruleId": null,
+            "stepKey": "qualityReview",
+            "evidenceContract": "evidence:quality-review@1.0.0",
+            "approvalRoleKey": "qualityReviewer",
+            "waivable": "UNSTATED",
+            "citations": [
+              {
+                "ref": "c017",
+                "quote": "Both must approve before a restricted disposition is considered"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "key": "complianceReview",
+            "label": "Compliance review",
+            "applicability": "CONDITIONAL",
+            "conditionText": "The qualification follows enhanced review",
+            "ruleId": null,
+            "stepKey": "complianceReview",
+            "evidenceContract": "evidence:compliance-review@1.0.0",
+            "approvalRoleKey": "complianceReviewer",
+            "waivable": "UNSTATED",
+            "citations": [
+              {
+                "ref": "c017",
+                "quote": "Both must approve before a restricted disposition is considered"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "key": "restrictedDisposition",
+            "label": "Authorized restricted disposition",
+            "applicability": "CONDITIONAL",
+            "conditionText": "The qualification follows enhanced review",
+            "ruleId": null,
+            "stepKey": "approveRestrictedDisposition",
+            "evidenceContract": "evidence:restricted-disposition@1.0.0",
+            "approvalRoleKey": "controlOwner",
+            "waivable": "UNSTATED",
+            "citations": [
+              {
+                "ref": "c014",
+                "quote": "an authorized restricted disposition (SQ-5.3)"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "key": "financeApproval",
+            "label": "Finance approval",
+            "applicability": "ALWAYS",
+            "conditionText": null,
+            "ruleId": null,
+            "stepKey": "financeApproval",
+            "evidenceContract": null,
+            "approvalRoleKey": "financeApprover",
+            "waivable": "UNSTATED",
+            "citations": [
+              {
+                "ref": "c020",
+                "quote": "Finance approval is given last"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          }
+        ],
+        "evidence": [
+          {
+            "stepKey": "collectSupplierIdentity",
+            "contract": "evidence:supplier-identity@1.0.0",
+            "obligationKey": "supplierIdentity",
+            "description": "Registration certificate, tax certificate and bank verification letter for the site.",
+            "citations": [
+              {
+                "ref": "c007",
+                "quote": "a registration certificate, a tax certificate and a bank verification letter"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "stepKey": "collectContainment",
+            "contract": "evidence:scoped-containment@1.0.0",
+            "obligationKey": "containment",
+            "description": "Containment actions, suspect batches, quarantined quantity, report and effective date.",
+            "citations": [
+              {
+                "ref": "c016",
+                "quote": "the containment actions taken, the suspect batches, the quantity quarantined"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          }
+        ],
+        "policies": [
+          {
+            "policy": "requesterSelfApproval",
+            "citations": [
+              {
+                "ref": "c006",
+                "quote": "The requester of a qualification must not approve their own request."
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          },
+          {
+            "policy": "evidencePerformerSoleApproval",
+            "citations": [
+              {
+                "ref": "c006",
+                "quote": "A person who performed or submitted evidence must not be its sole approver."
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          }
+        ],
+        "separations": [
+          {
+            "key": "dispositionIndependentOfQualityReview",
+            "stepKeys": ["qualityReview", "approveRestrictedDisposition"],
+            "citations": [
+              {
+                "ref": "c006",
+                "quote": "must be a different person from the Supplier Quality Reviewer of the same qualification"
+              }
+            ],
+            "grounding": "EXPLICIT_SOURCE"
+          }
+        ],
+        "issues": []
+      }
+    },
+    {
+      "pass": "COMPILE_REPAIR",
+      "usage": {
+        "input": 4300,
+        "output": 180
+      },
+      "durationMs": 3100,
+      "reply": {
+        "patches": [
+          {
+            "op": "update",
+            "itemKind": "step",
+            "key": "recheckQualityContext",
+            "fields": {
+              "kind": "HUMAN_TASK",
+              "roleKey": "controlOwner",
+              "branches": [],
+              "instructions": "Check the quality context again immediately before the final decision. If it changed, re-evaluate the decision before recording it."
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
