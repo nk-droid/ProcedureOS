@@ -23,7 +23,11 @@ import {
 } from './composition/atlassian.js';
 import { registerProcessCommands } from './composition/command-registry.js';
 import { composeCompiler } from './composition/compiler.js';
-import { manufacturingCompileCatalog } from './composition/industry.js';
+import {
+  manufacturingCompileCatalog,
+  manufacturingDraftingVocabulary,
+} from './composition/industry.js';
+import { composeExtraction } from './composition/extraction.js';
 import { QUALITY_ATTESTED_REGISTERS, composeContext } from './composition/context.js';
 import {
   executionAuthzFacts,
@@ -316,6 +320,15 @@ async function main(): Promise<void> {
     versions: execution.versions,
     diff: compiler.service,
   });
+  // The AI drafter (judge-path plan §4 B): `api` queues drafting runs and serves their reads;
+  // the worker drafts them, so no model is configured here.
+  const extraction = composeExtraction({
+    catalog,
+    vocabulary: manufacturingDraftingVocabulary,
+    ids,
+    config: null,
+    viewer: source.queries.viewer,
+  });
   // The worker's tasks (composeTasks): jobs scheduled by a command run there, and dead-letter
   // items are replayed here (T02-035). The runtime (S10) composes over that scheduler with the
   // execution ports; S11, S12 and S13 then bind to its control service and read models.
@@ -325,6 +338,7 @@ async function main(): Promise<void> {
     ids,
     audit,
     runtime: { environment: config.environment, ports: execution.runtimePorts },
+    extraTasks: [extraction.task],
   });
   const bound = runtime === null ? null : execution.bind(runtime, { reader: auditReader });
   // Forge trigger events (T02-038): S15 and S03 register their kinds in composeForgeEvents.
@@ -369,6 +383,7 @@ async function main(): Promise<void> {
         issueSecurity: gatewayIssueSecurityCheck({ jira, clock }),
       },
     },
+    extraction: extraction.commands,
   });
   // Kinds without a facts loader are omitted from capabilities until their modules register one.
   const { loaded, missing } = authorization.factsLoaders;
@@ -417,6 +432,7 @@ async function main(): Promise<void> {
     ...(bound?.workQueries === undefined ? {} : { work: bound.workQueries }),
     ...(integration === undefined ? {} : { integration }),
     procedure,
+    extraction: true,
   });
   const commandBus = composeCommands({
     registry: commands,
@@ -432,6 +448,7 @@ async function main(): Promise<void> {
     hooks: meteredCommandHooks(commandTelemetry(late, logger, onInvariant), usage),
     onIdentityFieldsIgnored,
   });
+  extraction.bind(commandBus.bus);
   // S03-DR-051: refuse to start while any registration breaks the principal policy, and while an
   // operation is gated by a flag S6 cannot evaluate.
   composedOrExit(() => {

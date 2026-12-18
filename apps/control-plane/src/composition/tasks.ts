@@ -8,6 +8,7 @@ import {
   deliveryTask,
 } from '@procedureos/kernel';
 import type {
+  AnyTaskDefinition,
   CronRegistry,
   Database,
   DeliveryHooks,
@@ -30,6 +31,8 @@ export type TaskCompositionDeps = {
   readonly delivery?: DeliveryHooks;
   /** The execution runtime (S10): its tasks and crons register here, over this scheduler. */
   readonly runtime?: Pick<RuntimeCompositionDeps, 'environment' | 'tenants' | 'ports'>;
+  /** Module tasks composed elsewhere: the AI drafter's job (`composeExtraction`). */
+  readonly extraTasks?: readonly AnyTaskDefinition[];
 };
 
 export type ComposedTasks = {
@@ -76,6 +79,7 @@ export function composeTasks(deps: TaskCompositionDeps): ComposedTasks {
         });
   for (const task of runtime?.tasks ?? []) tasks.register(task);
   for (const cron of runtime?.crons ?? []) crons.register(cron);
+  for (const task of deps.extraTasks ?? []) tasks.register(task);
   crons.seal();
   const consumers = new ConsumerRegistry().seal();
   const subscriptions = new SubscriptionRegistry();

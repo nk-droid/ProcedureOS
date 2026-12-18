@@ -16,7 +16,9 @@
     "start:migrate": "node dist/migrate.js",
     "start:ops": "node dist/ops-cli.js",
     "dev": "tsx watch --env-file-if-exists=../../.env.local src/main-api.ts",
+    "dev:worker": "tsx watch --env-file-if-exists=../../.env.local src/main-worker.ts",
     "seed:demo": "tsx --env-file-if-exists=../../.env.local src/scripts/seed-demo-main.ts",
+    "eval:drafter": "tsx --env-file-if-exists=../../.env.local src/scripts/eval-drafter.ts",
     "migrate": "tsx --env-file-if-exists=../../.env.local src/migrate.ts",
     "ops": "tsx --env-file-if-exists=../../.env.local src/ops-cli.ts"
   },

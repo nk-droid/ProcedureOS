@@ -1,24 +1,36 @@
 import {
+  AggregateLockRegistry,
   AuditPayloadRegistry,
+  CommandRegistry,
   Database,
   DeadLetterStore,
   JobRunner,
   KernelAuditWriter,
+  KernelInvariantError,
   OutboxPublisher,
+  QueryRegistry,
   SystemClock,
   UlidGenerator,
   loadConfigOrExit,
+  meteredCommandHooks,
   startTracing,
 } from '@procedureos/kernel';
 import { Registry, collectDefaultMetrics } from 'prom-client';
-import { COMMAND_EVENTS } from './composition/commands.js';
+import { COMMAND_EVENTS, commandTelemetry, composeCommands } from './composition/commands.js';
 import { composeCompiler } from './composition/compiler.js';
-import { manufacturingCompileCatalog } from './composition/industry.js';
+import { composeExtraction } from './composition/extraction.js';
+import { composeFlags, flagDefinitions, flagTelemetry } from './composition/flags.js';
+import {
+  manufacturingCompileCatalog,
+  manufacturingDraftingVocabulary,
+} from './composition/industry.js';
+import { composeProcedurePorts } from './composition/procedure.js';
+import { registerProcedureCommands } from './modules/procedure/index.js';
 import { composeContext } from './composition/context.js';
 import { executionFactsLoader } from './composition/decision-records.js';
 import { composeExecution } from './composition/execution.js';
 import { RuntimeQueryRepository } from './modules/runtime/index.js';
-import { composeAuthorization } from './composition/iam.js';
+import { checkRegistrationConformance, composeAuthorization } from './composition/iam.js';
 import { deliveryTelemetry } from './composition/delivery.js';
 import { jobTelemetry } from './composition/jobs.js';
 import {
@@ -142,6 +154,24 @@ async function main(): Promise<void> {
     context: context.resolver,
     catalog,
   });
+  // The AI drafter's job (judge-path plan §4 B): the model from this role's configuration (none
+  // without OLLAMA_MODEL and OLLAMA_API_KEY: drafts are then skeletons). It saves each draft
+  // through the procedure module's commands, dispatched on the worker's own bus (below) as the
+  // user who asked for the run.
+  const extraction = composeExtraction({
+    catalog,
+    vocabulary: manufacturingDraftingVocabulary,
+    ids,
+    config,
+    // The worker serves no `startProcedureDrafting`; only `api` re-checks the page viewer.
+    viewer: {
+      canRead: () =>
+        Promise.reject(
+          new KernelInvariantError('extraction.viewer', 'the worker serves no drafting command'),
+        ),
+    },
+    log: logger,
+  });
   // The tasks, crons and consumers every role composes; the scheduler, runner and publisher
   // share them.
   const { tasks, crons, subscriptions, scheduler } = composeTasks({
@@ -153,10 +183,47 @@ async function main(): Promise<void> {
     runtime: { environment: config.environment, ports: execution.runtimePorts },
     maintenance: maintenance.maintenance,
     delivery: deliveryTelemetry(late, logger, onInvariant),
+    extraTasks: [extraction.task],
   });
+  // The commands jobs dispatch in-process: the procedure module's draft commands, which the
+  // drafter's job runs joined to its transaction.
+  const flags = composeFlags({
+    definitions: flagDefinitions(),
+    db,
+    clock,
+    telemetry: flagTelemetry(late, logger),
+  });
+  const commands = new CommandRegistry();
+  const locks = new AggregateLockRegistry();
+  registerProcedureCommands(
+    commands,
+    locks,
+    composeProcedurePorts({
+      compiler: compiler.service,
+      authorization,
+      versions: execution.versions,
+      diff: compiler.service,
+    }),
+  );
+  commands.seal();
+  const commandBus = composeCommands({
+    registry: commands,
+    tasks,
+    locks,
+    db,
+    flags: flags.reader,
+    authz: authorization.authz,
+    audit,
+    clock,
+    ids,
+    pseudonymSalt: config.TELEMETRY_PSEUDONYM_SALT,
+    hooks: meteredCommandHooks(commandTelemetry(late, logger, onInvariant), usage),
+  });
+  extraction.bind(commandBus.bus);
   // The S02 metrics catalog over the sealed registries, with every task and consumer's series
   // created up front; then the label guard over every metric of the process (S02-AC-040).
   try {
+    checkRegistrationConformance({ commands, queries: new QueryRegistry().seal() });
     late.bind(
       composeMetrics(
         metrics,
@@ -233,6 +300,7 @@ async function main(): Promise<void> {
         run: () => stopAll([() => runner.stop(), () => publisher.stop(), () => backlog.stop()]),
       },
       { name: 'policy_listener', run: () => authorization.policyChanges.close() },
+      { name: 'flag_listener', run: () => flags.changes.close() },
       {
         name: 'usage',
         run: () => {
@@ -270,6 +338,7 @@ async function main(): Promise<void> {
     listenTextResolver: () => 'http.listening',
   });
   await authorization.policyChanges.start();
+  await flags.changes.start();
   await runner.start();
   await publisher.start();
   backlog.start();

@@ -55,6 +55,7 @@ import type { AuditQueryDeps } from '../modules/audit/index.js';
 import { registerIntegrationQueries } from '../modules/integration/index.js';
 import type { IssueLinkModuleDeps } from '../modules/integration/index.js';
 import { registerEvidenceQueries } from '../modules/evidence/index.js';
+import { extractionQueries } from '../modules/extraction/index.js';
 import type { EvidenceModuleDeps } from '../modules/evidence/index.js';
 import { registerProcedureQueries } from '../modules/procedure/index.js';
 import type { ProcedureModuleDeps } from '../modules/procedure/index.js';
@@ -111,6 +112,8 @@ export type QueryCompositionDeps = {
   readonly work?: Pick<WorkQueryDeps, 'runtime' | 'ir' | 'evidence' | 'roles'>;
   /** The runtime read model (T10-025; `composeTasks`); left out when absent. */
   readonly runtime?: Pick<RuntimeQueryDeps, 'state' | 'reads' | 'scopes'>;
+  /** The AI drafter's run reads (`getDraftingRun`, `listDraftingRuns`); left out when false. */
+  readonly extraction?: boolean;
 };
 
 export type ComposedQueries = {
@@ -178,6 +181,9 @@ export function composeQueries(deps: QueryCompositionDeps): ComposedQueries {
   if (deps.auditQueries !== undefined) registerAuditQueries(registry, deps.auditQueries);
   if (deps.source !== undefined) {
     for (const query of sourceQueries(deps.source)) registry.register(query);
+  }
+  if (deps.extraction === true) {
+    for (const query of extractionQueries()) registry.register(query);
   }
   if (deps.runtime !== undefined) {
     const runtime = {

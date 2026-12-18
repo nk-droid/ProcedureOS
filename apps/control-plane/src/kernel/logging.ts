@@ -54,6 +54,16 @@ export const CONTROL_PLANE_LOG_FIELDS: LogFieldSpecs = Object.freeze({
   gatewayMode: 'string',
   upstreamRow: 'string',
   health: 'string',
+  // AI drafter calls and runs (counts, tokens and codes only: no prompts, replies or source text)
+  pass: 'string',
+  round: 'number',
+  outcome: 'string',
+  inputTokens: 'number',
+  outputTokens: 'number',
+  mode: 'string',
+  kind: 'string',
+  fallbackReason: 'string',
+  repairRounds: 'number',
 });
 
 export const CONTROL_PLANE_SERVICE = 'procedureos-control-plane';
