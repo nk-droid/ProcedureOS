@@ -7,7 +7,11 @@ import type { PrefixedId } from '@procedureos/contracts';
  * has one place to mount them and no dependency on their code. An empty slot renders the
  * workspace's neutral empty state.
  */
-export type ExecutionSlotProps = { readonly runId: PrefixedId<'run'> };
+export type ExecutionSlotProps = {
+  readonly runId: PrefixedId<'run'>;
+  /** Limits a step-level slot (the participant task) to one step, for the checklist row. */
+  readonly stepId?: PrefixedId<'stp'>;
+};
 export type ExecutionSlot = (props: ExecutionSlotProps) => ReactNode;
 
 export const EXECUTION_SLOTS: {
@@ -17,6 +21,6 @@ export const EXECUTION_SLOTS: {
   evidenceSubmission?: ExecutionSlot;
   /** Approvals tab, below the approvals: the qualification decision and record (T17-028). */
   qualification?: ExecutionSlot;
-  /** Steps tab, below the step list: the participant task view. */
+  /** Steps tab: the participant task view, inside the checklist row of the viewer's step. */
   participantTask?: ExecutionSlot;
 } = {};

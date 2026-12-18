@@ -213,7 +213,7 @@ describe('Participant task view (T17-022)', () => {
       routes({ getExecution: okResponse(runView({ activeSteps: [] })) }),
     );
     await waitFor(() => {
-      expect(main(container).querySelector('[data-testid="run-header"]')).not.toBeNull();
+      expect(main(container).querySelector('[data-testid="steps"]')).not.toBeNull();
     });
     expect(main(container).querySelector('[data-testid="participant-tasks"]')).toBeNull();
   });

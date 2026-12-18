@@ -80,6 +80,7 @@ const RUN_STATE: readonly InvalidatableQuery[] = [
 /** What a human step, its approvals and the run view show after the run moved. */
 const HUMAN_WORK_STATE: readonly InvalidatableQuery[] = [
   'getExecution',
+  'getExecutionObligations',
   'getTaskDetail',
   'getApprovalHistory',
   'getRequiredEvidence',
@@ -167,8 +168,14 @@ export const COMMAND_INVALIDATIONS: Readonly<
     'listEvidence',
     'getRequiredEvidence',
     'getExecution',
+    'getExecutionObligations',
   ],
-  recordEvidenceAssessment: ['getRequiredEvidence', 'getExecution', 'getExecutionTimeline'],
+  recordEvidenceAssessment: [
+    'getRequiredEvidence',
+    'getExecution',
+    'getExecutionObligations',
+    'getExecutionTimeline',
+  ],
   decideApproval: [...RUN_STATE, ...HUMAN_WORK_STATE, 'getQualificationStatus'],
   recordQualificationDecision: [
     ...RUN_STATE,
