@@ -137,7 +137,10 @@ export function RecordCertificate(p: RecordCertificateProps): React.JSX.Element 
             <ol className="pos-cert__list" data-testid="record-restrictions">
               {p.restrictions.map((r) => (
                 <li key={r.key} data-kind={r.kind}>
-                  <strong>{r.title}</strong> <span className="pos-cert__detail">{r.owner}</span>
+                  <strong>{r.title}</strong>
+                  <span className="pos-cert__detail pos-cert__owner">
+                    <Msg id="pos.qualcert.owner" /> {r.owner}
+                  </span>
                 </li>
               ))}
             </ol>
@@ -152,7 +155,9 @@ export function RecordCertificate(p: RecordCertificateProps): React.JSX.Element 
               {p.conditions.map((c) => (
                 <li key={c.key} data-kind={c.kind}>
                   <strong>{c.title}</strong>
-                  <span className="pos-cert__detail">{c.owner}</span>
+                  <span className="pos-cert__detail">
+                    <Msg id="pos.qualcert.owner" /> {c.owner}
+                  </span>
                   {c.dueAt === undefined ? null : (
                     <span className="pos-cert__detail">
                       <Msg id="pos.qualdecision.due" /> <PosTime instant={c.dueAt} variant="date" />
