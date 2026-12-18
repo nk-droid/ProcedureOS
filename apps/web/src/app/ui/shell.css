@@ -344,6 +344,15 @@ a:hover {
   letter-spacing: -0.005em;
 }
 
+/* A heading nested inside a card sits under the card's own title: smaller, never larger. */
+.pos-card h5.pos-section__title,
+.pos-card h6.pos-section__title {
+  margin: var(--pos-space-200) 0 var(--pos-space-100);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
 /* Stage label inside a card: small caps, subtlest. */
 .pos-eyebrow {
   margin: 0;
@@ -1107,6 +1116,15 @@ fieldset > label > input[type='radio']:focus-visible,
   margin: 0;
   color: var(--pos-text-subtle);
   font-weight: 400;
+}
+
+/* A status lozenge with its "who / when" words: one aligned row, spaced from what follows. */
+p.pos-source__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0 0 var(--pos-space-150);
 }
 
 .pos-clause__text {

@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react';
 import type { ApprovalOutcome, ExecutionView, PrefixedId } from '@procedureos/contracts';
 import type { DecideApprovalResult } from '@procedureos/contracts/work';
 import { EmptyState } from '@procedureos/ui-kit';
-import { Msg } from '../../app/i18n/Msg.js';
+import { Msg, useT } from '../../app/i18n/Msg.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { TechnicalDetails } from '../../app/ui/Disclosure.js';
@@ -30,6 +30,7 @@ function ApprovalCard({
 }): React.JSX.Element {
   const headingId = useId();
   const humanize = useHumanize();
+  const t = useT();
   const task = usePosQuery('getTaskDetail', { stepId });
   const [open, setOpen] = useState(false);
   const [decided, setDecided] = useState<
@@ -95,7 +96,7 @@ function ApprovalCard({
                         ? 'pos.approvals.decided.resolved'
                         : 'pos.approvals.decided.pending'
                     }
-                    values={{ outcome: decided.outcome }}
+                    values={{ outcome: t(OUTCOME_LABELS[decided.outcome]) }}
                   />
                 </p>
               )}

@@ -98,7 +98,8 @@ export function DecisionDialog({
       className="pos-dialog"
       data-testid="decision-dialog"
     >
-      <h5 id={titleId} ref={headingRef} tabIndex={-1} className="pos-section__title">
+      {/* The card already shows the task title; the heading stays for focus and screen readers. */}
+      <h5 id={titleId} ref={headingRef} tabIndex={-1} className="pos-visually-hidden">
         <Msg id="pos.approvals.dialog.title" values={{ title: task.title }} />
       </h5>
       <form

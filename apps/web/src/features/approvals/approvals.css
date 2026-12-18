@@ -35,3 +35,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* The decision form inside the approval card: separated from the card's title and status. */
+.pos-card .pos-dialog {
+  margin-top: var(--pos-space-200);
+  padding-top: var(--pos-space-200);
+  border-top: 1px solid var(--pos-border);
+}
