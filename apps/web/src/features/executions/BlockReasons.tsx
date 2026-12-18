@@ -1,5 +1,6 @@
 import type { BlockReason } from '@procedureos/contracts';
 import { Msg } from '../../app/i18n/Msg.js';
+import { useHumanize } from '../../app/ui/humanize.js';
 import { BLOCK_REASON_LABELS, NEXT_ACTION_LABELS } from './labels.js';
 
 /** Why something cannot proceed, and what would unblock it (RUN-006). Empty renders nothing. */
@@ -8,6 +9,7 @@ export function BlockReasons({
 }: {
   reasons: readonly BlockReason[];
 }): React.JSX.Element | null {
+  const humanize = useHumanize();
   if (reasons.length === 0) return null;
   return (
     <ul className="pos-block-reasons">
@@ -20,7 +22,10 @@ export function BlockReasons({
           {reason.responsibleRoleKey === undefined ? null : (
             <>
               {' '}
-              <Msg id="pos.execution.block.role" values={{ role: reason.responsibleRoleKey }} />
+              <Msg
+                id="pos.execution.block.role"
+                values={{ role: humanize(reason.responsibleRoleKey) }}
+              />
             </>
           )}
         </li>

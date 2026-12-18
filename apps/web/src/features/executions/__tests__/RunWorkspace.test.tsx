@@ -1,0 +1,193 @@
+/** @vitest-environment jsdom */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { waitFor } from '../../../test/render.js';
+import { okResponse } from '../../../test/transport.js';
+import { NOW, baseRoutes, main, mountShell, uid, unmountShell } from '../../__tests__/harness.js';
+import { taskDetail } from '../../participant/__tests__/data.js';
+import { registerParticipantSlot } from '../../participant/register.js';
+import { buildChecklist } from '../checklist.js';
+import { EXECUTION_SLOTS } from '../slots.js';
+import { DECISION_ID, RUN_ID, STATE_ENTRY, explanation, fact, runView } from './data.js';
+
+/*
+ * The redesigned run workspace: the checklist by stage from the run's obligations, progress and
+ * who is next, the viewer's step open with its task, and the right rail.
+ */
+
+const STEP = (seed: string, nodeId: string, nodeType: string, state: string) => ({
+  stepId: uid('stp', seed),
+  nodeId,
+  nodeType,
+  state,
+  blockReasons: [],
+});
+const CONTAINMENT = STEP('01JSTPC', 'collectContainment', 'evidence_collection', 'IN_PROGRESS');
+const REVIEW = STEP('01JSTPR', 'qualityReview', 'approval', 'WAITING_APPROVAL');
+const DECISION = STEP('01JSTPD', 'recordQualificationDecision', 'service_action', 'LOCKED');
+
+function obligation(seed: string, key: string, overrides: Record<string, unknown> = {}) {
+  return {
+    obligationId: uid('obl', seed),
+    runId: RUN_ID,
+    key,
+    instanceSeq: 1,
+    lifecycle: 'EXECUTION_GATE',
+    applicability: 'ACTIVATED_BY_RULE',
+    status: 'ACTIVE',
+    activationState: 'ACTIVATED_BY_CURRENT_DECISION',
+    activatedByDecisionId: DECISION_ID,
+    activatedAt: NOW,
+    activatedObligationRevision: 1,
+    waivable: false,
+    reusePolicy: 'NEVER',
+    currentDecisionId: DECISION_ID,
+    trackedOnQualification: false,
+    statusChangedAt: NOW,
+    ...overrides,
+  };
+}
+
+const OBLIGATIONS = [
+  obligation('01JOBA', 'supplierIdentity', {
+    status: 'SATISFIED',
+    nodeId: 'collectSupplierIdentity',
+    satisfiedAt: NOW,
+  }),
+  obligation('01JOBB', 'containment', { nodeId: 'collectContainment' }),
+  obligation('01JOBC', 'independentQuality', {
+    nodeId: 'qualityReview',
+    approvalRoleKey: 'qualityReviewer',
+  }),
+  obligation('01JOBD', 'restrictedDisposition', {
+    activationState: 'NOT_ACTIVATED_BY_CURRENT_DECISION',
+  }),
+  obligation('01JOBE', 'effectivenessFollowUp', {
+    lifecycle: 'QUALIFICATION_CONDITION',
+    nodeId: 'recordQualificationDecision',
+  }),
+];
+
+const run = runView({ activeSteps: [CONTAINMENT, REVIEW, DECISION] });
+const path = `/executions/${RUN_ID}`;
+const routes = (extra = {}) =>
+  baseRoutes({
+    getExecution: okResponse(run),
+    getExecutionObligations: okResponse({ items: OBLIGATIONS }),
+    getDecisionExplanation: okResponse(explanation([fact()])),
+    getExecutionTimeline: okResponse({ entries: [STATE_ENTRY] }),
+    getTaskDetail: okResponse(
+      taskDetail({
+        stepId: CONTAINMENT.stepId,
+        nodeId: 'collectContainment',
+        nodeType: 'evidence_collection',
+        form: undefined,
+      }),
+    ),
+    ...extra,
+  });
+
+beforeEach(registerParticipantSlot);
+afterEach(() => {
+  unmountShell();
+  delete EXECUTION_SLOTS.participantTask;
+});
+
+const rowsOf = (container: HTMLElement) =>
+  [...main(container).querySelectorAll('[data-testid="steps"] li.pos-step')].map((row) => [
+    row.querySelector('.pos-step__title')?.textContent,
+    row.getAttribute('data-state'),
+  ]);
+
+describe('Run workspace checklist (Run workspace design)', () => {
+  it('groups the applicable obligations into stages in people’s words', async () => {
+    const { container } = await mountShell(path, routes());
+    await waitFor(() => {
+      expect(
+        main(container).querySelector('[data-testid="steps"]')?.getAttribute('data-grouped'),
+      ).toBe('true');
+    });
+    expect(
+      [...main(container).querySelectorAll('[data-testid="steps"] h3')].map((h) => h.textContent),
+    ).toEqual(['Before the decision', 'Decision', 'After the decision']);
+    expect(rowsOf(container)).toEqual([
+      ['Supplier identity', 'done'],
+      ['Containment', 'turn'],
+      ['Independent quality review', 'waiting'],
+      ['Record qualification decision', 'neutral'],
+      ['Effectiveness follow-up', 'neutral'],
+    ]);
+    const steps = main(container).querySelector('[data-testid="steps"]');
+    expect(steps?.textContent).toContain('Waiting for Quality reviewer');
+    expect(steps?.textContent).toContain('opens when the 2 steps above are done');
+    // Node ids only inside "Technical details".
+    const visible = steps?.cloneNode(true) as HTMLElement;
+    visible.querySelectorAll('details').forEach((details) => {
+      details.remove();
+    });
+    expect(visible.textContent).not.toContain('collectContainment');
+  });
+
+  it('shows the progress and who is next, and opens the viewer’s step with its task', async () => {
+    const { container } = await mountShell(path, routes());
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="participant-task"] form')).not.toBeNull();
+    });
+    const ring = main(container).querySelector('[data-testid="run-progress"] svg');
+    expect(ring?.getAttribute('aria-label')).toBe('1 of 4 done');
+    expect(main(container).querySelector('[data-testid="run-next"]')?.textContent).toBe(
+      'Next: you · Containment, then Independent quality review',
+    );
+    const open = main(container).querySelector('.pos-step--expanded');
+    expect(open?.getAttribute('data-obligation')).toBe('containment');
+    expect(open?.querySelector('[data-testid="participant-task"]')).not.toBeNull();
+    const evidence = [...(open?.querySelectorAll('a') ?? [])].find(
+      (a) => a.textContent === 'Add evidence',
+    );
+    expect(evidence?.getAttribute('href')).toBe(`${path}?tab=evidence`);
+  });
+
+  it('explains the route as finding, clause and route, and lists who started the run', async () => {
+    const { container } = await mountShell(path, routes());
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="run-people"]')).not.toBeNull();
+    });
+    const why = [...main(container).querySelectorAll('[data-testid="why-route"] .pos-chain__link')];
+    expect(why.map((link) => link.querySelector('.pos-chain__tag')?.textContent)).toEqual([
+      'JIRA',
+      'SOP',
+      'RUN',
+    ]);
+    expect(why[0]?.textContent).toContain('NCR-204');
+    expect(why[1]?.textContent).toContain('Clause SQ-4.5:');
+    expect(why[1]?.textContent).toContain('Open quality risk on this scope');
+    expect(why[2]?.querySelector('.pos-chain__text')?.textContent).toBe(
+      'Enhanced route: adds Containment evidence.',
+    );
+    const people = main(container).querySelector('[data-testid="run-people"]');
+    expect(people?.querySelectorAll('[data-testid="person-chip"]')).toHaveLength(1);
+    expect(people?.textContent).toContain('Started the run');
+    expect(people?.textContent).not.toContain('acct-engineer');
+    expect(main(container).querySelector('[data-testid="access-note"]')).toBeNull();
+  });
+});
+
+describe('buildChecklist', () => {
+  it('falls back to the active steps and the run counts without obligations', () => {
+    const list = buildChecklist(
+      {
+        ...run,
+        nextActions: [{ kind: 'completeStep', stepId: CONTAINMENT.stepId, allowed: false }],
+        obligations: { ...run.obligations, active: 3, satisfied: 1 },
+      } as unknown as Parameters<typeof buildChecklist>[0],
+      undefined,
+    );
+    expect(list.grouped).toBe(false);
+    expect(list.rows.map((row) => [row.key, row.status, row.stage])).toEqual([
+      ['collectContainment', 'waiting', 'before'],
+      ['qualityReview', 'waiting', 'before'],
+      ['recordQualificationDecision', 'later', 'decision'],
+    ]);
+    expect([list.done, list.total]).toEqual([1, 4]);
+    expect(list.next?.key).toBe('collectContainment');
+  });
+});

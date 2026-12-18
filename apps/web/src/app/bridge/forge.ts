@@ -99,3 +99,26 @@ export async function getJiraDisplayName(accountId: string): Promise<string | un
   const { displayName } = body;
   return typeof displayName === 'string' && displayName.trim() !== '' ? displayName : undefined;
 }
+
+/**
+ * The key of a Jira issue (`QR-101`) from its numeric ID, read as the signed-in user
+ * (`read:jira-work`), so a linked issue is shown by key. `undefined` when Jira does not return one.
+ */
+export async function getJiraIssueKey(issueId: string): Promise<string | undefined> {
+  const { requestJira } = await loadForgeBridge();
+  const response = await requestJira(
+    `/rest/api/3/issue/${encodeURIComponent(issueId)}?fields=summary`,
+    { headers: { Accept: 'application/json' } },
+  );
+  if (!response.ok) return undefined;
+  const body: unknown = await response.json();
+  if (typeof body !== 'object' || body === null || !('key' in body)) return undefined;
+  const { key } = body;
+  return typeof key === 'string' && key.trim() !== '' ? key : undefined;
+}
+
+/** Opens a Jira issue in a new tab from the app [VERIFY: SPK-01 Q01]: `issue` router target. */
+export async function openJiraIssue(issueKey: string): Promise<void> {
+  const { router } = await loadForgeBridge();
+  await router.open({ target: 'issue', issueKey });
+}

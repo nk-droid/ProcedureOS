@@ -4,6 +4,7 @@ import { EmptyState, StatusBadge } from '@procedureos/ui-kit';
 import { Msg } from '../../app/i18n/Msg.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
+import { useHumanize } from '../../app/ui/humanize.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 import { EXECUTION_SLOTS } from './slots.js';
 
@@ -14,6 +15,7 @@ import { EXECUTION_SLOTS } from './slots.js';
  */
 
 function RequiredItem({ item }: { item: RequiredEvidenceItem }): React.JSX.Element {
+  const humanize = useHumanize();
   return (
     <li
       className="pos-card"
@@ -22,7 +24,7 @@ function RequiredItem({ item }: { item: RequiredEvidenceItem }): React.JSX.Eleme
     >
       <h4 className="pos-source__title">{item.contract.title}</h4>
       <p className="pos-source__meta">
-        <code className="pos-code">{item.obligationKey}</code>{' '}
+        {humanize(item.obligationKey)}{' '}
         <Msg
           id={
             item.gate.satisfied ? 'pos.execution.evidence.satisfied' : 'pos.execution.evidence.open'
@@ -33,7 +35,7 @@ function RequiredItem({ item }: { item: RequiredEvidenceItem }): React.JSX.Eleme
             {' '}
             <Msg
               id="pos.execution.evidence.reviewer"
-              values={{ role: item.contract.reviewerRole.roleKey }}
+              values={{ role: humanize(item.contract.reviewerRole.roleKey) }}
             />
           </>
         )}

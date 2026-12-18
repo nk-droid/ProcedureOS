@@ -79,15 +79,27 @@ describe('Execution workspace first view (T17-021, SEQ-05)', () => {
     await waitFor(() => {
       expect(main(container).querySelector('[data-testid="context-label"]')).not.toBeNull();
     });
+    // The header names the procedure in people's words; the key sits in technical details.
     const header = text(container, '[data-testid="run-header"]');
-    expect(header).toContain('manufacturing.scoped-supplier-qualification');
+    expect(main(container).querySelector('h1')?.textContent).toBe('Scoped supplier qualification');
+    expect(header).not.toContain('manufacturing.scoped-supplier-qualification');
     expect(header).toContain('version 1.0.0');
     expect(header).toContain('Running');
+    expect(text(container, '[data-testid="run-technical"]')).toContain(
+      'manufacturing.scoped-supplier-qualification',
+    );
     expect(text(container, '[data-testid="context-label"]')).toBe('LIVE · Jira direct');
-    expect(text(container, '[data-testid="header-route"]')).toBe('ENHANCED');
-    // The trace: finding, fact, source, rule with clause and page version.
+    expect(text(container, '[data-testid="header-route"]')).toBe('Enhanced');
+    expect(
+      main(container).querySelector('[data-testid="header-route"]')?.getAttribute('data-route'),
+    ).toBe('ENHANCED');
+    // The trace, folded behind "Full decision trace": finding, fact, source, rule with clause and
+    // page version.
+    expect(
+      main(container).querySelector('[data-testid="run-trace-disclosure"]')?.hasAttribute('open'),
+    ).toBe(false);
     const trace = text(container, '[data-testid="decision-trace"]');
-    expect(trace).toContain('ENHANCED');
+    expect(trace).toContain('Enhanced');
     expect(trace).toContain('qualityContext.applicableQualityRisk');
     expect(trace).toContain('NCR-204');
     expect(trace).toContain('id:SQ-4.5');
@@ -98,8 +110,10 @@ describe('Execution workspace first view (T17-021, SEQ-05)', () => {
     expect(bodyOf(named(requests, 'getDecisionExplanation')[0])?.params).toEqual({
       decisionId: DECISION_ID,
     });
-    // Steps tab by default.
-    expect(text(container, '[data-testid="steps"]')).toContain('containmentReview');
+    // Steps tab by default, the step in people's words; its node id in technical details.
+    expect(text(container, '[data-testid="steps"]')).toContain('Containment review');
+    expect(text(container, '[data-testid="steps"]')).not.toContain('containmentReview');
+    expect(text(container, '[data-testid="run-technical"]')).toContain('containmentReview');
   });
 
   it('routes an unresolved scope to context review and shows the unknown fact as unknown', async () => {
@@ -133,7 +147,7 @@ describe('Execution workspace first view (T17-021, SEQ-05)', () => {
       expect(main(container).querySelector('[data-fact]')).not.toBeNull();
     });
     expect(text(container, '[data-testid="context-review"]')).toContain('never counts as low risk');
-    expect(text(container, '[data-testid="trace-route"]')).toContain('CONTEXT_REVIEW');
+    expect(text(container, '[data-testid="trace-route"]')).toContain('Context review');
     const row = main(container).querySelector('[data-fact="qualityContext.applicableQualityRisk"]');
     expect(row?.getAttribute('data-state')).toBe('unknown');
     expect(row?.textContent).toContain('Unknown');
@@ -167,7 +181,7 @@ describe('Execution workspace first view (T17-021, SEQ-05)', () => {
     const blocked = text(container, '[data-testid="run-blocked"]');
     expect(blocked).toContain('Required evidence has not been submitted.');
     expect(blocked).toContain('submit the evidence');
-    expect(blocked).toContain('qualityEngineer');
+    expect(blocked).toContain('Quality engineer');
   });
 
   it('limits the trace to the action when the viewer has no source access', async () => {
@@ -186,11 +200,14 @@ describe('Execution workspace first view (T17-021, SEQ-05)', () => {
       path,
       routes({ getDecisionExplanation: okResponse(limited) }),
     );
+    // Said once, in the side panel, not under each obligation.
     await waitFor(() => {
-      expect(text(container, '[data-testid="decision-trace"]')).toContain(
-        'Your access shows the action',
+      expect(text(container, '[data-testid="access-note"]')).toBe(
+        'You see what each step needs, not the records behind it.',
       );
     });
+    expect(main(container).querySelectorAll('[data-testid="access-note"]')).toHaveLength(1);
+    expect(text(container, '[data-testid="decision-trace"]')).not.toContain('Sources are limited');
     expect(main(container).querySelector('[data-fact]')).toBeNull();
     expect(main(container).querySelector('[data-testid="context-label"]')).toBeNull();
   });
@@ -201,9 +218,9 @@ describe('Execution workspace first view (T17-021, SEQ-05)', () => {
       routes({ getDecisionExplanation: errResponse('NOT_FOUND') }),
     );
     await waitFor(() => {
-      expect(main(container).querySelector('[data-testid="run-header"]')).not.toBeNull();
+      expect(main(container).querySelector('[data-testid="trace-route"]')).not.toBeNull();
     });
-    expect(text(container, '[data-testid="trace-route"]')).toContain('ENHANCED');
+    expect(text(container, '[data-testid="trace-route"]')).toContain('Enhanced');
     expect(main(container).querySelector('[data-testid="context-label"]')).toBeNull();
   });
 
@@ -234,7 +251,7 @@ describe('Execution workspace tabs (T17-021)', () => {
     expect(summary).toContain('Containment record');
     expect(summary).toContain('1 of 1 requirement still open.');
     expect(summary).toContain('Required evidence has not been submitted.');
-    expect(summary).toContain('Reviewed by qualityManager');
+    expect(summary).toContain('Reviewed by Quality manager');
   });
 
   it('shows an empty evidence state', async () => {

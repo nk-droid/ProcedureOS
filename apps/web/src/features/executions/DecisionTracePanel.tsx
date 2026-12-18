@@ -11,6 +11,7 @@ import { EmptyState, FreshnessIndicator, StatusBadge } from '@procedureos/ui-kit
 import { Msg } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
 import { Link } from '../../app/routing/Router.js';
+import { useHumanize } from '../../app/ui/humanize.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 import { SEP } from '../../app/ui/Sep.js';
 
@@ -20,7 +21,8 @@ import { SEP } from '../../app/ui/Sep.js';
  * its clause and page version), the obligation it activated, and the route chosen. An unknown
  * fact is shown as unknown, never as a value, and the route for an unresolved scope is
  * CONTEXT_REVIEW (never a low-risk outcome). A viewer without source access gets only the action
- * the obligation needs (ACTION_ONLY).
+ * the obligation needs (ACTION_ONLY); the workspace says so once, in its side panel, not here.
+ * Rendered inside the workspace's "Full decision trace" disclosure.
  */
 
 const NOTICE_LABELS: Readonly<Record<ExplanationNotice, MessageId>> = {
@@ -86,6 +88,7 @@ function FactRow({ fact }: { fact: ExplainedFact }): React.JSX.Element {
 
 function Chain({ chain }: { chain: ExplanationChain }): React.JSX.Element {
   const headingId = useId();
+  const humanize = useHumanize();
   const clause = chain.rule.clauseRef;
   return (
     <li
@@ -96,18 +99,18 @@ function Chain({ chain }: { chain: ExplanationChain }): React.JSX.Element {
       <h4 id={headingId} className="pos-source__title">
         <Msg
           id="pos.execution.trace.obligation"
-          values={{ action: chain.obligation.requiredActionKey }}
+          values={{ action: humanize(chain.obligation.requiredActionKey) }}
         />
       </h4>
       <dl className="pos-dl">
         <dt>
           <Msg id="pos.execution.trace.status" />
         </dt>
-        <dd>{chain.obligation.status}</dd>
+        <dd>{humanize(chain.obligation.status)}</dd>
         <dt>
           <Msg id="pos.execution.trace.role" />
         </dt>
-        <dd>{chain.obligation.responsibleRole}</dd>
+        <dd>{humanize(chain.obligation.responsibleRole)}</dd>
         <dt>
           <Msg id="pos.execution.trace.rule" />
         </dt>
@@ -131,11 +134,7 @@ function Chain({ chain }: { chain: ExplanationChain }): React.JSX.Element {
           </>
         )}
       </dl>
-      {chain.disclosureLevel === 'ACTION_ONLY' ? (
-        <p className="pos-field__hint">
-          <Msg id="pos.execution.trace.actionOnly" />
-        </p>
-      ) : (
+      {chain.disclosureLevel === 'ACTION_ONLY' ? null : (
         <>
           <table className="pos-table">
             <thead>
@@ -192,11 +191,16 @@ export function DecisionTracePanel({
   explanation: PermissionFilteredExplanation | undefined;
 }): React.JSX.Element {
   const headingId = useId();
+  const humanize = useHumanize();
   const decision = run.currentDecision;
   const checkpoint = run.lastCheckpoint;
+  // The access limit is said once, in the workspace's side panel.
+  const notices = (explanation?.notices ?? []).filter(
+    (notice) => notice !== 'SOURCES_LIMITED_TO_VIEWER_ACCESS',
+  );
   return (
     <section className="pos-section" aria-labelledby={headingId} data-testid="decision-trace">
-      <h3 id={headingId} className="pos-section__title">
+      <h3 id={headingId} className="pos-visually-hidden">
         <Msg id="pos.execution.trace.title" />
       </h3>
       {decision === undefined ? (
@@ -209,7 +213,7 @@ export function DecisionTracePanel({
         <>
           <p data-testid="trace-route">
             <Msg id="pos.execution.trace.route" />{' '}
-            <strong data-route={decision.route}>{decision.route}</strong>{' '}
+            <strong data-route={decision.route}>{humanize(decision.route)}</strong>{' '}
             <Msg id="pos.execution.trace.evaluated" />{' '}
             <PosTime instant={decision.evaluatedAt} showZone />
           </p>
@@ -253,9 +257,9 @@ export function DecisionTracePanel({
       )}
       {explanation === undefined ? null : (
         <>
-          {explanation.notices.length === 0 ? null : (
+          {notices.length === 0 ? null : (
             <ul className="pos-list">
-              {explanation.notices.map((notice) => (
+              {notices.map((notice) => (
                 <li key={notice} className="pos-field__hint">
                   <Msg id={NOTICE_LABELS[notice]} />
                 </li>
