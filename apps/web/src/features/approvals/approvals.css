@@ -1,0 +1,37 @@
+/* The decision record as compact rows: who, outcome, when, one line of comment. */
+.pos-approval-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--pos-border);
+}
+
+.pos-approval-row:last-child {
+  border-bottom: 0;
+}
+
+.pos-approval-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.pos-approval-row__head .pos-person {
+  flex: 0 0 auto;
+}
+
+.pos-approval-row__time {
+  margin-left: auto;
+  color: var(--ds-text-subtle, #44546f);
+  font-size: 13px;
+}
+
+.pos-approval-row__comment {
+  margin: 0;
+  padding-left: 34px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

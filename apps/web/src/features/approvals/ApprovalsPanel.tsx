@@ -8,9 +8,9 @@ import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { TechnicalDetails } from '../../app/ui/Disclosure.js';
 import { useHumanize } from '../../app/ui/humanize.js';
 import { Lozenge } from '../../app/ui/Lozenge.js';
-import { SEP } from '../../app/ui/Sep.js';
+import { PersonChip } from '../../app/ui/Person.js';
 import { PosTime } from '../../app/ui/PosTime.js';
-import { useAccountName } from '../../app/ui/useAccountName.js';
+import './approvals.css';
 import { DecisionDialog, OUTCOME_LABELS } from './DecisionDialog.js';
 
 /*
@@ -20,11 +20,6 @@ import { DecisionDialog, OUTCOME_LABELS } from './DecisionDialog.js';
  * `actions.decide` is shown as a note, and the server refuses (SoD, permission, already decided)
  * with a reason the dialog shows.
  */
-
-/** The decider by Jira display name: the record carries the account ID, never shown raw. */
-function Actor({ display }: { display: string }): React.JSX.Element {
-  return <>{useAccountName(display)}</>;
-}
 
 function ApprovalCard({
   stepId,
@@ -181,31 +176,33 @@ function History({ runId }: { runId: PrefixedId<'run'> }): React.JSX.Element {
         }
       >
         {(ok) => (
-          <ul className="pos-list">
+          <ul className="pos-list pos-card">
             {ok.result.items.map((record) => (
               <li
                 key={record.approvalRecordId}
-                className="pos-card"
+                className="pos-approval-row"
                 data-record={record.approvalRecordId}
                 data-outcome={record.outcome}
               >
-                <p className="pos-approval-line">
-                  <strong>
-                    <Actor display={record.actorDisplay} />
-                  </strong>
+                <div className="pos-approval-row__head">
+                  <PersonChip accountId={record.actorDisplay} />
                   {record.outcome === undefined ? null : (
-                    <>
-                      {SEP}
-                      <Lozenge tone={record.outcome === 'APPROVE' ? 'done' : 'refused'}>
-                        <Msg id={OUTCOME_LABELS[record.outcome]} />
-                      </Lozenge>
-                    </>
+                    <Lozenge tone={record.outcome === 'APPROVE' ? 'done' : 'refused'}>
+                      <Msg id={OUTCOME_LABELS[record.outcome]} />
+                    </Lozenge>
                   )}
-                  {SEP}
-                  <PosTime instant={record.decidedAt} showZone />
-                </p>
+                  <span className="pos-approval-row__time">
+                    <PosTime instant={record.decidedAt} showZone />
+                  </span>
+                </div>
                 {record.commentVisible && record.comment !== undefined ? (
-                  <p data-testid="approval-comment">{record.comment}</p>
+                  <p
+                    className="pos-approval-row__comment"
+                    title={record.comment}
+                    data-testid="approval-comment"
+                  >
+                    {record.comment}
+                  </p>
                 ) : record.commentVisible ? null : (
                   <p className="pos-field__hint">
                     <Msg id="pos.approvals.comment.hidden" />

@@ -8,6 +8,7 @@ import type { MessageId } from '../../app/i18n/messages.js';
 import { CommandFeedback } from '../../app/state/OutcomeUnknown.js';
 import { useCommand } from '../../app/state/useCommand.js';
 import { Field } from '../../app/ui/Field.js';
+import '../evidence/choice.css';
 import { reasonMessageId, refusalOf } from './reasons.js';
 
 /*
@@ -101,7 +102,7 @@ export function DecisionDialog({
         <Msg id="pos.approvals.dialog.title" values={{ title: task.title }} />
       </h5>
       <form
-        className="pos-form"
+        className="pos-form pos-wideform"
         noValidate
         onSubmit={onSubmit}
         aria-label={t('pos.approvals.dialog.form')}
@@ -110,20 +111,22 @@ export function DecisionDialog({
           <legend className="pos-field__label">
             <Msg id="pos.approvals.dialog.outcome" />
           </legend>
-          {approval.outcomes.map((value) => (
-            <label key={value} className="pos-radio">
-              <input
-                type="radio"
-                name="outcome"
-                value={value}
-                checked={outcome === value}
-                onChange={() => {
-                  setOutcome(value);
-                }}
-              />{' '}
-              <Msg id={OUTCOME_LABELS[value]} />
-            </label>
-          ))}
+          <div className="pos-choice-group">
+            {approval.outcomes.map((value) => (
+              <label key={value} className="pos-choice">
+                <input
+                  type="radio"
+                  name="outcome"
+                  value={value}
+                  checked={outcome === value}
+                  onChange={() => {
+                    setOutcome(value);
+                  }}
+                />
+                <Msg id={OUTCOME_LABELS[value]} />
+              </label>
+            ))}
+          </div>
         </fieldset>
         <Field
           label={
