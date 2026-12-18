@@ -208,6 +208,8 @@ export function composeExtraction(deps: {
   readonly log?: DraftingLog;
   readonly fetch?: FetchLike;
   readonly boundary?: () => string;
+  /** Tests: the model each run uses, read when the run starts (default: from `config`). */
+  readonly provider?: () => AiProvider | null;
 }): ComposedExtraction {
   const holder: DrafterBus = { bus: null };
   const provider = drafterProvider(
@@ -217,7 +219,7 @@ export function composeExtraction(deps: {
   const task = runDraftingTask({
     vocabulary: deps.vocabulary,
     compiler: draftCompiler(deps.catalog),
-    provider: () => provider,
+    provider: deps.provider ?? (() => provider),
     dailyCap: deps.config?.POS_AI_DAILY_CALL_CAP ?? 0,
     writer: busDraftWriter(holder, deps.ids),
     ...(deps.boundary === undefined ? {} : { boundary: deps.boundary }),

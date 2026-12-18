@@ -8,7 +8,7 @@ import type {
   JiraClient,
   TransportResponse,
 } from '@procedureos/atlassian-gateway';
-import type { TenantId } from '@procedureos/contracts';
+import type { AiProvider, TenantId } from '@procedureos/contracts';
 import {
   AggregateLockRegistry,
   AuditPayloadRegistry,
@@ -59,6 +59,9 @@ import type {
   CompilerCompositionDeps,
 } from '../../../src/composition/compiler.js';
 import { composeSource } from '../../../src/composition/source.js';
+import { composeExtraction } from '../../../src/composition/extraction.js';
+import type { ComposedExtraction, DrafterConfig } from '../../../src/composition/extraction.js';
+import { manufacturingDraftingVocabulary } from '../../../src/composition/industry.js';
 import {
   COMMAND_EVENTS,
   commandTelemetry,
@@ -150,6 +153,8 @@ export type AdministrationApi = {
   readonly compiler: ComposedCompiler;
   /** The runtime, when the test gave its ports. */
   readonly runtime: ComposedRuntime | null;
+  /** The AI drafter, when the test asked for it: its job runs through `extraction.task`. */
+  readonly extraction: ComposedExtraction | null;
   readonly calls: GatewayCallSeen[];
   /** Sealed: every command the process serves, and the extra commands the test registered. */
   readonly commands: CommandRegistry;
@@ -318,6 +323,16 @@ export async function startAdministrationApi(
       /** Evidence verifiers `requestEvidenceVerification` may run; none are wired in production. */
       readonly verifiers?: EvidenceVerifierRegistry;
     };
+    /**
+     * The AI drafter (`composeExtraction`): `startProcedureDrafting`, its job (registered in the
+     * harness's tasks) and its run reads. Needs `execution.catalog`. Default: absent, so the
+     * registry-wide suites see the commands they have fixtures for.
+     */
+    readonly extraction?: {
+      readonly config: DrafterConfig | null;
+      /** The model each run uses; default: from `config`. */
+      readonly provider?: () => AiProvider | null;
+    };
   },
 ): Promise<AdministrationApi> {
   const clock = new FixedClock(options.now);
@@ -337,7 +352,29 @@ export async function startAdministrationApi(
   const commands = new CommandRegistry();
   for (const extra of options.extraCommands ?? []) commands.register(extra);
   const locks = new AggregateLockRegistry();
-  const tasks = options.tasks ?? new TaskRegistry().seal();
+  const source = composeSource({ core, metrics: { record: () => undefined } });
+  const extractionCatalog = options.execution?.catalog;
+  if (options.extraction !== undefined && extractionCatalog === undefined) {
+    throw new Error('the drafter needs execution.catalog');
+  }
+  const extraction =
+    options.extraction === undefined || extractionCatalog === undefined
+      ? null
+      : composeExtraction({
+          catalog: extractionCatalog,
+          vocabulary: manufacturingDraftingVocabulary,
+          ids,
+          config: options.extraction.config,
+          viewer: source.queries.viewer,
+          ...(options.extraction.provider === undefined
+            ? {}
+            : { provider: options.extraction.provider }),
+        });
+  const tasks =
+    options.tasks ??
+    (extraction === null
+      ? new TaskRegistry().seal()
+      : new TaskRegistry().register(extraction.task).seal());
   const flagDefinitions = options.flagDefinitions ?? new FlagRegistry().seal();
   // As `main-api.ts`: the run's assignees and reviewers through S03's role mappings, once composed.
   const participation = composeRunParticipation({
@@ -453,7 +490,7 @@ export async function startAdministrationApi(
     jira,
     clock,
     payloads,
-    source: composeSource({ core, metrics: { record: () => undefined } }).commands,
+    source: source.commands,
     ...(procedure === undefined ? {} : { procedure }),
     compiler: compiler.module,
     ...(evidence === undefined ? {} : { evidence }),
@@ -466,6 +503,7 @@ export async function startAdministrationApi(
     ...(integration === undefined ? {} : { integration }),
     ...(auditQueries === undefined ? {} : { auditQueries }),
     ...(runtime === null ? {} : { runtime }),
+    ...(extraction === null ? {} : { extraction: extraction.commands }),
     contextCommands: {
       attestations: {
         registers: QUALITY_ATTESTED_REGISTERS,
@@ -516,7 +554,9 @@ export async function startAdministrationApi(
     ...(integration === undefined ? {} : { integration }),
     ...(auditQueries === undefined ? {} : { auditQueries }),
     ...(bound?.workQueries === undefined ? {} : { work: bound.workQueries }),
+    ...(extraction === null ? {} : { extraction: true }),
   });
+  extraction?.bind(commandBus.bus);
   checkRegistrationConformance({ commands, queries: queries.registry });
 
   const server: KernelServer = buildServer({
@@ -587,6 +627,7 @@ export async function startAdministrationApi(
     authorization,
     compiler,
     runtime,
+    extraction,
     calls,
     commands,
     payloads,

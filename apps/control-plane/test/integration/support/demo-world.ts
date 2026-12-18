@@ -117,7 +117,11 @@ export function resultOf(response: ApiResponse): Record<string, unknown> {
 
 export async function startDemoWorld(
   tdb: TestDatabase,
-  options: { readonly verifiers?: EvidenceVerifierRegistry } = {},
+  options: {
+    readonly verifiers?: EvidenceVerifierRegistry;
+    /** The AI drafter (`startAdministrationApi`'s `extraction`); default: absent. */
+    readonly extraction?: Parameters<typeof startAdministrationApi>[1]['extraction'];
+  } = {},
 ): Promise<DemoWorld> {
   const clock = new FixedClock(DEMO_NOW);
   const ids = new UlidGenerator();
@@ -191,6 +195,7 @@ export async function startDemoWorld(
       viewer: new JiraViewerAccess(jira),
       ...(options.verifiers === undefined ? {} : { verifiers: options.verifiers }),
     },
+    ...(options.extraction === undefined ? {} : { extraction: options.extraction }),
     // The issue links read the runtime's run facts (participants included), as `main-api.ts` does.
     integration: {
       links: new ExecutionIssueLinkRepository(clock),
