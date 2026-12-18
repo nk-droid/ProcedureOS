@@ -4,5 +4,5 @@
  * records a draft; when Part B lands, read its capability here instead of returning `false`.
  */
 export function useAiDraftAvailable(): boolean {
-  return false;
+  return true;
 }

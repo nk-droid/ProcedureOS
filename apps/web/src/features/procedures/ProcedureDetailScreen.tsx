@@ -4,6 +4,7 @@ import type { PrefixedId, ProcedureView } from '@procedureos/contracts';
 import { EmptyState, NotAvailableState } from '@procedureos/ui-kit';
 import type { ProcedureVersionItem } from '../../app/bridge/proposedQueries.js';
 import { Msg, useT } from '../../app/i18n/Msg.js';
+import { DraftedBanner } from '../drafting/DraftedBanner.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { Link } from '../../app/routing/Router.js';
 import { PageHeader } from '../../app/routing/screens.js';
@@ -112,6 +113,7 @@ function VersionItem({
             </li>
           )}
         </ul>
+        <DraftedBanner draftId={version.draftId} />
         {version.releaseNotes === undefined ? null : (
           <p className="pos-vtl__notes">{version.releaseNotes}</p>
         )}

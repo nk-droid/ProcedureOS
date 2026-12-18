@@ -14,6 +14,7 @@ import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { TechnicalDetails } from '../../app/ui/Disclosure.js';
 import { Lozenge } from '../../app/ui/Lozenge.js';
 import { PosTime } from '../../app/ui/PosTime.js';
+import { DraftFromSource } from '../drafting/DraftFromSource.js';
 import { elementKey, elementOf, groupByKind } from './provenance.js';
 import type { Citation, CitationElement } from './provenance.js';
 import { useClauseProvenance } from './useClauseProvenance.js';
@@ -357,6 +358,7 @@ function SourceBody({ source }: { source: SourceView }): React.JSX.Element {
     />
   ) : (
     <>
+      <DraftFromSource source={source} />
       <Clauses snapshotId={snapshot.snapshotId} />
       <TechnicalDetails testId="source-technical">
         <dl className="pos-dl">

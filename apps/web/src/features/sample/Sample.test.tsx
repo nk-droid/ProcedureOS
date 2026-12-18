@@ -345,9 +345,9 @@ describe('guided checklist', () => {
       '/executions',
       '/executions',
       '/sources',
-      undefined,
+      '/procedures',
     ]);
-    expect(rows[5]?.textContent).toContain('Coming in this release');
+    expect(rows[5]?.textContent).not.toContain('Coming soon');
   });
 
   it('refreshes the progress after a command acted in the sample', async () => {

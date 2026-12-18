@@ -69,6 +69,8 @@ export function SampleChecklist({ flow }: { flow: SampleFlow }): React.JSX.Eleme
   const progress = usePosQuery('getSampleTourProgress', {});
   const workspace = usePosQuery('getSampleWorkspace', {});
   const aiDraftAvailable = useAiDraftAvailable();
+  const sources = usePosQuery('listSources', {}, { page: { limit: 5 } });
+  const firstSource = sources.data?.result.items[0]?.sourceId;
   const published = workspace.data?.result.sopPageVersion === 2;
   return (
     <section
@@ -111,6 +113,9 @@ export function SampleChecklist({ flow }: { flow: SampleFlow }): React.JSX.Eleme
                     isNext={isNext}
                     soon={soon}
                     published={published}
+                    {...(step.key === 'DRAFT_WITH_AI' && firstSource !== undefined
+                      ? { route: buildDeepLink('source', { sourceId: firstSource }) }
+                      : {})}
                   />
                 );
               })}
@@ -133,7 +138,9 @@ function ChecklistStep({
   isNext,
   soon,
   published,
+  route,
 }: {
+  route?: string;
   step: SampleTourStep;
   done: boolean;
   isNext: boolean;
@@ -151,12 +158,12 @@ function ChecklistStep({
         ? 'pos.sample.step.next'
         : 'pos.sample.step.todo';
   const titleLink = (
-    <Link to={STEPS[step].route}>
+    <Link to={route ?? STEPS[step].route}>
       <Msg id={STEPS[step].title} />
     </Link>
   );
   const actionLink = (
-    <Link to={STEPS[step].route} className="pos-button">
+    <Link to={route ?? STEPS[step].route} className="pos-button">
       <Msg id={STEPS[step].link} />
     </Link>
   );

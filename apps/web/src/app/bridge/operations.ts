@@ -73,6 +73,12 @@ import type {
   GetBackgroundJobHealthParams,
   GetMyCapabilitiesParams,
   GetMyCapabilitiesResult,
+  DraftingRunSummary,
+  DraftingRunView,
+  GetDraftingRunParams,
+  ListDraftingRunsParams,
+  StartProcedureDraftingPayload,
+  StartProcedureDraftingResult,
   GetRoleMappingParams,
   PublishSampleSopRevisionResult,
   SampleTourProgress,
@@ -188,6 +194,9 @@ export type QueryCatalog = {
   // Sample workspace (judge path A1 to A3): any signed-in user.
   getSampleWorkspace: { params: Record<string, never>; result: SampleWorkspaceView };
   getSampleTourProgress: { params: Record<string, never>; result: SampleTourProgress };
+  // AI drafter (judge path B): runs execute in the worker, so screens poll `getDraftingRun`.
+  getDraftingRun: { params: GetDraftingRunParams; result: DraftingRunView };
+  listDraftingRuns: { params: ListDraftingRunsParams; result: Page<DraftingRunSummary> };
   // S13 qualification read (`qualification.read`): the current record of a run, after a reload.
   getQualificationStatus: { params: GetQualificationStatusParams; result: QualificationStatusView };
 };
@@ -262,6 +271,10 @@ export type CommandCatalog = {
   linkExecutionToIssue: {
     payload: LinkExecutionToIssuePayload;
     result: LinkExecutionToIssueResult;
+  };
+  startProcedureDrafting: {
+    payload: StartProcedureDraftingPayload;
+    result: StartProcedureDraftingResult;
   };
   loadSampleWorkspace: { payload: Record<string, never>; result: SampleWorkspaceLoadResult };
   resetSampleWorkspace: { payload: Record<string, never>; result: SampleWorkspaceLoadResult };

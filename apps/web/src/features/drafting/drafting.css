@@ -1,0 +1,148 @@
+/* AI drafter: source panel, run list, run view. Tokens only; no inline styles. */
+.pos-draft {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pos-space-150);
+}
+
+.pos-draft__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pos-space-200);
+}
+
+.pos-draft__line,
+.pos-draft__sub {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.pos-draft__sub {
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-draft__note {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--pos-accent);
+  border-radius: var(--pos-radius-control);
+  background: var(--pos-surface-sunken);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.pos-draft__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pos-space-100);
+}
+
+.pos-draft__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pos-space-100);
+  padding-top: var(--pos-space-150);
+  border-top: 1px solid var(--pos-border);
+}
+
+.pos-draft__bar {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--pos-accent);
+}
+
+.pos-draft__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pos-draft__chips li {
+  padding: 2px 8px;
+  border: 1px solid var(--pos-border);
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.pos-draft__group-title {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.pos-draft__group-title span {
+  font-weight: 400;
+  color: var(--pos-text-subtle);
+}
+
+.pos-draft__items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 var(--pos-space-100);
+  padding: 0;
+  list-style: none;
+}
+
+.pos-draft__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px var(--pos-space-150);
+  align-items: baseline;
+}
+
+.pos-draft__tags {
+  display: inline-flex;
+  gap: 4px;
+  grid-row: span 2;
+}
+
+.pos-draft__clauses {
+  grid-column: 2;
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-draft__runs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pos-draft__run {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--pos-space-100) var(--pos-space-200);
+  padding: var(--pos-space-100) 0;
+  border-top: 1px solid var(--pos-border);
+}
+
+.pos-draft__run:first-child {
+  border-top: 0;
+}
+
+.pos-draft__run-main {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The banner on a procedure version that came from a drafting run. */
+.pos-drafted {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pos-space-050) var(--pos-space-150);
+  margin: var(--pos-space-100) 0;
+  padding: 8px 12px;
+  border-radius: var(--pos-radius-control);
+  background: color-mix(in srgb, var(--pos-accent) 9%, var(--pos-surface));
+  font-size: 14px;
+}
