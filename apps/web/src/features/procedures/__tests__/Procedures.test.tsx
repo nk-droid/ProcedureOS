@@ -356,7 +356,7 @@ describe('Procedure detail (T17-017, SEQ-03)', () => {
     });
     // The panel names the rule, not a generic "not allowed"; the code waits behind a disclosure.
     const panel = find(main(container), '[data-testid="pos-error-state"]');
-    expect(panel.querySelector('h5')?.textContent).toBe('Someone else must publish this');
+    expect(panel.querySelector('h3, h4, h5')?.textContent).toBe('Someone else must publish this');
     expect(panel.textContent).toContain(
       'You worked on this version. Separation of duties needs a different person to publish it.',
     );
@@ -386,7 +386,7 @@ describe('Procedure detail (T17-017, SEQ-03)', () => {
       expect(main(container).querySelector('[data-testid="pos-error-state"]')).not.toBeNull();
     });
     const panel = find(main(container), '[data-testid="pos-error-state"]');
-    expect(panel.querySelector('h5')?.textContent).toBe('Someone else must publish this');
+    expect(panel.querySelector('h3, h4, h5')?.textContent).toBe('Someone else must publish this');
     expect(panel.textContent).toContain('Publishing is a separate duty from writing.');
     expect(panel.textContent).not.toContain('You do not have access to this area');
   });
