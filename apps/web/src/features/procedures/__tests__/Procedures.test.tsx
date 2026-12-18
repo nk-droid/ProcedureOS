@@ -554,13 +554,28 @@ describe('Version comparison (Tier 1b, S06 semantic diff through S09)', () => {
           subject: { kind: 'transition', id: 't18' },
           detail: 'MODIFIED',
         }),
+        change('dep', 'DEPENDENCY_CHANGED', true, {
+          ...untraced,
+          subject: { kind: 'dependency', id: 'procedureos.manufacturing.supplier-quality@1.1.0' },
+          detail: 'ADDED',
+        }),
+        change('edge', 'CONDITION_CHANGED', true, {
+          ...untraced,
+          subject: { kind: 'edge', id: 't38' },
+          detail: 'ADDED',
+        }),
         change('changeResponsePolicy', 'EFFECTIVITY_CHANGED', true, {
           ...untraced,
           subject: { kind: 'effectivity', id: 'changeResponsePolicy' },
           detail: 'CHANGE_RESPONSE_POLICY',
         }),
       ],
-      counts: { EVIDENCE_CHANGED: 1, CONDITION_CHANGED: 1, EFFECTIVITY_CHANGED: 1 },
+      counts: {
+        EVIDENCE_CHANGED: 1,
+        CONDITION_CHANGED: 2,
+        DEPENDENCY_CHANGED: 1,
+        EFFECTIVITY_CHANGED: 1,
+      },
     });
     const { container } = await mountShell(
       path,
@@ -577,6 +592,12 @@ describe('Version comparison (Tier 1b, S06 semantic diff through S09)', () => {
     expect(evidence.textContent).toContain('Added');
     expect(find(main(container), '[data-class-group="CONDITION_CHANGED"]').textContent).toContain(
       'Transition T18',
+    );
+    expect(find(main(container), '[data-class-group="CONDITION_CHANGED"]').textContent).toContain(
+      'Transition T38',
+    );
+    expect(find(main(container), '[data-class-group="DEPENDENCY_CHANGED"]').textContent).toContain(
+      'Supplier quality 1.1.0',
     );
     const effectivity = find(main(container), '[data-class-group="EFFECTIVITY_CHANGED"]');
     expect(effectivity.textContent).toContain('Change response policy');

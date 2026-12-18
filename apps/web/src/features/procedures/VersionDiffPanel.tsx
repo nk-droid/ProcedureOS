@@ -92,10 +92,26 @@ function subjectLabel(
   subject: ProcedureVersionDiffChange['subject'],
   humanize: (key: string) => string,
 ): string {
-  if (/^\d+$/.test(subject.id))
-    return `${humanize(subject.kind)} ${String(Number(subject.id) + 1)}`;
-  if (/^t\d+$/i.test(subject.id)) return `${humanize(subject.kind)} ${subject.id.toUpperCase()}`;
-  return humanize(subject.id);
+  const id = subject.id.trim();
+  if (/^\d+$/.test(id)) return `${humanize(subject.kind)} ${String(Number(id) + 1)}`;
+  if (/^t\d+$/i.test(id)) return `${humanize(subject.kind)} ${id.toUpperCase()}`;
+  // A package or contract reference ("vendor.area.name@1.1.0"): its name and version, not "0".
+  const ref = /^(.+?)@([^@\s]+)$/.exec(id);
+  if (ref !== null) return `${humanize(lastPart(ref[1] ?? id))} ${ref[2] ?? ''}`.trim();
+  // Display-only ids carry their kind as a prefix ("node:collectSupplierIdentity", "field:/a/b").
+  const prefixed = /^[a-z]+:(.+)$/i.exec(id);
+  if (prefixed !== null) return humanize(lastPart(prefixed[1] ?? id));
+  return humanize(lastPart(id));
+}
+
+/** The last name in a dotted or slashed reference. */
+function lastPart(ref: string): string {
+  return (
+    ref
+      .split(/[./]/)
+      .filter((part) => part !== '')
+      .at(-1) ?? ref
+  );
 }
 
 /** The detail line, or nothing when it only repeats the lozenge or the subject. */

@@ -750,6 +750,7 @@
   "pos.key.applicableQualityRisk": "Open quality risk on this scope",
   "pos.key.complianceReview": "Compliance review",
   "pos.key.containment": "Containment",
+  "pos.key.edge": "Transition",
   "pos.key.effectivenessFollowUp": "Effectiveness follow-up",
   "pos.key.financeApproval": "Finance approval",
   "pos.key.independentQuality": "Independent quality review",
