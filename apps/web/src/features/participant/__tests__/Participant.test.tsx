@@ -40,7 +40,8 @@ describe('Participant task view (T17-022)', () => {
     const { container, requests } = await mountShell(path, routes());
     await ready(container);
     const card = find(main(container), '[data-testid="participant-task"]');
-    expect(card.textContent).toContain('Record the containment actions');
+    // In its row the card does not repeat the step title; the row carries it.
+    expect(card.textContent).not.toContain('Record the containment actions');
     expect(card.textContent).toContain('Confirm affected lots are quarantined.');
     expect(card.querySelector('textarea[name="containmentSummary"]')).not.toBeNull();
     expect(
@@ -51,10 +52,8 @@ describe('Participant task view (T17-022)', () => {
       'What was isolated, and where.',
     );
     expect(bodyOf(named(requests, 'getTaskDetail')[0])?.params).toEqual({ stepId: STEP_ID });
-    // The node id appears only inside "Technical details".
-    const details = find(card, '[data-testid="task-technical"]');
-    expect(details.textContent).toContain('containmentReview');
-    details.remove();
+    // No identifiers and no repeated "Technical details" inside the row.
+    expect(card.querySelector('[data-testid="task-technical"]')).toBeNull();
     expect(card.textContent).not.toContain('containmentReview');
     expect(card.textContent).not.toContain(STEP_ID);
   });

@@ -70,19 +70,17 @@ function Row({ run, row }: { run: ExecutionView; row: ChecklistRow }): React.JSX
       status={<Msg id={ROW_LABELS[row.status]} />}
       expanded={mine}
       data={data}
-      {...(own?.nodeType === 'evidence_collection'
-        ? {
-            actions: (
-              <Link
-                to={buildDeepLink('execution', { runId: run.runId }, { tab: 'evidence' })}
-                className="pos-button"
-              >
-                <Msg id="pos.execution.row.addEvidence" />
-              </Link>
-            ),
-          }
-        : {})}
     >
+      {own?.nodeType === 'evidence_collection' ? (
+        <p>
+          <Link
+            to={buildDeepLink('execution', { runId: run.runId }, { tab: 'evidence' })}
+            className="pos-button pos-button--primary"
+          >
+            <Msg id="pos.execution.row.addEvidence" />
+          </Link>
+        </p>
+      ) : null}
       {own === undefined || Task === undefined
         ? null
         : Task({ runId: run.runId, stepId: own.stepId })}

@@ -118,7 +118,7 @@ describe('Run workspace checklist (Run workspace design)', () => {
     ]);
     const steps = main(container).querySelector('[data-testid="steps"]');
     expect(steps?.textContent).toContain('Waiting for Quality reviewer');
-    expect(steps?.textContent).toContain('opens when the 2 steps above are done');
+    expect(steps?.textContent).toContain('opens when the 2 open steps above are done');
     // Node ids only inside "Technical details".
     const visible = steps?.cloneNode(true) as HTMLElement;
     visible.querySelectorAll('details').forEach((details) => {

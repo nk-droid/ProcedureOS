@@ -36,6 +36,10 @@ export function ParticipantTasks({
       <TaskCard
         key={stepId}
         stepId={stepId}
+        {...(only === undefined ? {} : { inRow: true })}
+        {...(human.find((step) => step.stepId === stepId)?.nodeType === 'evidence_collection'
+          ? { evidenceStep: true }
+          : {})}
         revisions={view.revisions}
         {...(closed[stepId] === undefined ? {} : { closedResult: closed[stepId] })}
         onCompleted={(result) => {

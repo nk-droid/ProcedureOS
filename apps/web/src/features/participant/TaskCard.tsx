@@ -70,10 +70,13 @@ function TaskForm({
   task,
   revisions,
   onCompleted,
+  secondarySubmit,
 }: {
   task: TaskDetailView;
   revisions: ExecutionRevisions;
   onCompleted: (result: CompleteStepResult) => void;
+  /** The step's main action is elsewhere (adding evidence); completing it is the quieter button. */
+  secondarySubmit: boolean;
 }): React.JSX.Element {
   const t = useT();
   const definition = task.form?.definition ?? { schemaVersion: '1' as const, fields: [] };
@@ -184,10 +187,18 @@ function TaskForm({
           <div className="pos-form__actions">
             <button
               type="submit"
-              className="pos-button pos-button--primary"
+              className={secondarySubmit ? 'pos-button' : 'pos-button pos-button--primary'}
               aria-disabled={!canAct || complete.submitting || undefined}
             >
-              <Msg id={complete.submitting ? 'pos.task.submitting' : 'pos.task.submit'} />
+              <Msg
+                id={
+                  complete.submitting
+                    ? 'pos.task.submitting'
+                    : secondarySubmit
+                      ? 'pos.task.markComplete'
+                      : 'pos.task.submit'
+                }
+              />
             </button>
           </div>
         </>
@@ -201,7 +212,13 @@ export function TaskCard({
   revisions,
   closedResult,
   onCompleted,
+  inRow = false,
+  evidenceStep = false,
 }: {
+  /** Shown inside a checklist row, which already carries the title, state and details. */
+  inRow?: boolean;
+  /** An evidence-collection step: "Add evidence" comes first, completing the step after it. */
+  evidenceStep?: boolean;
   stepId: PrefixedId<'stp'>;
   revisions: ExecutionRevisions;
   closedResult?: CompleteStepResult;
@@ -211,8 +228,8 @@ export function TaskCard({
   const task = usePosQuery('getTaskDetail', { stepId });
   return (
     <section
-      className="pos-card"
-      aria-labelledby={headingId}
+      className={inRow ? 'pos-task--row' : 'pos-card'}
+      {...(inRow ? {} : { 'aria-labelledby': headingId })}
       data-testid="participant-task"
       data-step={stepId}
     >
@@ -222,18 +239,22 @@ export function TaskCard({
           const closed = closedResult !== undefined || CLOSED_STATES.includes(detail.state);
           return (
             <>
-              <h4 id={headingId} className="pos-source__title">
-                {detail.title}
-              </h4>
-              <p className="pos-source__meta">
-                <StatusBadge domain="step" value={detail.state} />
-                {detail.dueAt === undefined ? null : (
-                  <>
-                    {' '}
-                    <Msg id="pos.task.due" /> <PosTime instant={detail.dueAt} />
-                  </>
-                )}
-              </p>
+              {inRow ? null : (
+                <>
+                  <h4 id={headingId} className="pos-source__title">
+                    {detail.title}
+                  </h4>
+                  <p className="pos-source__meta">
+                    <StatusBadge domain="step" value={detail.state} />
+                    {detail.dueAt === undefined ? null : (
+                      <>
+                        {' '}
+                        <Msg id="pos.task.due" /> <PosTime instant={detail.dueAt} />
+                      </>
+                    )}
+                  </p>
+                </>
+              )}
               {detail.instructions === undefined ? null : <p>{detail.instructions}</p>}
               {closed ? (
                 <ClosedState {...(closedResult === undefined ? {} : { result: closedResult })} />
@@ -243,9 +264,10 @@ export function TaskCard({
                   task={detail}
                   revisions={revisions}
                   onCompleted={onCompleted}
+                  secondarySubmit={evidenceStep}
                 />
               )}
-              <TechnicalDetails task={detail} />
+              {inRow ? null : <TechnicalDetails task={detail} />}
             </>
           );
         }}
