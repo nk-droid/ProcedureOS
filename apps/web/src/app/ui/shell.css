@@ -129,6 +129,7 @@ a:hover {
 
 .pos-layout {
   display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
 }
@@ -155,13 +156,18 @@ a:hover {
   }
 }
 
-/* ---- Navigation ------------------------------------------------------------------------------ */
-
+/* ---- Navigation: the top bar ---------------------------------------------------------------
+ * Mark and product name, one tab per area, administration behind the gear; the limited banner
+ * and the current area's sub-navigation take full rows under the tabs.
+ */
 .pos-nav {
-  flex: 0 0 232px;
-  padding: 16px 8px;
-  border-right: 1px solid var(--pos-border);
-  background: var(--pos-surface);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: stretch;
+  column-gap: var(--pos-space-400);
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
 }
 
 .pos-nav ul {
@@ -170,17 +176,74 @@ a:hover {
   padding: 0;
 }
 
+.pos-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--pos-text);
+}
+
+.pos-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--pos-accent);
+}
+
+.pos-mark__glyph {
+  stroke: var(--pos-on-accent);
+}
+
+.pos-icon-stroke {
+  stroke: currentcolor;
+}
+
 .pos-nav__link {
-  display: block;
-  min-height: 24px;
-  padding: 6px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 8px;
   border-radius: var(--pos-radius-control);
   color: var(--pos-text-subtle);
+  font-weight: 500;
   text-decoration: none;
 }
 
 .pos-nav__link:hover {
+  color: var(--pos-text);
   background: var(--ds-background-neutral-subtle-hovered, #091e420f);
+}
+
+.pos-nav__list {
+  display: flex;
+  gap: var(--pos-space-300);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.pos-nav__list > li,
+.pos-nav__end > li {
+  display: flex;
+}
+
+.pos-nav__list .pos-nav__link {
+  min-height: 56px;
+  padding: 0;
+  border-radius: 0;
+  white-space: nowrap;
+}
+
+.pos-nav__list .pos-nav__link:hover {
+  background: transparent;
 }
 
 .pos-nav__link[aria-current='page'],
@@ -189,8 +252,49 @@ a:hover {
   font-weight: 600;
 }
 
+.pos-nav__list .pos-nav__link--active {
+  box-shadow: inset 0 -2px 0 var(--pos-accent);
+}
+
+.pos-nav__end {
+  display: flex;
+  align-items: center;
+}
+
+.pos-nav__icon {
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+
+.pos-nav__icon.pos-nav__link--active {
+  background: var(--ds-background-selected, #e9f2ff);
+}
+
+.pos-nav__banner {
+  grid-column: 1 / -1;
+  margin: 0 0 var(--pos-space-100);
+}
+
+.pos-nav__subrow {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--pos-border-soft);
+}
+
 .pos-nav__sub {
-  padding-left: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--pos-space-100);
+  padding: 6px 0;
+}
+
+.pos-nav__sub .pos-nav__link {
+  font-size: 13px;
+}
+
+.pos-nav__sub .pos-nav__link[aria-current='page'] {
+  background: var(--ds-background-selected, #e9f2ff);
 }
 
 /* ---- Type ------------------------------------------------------------------------------------ */

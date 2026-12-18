@@ -62,8 +62,8 @@ function useAppHistory(boot: ShellBoot): AppHistory | null {
 }
 
 /**
- * Shell frame around a given history: skip link, header, capability-aware navigation and the
- * routed main region.
+ * Shell frame around a given history: skip link, the top bar with the capability-aware
+ * navigation, and the full-width routed main region.
  */
 export function WorkspaceShell({
   history,
@@ -83,10 +83,9 @@ export function WorkspaceShell({
                 <Msg id="pos.shell.skipToMain" />
               </a>
               <header className="pos-header">
-                <Msg id="pos.shell.productName" />
+                <GlobalNav {...(contributions === undefined ? {} : { contributions })} />
               </header>
               <div className="pos-layout">
-                <GlobalNav {...(contributions === undefined ? {} : { contributions })} />
                 <main id="pos-main" className="pos-main" tabIndex={-1}>
                   <RouteOutlet screens={WORKSPACE_SCREENS} />
                 </main>

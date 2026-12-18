@@ -60,6 +60,11 @@ describe('GlobalNav (S17-DR-018 – S17-DR-020)', () => {
     const capabilityCall = requests.find((r) => r.path === '/v1/query/getMyCapabilities');
     expect(capabilityCall?.body).toMatchObject({ params: { resources: [], includeTenant: true } });
     expect(container.querySelector('nav')?.getAttribute('aria-label')).toBe('ProcedureOS');
+    // Administration is the gear at the end of the bar, named for assistive technology.
+    const gear = container.querySelector('nav .pos-nav__end a');
+    expect(gear?.querySelector('svg')).not.toBeNull();
+    expect(gear?.textContent).toBe('Administration');
+    expect(container.querySelectorAll('nav .pos-nav__list a')).toHaveLength(2);
   });
 
   it('still renders a hidden area opened directly (S17-AC-001)', async () => {
