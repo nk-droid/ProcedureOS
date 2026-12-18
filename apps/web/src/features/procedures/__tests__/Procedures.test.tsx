@@ -595,6 +595,45 @@ describe('Version comparison (Tier 1b, S06 semantic diff through S09)', () => {
     });
   });
 
+  it('shows the errors with their fixes and no submit while the draft does not compile', async () => {
+    const { container } = await mountShell(
+      '/procedures',
+      baseRoutes({
+        listProcedures: page([]),
+        createProcedure: okResponse({ procedureId: PROCEDURE_ID, key: PROCEDURE.key, revision: 1 }),
+        createProcedureDraft: okResponse({ draftId: DRAFT_ID, revision: 1 }),
+        validateProcedure: okResponse({
+          ...SUMMARY_BASE,
+          compilationId: FIXED_ID,
+          status: 'FAILED',
+          counts: { error: 1, warning: 0, info: 0, hint: 0 },
+          diagnosticsTotal: 1,
+        }),
+        getCompilationResult: FAILED,
+      }),
+    );
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="draft-workbench"]')).not.toBeNull();
+    });
+    await setFieldValue(findField(container, 'input[name="procedureName"]'), 'Scoped supplier');
+    await setFieldValue(
+      findField(container, 'textarea[name="procedureText"]'),
+      `key: ${PROCEDURE.key}\nsteps: []`,
+    );
+    await click(buttonNamed(container, 'Check draft'));
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="draft-has-errors"]')).not.toBeNull();
+    });
+    const problems = find(main(container), '[data-testid="diagnostics-problems"]');
+    expect(problems.textContent).toContain('no outcome that ends the run safely');
+    expect(problems.textContent).toContain('Route the unknown outcome to CONTEXT_REVIEW.');
+    expect(main(container).querySelector('[data-testid="draft-submit-form"]')).toBeNull();
+    // The boundary notice is said once on the screen.
+    expect(
+      main(container).textContent.split('does not decide whether the procedure is right'),
+    ).toHaveLength(2);
+  });
+
   it('adds the draft to the procedure the key already names instead of creating it again', async () => {
     const { container, requests } = await mountShell(
       '/procedures',

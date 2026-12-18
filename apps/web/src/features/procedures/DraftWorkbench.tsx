@@ -9,15 +9,17 @@ import { CommandFeedback } from '../../app/state/OutcomeUnknown.js';
 import { useCommand } from '../../app/state/useCommand.js';
 import { Field } from '../../app/ui/Field.js';
 import { DiagnosticsPanel } from './DiagnosticsPanel.js';
+import './procedures.css';
 
 /*
  * Create a procedure from pasted PDL text (beat 3, S09 `createProcedure`, `createProcedureDraft`,
  * S06 `validateProcedure`, S09 `submitProcedureForReview`). There is no designer in this cut, so
  * the author pastes the text. "Check draft" creates the procedure once and a new draft each time,
  * compiles it and shows the diagnostics; when the key already names a procedure (a new version, or
- * the page was reloaded), the draft is added to that procedure instead of creating it again; a draft with no errors can be submitted for review, which
- * opens the procedure where it is reviewed and published. Whether the caller may author, and
- * whether the text parses, is the server's: the form shows what it answers and keeps the input.
+ * the page was reloaded), the draft is added to that procedure instead of creating it again. A
+ * draft with no errors can be submitted for review, which opens the procedure where it is reviewed
+ * and published. Whether the caller may author, and whether the text parses, is the server's: the
+ * form shows what it answers and keeps the input.
  */
 
 /** The `key:` line of the pasted text, to save typing it twice. */
@@ -57,44 +59,47 @@ function SubmitDraft({ draft }: { draft: Draft }): React.JSX.Element {
   };
   return (
     <form
-      className="pos-form"
+      className="pos-workbench__submit"
       noValidate
       onSubmit={onSubmit}
       aria-label={t('pos.procedures.draft.submit.form')}
       data-testid="draft-submit-form"
     >
-      <p role="status">
+      <p role="status" className="pos-workbench__ready">
         <Msg id="pos.procedures.draft.ready" />
       </p>
-      <Field label="pos.procedures.submit.semver">
-        {(ids) => (
-          <input
-            {...ids}
-            className="pos-input"
-            name="semver"
-            value={semver}
-            onChange={(event) => {
-              setSemver(event.target.value);
-            }}
-          />
-        )}
-      </Field>
-      <Field label="pos.procedures.submit.notes">
-        {(ids) => (
-          <textarea
-            {...ids}
-            className="pos-input"
-            name="releaseNotes"
-            rows={2}
-            value={notes}
-            onChange={(event) => {
-              setNotes(event.target.value);
-            }}
-          />
-        )}
-      </Field>
-      <CommandFeedback command={submit} headingLevel={5} />
-      <div className="pos-form__actions">
+      <div className="pos-workbench__row pos-workbench__row--submit">
+        <Field label="pos.procedures.submit.semver">
+          {(ids) => (
+            <input
+              {...ids}
+              className="pos-input"
+              name="semver"
+              autoComplete="off"
+              value={semver}
+              onChange={(event) => {
+                setSemver(event.target.value);
+              }}
+            />
+          )}
+        </Field>
+        <Field label="pos.procedures.submit.notes">
+          {(ids) => (
+            <textarea
+              {...ids}
+              className="pos-input"
+              name="releaseNotes"
+              rows={2}
+              value={notes}
+              onChange={(event) => {
+                setNotes(event.target.value);
+              }}
+            />
+          )}
+        </Field>
+      </div>
+      <CommandFeedback command={submit} headingLevel={4} />
+      <div className="pos-workbench__actions">
         <button
           type="submit"
           className="pos-button pos-button--primary"
@@ -214,54 +219,63 @@ export function DraftWorkbench(): React.JSX.Element {
 
   const errors = checked?.counts.error;
   return (
-    <section className="pos-section" aria-labelledby={headingId} data-testid="draft-workbench">
-      <h2 id={headingId} className="pos-section__title">
-        <Msg id="pos.procedures.draft.title" />
-      </h2>
-      <p className="pos-field__hint">
-        <Msg id="pos.procedures.draft.intro" />
-      </p>
+    <section
+      className="pos-pcard pos-workbench"
+      aria-labelledby={headingId}
+      data-testid="draft-workbench"
+    >
+      <div className="pos-workbench__intro">
+        <h2 id={headingId} className="pos-pcard__title">
+          <Msg id="pos.procedures.draft.title" />
+        </h2>
+        <p className="pos-pcard__sub">
+          <Msg id="pos.procedures.draft.intro" />
+        </p>
+      </div>
       <form
-        className="pos-form"
+        className="pos-workbench__form"
         noValidate
         onSubmit={onCheck}
         aria-label={t('pos.procedures.draft.form')}
       >
-        <Field label="pos.procedures.draft.key" hint="pos.procedures.draft.keyHint">
-          {(ids) => (
-            <input
-              {...ids}
-              className="pos-input"
-              name="procedureKey"
-              autoComplete="off"
-              value={key}
-              onChange={(event) => {
-                setKey(event.target.value);
-              }}
-            />
-          )}
-        </Field>
-        <Field label="pos.procedures.draft.name">
-          {(ids) => (
-            <input
-              {...ids}
-              className="pos-input"
-              name="procedureName"
-              autoComplete="off"
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value);
-              }}
-            />
-          )}
-        </Field>
+        <div className="pos-workbench__row">
+          <Field label="pos.procedures.draft.name">
+            {(ids) => (
+              <input
+                {...ids}
+                className="pos-input"
+                name="procedureName"
+                autoComplete="off"
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value);
+                }}
+              />
+            )}
+          </Field>
+          <Field label="pos.procedures.draft.key" hint="pos.procedures.draft.keyHint">
+            {(ids) => (
+              <input
+                {...ids}
+                className="pos-input pos-workbench__mono"
+                name="procedureKey"
+                autoComplete="off"
+                spellCheck={false}
+                value={key}
+                onChange={(event) => {
+                  setKey(event.target.value);
+                }}
+              />
+            )}
+          </Field>
+        </div>
         <Field label="pos.procedures.draft.text">
           {(ids) => (
             <textarea
               {...ids}
-              className="pos-input"
+              className="pos-input pos-workbench__mono pos-workbench__text"
               name="procedureText"
-              rows={10}
+              rows={16}
               spellCheck={false}
               value={text}
               onChange={(event) => {
@@ -274,7 +288,7 @@ export function DraftWorkbench(): React.JSX.Element {
         <CommandFeedback command={createProcedure} headingLevel={3} />
         <CommandFeedback command={createDraft} headingLevel={3} />
         <CommandFeedback command={validate} headingLevel={3} />
-        <div className="pos-form__actions">
+        <div className="pos-workbench__actions">
           <button
             type="submit"
             className="pos-button pos-button--primary"
@@ -285,14 +299,16 @@ export function DraftWorkbench(): React.JSX.Element {
         </div>
       </form>
       {checked === undefined ? null : (
-        <DiagnosticsPanel key={checked.compilationId} compilationId={checked.compilationId} />
-      )}
-      {errors === undefined ? null : errors > 0 ? (
-        <p role="status" data-testid="draft-has-errors">
-          <Msg id="pos.procedures.draft.hasErrors" />
-        </p>
-      ) : draft === undefined ? null : (
-        <SubmitDraft draft={draft} />
+        <div className="pos-workbench__result">
+          <DiagnosticsPanel key={checked.compilationId} compilationId={checked.compilationId}>
+            {errors === undefined || errors === 0 ? null : (
+              <p role="status" className="pos-workbench__fix" data-testid="draft-has-errors">
+                <Msg id="pos.procedures.draft.hasErrors" />
+              </p>
+            )}
+          </DiagnosticsPanel>
+          {errors === 0 && draft !== undefined ? <SubmitDraft draft={draft} /> : null}
+        </div>
       )}
     </section>
   );

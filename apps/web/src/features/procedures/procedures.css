@@ -618,3 +618,163 @@
 .pos-vtl__foot .pos-button[aria-pressed='true'] {
   background: var(--ds-background-selected, #e9f2ff);
 }
+
+/* ---- Detail header facts ---------------------------------------------------------------------- */
+.pos-prochead__label {
+  color: var(--pos-text-subtlest);
+}
+
+.pos-prochead__value {
+  font-weight: 600;
+  color: var(--pos-text);
+}
+
+/* ---- Library table card ----------------------------------------------------------------------- */
+.pos-library {
+  padding-bottom: var(--pos-space-100);
+}
+
+.pos-library__search {
+  flex: 0 1 280px;
+}
+
+.pos-library__search .pos-input {
+  min-height: 32px;
+}
+
+.pos-library__table {
+  margin: 0 calc(-1 * var(--pos-space-300));
+  width: calc(100% + 2 * var(--pos-space-300));
+}
+
+.pos-library__table th:first-child,
+.pos-library__table td:first-child {
+  padding-left: var(--pos-space-300);
+}
+
+.pos-library__table th:last-child,
+.pos-library__table td:last-child {
+  padding-right: var(--pos-space-300);
+}
+
+.pos-library__table thead th {
+  border-top: 1px solid var(--pos-border-soft);
+  background: var(--pos-surface-sunken);
+}
+
+.pos-library__table tbody th,
+.pos-library__table tbody td {
+  padding-top: var(--pos-space-150);
+  padding-bottom: var(--pos-space-150);
+  vertical-align: middle;
+}
+
+.pos-library__table tbody tr:last-child th,
+.pos-library__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.pos-library__table tbody th {
+  font-weight: 600;
+}
+
+.pos-library__key {
+  display: block;
+  margin-top: 2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--pos-text-subtlest);
+}
+
+.pos-library__updated {
+  color: var(--pos-text-subtle);
+  white-space: nowrap;
+}
+
+.pos-library__empty {
+  margin: 0 0 var(--pos-space-100);
+  color: var(--pos-text-subtle);
+}
+
+.pos-library__empty strong {
+  color: var(--pos-text);
+}
+
+/* ---- Draft workbench -------------------------------------------------------------------------- */
+.pos-workbench__intro {
+  margin: 0 0 var(--pos-space-200);
+}
+
+.pos-workbench__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 var(--pos-space-200);
+}
+
+.pos-workbench__row--submit {
+  grid-template-columns: 160px minmax(0, 1fr);
+}
+
+.pos-workbench__mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+
+.pos-workbench__text {
+  display: block;
+  min-height: 320px;
+  padding: 10px 12px;
+  line-height: 19px;
+  tab-size: 2;
+  resize: vertical;
+  background: var(--pos-surface-sunken);
+}
+
+.pos-workbench__text:focus {
+  background: var(--ds-background-input, #ffffff);
+}
+
+.pos-workbench__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pos-space-150);
+}
+
+.pos-workbench__result {
+  margin-top: var(--pos-space-300);
+  padding-top: 20px;
+  border-top: 1px solid var(--pos-border);
+}
+
+.pos-workbench__fix {
+  margin: 6px 0 0;
+  color: var(--pos-text-subtle);
+}
+
+.pos-workbench__submit {
+  margin-top: 20px;
+  padding: var(--pos-space-200) 20px;
+  border: 1px solid var(--ds-border-success, #22a06b);
+  border-left-width: 4px;
+  border-radius: 10px;
+  background: var(--pos-surface);
+}
+
+.pos-workbench__ready {
+  margin: 0 0 var(--pos-space-150);
+  font-weight: 600;
+  color: var(--ds-text-success, #216e4e);
+}
+
+.pos-workbench__submit .pos-field {
+  margin-bottom: var(--pos-space-150);
+}
+
+@media (max-width: 720px) {
+  .pos-workbench__row,
+  .pos-workbench__row--submit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

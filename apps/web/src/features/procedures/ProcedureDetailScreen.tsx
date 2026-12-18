@@ -4,7 +4,6 @@ import type { PrefixedId, ProcedureView } from '@procedureos/contracts';
 import { EmptyState, NotAvailableState } from '@procedureos/ui-kit';
 import type { ProcedureVersionItem } from '../../app/bridge/proposedQueries.js';
 import { Msg, useT } from '../../app/i18n/Msg.js';
-import type { MessageId } from '../../app/i18n/messages.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { Link } from '../../app/routing/Router.js';
 import { PageHeader } from '../../app/routing/screens.js';
@@ -16,6 +15,7 @@ import { Lozenge, type StateTone } from '../../app/ui/Lozenge.js';
 import { PersonChip } from '../../app/ui/Person.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 import { ProgressSegments } from '../../app/ui/Progress.js';
+import { CriticalityLabel } from './Criticality.js';
 import { DiagnosticsPanel } from './DiagnosticsPanel.js';
 import { ACTIONABLE, VersionActions } from './VersionActions.js';
 import { VersionDiffPanel } from './VersionDiffPanel.js';
@@ -38,18 +38,6 @@ const STATE_TONES: Readonly<Record<ProcedureVersionItem['state'], StateTone>> = 
   SUSPENDED: 'turn',
   RETIRED: 'neutral',
 };
-
-const CRITICALITY_LABELS: Readonly<Record<string, MessageId>> = {
-  LOW: 'pos.procedures.criticality.low',
-  STANDARD: 'pos.procedures.criticality.standard',
-  HIGH: 'pos.procedures.criticality.high',
-  CRITICAL: 'pos.procedures.criticality.critical',
-};
-
-export function CriticalityLabel({ value }: { value: string }): React.JSX.Element {
-  const id = CRITICALITY_LABELS[value];
-  return id === undefined ? <>{value}</> : <Msg id={id} />;
-}
 
 function VersionItem({
   procedureKey,
@@ -326,7 +314,12 @@ function Header({
               />
             </li>
             <li>
-              <CriticalityLabel value={procedure.criticality} />
+              <span className="pos-prochead__label">
+                <Msg id="pos.procedures.col.criticality" />
+              </span>
+              <span className="pos-prochead__value">
+                <CriticalityLabel value={procedure.criticality} />
+              </span>
             </li>
           </ul>
         )}

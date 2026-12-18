@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import type { ReactNode } from 'react';
 import type { CompilerDiagnosticView, PrefixedId } from '@procedureos/contracts';
 import { EmptyState } from '@procedureos/ui-kit';
 import { Msg } from '../../app/i18n/Msg.js';
@@ -112,6 +113,7 @@ export function DiagnosticsPanel({
   version,
   headingLevel = 3,
   card = false,
+  children,
 }: {
   compilationId: PrefixedId<'cmp'>;
   /** The version the compilation belongs to, said under the title. */
@@ -119,6 +121,8 @@ export function DiagnosticsPanel({
   headingLevel?: 2 | 3;
   /** Rendered as a card of its own (the detail rail); otherwise it sits inside one. */
   card?: boolean;
+  /** What to do about the result, said right under the status line. */
+  children?: ReactNode;
 }): React.JSX.Element {
   const headingId = useId();
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
@@ -169,6 +173,7 @@ export function DiagnosticsPanel({
                 </span>
                 {clean ? <span data-testid="diagnostics-clean" /> : null}
               </p>
+              {children}
               {problems.length === 0 ? null : (
                 <ul className="pos-diag__problems" data-testid="diagnostics-problems">
                   {problems.map((diagnostic, index) => (
