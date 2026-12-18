@@ -1,7 +1,15 @@
 import type { AiProvider, TenantId } from '@procedureos/contracts';
 import type { TenantJobContext } from '@procedureos/kernel';
-import { createTestDatabase, trustedContext } from '@procedureos/kernel/testing';
-import type { TestDatabase } from '@procedureos/kernel/testing';
+import {
+  createTestDatabase,
+  crossTenantHarness,
+  trustedContext,
+} from '@procedureos/kernel/testing';
+import type {
+  CrossTenantParent,
+  CrossTenantTable,
+  TestDatabase,
+} from '@procedureos/kernel/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { drafterProvider } from '../../src/composition/extraction.js';
 import type { DrafterConfig } from '../../src/composition/extraction.js';
@@ -394,5 +402,66 @@ describe('drafting a procedure from an imported SOP', () => {
     expect(again.body).toMatchObject({ ok: false, error: { code: 'PRECONDITION_FAILED' } });
     const stranger = await api.command(caller(STRANGER), 'startProcedureDrafting', payload);
     expect(stranger.body).toMatchObject({ ok: false });
+  });
+});
+
+const tenantRow = (tenant: TenantId): CrossTenantParent => ({
+  table: 'public.tenants',
+  row: {
+    id: tenant,
+    cloud_id: `cloud-${tenant.slice(4).toLowerCase()}`,
+    environment: 'development',
+    status: 'ACTIVE',
+    provisioned_via: 'FIRST_INVOCATION',
+    data_region: 'aws:us-west-2',
+  },
+});
+
+const ULID_TAIL = (n: number) => String(n).padStart(22, '0');
+
+const TABLES: readonly CrossTenantTable[] = [
+  {
+    table: 'public.extraction_runs',
+    parents: (tenant) => [tenantRow(tenant)],
+    row: (n) => ({
+      id: `exr_01JF${ULID_TAIL(n)}`,
+      source_id: `src_01JF${ULID_TAIL(n)}`,
+      snapshot_id: `snp_01JF${ULID_TAIL(n)}`,
+      procedure_id: `prc_01JF${ULID_TAIL(n)}`,
+      requested_mode: 'AI',
+      mode: 'AI',
+      kind: 'FULL',
+      status: 'QUEUED',
+      stage: 'QUEUED',
+      requested_by: 'account-probe',
+      correlation_id: `cor-probe-${String(n)}`,
+    }),
+  },
+  {
+    table: 'public.extraction_ai_usage',
+    parents: (tenant) => [tenantRow(tenant)],
+    row: (n) => ({ usage_date: `2026-01-${String((n % 28) + 1).padStart(2, '0')}`, calls: 1 }),
+  },
+];
+
+describe('the drafter tables (0031)', () => {
+  it.each(TABLES.map((spec) => [spec.table, spec] as const))(
+    '%s is isolated across tenants and without a tenant',
+    async (_table, spec) => {
+      await expect(crossTenantHarness(tdb.postgres, spec)).resolves.toBeUndefined();
+    },
+  );
+
+  it('keeps a finished run as it is, and never deletes one', async () => {
+    const [run] = await sql<{ id: string }>(
+      `SELECT id FROM public.extraction_runs WHERE tenant_id = $1 AND status = 'SUCCEEDED' LIMIT 1`,
+      [tenantId],
+    );
+    await expect(
+      sql(`UPDATE public.extraction_runs SET stage = 'SAVING' WHERE id = $1`, [run?.id]),
+    ).rejects.toThrow(/VERSION_IMMUTABLE/);
+    await expect(
+      sql(`DELETE FROM public.extraction_runs WHERE id = $1`, [run?.id]),
+    ).rejects.toThrow(/VERSION_IMMUTABLE/);
   });
 });
