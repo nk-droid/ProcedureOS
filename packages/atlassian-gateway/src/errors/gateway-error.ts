@@ -49,3 +49,15 @@ export class GatewayError extends Error {
     this.detail = Object.freeze({ ...options.detail });
   }
 }
+
+/**
+ * A call made with a sample-workspace context (judge path A2). Sample tenants are served by fixture
+ * ports only; reaching the gateway with one is a wiring defect, refused before any I/O so no
+ * persona can ever reach the real site.
+ */
+export class SampleWorkspaceCallError extends GatewayError {
+  constructor() {
+    super('INTERNAL_ERROR');
+    this.name = 'SampleWorkspaceCallError';
+  }
+}

@@ -13,7 +13,7 @@ import {
 import type { Reply } from '../../test/support/scripted-transport.js';
 import { meteredStream } from '../../test/support/streams.js';
 import type { GatewayCall } from '../call.js';
-import { GatewayError } from '../errors/gateway-error.js';
+import { GatewayError, SampleWorkspaceCallError } from '../errors/gateway-error.js';
 import type {
   BreakerTransitionSignal,
   GatewayHooks,
@@ -119,6 +119,27 @@ function setup(replies: readonly Reply[], options: Partial<GatewayCoreOptions> =
     signals: { requests, violations, rateLimited, breaker },
   };
 }
+
+describe('request pipeline: sample workspaces (judge path A2)', () => {
+  it('refuses every call made with a sample-workspace context before any I/O', async () => {
+    const { fail, transport, signals } = setup([json(200, ISSUE)]);
+    const sample = (call: GatewayCall): GatewayCall => ({
+      ...call,
+      ctx: { ...call.ctx, workspace: 'SAMPLE', operator: { accountId: '557058:operator' } },
+    });
+    for (const [call, request] of [
+      [userRead, readIssue],
+      [jobRead, readIssue],
+      [userWrite, createIssue],
+    ] as const) {
+      const error = await fail(sample(call), request);
+      expect(error).toBeInstanceOf(SampleWorkspaceCallError);
+      expect(error.code).toBe('INTERNAL_ERROR');
+    }
+    expect(transport.calls).toEqual([]);
+    expect(signals.requests).toEqual([]);
+  });
+});
 
 describe('request pipeline: success and meta (S15-DR-028)', () => {
   it('returns the parsed value with retrievedAt, principal, transport, duration and access context', async () => {

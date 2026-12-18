@@ -1,7 +1,7 @@
 import type { Clock, TenantId } from '@procedureos/contracts';
 import { callProfile } from '../call.js';
 import type { GatewayCall, GatewayMeta, GatewayTransportKind } from '../call.js';
-import { GatewayError } from '../errors/gateway-error.js';
+import { GatewayError, SampleWorkspaceCallError } from '../errors/gateway-error.js';
 import { mapUpstream, upstreamError } from '../errors/map-upstream.js';
 import type { UpstreamFailure } from '../errors/map-upstream.js';
 import type { RequestKind, UpstreamOutcome } from '../errors/upstream-outcome.js';
@@ -385,6 +385,8 @@ export function createGatewayCore(options: GatewayCoreOptions): GatewayCore {
     call: GatewayCall,
     request: UpstreamRequest<T>,
   ): Promise<GatewayResult<T>> {
+    // Sample workspaces never reach Atlassian: their ports are fixtures (judge path A2).
+    if (call.ctx.workspace !== 'LIVE') throw new SampleWorkspaceCallError();
     const started = nowMs(clock);
     const decision = await authorizeCall(call, options.policyFacts, hooks);
     enforceContentAccess(call, decision, request.access ?? 'METADATA', hooks);
