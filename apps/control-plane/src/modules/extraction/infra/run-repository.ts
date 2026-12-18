@@ -211,3 +211,16 @@ export async function aiCallsOn(tx: Tx, tenantId: TenantId, usageDate: string): 
     .executeTakeFirst();
   return row?.calls ?? 0;
 }
+
+/** Whether the tenant has a drafting run that the model finished (no skeleton fallback). */
+export async function hasSucceededAiRun(tx: Tx, tenantId: TenantId): Promise<boolean> {
+  const row = await db(tx)
+    .selectFrom('extraction_runs')
+    .select('id')
+    .where('tenant_id', '=', tenantId)
+    .where('status', '=', 'SUCCEEDED')
+    .where('mode', '=', 'AI')
+    .limit(1)
+    .executeTakeFirst();
+  return row !== undefined;
+}

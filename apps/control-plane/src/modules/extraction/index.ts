@@ -7,6 +7,7 @@ export { registerExtractionCommands, extractionQueries } from './app/register.js
 export type { ExtractionCommandDeps } from './app/register.js';
 export { RUN_DRAFTING_TASK } from './app/commands/start-procedure-drafting.js';
 export { runDraftingTask } from './jobs/run-drafting.js';
+export { hasSucceededAiRun } from './infra/run-repository.js';
 export type { DraftWriter, DraftingLog, DraftingTaskDeps } from './jobs/run-drafting.js';
 export { runDraftingPipeline, MAX_REPAIR_ROUNDS } from './app/drafting-pipeline.js';
 export type {

@@ -30,6 +30,7 @@ import {
   manufacturingDraftingVocabulary,
 } from './composition/industry.js';
 import { composeExtraction } from './composition/extraction.js';
+import { hasSucceededAiRun } from './modules/extraction/index.js';
 import { QUALITY_ATTESTED_REGISTERS, composeContext } from './composition/context.js';
 import {
   executionAuthzFacts,
@@ -458,7 +459,8 @@ async function main(): Promise<void> {
     ...(integration === undefined ? {} : { integration }),
     procedure,
     extraction: true,
-    sampleWorkspace: {},
+    // Tour step 6: the sample tenant has a procedure the model drafted.
+    sampleWorkspace: { aiDrafted: (tx, ctx) => hasSucceededAiRun(tx, ctx.tenantId) },
   });
   const commandBus = composeCommands({
     registry: commands,
