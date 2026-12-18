@@ -39,6 +39,6 @@
 }
 .pos-panel-start__actions {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
   margin-top: 12px;
 }
