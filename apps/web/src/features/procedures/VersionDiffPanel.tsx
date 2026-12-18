@@ -7,6 +7,9 @@ import type {
 import { Msg, useT } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
+import { TechnicalDetails } from '../../app/ui/Disclosure.js';
+import { useHumanize } from '../../app/ui/humanize.js';
+import { Lozenge, type StateTone } from '../../app/ui/Lozenge.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
 
 /*
@@ -64,17 +67,36 @@ function Clauses({ anchors }: { anchors: readonly string[] }): React.JSX.Element
   );
 }
 
+type ChangeKind = 'added' | 'changed' | 'removed';
+
+const kindOf = (diffClass: DiffClass): ChangeKind =>
+  diffClass === 'NODE_ADDED' ? 'added' : diffClass === 'NODE_REMOVED' ? 'removed' : 'changed';
+
+const KIND_TONE: Readonly<Record<ChangeKind, StateTone>> = {
+  added: 'done',
+  changed: 'turn',
+  removed: 'refused',
+};
+
+const KIND_LABELS: Readonly<Record<ChangeKind, MessageId>> = {
+  added: 'pos.procedures.diff.kind.added',
+  changed: 'pos.procedures.diff.kind.changed',
+  removed: 'pos.procedures.diff.kind.removed',
+};
+
 function ChangeItem({ change }: { change: ProcedureVersionDiffChange }): React.JSX.Element {
+  const humanize = useHumanize();
+  const kind = kindOf(change.class);
   return (
-    <li data-change={change.id} data-class={change.class}>
-      <p>{change.detail}</p>
+    <li data-change={change.id} data-class={change.class} data-kind={kind}>
+      <p>
+        <Lozenge tone={KIND_TONE[kind]}>
+          <Msg id={KIND_LABELS[kind]} />
+        </Lozenge>{' '}
+        <strong>{humanize(change.subject.id)}</strong>
+      </p>
+      <p className="pos-help">{change.detail}</p>
       <dl className="pos-dl">
-        <dt>
-          <Msg id="pos.procedures.diff.location" />
-        </dt>
-        <dd>
-          <code className="pos-code">{change.path}</code>
-        </dd>
         <dt>
           <Msg id="pos.procedures.diff.clausesBefore" />
         </dt>
@@ -88,6 +110,16 @@ function ChangeItem({ change }: { change: ProcedureVersionDiffChange }): React.J
           <Clauses anchors={change.provenance.to} />
         </dd>
       </dl>
+      <TechnicalDetails testId="change-technical">
+        <dl className="pos-dl">
+          <dt>
+            <Msg id="pos.procedures.diff.location" />
+          </dt>
+          <dd>
+            <code className="pos-code">{change.path}</code>
+          </dd>
+        </dl>
+      </TechnicalDetails>
     </li>
   );
 }
@@ -147,6 +179,16 @@ function Diff({
         const other = ok.result.changes.filter((change) => !change.material);
         return (
           <>
+            <p className="pos-help" data-testid="diff-counts">
+              {(['added', 'changed', 'removed'] as const).map((kind) => {
+                const count = material.filter((c) => kindOf(c.class) === kind).length;
+                return count === 0 ? null : (
+                  <Lozenge key={kind} tone={KIND_TONE[kind]}>
+                    <Msg id={KIND_LABELS[kind]} /> {count}
+                  </Lozenge>
+                );
+              })}
+            </p>
             <p role="status" data-testid="diff-summary">
               <Msg
                 id="pos.procedures.diff.summary"
@@ -158,6 +200,9 @@ function Diff({
                 <Msg id="pos.procedures.diff.identical" />
               </p>
             ) : null}
+            <p className="pos-help" data-testid="diff-pinned">
+              <Msg id="pos.procedures.diff.pinned" values={{ from: from.semver }} />
+            </p>
             <ChangeGroups changes={material} />
             {other.length === 0 ? null : (
               <details data-testid="diff-non-material">
