@@ -12,6 +12,7 @@ import { Lozenge } from '../../app/ui/Lozenge.js';
 import type { StateTone } from '../../app/ui/Lozenge.js';
 import { ProgressRing } from '../../app/ui/Progress.js';
 import { PosTime } from '../../app/ui/PosTime.js';
+import { SEP } from '../../app/ui/Sep.js';
 import { useAccountName } from '../../app/ui/useAccountName.js';
 import { ScopeChip } from '../issue-panel/ScopeChip.js';
 import { scopeValues } from '../issue-panel/scope.js';
@@ -155,7 +156,8 @@ export function RunHeader({
                     <Msg id="pos.execution.header.started" />
                   ) : (
                     <StartedBy accountId={starter} />
-                  )}{' '}
+                  )}
+                  {SEP}
                   <PosTime instant={run.startedAt} />
                 </span>
               )}
