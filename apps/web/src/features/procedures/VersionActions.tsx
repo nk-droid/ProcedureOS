@@ -158,15 +158,15 @@ function OutcomeChoices({
   const t = useT();
   const name = useId();
   return (
-    <fieldset className="pos-choice">
+    <fieldset className="pos-outcome">
       <legend className="pos-field__label">
         <Msg id="pos.procedures.review.outcome" />
       </legend>
-      <div className="pos-choice__options">
+      <div className="pos-outcome__options">
         {OUTCOMES.map(([outcome, label]) => (
-          <label key={outcome} className="pos-choice__option" data-outcome={outcome}>
+          <label key={outcome} className="pos-outcome__option" data-outcome={outcome}>
             <input
-              className="pos-choice__input"
+              className="pos-outcome__input"
               type="radio"
               name={`outcome-${name}`}
               value={outcome}
@@ -175,7 +175,7 @@ function OutcomeChoices({
                 onChange(outcome);
               }}
             />
-            <span className="pos-choice__mark" aria-hidden="true" />
+            <span className="pos-outcome__mark" aria-hidden="true" />
             {t(label)}
           </label>
         ))}
