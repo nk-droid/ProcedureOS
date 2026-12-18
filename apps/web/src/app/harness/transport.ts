@@ -105,9 +105,72 @@ const RESULTS: Readonly<Record<string, unknown>> = {
   },
 };
 
+const SAMPLE_TENANT = 'tnt_01JSAMPLE00000000000000000';
+const SAMPLE_PERSONAS = [
+  { key: 'requester-author', displayName: 'Maya Okafor', roles: ['Procurement Requester'] },
+  { key: 'quality-reviewer', displayName: 'Tomas Lindqvist', roles: ['Quality Reviewer'] },
+  { key: 'control-owner', displayName: 'Priya Raman', roles: ['Control Owner', 'Publisher'] },
+] as const;
+const TOUR_KEYS = [
+  'SEE_SOP_CLAUSES',
+  'WATCH_COMPILER_REFUSE',
+  'TRY_EARLY_DECISION',
+  'RECORD_RESTRICTED_DECISION',
+  'IMPORT_SOP_REVISION',
+  'DRAFT_WITH_AI',
+] as const;
+
+/** Sample workspace fixtures (judge path A): the sample answers when the request carries its header. */
+function sampleResult(name: string, inSample: boolean): unknown {
+  switch (name) {
+    case 'getSampleWorkspace':
+      return {
+        workspace: inSample ? 'SAMPLE' : 'LIVE',
+        status: inSample ? 'READY' : 'NONE',
+        ...(inSample ? { sampleTenantId: SAMPLE_TENANT, loadedAt: NOW } : {}),
+        label: 'Sample · synthetic data',
+        contextLabel: 'Sample context, not from your Jira',
+        personas: SAMPLE_PERSONAS,
+        ...(inSample
+          ? {
+              counts: {
+                sources: 1,
+                procedures: 1,
+                procedureVersions: 2,
+                drafts: 1,
+                runs: 3,
+                qualificationRecords: 1,
+              },
+              sopPageVersion: 1,
+            }
+          : {}),
+      };
+    case 'getSampleTourProgress':
+      return {
+        steps: TOUR_KEYS.map((key, index) => ({ key, done: index < 2 })),
+        completed: 2,
+      };
+    case 'loadSampleWorkspace':
+    case 'resetSampleWorkspace':
+      return { status: 'READY', sampleTenantId: SAMPLE_TENANT, created: true };
+    case 'publishSampleSopRevision':
+      return { sopPageVersion: 2, changed: true };
+    default:
+      return undefined;
+  }
+}
+
+/** Loading the sample takes a few seconds on the server; the harness imitates that. */
+const SAMPLE_LOAD_MS = 3_000;
+const EMPTY_PAGE = { items: [] };
+
 export function harnessTransport(request: TransportRequest): Promise<TransportResponse> {
   const name = request.path.slice(request.path.lastIndexOf('/') + 1);
-  const result = RESULTS[name];
+  const inSample = request.headers['x-pos-workspace'] === 'sample';
+  const result =
+    RESULTS[name] ??
+    sampleResult(name, inSample) ??
+    (['listProcedures', 'listExecutions', 'listSources'].includes(name) ? EMPTY_PAGE : undefined);
   const body =
     result === undefined
       ? {
@@ -122,8 +185,11 @@ export function harnessTransport(request: TransportRequest): Promise<TransportRe
         }
       : { ok: true, result, correlationId: CORRELATION_ID };
   return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve({ status: 200, body });
-    }, 300);
+    setTimeout(
+      () => {
+        resolve({ status: 200, body });
+      },
+      name === 'loadSampleWorkspace' || name === 'resetSampleWorkspace' ? SAMPLE_LOAD_MS : 300,
+    );
   });
 }

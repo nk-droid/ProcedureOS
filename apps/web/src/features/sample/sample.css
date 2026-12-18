@@ -5,7 +5,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--pos-space-100) var(--pos-space-300);
-  padding: 8px var(--pos-gutter);
+  padding: 8px max(var(--pos-gutter), calc((100% - var(--pos-content-max)) / 2));
   border-bottom: 1px solid var(--pos-border);
   background: color-mix(in srgb, var(--pos-accent) 9%, var(--pos-surface));
 }
@@ -98,6 +98,14 @@
 }
 
 .pos-sample-steps {
+  margin-top: var(--pos-space-100);
+}
+
+.pos-sample-steps__inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pos-space-100);
   margin-top: var(--pos-space-100);
 }
 

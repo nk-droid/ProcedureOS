@@ -141,8 +141,7 @@ function ChecklistStep({
   published: boolean;
 }): React.JSX.Element {
   const publishStep = step === 'IMPORT_SOP_REVISION';
-  // The publish button stays reachable out of order, so its step opens as long as it is not done.
-  const expanded = !done && (isNext || publishStep) && !soon;
+  const expanded = isNext && !done;
   const tone: StepRowProps['tone'] = done ? 'done' : isNext ? 'turn' : 'neutral';
   const status: MessageId | undefined = done
     ? undefined
@@ -151,8 +150,13 @@ function ChecklistStep({
       : isNext
         ? 'pos.sample.step.next'
         : 'pos.sample.step.todo';
-  const link = (
-    <Link to={STEPS[step].route} {...(expanded ? { className: 'pos-button' } : {})}>
+  const titleLink = (
+    <Link to={STEPS[step].route}>
+      <Msg id={STEPS[step].title} />
+    </Link>
+  );
+  const actionLink = (
+    <Link to={STEPS[step].route} className="pos-button">
       <Msg id={STEPS[step].link} />
     </Link>
   );
@@ -160,8 +164,22 @@ function ChecklistStep({
     <StepRow
       tone={tone}
       expanded={expanded}
-      title={expanded || soon ? <Msg id={STEPS[step].title} /> : link}
-      detail={soon ? <Msg id="pos.sample.step.draftWithAi.soon" /> : <Msg id={STEPS[step].body} />}
+      title={expanded || soon ? <Msg id={STEPS[step].title} /> : titleLink}
+      detail={
+        soon ? (
+          <Msg id="pos.sample.step.draftWithAi.soon" />
+        ) : (
+          <>
+            <Msg id={STEPS[step].body} />
+            {/* Out of order, the publish button sits in the row so it stays reachable. */}
+            {publishStep && !done && !expanded ? (
+              <span className="pos-sample-steps__inline">
+                <PublishRevision published={published} />
+              </span>
+            ) : null}
+          </>
+        )
+      }
       {...(status === undefined ? {} : { status: <Msg id={status} /> })}
       data={{ 'sample-step': step }}
       {...(expanded
@@ -169,7 +187,7 @@ function ChecklistStep({
             actions: (
               <>
                 {publishStep ? <PublishRevision published={published} /> : null}
-                {link}
+                {actionLink}
               </>
             ),
           }
