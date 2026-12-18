@@ -1,0 +1,113 @@
+/* The qualification record as a certificate: a state band, then the facts. No inline styles (CSP). */
+.pos-cert {
+  border: 1px solid var(--ds-border, #dcdfe4);
+  border-radius: 12px;
+  background: var(--ds-surface-raised, #fff);
+  overflow: hidden;
+}
+.pos-cert__band {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 20px;
+  background: var(--ds-background-discovery, #f3f0ff);
+  border-bottom: 1px solid var(--ds-border-discovery, #b8acf6);
+}
+.pos-cert__band--done {
+  background: var(--ds-background-success, #dcfff1);
+  border-bottom-color: var(--ds-border-success, #7ee2b8);
+}
+.pos-cert__band--refused {
+  background: var(--ds-background-danger, #ffeceb);
+  border-bottom-color: var(--ds-border-danger, #f87168);
+}
+.pos-cert__band-note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ds-text, #172b4d);
+}
+.pos-cert__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 20px;
+}
+.pos-cert__scope {
+  margin: 0;
+  font-weight: 600;
+}
+.pos-cert__validity {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pos-cert__validity-text {
+  margin: 0;
+  font-size: 14px;
+}
+.pos-cert__bar {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+}
+.pos-cert__bar-track {
+  fill: var(--ds-background-neutral, #f1f2f4);
+}
+.pos-cert__bar-value {
+  fill: var(--ds-background-discovery-bold, #6e5dc6);
+}
+.pos-cert__bar-value--expired {
+  fill: var(--ds-background-danger-bold, #c9372c);
+}
+.pos-cert__heading {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ds-text-subtle, #44546f);
+}
+.pos-cert__list {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pos-cert__detail {
+  color: var(--ds-text-subtle, #44546f);
+  font-size: 13px;
+}
+.pos-cert__follow {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pos-cert__follow > li {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--ds-background-warning, #fff7d6);
+  border: 1px solid var(--ds-border-warning, #f5cd47);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pos-cert__signoffs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pos-cert__foot {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--ds-border, #dcdfe4);
+  font-size: 13px;
+  color: var(--ds-text-subtle, #44546f);
+}

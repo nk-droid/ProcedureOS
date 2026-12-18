@@ -1,14 +1,14 @@
-import { useId } from 'react';
 import type {
   ExecutionView,
   QualificationPrincipalRef,
   RecordQualificationDecisionResult,
 } from '@procedureos/contracts';
 import { StatusBadge } from '@procedureos/ui-kit';
+import { useNow } from '../../app/ui/useNow.js';
 import { Msg } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
-import { PosTime } from '../../app/ui/PosTime.js';
 import { useAccountName } from '../../app/ui/useAccountName.js';
+import { RecordCertificate, type CertRestriction } from './RecordCertificate.js';
 import { ScopeChip } from '../issue-panel/ScopeChip.js';
 import { scopeValues } from '../issue-panel/scope.js';
 
@@ -41,48 +41,22 @@ function Owner({ owner }: { owner: QualificationPrincipalRef }): React.JSX.Eleme
   );
 }
 
-function Restrictions({
-  items,
-  testId,
-}: {
-  items: RecordQualificationDecisionResult['restrictions'];
-  testId: string;
-}): React.JSX.Element {
-  return (
-    <ul className="pos-list" data-testid={testId}>
-      {items.map((item) => (
-        <li key={item.id} className="pos-card" data-kind={item.kind}>
-          <strong>
-            <Msg id={KIND_LABELS[item.kind] ?? 'pos.qualdecision.kind.customTyped'} />
-          </strong>
-          <dl className="pos-dl">
-            <dt>
-              <Msg id="pos.qualdecision.owner" />
-            </dt>
-            <dd>
-              <Owner owner={item.owner} />
-            </dd>
-            {item.dueAt === undefined ? null : (
-              <>
-                <dt>
-                  <Msg id="pos.qualdecision.due" />
-                </dt>
-                <dd>
-                  <PosTime instant={item.dueAt} showZone />
-                </dd>
-              </>
-            )}
-            <dt>
-              <Msg id="pos.qualdecision.restrictionUntil" />
-            </dt>
-            <dd>
-              <PosTime instant={item.validUntil} showZone />
-            </dd>
-          </dl>
-        </li>
-      ))}
-    </ul>
-  );
+type Items = RecordQualificationDecisionResult['restrictions'];
+
+function toCert(items: Items): CertRestriction[] {
+  return items.map((item) => ({
+    key: item.id,
+    kind: item.kind,
+    title: <Msg id={KIND_LABELS[item.kind] ?? 'pos.qualdecision.kind.customTyped'} />,
+    owner: <Owner owner={item.owner} />,
+    ...(item.dueAt === undefined ? {} : { dueAt: item.dueAt }),
+    until: item.validUntil,
+  }));
+}
+
+/** Whole days from now to an instant (never negative), and the span from the start. */
+export function daysBetween(from: number, to: string): number {
+  return Math.max(0, Math.ceil((Date.parse(to) - from) / 86_400_000));
 }
 
 export function QualificationRecord({
@@ -92,104 +66,62 @@ export function QualificationRecord({
   record: RecordQualificationDecisionResult;
   run: ExecutionView;
 }): React.JSX.Element {
-  const headingId = useId();
   const dimensions = scopeValues(run.scopeDimensions);
   const restrictions = record.restrictions.filter((item) => !item.isCondition);
   const conditions = record.restrictions.filter((item) => item.isCondition);
   const restricted = record.disposition === 'QUALIFIED_WITH_RESTRICTIONS';
+  const now = useNow(60_000);
   return (
     <section
       className="pos-section"
-      aria-labelledby={headingId}
       data-testid="qualification-record"
       data-disposition={record.disposition}
     >
-      <h3 id={headingId} className="pos-section__title">
-        <Msg id="pos.qualdecision.record.title" />
-      </h3>
-      <p>
-        <StatusBadge domain="disposition" value={record.disposition} />
-        {restricted ? (
+      <RecordCertificate
+        disposition={record.disposition}
+        restricted={restricted}
+        expired={false}
+        badge={<StatusBadge domain="disposition" value={record.disposition} />}
+        {...(restricted ? { noteId: 'restricted' as const } : {})}
+        scope={
           <>
-            {' '}
-            <Msg id="pos.qualdecision.record.restrictedNote" />
+            {Object.keys(dimensions).length === 0 ? null : <ScopeChip values={dimensions} />}
+            {run.scope !== undefined ? (
+              <code className="pos-code">{run.scope.scopeVersionId}</code>
+            ) : Object.keys(dimensions).length === 0 ? (
+              <Msg id="pos.qualdecision.scope.unresolved" />
+            ) : null}
           </>
-        ) : null}
-      </p>
-      <dl className="pos-dl">
-        <dt>
-          <Msg id="pos.qualdecision.scope" />
-        </dt>
-        <dd data-testid="record-scope">
-          {/* The dimensions the run resolved, as its header shows them, and the scope version
-              when the registry has one: "Unresolved" only when the run has neither. */}
-          {Object.keys(dimensions).length === 0 ? null : <ScopeChip values={dimensions} />}
-          {run.scope !== undefined ? (
-            <code className="pos-code">{run.scope.scopeVersionId}</code>
-          ) : Object.keys(dimensions).length === 0 ? (
-            <Msg id="pos.qualdecision.scope.unresolved" />
-          ) : null}
-        </dd>
-        <dt>
-          <Msg id="pos.qualdecision.effectiveFrom" />
-        </dt>
-        <dd>
-          <PosTime instant={record.effectiveFrom} showZone />
-        </dd>
-        <dt>
-          <Msg id="pos.qualdecision.validUntil" />
-        </dt>
-        <dd data-testid="record-valid-until">
-          {record.validUntil === null ? (
-            <Msg id="pos.qualdecision.noExpiry" />
-          ) : (
-            <PosTime instant={record.validUntil} showZone />
-          )}
-        </dd>
-        <dt>
-          <Msg id="pos.qualdecision.authority" />
-        </dt>
-        <dd data-testid="record-authority" data-authority={record.authorityMode}>
-          {record.boundaryLabel}
-        </dd>
-      </dl>
-      <h4 className="pos-section__title">
-        <Msg id="pos.qualdecision.restrictions" />
-      </h4>
-      {restrictions.length === 0 ? (
-        <p>
-          <Msg id="pos.qualdecision.restrictions.none" />
-        </p>
-      ) : (
-        <Restrictions items={restrictions} testId="record-restrictions" />
-      )}
-      {conditions.length === 0 ? null : (
-        <>
-          <h4 className="pos-section__title">
-            <Msg id="pos.qualdecision.conditions" />
-          </h4>
-          <Restrictions items={conditions} testId="record-conditions" />
-        </>
-      )}
-      <details className="pos-details">
-        <summary>
-          <Msg id="pos.task.technical" />
-        </summary>
-        <dl className="pos-dl">
-          <dt>
-            <Msg id="pos.qualdecision.recordId" />
-          </dt>
-          <dd>
-            <code className="pos-code">{record.recordId}</code>
-          </dd>
-          <dt>
-            <Msg id="pos.qualdecision.basisHash" />
-          </dt>
-          <dd>
-            <code className="pos-code">{record.decisionBasisHash}</code>
-          </dd>
-        </dl>
-      </details>
+        }
+        effectiveFrom={record.effectiveFrom}
+        validUntil={record.validUntil}
+        daysLeft={record.validUntil === null ? null : daysBetween(now, record.validUntil)}
+        totalDays={
+          record.validUntil === null
+            ? null
+            : daysBetween(Date.parse(record.effectiveFrom), record.validUntil)
+        }
+        restrictions={toCert(restrictions)}
+        conditions={toCert(conditions)}
+        decidedBy={null}
+        authority={{ mode: record.authorityMode, label: record.boundaryLabel }}
+        technical={
+          <dl className="pos-dl">
+            <dt>
+              <Msg id="pos.qualdecision.recordId" />
+            </dt>
+            <dd>
+              <code className="pos-code">{record.recordId}</code>
+            </dd>
+            <dt>
+              <Msg id="pos.qualdecision.basisHash" />
+            </dt>
+            <dd>
+              <code className="pos-code">{record.decisionBasisHash}</code>
+            </dd>
+          </dl>
+        }
+      />
     </section>
   );
 }
