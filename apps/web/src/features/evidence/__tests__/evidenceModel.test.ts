@@ -49,7 +49,7 @@ describe('typed value rows (payload shape)', () => {
     ];
     const fields = structuredFields(rows);
     expect(fields).toMatchObject({ lots: ['A', 'B'], count: 4, torque: '480.5' });
-    expect(fields.at).toBe(new Date('2026-12-01T10:00').toISOString());
+    expect(fields['at']).toBe(new Date('2026-12-01T10:00').toISOString());
     expect(fields).not.toHaveProperty('empty');
   });
 });

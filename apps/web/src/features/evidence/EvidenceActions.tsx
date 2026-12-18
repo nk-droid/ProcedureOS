@@ -2,6 +2,9 @@ import type { ExecutionView, PrefixedId, RequiredEvidenceItem } from '@procedure
 import { Msg } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
+import { TechnicalDetails } from '../../app/ui/Disclosure.js';
+import { Lozenge } from '../../app/ui/Lozenge.js';
+import type { StateTone } from '../../app/ui/Lozenge.js';
 import { CheckResults } from './CheckResults.js';
 import { EvidenceAssessmentForm } from './EvidenceAssessmentForm.js';
 import { EvidenceSubmitForm } from './EvidenceSubmitForm.js';
@@ -19,6 +22,12 @@ const STATE_LABELS: Readonly<Record<GateState, MessageId>> = {
   SATISFIED: 'pos.evidence.state.satisfied',
   EVIDENCE_MISSING: 'pos.evidence.state.missing',
   EVIDENCE_NOT_ACCEPTED: 'pos.evidence.state.pending',
+};
+
+const STATE_TONES: Readonly<Record<GateState, StateTone>> = {
+  SATISFIED: 'done',
+  EVIDENCE_MISSING: 'turn',
+  EVIDENCE_NOT_ACCEPTED: 'waiting',
 };
 
 function Item({
@@ -40,20 +49,19 @@ function Item({
     <li className="pos-card" data-testid="evidence-action" data-obligation={item.obligationKey}>
       <h4 className="pos-source__title">{item.contract.title}</h4>
       <p data-testid="evidence-state" data-state={state}>
-        <strong>
+        <Lozenge tone={STATE_TONES[state]}>
           <Msg id={STATE_LABELS[state]} />
-        </strong>
-        {item.gate.reasonCodes.length === 0 ? null : (
-          <>
-            {' '}
-            {item.gate.reasonCodes.map((code) => (
-              <code key={code} className="pos-code">
-                {code}{' '}
-              </code>
-            ))}
-          </>
-        )}
+        </Lozenge>
       </p>
+      {item.gate.reasonCodes.length === 0 ? null : (
+        <TechnicalDetails>
+          {item.gate.reasonCodes.map((code) => (
+            <code key={code} className="pos-code">
+              {code}{' '}
+            </code>
+          ))}
+        </TechnicalDetails>
+      )}
       {item.current.map((evidence) => (
         <div key={evidence.evidenceId} data-evidence={evidence.evidenceId}>
           <h5 className="pos-section__title">
