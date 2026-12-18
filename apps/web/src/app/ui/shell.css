@@ -750,6 +750,119 @@ input.pos-input[type='number'] {
   border-color: var(--ds-border-danger, #e2483d);
 }
 
+/* ---- Groups and choices ----------------------------------------------------------------------
+ * A fieldset only groups: no box. Its legend reads like a field label; a `.pos-fieldset` (a group
+ * of several fields) gets a small heading and lays its fields out in columns.
+ */
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  display: block;
+  margin: 0 0 6px;
+  padding: 0;
+  color: var(--pos-text);
+  font-weight: 600;
+}
+
+.pos-form__group {
+  margin: 0;
+}
+
+.pos-fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  column-gap: var(--pos-space-200);
+  margin: 0 0 var(--pos-space-100);
+}
+
+.pos-fieldset > legend {
+  margin: 0 0 var(--pos-space-150);
+}
+
+/*
+ * Radio groups render as choice cards; the native input stays in place for keyboard and screen
+ * reader use. `.pos-radio` is the shared markup; plain `fieldset > label > input` groups match too.
+ */
+.pos-radio,
+fieldset > label:has(> input[type='radio']),
+.pos-field > label:has(> input[type='radio']) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pos-space-100);
+  box-sizing: border-box;
+  min-height: 36px;
+  margin: 0 var(--pos-space-100) var(--pos-space-100) 0;
+  padding: 6px 14px 6px 10px;
+  border: 1px solid var(--pos-border);
+  border-radius: var(--pos-radius-control);
+  background: var(--pos-surface);
+  color: var(--pos-text);
+  font-weight: 500;
+  cursor: pointer;
+  vertical-align: top;
+}
+
+.pos-radio:hover,
+fieldset > label:has(> input[type='radio']):hover,
+.pos-field > label:has(> input[type='radio']):hover {
+  border-color: var(--ds-border-bold, #8590a2);
+}
+
+.pos-radio:has(input:checked),
+fieldset > label:has(> input[type='radio']:checked),
+.pos-field > label:has(> input[type='radio']:checked) {
+  border-color: var(--ds-border-selected, #0c66e4);
+  background: var(--ds-background-selected, #e9f2ff);
+  color: var(--ds-text-selected, #0c66e4);
+  box-shadow: inset 0 0 0 1px var(--ds-border-selected, #0c66e4);
+  font-weight: 600;
+}
+
+.pos-radio:has(input:focus-visible),
+fieldset > label:has(> input[type='radio']:focus-visible),
+.pos-field > label:has(> input[type='radio']:focus-visible) {
+  outline: 2px solid var(--ds-border-focused, #388bff);
+  outline-offset: 2px;
+}
+
+.pos-radio:has(input:disabled),
+fieldset:disabled > label:has(> input[type='radio']) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pos-radio input,
+fieldset > label > input[type='radio'],
+.pos-field > label > input[type='radio'] {
+  margin: 0;
+  accent-color: var(--ds-background-selected-bold, #0c66e4);
+}
+
+/* The focus ring is on the card. */
+.pos-radio input:focus-visible,
+fieldset > label > input[type='radio']:focus-visible,
+.pos-field > label > input[type='radio']:focus-visible {
+  outline: none;
+}
+
+.pos-checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--pos-space-100);
+  margin: 0 0 6px;
+  cursor: pointer;
+}
+
+.pos-checkbox input {
+  margin: 0;
+  accent-color: var(--ds-background-selected-bold, #0c66e4);
+}
+
 .pos-field__hint {
   margin: 4px 0 0;
   color: var(--ds-text-subtle, #44546f);
