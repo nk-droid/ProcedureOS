@@ -44,7 +44,7 @@ describe('Sources list (T08-030)', () => {
     await waitFor(() => {
       expect(main(container).textContent).toContain('Supplier Qualification SOP');
     });
-    expect(main(container).textContent).toContain('Source page version 3');
+    expect(main(container).textContent).toContain('Page version 3');
     const link = [...main(container).querySelectorAll('a')].find(
       (a) => a.textContent === 'Supplier Qualification SOP',
     );
@@ -142,7 +142,7 @@ describe('Source detail with clause provenance (SEQ-02)', () => {
       ).not.toBeNull();
     });
     expect(main(container).querySelector('[data-testid="source-version"]')?.textContent).toBe(
-      'Source page version 3',
+      'Page version 3',
     );
     const card = main(container).querySelector('[data-clause="id:SQ-4.5"]');
     const text = card?.textContent ?? '';

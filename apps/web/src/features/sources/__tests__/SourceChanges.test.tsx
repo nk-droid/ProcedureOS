@@ -160,14 +160,21 @@ describe('Sources: what changed on Confluence (T04-016, T04-020)', () => {
       );
     });
     expect(diff?.querySelector('[data-kind="MODIFIED"]')?.textContent).toContain('Changed');
+    // The counts read as lozenges; a kind left out of the summary counts as zero.
+    expect(diff?.querySelector('[data-testid="source-diff-counts"]')?.textContent).toBe(
+      'Added 1Changed 11 clause unchanged',
+    );
 
     await waitFor(() => {
-      expect(
-        main(container).querySelector('[data-testid="affected-versions"]')?.textContent,
-      ).toContain('cites SQ-4.5');
+      expect(main(container).querySelector('[data-testid="affected-clauses"]')?.textContent).toBe(
+        'CitesSQ-4.5',
+      );
     });
     const affected = main(container).querySelector('[data-testid="affected-versions"]');
-    expect(affected?.textContent).toContain('1.0.0');
+    const item = affected?.querySelector('[data-version="1.0.0"]');
+    expect(item?.textContent).toContain('Scoped supplier qualification');
+    expect(item?.textContent).toContain('Version 1.0.0');
+    expect(item?.querySelector('a')?.getAttribute('href')).toBe(`/procedures/${PROCEDURE.id}`);
     expect(affected?.textContent).toContain('1 added clause is not cited by any procedure version');
   });
 

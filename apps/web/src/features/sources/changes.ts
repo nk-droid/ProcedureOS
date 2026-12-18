@@ -37,7 +37,9 @@ export type DiffCounts = {
 };
 
 export function diffCounts(diff: SourceDiff): DiffCounts {
-  const n = (kind: ClauseDiffKind): number => diff.summary[kind];
+  // A kind with no clauses may be left out of the summary; it counts as zero.
+  const summary: Partial<Record<ClauseDiffKind, number>> = diff.summary;
+  const n = (kind: ClauseDiffKind): number => summary[kind] ?? 0;
   return {
     added: n('ADDED'),
     changed: n('MODIFIED') + n('MODIFIED_MOVED'),

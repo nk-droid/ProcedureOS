@@ -1,4 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
+import type { ProcedureView } from '@procedureos/contracts';
 import type { ProcedureVersionItem } from '../../app/bridge/proposedQueries.js';
 import { usePosClient } from '../../app/bridge/PosClientProvider.js';
 import { posKeys } from '../../app/query/keys.js';
@@ -6,6 +7,7 @@ import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { citationsByAnchor } from './provenance.js';
 
 export type AffectedVersion = {
+  readonly procedureId: ProcedureView['id'];
   readonly procedureName: string;
   readonly version: ProcedureVersionItem;
   /** The changed clauses (anchors in the older snapshot) the version cites, in anchor order. */
@@ -40,7 +42,14 @@ export function useAffectedVersions(changed: ReadonlySet<string>): AffectedVersi
     (versions[index]?.data?.result.items ?? []).flatMap((version) =>
       version.compilationId === undefined
         ? []
-        : [{ procedureName: procedure.name, version, compilationId: version.compilationId }],
+        : [
+            {
+              procedureId: procedure.id,
+              procedureName: procedure.name,
+              version,
+              compilationId: version.compilationId,
+            },
+          ],
     ),
   );
   const irs = useQueries({
@@ -60,12 +69,12 @@ export function useAffectedVersions(changed: ReadonlySet<string>): AffectedVersi
   if (procedures.isPending || versions.some((q) => q.isPending) || irs.some((q) => q.isPending)) {
     return { status: 'LOADING' };
   }
-  const affected = compiled.flatMap(({ procedureName, version }, index) => {
+  const affected = compiled.flatMap(({ procedureId, procedureName, version }, index) => {
     const ir = irs[index]?.data?.result.ir;
     if (ir === undefined) return [];
     const cited = citationsByAnchor(ir);
     const anchors = [...changed].filter((anchor) => cited.has(anchor)).sort();
-    return anchors.length === 0 ? [] : [{ procedureName, version, anchors }];
+    return anchors.length === 0 ? [] : [{ procedureId, procedureName, version, anchors }];
   });
   return { status: 'READY', affected };
 }

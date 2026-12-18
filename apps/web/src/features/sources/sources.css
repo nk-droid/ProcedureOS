@@ -1,0 +1,305 @@
+/*
+ * Source screens: the import card, one card per imported source with its Confluence sync state
+ * and the clause diff after a new page version, and the clause list of a source with the elements
+ * that cite each clause. Static stylesheet, no inline styles (Custom UI CSP). Colour is state only.
+ */
+
+.pos-scard {
+  margin: 0 0 var(--pos-space-200);
+  padding: 20px var(--pos-space-300);
+  border: 1px solid var(--pos-border);
+  border-radius: var(--pos-radius-card);
+  background: var(--pos-surface);
+}
+
+.pos-scard__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 20px;
+}
+
+.pos-scard__sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+/* ---- Import card: text left, the field and button on one row right ---------------------------- */
+.pos-import {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 600px);
+  align-items: start;
+  gap: var(--pos-space-150) var(--pos-space-400);
+}
+
+.pos-import__form {
+  min-width: 0;
+}
+
+.pos-import__label {
+  display: block;
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
+.pos-import__row {
+  display: flex;
+  gap: var(--pos-space-100);
+}
+
+.pos-import__row .pos-input {
+  flex: 1 1 auto;
+  min-height: 36px;
+}
+
+.pos-import__row .pos-button {
+  flex: 0 0 auto;
+}
+
+.pos-import__status {
+  margin: var(--pos-space-100) 0 0;
+  font-weight: 600;
+  color: var(--ds-text-success, #216e4e);
+}
+
+.pos-import__status:empty {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .pos-import {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- Section heading over a list of cards ----------------------------------------------------- */
+.pos-slist__title {
+  margin: var(--pos-space-300) 0 var(--pos-space-150);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 20px;
+}
+
+/* ---- One imported source ---------------------------------------------------------------------- */
+.pos-srccard__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--pos-space-150) var(--pos-space-300);
+}
+
+.pos-srccard__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pos-srccard__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 22px;
+}
+
+.pos-srccard__title a {
+  text-decoration: none;
+}
+
+.pos-srccard__title a:hover {
+  text-decoration: underline;
+}
+
+.pos-srccard__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--pos-space-200);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-srccard__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pos-space-100);
+}
+
+.pos-srccard__sync {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: var(--pos-space-200) 0 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--pos-surface-sunken);
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-srccard__sync[data-newer='true'] {
+  background: var(--ds-background-warning, #fff7d6);
+  color: var(--pos-text);
+}
+
+.pos-srccard__sync .pos-button {
+  margin-left: auto;
+}
+
+.pos-srccard__feedback:empty {
+  display: none;
+}
+
+.pos-srccard__feedback {
+  margin-top: var(--pos-space-150);
+}
+
+/* ---- What changed on the page ----------------------------------------------------------------- */
+.pos-sdiff {
+  margin: 20px 0 0;
+  padding: 20px 0 0;
+  border-top: 1px solid var(--pos-border-soft);
+}
+
+.pos-sdiff__title {
+  margin: 0 0 var(--pos-space-100);
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 20px;
+}
+
+.pos-sdiff__counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 var(--pos-space-150);
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-sdiff__counts .pos-sdiff__unchanged {
+  margin-left: 4px;
+}
+
+.pos-sdiff__entries {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--pos-border);
+  border-radius: 10px;
+  list-style: none;
+  overflow: hidden;
+}
+
+.pos-sdiff__entry {
+  display: grid;
+  grid-template-columns: 92px 72px minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--pos-space-150);
+  padding: 9px 14px;
+}
+
+.pos-sdiff__entry + .pos-sdiff__entry {
+  border-top: 1px solid var(--pos-border-soft);
+}
+
+.pos-sdiff__entry .pos-lozenge {
+  justify-self: start;
+}
+
+.pos-sdiff__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pos-text-subtle);
+}
+
+.pos-sdiff__text strong {
+  font-weight: 600;
+  color: var(--pos-text);
+}
+
+.pos-clause-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pos-text);
+}
+
+/* Procedure versions that cite a changed clause. */
+.pos-affected {
+  margin: 20px 0 0;
+}
+
+.pos-affected__title {
+  margin: 0 0 var(--pos-space-100);
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 20px;
+}
+
+.pos-affected__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pos-space-100);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pos-affected__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--pos-space-150);
+  padding: 10px 14px;
+  border: 1px solid var(--pos-border);
+  border-left: 4px solid var(--ds-border-warning, #e56910);
+  border-radius: 8px;
+}
+
+.pos-affected__name {
+  font-weight: 600;
+}
+
+.pos-affected__version {
+  color: var(--pos-text-subtle);
+}
+
+.pos-affected__cites {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-left: var(--pos-space-100);
+  padding-left: var(--pos-space-200);
+  border-left: 1px solid var(--pos-border);
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-affected__note {
+  margin: var(--pos-space-100) 0 0;
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-chipcode {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--pos-surface-sunken);
+  color: var(--pos-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 18px;
+}

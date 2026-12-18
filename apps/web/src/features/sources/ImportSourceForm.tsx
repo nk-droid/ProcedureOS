@@ -6,7 +6,7 @@ import { Msg, useT } from '../../app/i18n/Msg.js';
 import { Link } from '../../app/routing/Router.js';
 import { CommandFeedback } from '../../app/state/OutcomeUnknown.js';
 import { useCommand } from '../../app/state/useCommand.js';
-import { Field } from '../../app/ui/Field.js';
+import './sources.css';
 
 /*
  * Imports one Confluence page by page ID or URL (T08-030 thin, S04 `importSource`). There is no
@@ -30,6 +30,8 @@ export function ImportSourceForm(): React.JSX.Element {
   const [text, setText] = useState('');
   const [imported, setImported] = useState<ImportSourceResult | null>(null);
   const headingId = useId();
+  const fieldId = useId();
+  const hintId = useId();
   const importer = useCommand('importSource', {
     onSuccess: (ok) => {
       if (ok !== undefined) setImported(ok.result);
@@ -45,34 +47,39 @@ export function ImportSourceForm(): React.JSX.Element {
   };
 
   return (
-    <section className="pos-section" aria-labelledby={headingId}>
-      <h2 id={headingId} className="pos-section__title">
-        <Msg id="pos.sources.import.title" />
-      </h2>
+    <section className="pos-scard pos-import" aria-labelledby={headingId}>
+      <div>
+        <h2 id={headingId} className="pos-scard__title">
+          <Msg id="pos.sources.import.title" />
+        </h2>
+        <p className="pos-scard__sub" id={hintId}>
+          <Msg id="pos.sources.import.hint" />
+        </p>
+      </div>
       <form
-        className="pos-form"
+        className="pos-import__form"
         noValidate
         onSubmit={onSubmit}
         aria-label={t('pos.sources.import.title')}
       >
-        <Field label="pos.sources.import.field" hint="pos.sources.import.hint">
-          {(ids) => (
-            <input
-              {...ids}
-              className="pos-input"
-              type="text"
-              name="source"
-              autoComplete="off"
-              value={text}
-              onChange={(event) => {
-                setText(event.target.value);
-                if (importer.phase !== 'IDLE' && importer.phase !== 'SUBMITTING') importer.reset();
-              }}
-            />
-          )}
-        </Field>
-        <CommandFeedback command={importer} headingLevel={3} />
-        <div className="pos-form__actions">
+        <label className="pos-import__label" htmlFor={fieldId}>
+          <Msg id="pos.sources.import.field" />
+        </label>
+        <div className="pos-import__row">
+          <input
+            id={fieldId}
+            aria-describedby={hintId}
+            className="pos-input"
+            type="text"
+            name="source"
+            autoComplete="off"
+            spellCheck={false}
+            value={text}
+            onChange={(event) => {
+              setText(event.target.value);
+              if (importer.phase !== 'IDLE' && importer.phase !== 'SUBMITTING') importer.reset();
+            }}
+          />
           <button
             type="submit"
             className="pos-button pos-button--primary"
@@ -84,24 +91,25 @@ export function ImportSourceForm(): React.JSX.Element {
               }
             />
           </button>
-          <p role="status" className="pos-form__status">
-            {imported === null ? null : (
-              <>
-                <Msg
-                  id={
-                    imported.alreadyImported
-                      ? 'pos.sources.import.already'
-                      : 'pos.sources.import.done'
-                  }
-                  values={{ version: imported.sourceVersion, clauses: imported.clauseCount }}
-                />{' '}
-                <Link to={buildDeepLink('source', { sourceId: imported.sourceId })}>
-                  <Msg id="pos.sources.import.open" />
-                </Link>
-              </>
-            )}
-          </p>
         </div>
+        <CommandFeedback command={importer} headingLevel={3} />
+        <p role="status" className="pos-import__status">
+          {imported === null ? null : (
+            <>
+              <Msg
+                id={
+                  imported.alreadyImported
+                    ? 'pos.sources.import.already'
+                    : 'pos.sources.import.done'
+                }
+                values={{ version: imported.sourceVersion, clauses: imported.clauseCount }}
+              />{' '}
+              <Link to={buildDeepLink('source', { sourceId: imported.sourceId })}>
+                <Msg id="pos.sources.import.open" />
+              </Link>
+            </>
+          )}
+        </p>
       </form>
     </section>
   );
