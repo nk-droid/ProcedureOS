@@ -16,7 +16,7 @@
     "start:migrate": "node dist/migrate.js",
     "start:ops": "node dist/ops-cli.js",
     "dev": "tsx watch --env-file-if-exists=../../.env.local src/main-api.ts",
-    "dev:worker": "tsx watch --env-file-if-exists=../../.env.local src/main-worker.ts",
+    "dev:worker": "POS_ADMIN_PORT=9092 tsx watch --env-file-if-exists=../../.env.local src/main-worker.ts",
     "sample:embed": "tsx scripts/embed-sample.ts && prettier --write src/modules/sample/fixtures/sample-content.generated.ts",
     "seed:demo": "tsx --env-file-if-exists=../../.env.local src/scripts/seed-demo-main.ts",
     "eval:drafter": "tsx --env-file-if-exists=../../.env.local src/scripts/eval-drafter.ts",
