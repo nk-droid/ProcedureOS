@@ -433,7 +433,11 @@ export async function startAdministrationApi(
   const commands = new CommandRegistry();
   for (const extra of options.extraCommands ?? []) commands.register(extra);
   const locks = new AggregateLockRegistry();
-  const source = composeSource({ core, metrics: { record: () => undefined } });
+  const source = composeSource({
+    core,
+    metrics: { record: () => undefined },
+    ...(sample === null ? {} : { confluence: sample.confluence }),
+  });
   const extractionCatalog = options.execution?.catalog;
   if (options.extraction !== undefined && extractionCatalog === undefined) {
     throw new Error('the drafter needs execution.catalog');
@@ -568,11 +572,6 @@ export async function startAdministrationApi(
           runs: options.auditRuns,
           reader: new KernelAuditReader({ cursors: new CursorCodec(cursorKeys, clock) }),
         });
-  const source = composeSource({
-    core,
-    metrics: { record: () => undefined },
-    ...(sample === null ? {} : { confluence: sample.confluence }),
-  });
   registerProcessCommands(commands, locks, {
     flags: flagDefinitions,
     scheduler: new KernelJobScheduler({ tasks, ids }),
