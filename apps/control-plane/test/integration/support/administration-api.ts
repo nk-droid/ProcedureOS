@@ -39,7 +39,19 @@ import type {
   ContextResolver,
   ViewerAccess,
 } from '../../../src/modules/context/index.js';
-import { QUALITY_ATTESTED_REGISTERS } from '../../../src/composition/context.js';
+import { QUALITY_ATTESTED_REGISTERS, composeContext } from '../../../src/composition/context.js';
+import type { ComposedContext } from '../../../src/composition/context.js';
+import { composeAtlassianTokens } from '../../../src/composition/atlassian.js';
+import {
+  QUALITY_REGISTER_FIELDS,
+  manufacturingCompileCatalog,
+} from '../../../src/composition/industry.js';
+import { composeSampleWorkspace } from '../../../src/composition/sample.js';
+import type { ComposedSampleWorkspace } from '../../../src/composition/sample.js';
+import {
+  ExecutionIssueLinkRepository,
+  gatewayIssueVisibility,
+} from '../../../src/modules/integration/index.js';
 import type { CompileCatalog } from '../../../src/modules/compiler/index.js';
 import type { IssueLinkModuleDeps } from '../../../src/modules/integration/index.js';
 import type { ProcedureModuleDeps } from '../../../src/modules/procedure/index.js';
@@ -127,6 +139,8 @@ export type Caller = {
   readonly site: ScriptedSite;
   readonly accountId: string;
   readonly userToken?: boolean;
+  /** Extra request headers, as the Custom UI sends them (`x-pos-workspace`, `x-pos-persona`). */
+  readonly headers?: Readonly<Record<string, string>>;
 };
 
 export type ApiResponse = {
@@ -156,6 +170,16 @@ export type AdministrationApi = {
   /** The AI drafter, when the test asked for it: its job runs through `extraction.task`. */
   readonly extraction: ComposedExtraction | null;
   readonly calls: GatewayCallSeen[];
+  /** The sample workspace, when the test asked for it (`sample: true`). */
+  readonly sample: ComposedSampleWorkspace | null;
+  /** Loads that failed, by step and code (`SampleWorkspaceTelemetry.onLoadFailed`). */
+  readonly sampleFailures: readonly {
+    readonly step: string;
+    readonly code: string;
+    readonly reason?: string;
+  }[];
+  /** The context services over the sample-aware Jira clients, when `sample: true`. */
+  readonly context: ComposedContext | null;
   /** Sealed: every command the process serves, and the extra commands the test registered. */
   readonly commands: CommandRegistry;
   /** The audit writer's payload registry, with every registered command's payload schemas. */
@@ -322,6 +346,8 @@ export async function startAdministrationApi(
       readonly viewer?: ViewerAccess;
       /** Evidence verifiers `requestEvidenceVerification` may run; none are wired in production. */
       readonly verifiers?: EvidenceVerifierRegistry;
+      /** S05 IF-14: the contracts a run's pinned version declares, registered on first need. */
+      readonly contextContracts?: ComposedContext['registry'];
     };
     /**
      * The AI drafter (`composeExtraction`): `startProcedureDrafting`, its job (registered in the
@@ -333,6 +359,14 @@ export async function startAdministrationApi(
       /** The model each run uses; default: from `config`. */
       readonly provider?: () => AiProvider | null;
     };
+    /**
+     * The sample workspace (judge path A1–A3) as `main-api.ts` composes it: the sample-aware Jira
+     * and Confluence ports, the context builder's routing, the loader behind the command route,
+     * the context services over the Jira register port (the gateway's, the fixture's in sample
+     * contexts) and the execution path with the issue links. Replaces `execution`, `factSchemas`
+     * and `integration`.
+     */
+    readonly sample?: true;
   },
 ): Promise<AdministrationApi> {
   const clock = new FixedClock(options.now);
@@ -342,13 +376,60 @@ export async function startAdministrationApi(
   const sites = new Map<string, ScriptedSite>();
   const calls: GatewayCallSeen[] = [];
   const core = createGatewayCore({ transport: scriptedTransport(sites, calls), clock });
-  const jira = (call: GatewayCall): JiraClient => createJiraClient({ core, clock }, call);
+  const liveJira = (call: GatewayCall): JiraClient => createJiraClient({ core, clock }, call);
   const cursorKeys = new Secret([{ kid: 'k1', key: new Uint8Array(32).fill(3) }]);
   const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
   const tenancy = tenancyTelemetry(metrics, quiet, 'development');
 
   const payloads = new AuditPayloadRegistry();
   const audit = new KernelAuditWriter({ clock, ids, payloads, strictPayloads: true });
+  // As `main-api.ts`: the request context in ALS, the sample workspace over the live clients.
+  const sampleFailures: {
+    readonly step: string;
+    readonly code: string;
+    readonly reason?: string;
+  }[] = [];
+  const tokens = composeAtlassianTokens({ clock, read: () => null });
+  const sample =
+    options.sample === true
+      ? composeSampleWorkspace({
+          db: tdb.db,
+          clock,
+          ids,
+          audit,
+          outbox: new KernelOutboxWriter({ ids, events: COMMAND_EVENTS }),
+          jira: liveJira,
+          registerFields: QUALITY_REGISTER_FIELDS,
+          within: tokens.runWithin,
+          policies: () => authorization.policies,
+          telemetry: {
+            onLoadFailed: (failure) => {
+              sampleFailures.push(failure);
+            },
+          },
+        })
+      : null;
+  const jira = sample?.jira ?? liveJira;
+  const context =
+    sample === null
+      ? null
+      : composeContext({
+          db: tdb.db,
+          clock,
+          ids,
+          audit,
+          jira: { clients: jira, context: tokens.currentContext },
+        });
+  const executionOptions =
+    options.execution ??
+    (context === null
+      ? undefined
+      : {
+          catalog: manufacturingCompileCatalog(),
+          context: context.resolver,
+          contextContracts: context.registry,
+        });
+  const factSchemas = options.factSchemas ?? context?.registry;
   const commands = new CommandRegistry();
   for (const extra of options.extraCommands ?? []) commands.register(extra);
   const locks = new AggregateLockRegistry();
@@ -389,7 +470,7 @@ export async function startAdministrationApi(
     db: tdb.db,
     clock,
     jira,
-    ...(options.execution === undefined
+    ...(executionOptions === undefined
       ? {}
       : {
           factsLoaders: [executionFactsLoader(new RuntimeQueryRepository({ participation }))],
@@ -403,11 +484,11 @@ export async function startAdministrationApi(
     db: tdb.db,
     clock,
     ids,
-    ...(options.factSchemas === undefined ? {} : { factSchemas: options.factSchemas }),
-    ...(options.execution?.catalog === undefined ? {} : { catalog: options.execution.catalog }),
+    ...(factSchemas === undefined ? {} : { factSchemas }),
+    ...(executionOptions?.catalog === undefined ? {} : { catalog: executionOptions.catalog }),
   });
   const execution =
-    options.execution === undefined
+    executionOptions === undefined
       ? null
       : composeExecution({
           db: tdb.db,
@@ -416,13 +497,12 @@ export async function startAdministrationApi(
           ids,
           authorization,
           compiler: compiler.service,
-          ...(options.execution.catalog === undefined
+          ...(executionOptions.catalog === undefined ? {} : { catalog: executionOptions.catalog }),
+          ...(executionOptions.context === undefined ? {} : { context: executionOptions.context }),
+          ...(executionOptions.viewer === undefined ? {} : { viewer: executionOptions.viewer }),
+          ...(executionOptions.contextContracts === undefined
             ? {}
-            : { catalog: options.execution.catalog }),
-          ...(options.execution.context === undefined
-            ? {}
-            : { context: options.execution.context }),
-          ...(options.execution.viewer === undefined ? {} : { viewer: options.execution.viewer }),
+            : { contextContracts: executionOptions.contextContracts }),
         });
   const procedure =
     options.procedure ??
@@ -463,18 +543,23 @@ export async function startAdministrationApi(
       ? options.evidence
       : {
           ...bound.evidence,
-          ...(options.execution?.verifiers === undefined
+          ...(executionOptions?.verifiers === undefined
             ? {}
-            : { verifiers: options.execution.verifiers }),
+            : { verifiers: executionOptions.verifiers }),
         };
   const contextQueries = options.context ?? bound?.context;
   const issueRuns =
     options.integration?.runs ??
     (runtime === null ? undefined : executionAuthzFacts(runtime.reads));
-  const integration =
-    options.integration === undefined || issueRuns === undefined
+  const integrationOptions =
+    options.integration ??
+    (sample === null
       ? undefined
-      : { ...options.integration, runs: issueRuns, authz: authorization.authz };
+      : { links: new ExecutionIssueLinkRepository(clock), issues: gatewayIssueVisibility(jira) });
+  const integration =
+    integrationOptions === undefined || issueRuns === undefined
+      ? undefined
+      : { ...integrationOptions, runs: issueRuns, authz: authorization.authz };
   const auditQueries =
     bound?.auditQueries ??
     (options.auditRuns === undefined
@@ -483,6 +568,11 @@ export async function startAdministrationApi(
           runs: options.auditRuns,
           reader: new KernelAuditReader({ cursors: new CursorCodec(cursorKeys, clock) }),
         });
+  const source = composeSource({
+    core,
+    metrics: { record: () => undefined },
+    ...(sample === null ? {} : { confluence: sample.confluence }),
+  });
   registerProcessCommands(commands, locks, {
     flags: flagDefinitions,
     scheduler: new KernelJobScheduler({ tasks, ids }),
@@ -510,6 +600,7 @@ export async function startAdministrationApi(
         issueSecurity: gatewayIssueSecurityCheck({ jira, clock }),
       },
     },
+    ...(sample === null ? {} : { sampleWorkspace: true }),
   });
   const flags = new FakeFlagReader();
   const commandBus = composeCommands({
@@ -555,8 +646,11 @@ export async function startAdministrationApi(
     ...(auditQueries === undefined ? {} : { auditQueries }),
     ...(bound?.workQueries === undefined ? {} : { work: bound.workQueries }),
     ...(extraction === null ? {} : { extraction: true }),
+    // The source reads (T04-009), which the sample tour's first step uses.
+    ...(sample === null ? {} : { sampleWorkspace: {}, source: source.queries }),
   });
   extraction?.bind(commandBus.bus);
+  sample?.bindBus(commandBus.bus);
   checkRegistrationConformance({ commands, queries: queries.registry });
 
   const server: KernelServer = buildServer({
@@ -586,9 +680,14 @@ export async function startAdministrationApi(
       clock,
       positiveTtlMs: 0,
       negativeTtlMs: 0,
+      ...(sample === null ? {} : { sample: sample.routing }),
     }),
-    commands: commandBus.dispatcher,
-    queries: queries.dispatcher,
+    commands:
+      sample === null
+        ? commandBus.dispatcher
+        : tokens.scoped(sample.commands(commandBus.dispatcher)),
+    queries:
+      sample === null ? queries.dispatcher : tokens.scoped(sample.queries(queries.dispatcher)),
     pseudonymize: accountPseudonymizer(new Secret(new Uint8Array(32).fill(7))),
     lag: { lagMs: () => 0 },
     logger: createLogger({ level: 'fatal' }),
@@ -610,6 +709,7 @@ export async function startAdministrationApi(
         authorization: `Bearer ${token}`,
         'x-forge-oauth-system': 'app-token',
         ...(caller.userToken === true ? { 'x-forge-oauth-user': 'user-token' } : {}),
+        ...caller.headers,
       },
       payload: body,
     });
@@ -629,6 +729,9 @@ export async function startAdministrationApi(
     runtime,
     extraction,
     calls,
+    sample,
+    sampleFailures,
+    context,
     commands,
     payloads,
     flags,

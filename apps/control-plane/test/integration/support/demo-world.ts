@@ -22,6 +22,12 @@ import type { JiraRegisterPort } from '../../../src/modules/context/index.js';
 import type { JiraIssue } from '../../../src/modules/context/ports/jira-register.port.js';
 import type { EvidenceVerifierRegistry } from '../../../src/modules/evidence/index.js';
 import { ExecutionIssueLinkRepository } from '../../../src/modules/integration/index.js';
+import {
+  SAMPLE_PROJECT,
+  SAMPLE_SITES,
+  sampleFieldIds,
+  sampleFindings,
+} from '../../../src/modules/sample/index.js';
 import { NORTHSTAR_SOP_ADF } from '../../../src/modules/source/__tests__/fixtures/northstar-sop.js';
 import { createSeedInvoker } from '../../../src/scripts/seed-demo.js';
 import { loadSeedTool } from '../../../src/scripts/seed-tool.js';
@@ -63,43 +69,25 @@ export const QR_101 = {
   declaredCriticality: 'high',
 };
 
-// The Jira quality register (S19 `jira-quality-register@1.0.0`) as the fake site holds it. The
+// The Jira quality register (S19 `jira-quality-register@1.0.0`) as the fake site holds it: the
+// sample workspace's fixture findings (NCR-204 at QR-101's site, one more per extra site). The
 // site's field IDs are only known by the fields' names, as on a real site (resolved at runtime).
-const SITE_IDS: Record<string, string> = Object.fromEntries(
-  Object.keys(QUALITY_REGISTER_FIELDS).map((key, i) => [key, `customfield_${String(10100 + i)}`]),
-);
-const NCR_204: JiraIssue = {
-  id: '10204',
-  key: 'NCR-204',
-  projectId: '10001',
-  version: '2026-12-16T09:00:00.000Z',
-  fields: {
-    [SITE_IDS['supplierId'] ?? '']: ['SUP-ACME'],
-    [SITE_IDS['supplierSiteId'] ?? '']: ['SUP-ACME-SITE-01'],
-    [SITE_IDS['receivingPlantId'] ?? '']: ['NS-PLANT-01'],
-    [SITE_IDS['componentId'] ?? '']: ['BRK-17'],
-    [SITE_IDS['componentRevision'] ?? '']: ['C'],
-    [SITE_IDS['dispositionState'] ?? '']: ['OPEN'],
-    [SITE_IDS['severity'] ?? '']: ['MAJOR'],
-    [SITE_IDS['nonWaivable'] ?? '']: ['false'],
-  },
+const SITE_IDS = sampleFieldIds(QUALITY_REGISTER_FIELDS);
+const FINDINGS: readonly JiraIssue[] = sampleFindings(QUALITY_REGISTER_FIELDS).map((finding) => ({
+  id: finding.id,
+  key: finding.key,
+  projectId: SAMPLE_PROJECT.id,
+  version: finding.updatedAt,
+  fields: { ...finding.fields },
   links: [],
-};
+}));
 
 /**
  * Supplier sites besides QR-101's, each with its own open finding in the register, so each is a
  * scope of its own: one scope holds one current qualification record, so a suite that records
  * several decisions gives each its own site.
  */
-export const EXTRA_SITES: readonly string[] = [2, 3, 4, 5, 6, 7, 8, 9].map(
-  (n) => `SUP-ACME-SITE-0${String(n)}`,
-);
-const EXTRA_FINDINGS: readonly JiraIssue[] = EXTRA_SITES.map((site, i) => ({
-  ...NCR_204,
-  id: String(10211 + i),
-  key: `NCR-${String(211 + i)}`,
-  fields: { ...NCR_204.fields, [SITE_IDS['supplierSiteId'] ?? '']: [site] },
-}));
+export const EXTRA_SITES: readonly string[] = SAMPLE_SITES.slice(1);
 
 export type DemoWorld = {
   readonly api: AdministrationApi;
@@ -125,7 +113,7 @@ export async function startDemoWorld(
 ): Promise<DemoWorld> {
   const clock = new FixedClock(DEMO_NOW);
   const ids = new UlidGenerator();
-  const findings = new FakeJira({ issues: [NCR_204, ...EXTRA_FINDINGS] });
+  const findings = new FakeJira({ issues: [...FINDINGS] });
   const actions = new FakeJira({ issues: [] });
   /** One adapter for both registers; the CAPA template goes to the corrective-action fake. */
   const jira: JiraRegisterPort = {
