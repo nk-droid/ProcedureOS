@@ -35,7 +35,7 @@ import { CursorError } from '../query/cursor.js';
 import type { CursorBinding, CursorCodec, CursorValue } from '../query/cursor.js';
 import type { ListPage } from '../query/define-query.js';
 import { keysetSql } from '../query/keyset.js';
-import { HASHED_AUDIT_COLUMNS } from './event-hash.js';
+import { HASHED_AUDIT_COLUMNS, OPTIONAL_HASHED_AUDIT_COLUMNS } from './event-hash.js';
 
 export type AuditReaderOptions = {
   /** Signs and checks page cursors (S02-DR-036). */
@@ -92,12 +92,19 @@ type AuditRow = {
   readonly payload_schema: string | null;
   readonly data_origin: string;
   readonly namespace: string | null;
+  readonly operator_ref: string | null;
   readonly event_hash: string;
   /** `occurred_at` to the microsecond, for cursors. */
   readonly occurred_key: string;
 };
 
-const COLUMNS = ['seq', 'recorded_at', 'event_hash', ...HASHED_AUDIT_COLUMNS] as const;
+const COLUMNS = [
+  'seq',
+  'recorded_at',
+  'event_hash',
+  ...HASHED_AUDIT_COLUMNS,
+  ...OPTIONAL_HASHED_AUDIT_COLUMNS,
+] as const;
 
 /** Events are ordered by `occurred_at`, then `seq` (unique) as the tiebreaker. */
 const SORT = { keys: ['occurredAt'], direction: 'asc' } as const;
@@ -286,6 +293,7 @@ function toView(row: AuditRow): AuditEventView {
     payloadSchema: row.payload_schema,
     dataOrigin: row.data_origin as DataOrigin,
     namespace: row.namespace,
+    ...(row.operator_ref === null ? {} : { operatorRef: row.operator_ref }),
     eventHash: row.event_hash as Sha256,
   };
 }

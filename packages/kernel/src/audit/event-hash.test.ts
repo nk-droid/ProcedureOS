@@ -33,6 +33,20 @@ describe('auditEventHash', () => {
     expect(auditEventHash({ ...row, seq: 9, recorded_at: 'x' } as typeof row)).toBe(base);
   });
 
+  it('hashes operator_ref only when set, so rows written before it keep verifying', () => {
+    const base = auditEventHash(row);
+    expect(auditEventHash({ ...row, operator_ref: null })).toBe(base);
+    expect(auditEventHash({ ...row, operator_ref: '557058:operator' })).not.toBe(base);
+    expect(auditEventHash({ ...row, operator_ref: '557058:operator' })).toBe(
+      sha256Canonical({
+        ...Object.fromEntries(
+          HASHED_AUDIT_COLUMNS.map((c) => [c, (row as Record<string, unknown>)[c] ?? null]),
+        ),
+        operator_ref: '557058:operator',
+      }),
+    );
+  });
+
   it('verifies a row as PostgreSQL returns it', () => {
     const stored = {
       ...row,

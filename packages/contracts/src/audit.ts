@@ -122,6 +122,8 @@ export type AuditEventView = {
   readonly payloadSchema: string | null;
   readonly dataOrigin: DataOrigin;
   readonly namespace: string | null;
+  /** The real account operating a sample persona; sample tenants only. */
+  readonly operatorRef?: string;
   readonly eventHash: Sha256;
 };
 

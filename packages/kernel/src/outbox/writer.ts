@@ -70,8 +70,17 @@ export class KernelOutboxWriter implements OutboxWriter {
     if (context === undefined) {
       throw new KernelInvariantError('outbox.no_context', 'events need a request transaction');
     }
+    // A sample tenant holds no live data (judge path A1): its events are synthetic.
+    const sample = 'workspace' in context && context.workspace === 'SAMPLE';
     const rows = events.map((event) =>
-      this.#row(tenantId, context.correlationId, context.causationId ?? null, event),
+      this.#row(
+        tenantId,
+        context.correlationId,
+        context.causationId ?? null,
+        sample && (event.dataOrigin ?? 'LIVE') === 'LIVE'
+          ? { ...event, dataOrigin: 'SYNTHETIC' }
+          : event,
+      ),
     );
     for (let start = 0; start < rows.length; start += CHUNK) {
       const chunk = rows.slice(start, start + CHUNK);

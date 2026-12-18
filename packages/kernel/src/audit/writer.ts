@@ -17,11 +17,17 @@ import type {
   Surface,
   TenantId,
   Tx,
+  Workspace,
+  WorkspaceOperator,
 } from '@procedureos/contracts';
 import { principalRef } from '../context/principal-ref.js';
 import { txClient, txContext, txTenant } from '../db/tx.js';
 import { KernelInvariantError } from '../errors/invariant.js';
-import { HASHED_AUDIT_COLUMNS, auditEventHash } from './event-hash.js';
+import {
+  HASHED_AUDIT_COLUMNS,
+  OPTIONAL_HASHED_AUDIT_COLUMNS,
+  auditEventHash,
+} from './event-hash.js';
 import type { AuditPayloadRegistry, AuditPayloadRejection } from './payload-registry.js';
 
 export type AuditWriterOptions = {
@@ -110,9 +116,12 @@ type Actor = {
   readonly surface: Surface | 'LIFECYCLE';
   readonly correlationId: CorrelationId;
   readonly causationId?: string | undefined;
+  /** SAMPLE: the row is synthetic and names the real account operating the persona. */
+  readonly workspace?: Workspace | undefined;
+  readonly operator?: WorkspaceOperator | undefined;
 };
 
-const COLUMNS = [...HASHED_AUDIT_COLUMNS, 'event_hash'] as const;
+const COLUMNS = [...HASHED_AUDIT_COLUMNS, ...OPTIONAL_HASHED_AUDIT_COLUMNS, 'event_hash'] as const;
 const JSON_COLUMNS: ReadonlySet<string> = new Set([
   'before_ref',
   'after_ref',
@@ -128,6 +137,12 @@ function only(ids: readonly AuditEventId[]): AuditEventId {
   if (id === undefined)
     throw new KernelInvariantError('audit.insert_no_row', 'INSERT returned no row');
   return id;
+}
+
+/** The workspace fields of a transaction's context, when it has them. */
+function workspaceOf(context: ReturnType<typeof txContext>): Pick<Actor, 'workspace' | 'operator'> {
+  if (context === undefined || !('workspace' in context)) return {};
+  return { workspace: context.workspace, operator: context.operator };
 }
 
 function principalColumns(principal: Principal): Row {
@@ -281,6 +296,7 @@ export class KernelAuditWriter implements AuditWriter {
       surface: 'WORKER',
       correlationId: input.correlationId,
       causationId: input.causationId,
+      ...workspaceOf(txContext(tx)),
     };
     const row = this.#row(tenantId, input.kind ?? 'SYSTEM', actor, input, {});
     const [id] = await this.#insert(tx, [row]);
@@ -310,6 +326,11 @@ export class KernelAuditWriter implements AuditWriter {
       ...this.#payload(input.action, input.payload),
       ...extra,
     };
+    if (actor.workspace === 'SAMPLE') {
+      // A sample tenant holds no live data; the operator is the account acting as the persona.
+      if (row['data_origin'] === 'LIVE') row['data_origin'] = 'SYNTHETIC';
+      row['operator_ref'] = actor.operator?.accountId ?? null;
+    }
     row['event_hash'] = auditEventHash(row);
     return row;
   }

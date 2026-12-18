@@ -47,13 +47,24 @@ export const HASHED_AUDIT_COLUMNS = [
   'namespace',
 ] as const;
 
-export type HashedAuditColumn = (typeof HASHED_AUDIT_COLUMNS)[number];
+/**
+ * Columns added after rows were written: hashed only when set, so earlier rows keep verifying.
+ * `operator_ref` is the real account operating a sample persona (sample tenants only).
+ */
+export const OPTIONAL_HASHED_AUDIT_COLUMNS = ['operator_ref'] as const;
+
+export type HashedAuditColumn =
+  (typeof HASHED_AUDIT_COLUMNS)[number] | (typeof OPTIONAL_HASHED_AUDIT_COLUMNS)[number];
 export type AuditHashInput = Readonly<Partial<Record<HashedAuditColumn, unknown>>>;
 
 /** Values as written: timestamps as `Instant` strings, revisions as numbers. */
 export function auditEventHash(row: AuditHashInput): Sha256 {
   const canonical: Record<string, unknown> = {};
   for (const column of HASHED_AUDIT_COLUMNS) canonical[column] = row[column] ?? null;
+  for (const column of OPTIONAL_HASHED_AUDIT_COLUMNS) {
+    const value = row[column];
+    if (value !== null && value !== undefined) canonical[column] = value;
+  }
   return sha256Canonical(canonical);
 }
 
