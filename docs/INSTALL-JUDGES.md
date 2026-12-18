@@ -29,6 +29,28 @@ ProcedureOS turns an approved Confluence SOP into a checked, versioned procedure
 | Demo script     | [DEMO-SCRIPT.md](DEMO-SCRIPT.md)                                                                |
 | Time (measured) | install `[measure at Gate I]`, users and roles `[measure]`, data `[measure]`, story `[measure]` |
 
+## Quick path: the sample workspace (one account, about 10 minutes)
+
+This is the recommended way to try ProcedureOS alone. It needs no Confluence page, no Jira project and no other people.
+
+1. Install the app (section 3) and open **Apps → ProcedureOS** in Jira.
+2. On Overview, choose **Try it with sample data**. A separate sample workspace is created and filled in a few seconds: the sample SOP, a published procedure, a draft that fails to compile, and three runs at different points.
+3. A bar at the top now reads **Sample workspace · synthetic data**. Use **Acting as** to switch between three fictional people. Each one holds different roles, so you can do every part of the story yourself, and still see the separation-of-duties refusals (the author cannot publish their own version; the quality reviewer cannot record the decision).
+4. Follow the **Sample walkthrough** checklist on Overview. Each step is ticked from what actually happened in the workspace:
+   1. See the SOP clauses.
+   2. Watch the compiler refuse a draft.
+   3. Try to record the decision early.
+   4. Record the restricted decision.
+   5. Publish SOP v1.1 in the sample, refresh the source, and see what changed.
+   6. Draft a procedure from the SOP with AI (see "Draft from an SOP" below).
+5. **Back to your workspace** returns to your own data, which the sample never touches. **Reset sample data** starts the sample again.
+
+How it stays safe: the sample is its own tenant, isolated by row-level security; switching people is only accepted there; the sample never calls Jira or Confluence; and the audit trail records both the fictional person and your real account. Details: [the sample workspace threat model](security/sample-workspace-threat-model.md).
+
+## Draft from an SOP
+
+On a source's page, **Draft a procedure from this SOP** turns the SOP into a procedure draft. A model proposes steps, roles and rules; every item must cite SOP clauses, and code checks each citation, assembles the procedure and compiles it, sending compiler errors back for up to three repair rounds. The result is a draft only: nothing is submitted, and review and separation of duties apply as usual. The run view shows clause coverage, items to review and any remaining compiler messages. **Start from a plain skeleton (no AI)** gives one placeholder step per clause instead. If AI is not set up on the server, or a daily limit is reached, the drafter says so and makes the skeleton.
+
 ## 1. Data and honesty notice
 
 All organizations, people, incidents and results are synthetic (Northstar Industrial Systems, Acme Industrial Components). Every seeded object carries the suffix "(SYNTHETIC — Northstar demo)". There is no customer data. ProcedureOS is not a compliance or certification tool, and no result here is a production customer outcome.
@@ -78,13 +100,13 @@ Use the COMPACT_3 profile from [DEMO-FIXTURES.md](DEMO-FIXTURES.md#personas-and-
 | U2   | Supplier quality reviewer, finance approver, procedure reviewer | Reviews procedures, accepts evidence, approves quality and finance.                                |
 | U3   | Compliance reviewer, control owner, publisher                   | Publishes, approves compliance and the restricted disposition, records the qualification decision. |
 
-Separation of duties needs three people: the author cannot publish, the submitter cannot accept their own evidence, and the quality reviewer cannot approve the restricted disposition. A judge with one account can read the screens but cannot complete the story; see Path B (section 17).
+Separation of duties needs three people: the author cannot publish, the submitter cannot accept their own evidence, and the quality reviewer cannot approve the restricted disposition. A judge with one account can complete the story in the sample workspace (Quick path above); this section is for reproducing it with real accounts.
 
 To bind the three accounts, follow "Seed steps" in DEMO-FIXTURES Part B. Each person must open ProcedureOS once first.
 
 ## 7. Seed sample data
 
-There is no one-click seeding in this build. The sample data is created by hand in about 45 minutes, following DEMO-FIXTURES Part A:
+For one account, use the sample workspace (Quick path above), which is one click. To reproduce the story on your own Jira and Confluence instead, create the data by hand in about 45 minutes, following DEMO-FIXTURES Part A:
 
 1. Create the Confluence space `NSQ` and the page "SOP-SQ-001 Supplier Qualification (SYNTHETIC — Northstar demo)" from the version 1.0 file.
 2. Create the Jira project and fields, import the records CSV (11 issues: QR-100 to QR-105, INSP-311, NCR-204, CAPA-88, NCR-219, NCR-226) and create the 9 links.
@@ -141,7 +163,7 @@ Not in this build. To review a case, open the run workspace: the decision trace,
 
 ## 14. Reset
 
-There is no reset command in this build. Between attempts use a fresh tenant or database, delete the Jira issues labelled `pos-demo-northstar` and import the CSV again, and create a new page from the version 1.0 file (Confluence versions cannot be removed). See DEMO-FIXTURES, "Reset between rehearsals".
+In the sample workspace, **Reset sample data** starts again. For the story on your own Jira and Confluence there is no reset command: between attempts use a fresh tenant or database, delete the Jira issues labelled `pos-demo-northstar` and import the CSV again, and create a new page from the version 1.0 file (Confluence versions cannot be removed). See DEMO-FIXTURES, "Reset between rehearsals".
 
 ## 15. Known limitations
 
