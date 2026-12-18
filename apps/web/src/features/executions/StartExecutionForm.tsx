@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { buildDeepLink } from '@procedureos/contracts';
 import { Msg, useT } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
+import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { useRouter } from '../../app/routing/Router.js';
 import { CommandFeedback } from '../../app/state/OutcomeUnknown.js';
 import { useCommand } from '../../app/state/useCommand.js';
@@ -33,6 +34,12 @@ export function StartExecutionForm({
   const { navigate } = useRouter();
   const headingId = useId();
   const criticalityId = useId();
+  const procedureListId = useId();
+  // Suggestions only: a judge or new user should not need to know the procedure key by heart.
+  const procedures = usePosQuery('listProcedures', {}, { page: { limit: 50 } });
+  const published = (procedures.data?.result.items ?? []).filter(
+    (procedure) => procedure.latestPublishedSemver !== null,
+  );
   const [procedureKey, setProcedureKey] = useState('');
   const [issueKey, setIssueKey] = useState('');
   const [inputs, setInputs] = useState<Readonly<Record<string, string>>>({});
@@ -80,6 +87,7 @@ export function StartExecutionForm({
               className="pos-input"
               name="procedureKey"
               autoComplete="off"
+              list={procedureListId}
               value={procedureKey}
               onChange={(event) => {
                 setProcedureKey(event.target.value);
@@ -87,6 +95,11 @@ export function StartExecutionForm({
             />
           )}
         </Field>
+        <datalist id={procedureListId} data-testid="procedure-suggestions">
+          {published.map((procedure) => (
+            <option key={procedure.id} value={procedure.key} label={procedure.name} />
+          ))}
+        </datalist>
         <Field label="pos.execution.start.issue" hint="pos.execution.start.issue.hint">
           {(ids) => (
             <input

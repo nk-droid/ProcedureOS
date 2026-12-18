@@ -651,7 +651,7 @@
   "pos.execution.start.issue.hint": "The issue the run is for, for example QR-101. Context is read from Jira directly.",
   "pos.execution.start.plant": "Receiving plant",
   "pos.execution.start.procedure": "Procedure key",
-  "pos.execution.start.procedure.hint": "The procedure to run. The server picks the published version that applies to the resolved scope.",
+  "pos.execution.start.procedure.hint": "Pick a published procedure from the list or type its key. The server picks the version that applies to the scope.",
   "pos.execution.start.revision": "Component revision",
   "pos.execution.start.scope": "Scope inputs the procedure declares",
   "pos.execution.start.site": "Supplier site",

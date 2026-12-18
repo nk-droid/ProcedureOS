@@ -13,6 +13,7 @@ import {
   uid,
   unmountShell,
 } from '../../__tests__/harness.js';
+import { PROCEDURE } from '../../__tests__/procedureData.js';
 import { EXECUTION_SLOTS } from '../slots.js';
 import {
   DECISION_ID,
@@ -381,6 +382,31 @@ describe('Execution Center and start action', () => {
     expect(start?.querySelector('form')).not.toBeNull();
     const list = main(container).querySelector('section h2');
     expect(list?.compareDocumentPosition(start as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('suggests the published procedures for the procedure key', async () => {
+    const { container } = await mountShell(
+      '/executions',
+      baseRoutes({
+        listExecutions: page([]),
+        listProcedures: page([
+          { ...PROCEDURE, latestPublishedSemver: '1.1.1' },
+          { ...PROCEDURE, id: `${PROCEDURE.id}X`, key: 'draft.only', latestPublishedSemver: null },
+        ]),
+      }),
+    );
+    await waitFor(() => {
+      expect(
+        main(container).querySelectorAll('[data-testid="procedure-suggestions"] option'),
+      ).toHaveLength(1);
+    });
+    const option = main(container).querySelector('[data-testid="procedure-suggestions"] option');
+    expect(option?.getAttribute('value')).toBe('manufacturing.scoped-supplier-qualification');
+    expect(option?.getAttribute('label')).toBe('Scoped supplier qualification');
+    const input = findField(main(container), 'input[name="procedureKey"]');
+    expect(input.getAttribute('list')).toBe(
+      main(container).querySelector('[data-testid="procedure-suggestions"]')?.id,
+    );
   });
 
   it('starts a run from a Jira issue key and opens it', async () => {
