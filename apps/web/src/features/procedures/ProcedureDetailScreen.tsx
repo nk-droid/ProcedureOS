@@ -1,15 +1,17 @@
 import { useId, useState } from 'react';
 import type { PrefixedId, ProcedureView } from '@procedureos/contracts';
-import { EmptyState, NotAvailableState, StatusBadge } from '@procedureos/ui-kit';
+import { EmptyState, NotAvailableState } from '@procedureos/ui-kit';
 import type { ProcedureVersionItem } from '../../app/bridge/proposedQueries.js';
-import { Msg } from '../../app/i18n/Msg.js';
+import { Msg, useT } from '../../app/i18n/Msg.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { PageHeader } from '../../app/routing/screens.js';
 import type { ScreenProps } from '../../app/routing/screens.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
+import { TechnicalDetails } from '../../app/ui/Disclosure.js';
+import { Lozenge, type StateTone } from '../../app/ui/Lozenge.js';
+import { PersonChip } from '../../app/ui/Person.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 import { SEP } from '../../app/ui/Sep.js';
-import { useAccountName } from '../../app/ui/useAccountName.js';
 import { DiagnosticsPanel } from './DiagnosticsPanel.js';
 import { VersionActions } from './VersionActions.js';
 import { VersionDiffPanel } from './VersionDiffPanel.js';
@@ -19,6 +21,16 @@ import { VersionDiffPanel } from './VersionDiffPanel.js';
  * selected version, and the actions its state allows. Hashes sit under "Technical details". Two
  * published versions can be compared: what changed, by class, with the source clauses behind it.
  */
+
+const STATE_TONES: Readonly<Record<ProcedureVersionItem['state'], StateTone>> = {
+  DRAFT: 'neutral',
+  IN_REVIEW: 'waiting',
+  APPROVED: 'done',
+  PUBLISHED: 'done',
+  SUPERSEDED: 'neutral',
+  SUSPENDED: 'turn',
+  RETIRED: 'neutral',
+};
 
 function VersionCard({
   version,
@@ -32,7 +44,7 @@ function VersionCard({
   onChecked: (compilationId: PrefixedId<'cmp'>) => void;
 }): React.JSX.Element {
   const headingId = useId();
-  const author = useAccountName(version.authorAccountId);
+  const t = useT();
   return (
     <li
       className="pos-card"
@@ -42,10 +54,12 @@ function VersionCard({
     >
       <h3 id={headingId} className="pos-source__title">
         <Msg id="pos.procedures.version" values={{ version: version.semver }} />{' '}
-        <StatusBadge domain="procedureLifecycle" value={version.state} />
+        <Lozenge tone={STATE_TONES[version.state]}>
+          {t(`pos.status.procedureLifecycle.${version.state}`)}
+        </Lozenge>
       </h3>
       <p className="pos-source__meta">
-        <Msg id="pos.procedures.author" values={{ author }} />
+        <PersonChip accountId={version.authorAccountId} />
         {version.publishedAt === undefined ? null : (
           <>
             {SEP}
@@ -64,10 +78,7 @@ function VersionCard({
         )}
       </p>
       {version.releaseNotes === undefined ? null : <p>{version.releaseNotes}</p>}
-      <details>
-        <summary>
-          <Msg id="pos.procedures.technical" />
-        </summary>
+      <TechnicalDetails>
         <dl className="pos-dl">
           <dt>
             <Msg id="pos.procedures.candidateHash" />
@@ -88,7 +99,7 @@ function VersionCard({
             </>
           )}
         </dl>
-      </details>
+      </TechnicalDetails>
       {version.compilationId === undefined ? null : (
         <button
           type="button"
