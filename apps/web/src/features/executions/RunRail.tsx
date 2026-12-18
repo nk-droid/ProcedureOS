@@ -5,7 +5,6 @@ import type {
   ExecutionView,
   PermissionFilteredExplanation,
 } from '@procedureos/contracts';
-import { FreshnessIndicator } from '@procedureos/ui-kit';
 import { Msg, useT } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
 import { Link } from '../../app/routing/Router.js';
@@ -13,6 +12,7 @@ import { useHumanize } from '../../app/ui/humanize.js';
 import { Lozenge } from '../../app/ui/Lozenge.js';
 import { PersonChip } from '../../app/ui/Person.js';
 import { SEP } from '../../app/ui/Sep.js';
+import { ContextChecked } from './ContextChecked.js';
 
 /*
  * The run's right rail: why the run took its route, as a short chain from the Jira finding to the
@@ -133,13 +133,7 @@ export function WhyThisRoute({
       </ol>
       {checkpoint === undefined ? null : (
         <div className="pos-card__foot">
-          <FreshnessIndicator
-            checkedAt={checkpoint.checkedAt}
-            state="FRESH"
-            {...(checkpoint.toleranceSeconds === undefined
-              ? {}
-              : { toleranceSeconds: checkpoint.toleranceSeconds })}
-          />
+          <ContextChecked run={run} checkpoint={checkpoint} state="FRESH" />
         </div>
       )}
     </section>

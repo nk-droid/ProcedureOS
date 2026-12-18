@@ -5,7 +5,7 @@ import { okResponse } from '../../../test/transport.js';
 import { NOW, baseRoutes, main, mountShell, uid, unmountShell } from '../../__tests__/harness.js';
 import { taskDetail } from '../../participant/__tests__/data.js';
 import { registerParticipantSlot } from '../../participant/register.js';
-import { buildChecklist } from '../checklist.js';
+import { buildChecklist, progressNote } from '../checklist.js';
 import { EXECUTION_SLOTS } from '../slots.js';
 import { DECISION_ID, RUN_ID, STATE_ENTRY, explanation, fact, runView } from './data.js';
 
@@ -189,5 +189,45 @@ describe('buildChecklist', () => {
     ]);
     expect([list.done, list.total]).toEqual([1, 4]);
     expect(list.next?.key).toBe('collectContainment');
+  });
+});
+
+describe('step order and progress note', () => {
+  const doneAt = (seed: string, key: string, at: string) =>
+    obligation(seed, key, { status: 'SATISFIED', nodeId: key, satisfiedAt: at });
+  const base = { nextActions: [], obligations: runView().obligations };
+  const asView = (items: unknown[]) => items as unknown as Parameters<typeof buildChecklist>[1];
+
+  it('lists completed steps by when they were completed, then the rest in server order', () => {
+    const list = buildChecklist(
+      { ...base, activeSteps: [] },
+      asView([
+        obligation('01JOB1', 'complianceReview', { nodeId: 'complianceReview' }),
+        doneAt('01JOB2', 'supplierIdentity', '2026-12-16T09:00:00.000Z'),
+        doneAt('01JOB3', 'containment', '2026-12-16T09:30:00.000Z'),
+        doneAt('01JOB4', 'financeApproval', '2026-12-16T09:10:00.000Z'),
+      ]),
+    );
+    expect(list.rows.map((row) => row.key)).toEqual([
+      'supplierIdentity',
+      'financeApproval',
+      'containment',
+      'complianceReview',
+    ]);
+  });
+
+  it('calls a finished run with only later steps left "decision recorded"', () => {
+    const list = buildChecklist(
+      { ...base, activeSteps: [] },
+      asView([
+        doneAt('01JOB5', 'supplierIdentity', '2026-12-16T09:00:00.000Z'),
+        obligation('01JOB6', 'effectivenessFollowUp', {
+          lifecycle: 'QUALIFICATION_CONDITION',
+          nodeId: 'recordQualificationDecision',
+        }),
+      ]),
+    );
+    expect(progressNote({ state: 'COMPLETED' }, list)).toEqual({ kind: 'followUps', count: 1 });
+    expect(progressNote({ state: 'RUNNING' }, list)).toEqual({ kind: 'steps' });
   });
 });

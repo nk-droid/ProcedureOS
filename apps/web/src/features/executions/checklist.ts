@@ -1,6 +1,7 @@
 import type { ExecutionView, ObligationView } from '@procedureos/contracts';
 import type { MessageId } from '../../app/i18n/messages.js';
 import type { StateTone } from '../../app/ui/Lozenge.js';
+import { TERMINAL_STATES } from './labels.js';
 
 /*
  * The run's checklist ("What this needs"): one row per obligation the current decision applies,
@@ -129,8 +130,60 @@ function applicable(obligations: readonly ObligationView[]): ObligationView[] {
 const OPEN: ReadonlySet<RowStatus> = new Set(['turn', 'review', 'waiting', 'blocked', 'later']);
 const STAGE_ORDER: readonly ChecklistStage[] = ['before', 'decision', 'after'];
 
+/** When a row's step was completed, from its obligation; the contracts carry no graph order. */
+function completedAt(row: ChecklistRow): number | undefined {
+  const { obligation } = row;
+  if (obligation === undefined) return undefined;
+  const at =
+    obligation.satisfiedAt ??
+    (row.status === 'done' || row.status === 'waived' ? obligation.statusChangedAt : undefined);
+  return at === undefined ? undefined : Date.parse(at);
+}
+
+/**
+ * The rows of one stage in the order the work went: completed rows by when they were completed,
+ * then the rest (in progress, waiting, not started) in the server's order.
+ */
+export function inWorkOrder(rows: readonly ChecklistRow[]): ChecklistRow[] {
+  const finished = rows
+    .map((row) => ({ row, at: completedAt(row) }))
+    .filter((entry): entry is { row: ChecklistRow; at: number } => entry.at !== undefined);
+  const rest = rows.filter((row) => completedAt(row) === undefined);
+  return [...finished.toSorted((a, b) => a.at - b.at).map((entry) => entry.row), ...rest];
+}
+
+/** The run has passed its decision: it ended, or the final decision was recorded. */
+export function isPastDecision(
+  run: Pick<ExecutionView, 'state' | 'terminal' | 'finalDecisionAck'>,
+): boolean {
+  return (
+    run.terminal !== undefined ||
+    run.finalDecisionAck !== undefined ||
+    TERMINAL_STATES.includes(run.state)
+  );
+}
+
+/**
+ * What the progress block says. A run past its decision whose only open steps come after it is
+ * "decision recorded" with the follow-ups still to come, never "unfinished".
+ */
+export function progressNote(
+  run: Pick<ExecutionView, 'state' | 'terminal' | 'finalDecisionAck'>,
+  checklist: Checklist,
+): { readonly kind: 'steps' } | { readonly kind: 'followUps'; readonly count: number } {
+  if (!isPastDecision(run)) return { kind: 'steps' };
+  const open = checklist.rows.filter(
+    (row) => row.counts && row.status !== 'done' && row.status !== 'waived',
+  );
+  return open.length > 0 && open.every((row) => row.stage === 'after')
+    ? { kind: 'followUps', count: open.length }
+    : { kind: 'steps' };
+}
+
 function withNext(rows: ChecklistRow[], grouped: boolean, done: number, total: number): Checklist {
-  const ordered = STAGE_ORDER.flatMap((stage) => rows.filter((row) => row.stage === stage));
+  const ordered = STAGE_ORDER.flatMap((stage) =>
+    inWorkOrder(rows.filter((row) => row.stage === stage)),
+  );
   const open = ordered.filter((row) => OPEN.has(row.status) && row.status !== 'later');
   const next =
     open.find((row) => row.status === 'turn' || row.status === 'review') ??

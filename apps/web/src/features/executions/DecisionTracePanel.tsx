@@ -7,13 +7,14 @@ import type {
   ExplanationNotice,
   PermissionFilteredExplanation,
 } from '@procedureos/contracts';
-import { EmptyState, FreshnessIndicator, StatusBadge } from '@procedureos/ui-kit';
+import { EmptyState, StatusBadge } from '@procedureos/ui-kit';
 import { Msg } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
 import { Link } from '../../app/routing/Router.js';
 import { useHumanize } from '../../app/ui/humanize.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 import { SEP } from '../../app/ui/Sep.js';
+import { ContextChecked } from './ContextChecked.js';
 
 /*
  * The decision trace (T17-021, S05 `getDecisionExplanation`): which facts were read from where,
@@ -115,7 +116,9 @@ function Chain({ chain }: { chain: ExplanationChain }): React.JSX.Element {
           <Msg id="pos.execution.trace.rule" />
         </dt>
         <dd>
-          <code className="pos-code">{chain.rule.ruleId}</code> {chain.rule.ruleVersion}
+          <span title={`${chain.rule.ruleId} ${chain.rule.ruleVersion}`}>
+            {humanize(chain.rule.ruleId)}
+          </span>
         </dd>
         {clause === undefined ? null : (
           <>
@@ -235,12 +238,10 @@ export function DecisionTracePanel({
           )}
           {checkpoint === undefined ? null : (
             <div className="pos-trace-quality" data-testid="trace-freshness">
-              <FreshnessIndicator
-                checkedAt={checkpoint.checkedAt}
+              <ContextChecked
+                run={run}
+                checkpoint={checkpoint}
                 state={checkpoint.freshnessOk ? 'FRESH' : 'STALE'}
-                {...(checkpoint.toleranceSeconds === undefined
-                  ? {}
-                  : { toleranceSeconds: checkpoint.toleranceSeconds })}
               />{' '}
               <span data-testid="trace-coverage">
                 <Msg

@@ -16,6 +16,7 @@ import { SEP } from '../../app/ui/Sep.js';
 import { useAccountName } from '../../app/ui/useAccountName.js';
 import { ScopeChip } from '../issue-panel/ScopeChip.js';
 import { scopeValues } from '../issue-panel/scope.js';
+import { progressNote } from './checklist.js';
 import type { Checklist } from './checklist.js';
 import { contextLabelId } from './contextLabel.js';
 
@@ -116,6 +117,10 @@ export function RunHeader({
   const t = useT();
   const humanize = useHumanize();
   const label = run === undefined ? null : contextLabelId(run, explanation);
+  const note =
+    run === undefined || checklist === undefined
+      ? ({ kind: 'steps' } as const)
+      : progressNote(run, checklist);
   return (
     <header className="pos-pagehead" data-testid="run-header">
       <div className="pos-pagehead__main">
@@ -177,13 +182,17 @@ export function RunHeader({
       </div>
       {checklist === undefined || checklist.total === 0 ? null : (
         <div className="pos-pagehead__aside pos-progress" data-testid="run-progress">
-          <ProgressRing done={checklist.done} total={checklist.total} />
+          <ProgressRing done={checklist.done} total={checklist.total} size={44} hideValue />
           <span className="pos-progress__text">
             <span className="pos-progress__count">
-              <Msg
-                id="pos.ui.progress.label"
-                values={{ done: checklist.done, total: checklist.total }}
-              />
+              {note.kind === 'followUps' ? (
+                <Msg id="pos.execution.progress.decisionRecorded" values={{ count: note.count }} />
+              ) : (
+                <Msg
+                  id="pos.execution.progress.stepsDone"
+                  values={{ done: checklist.done, total: checklist.total }}
+                />
+              )}
             </span>
             <NextUp checklist={checklist} />
           </span>

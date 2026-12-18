@@ -117,6 +117,26 @@ describe('Execution workspace first view (T17-021, SEQ-05)', () => {
     expect(text(container, '[data-testid="run-technical"]')).toContain('containmentReview');
   });
 
+  it('says when the context was checked, without the limit, once the run is past its decision', async () => {
+    const { container } = await mountShell(
+      path,
+      routes({ getExecution: okResponse(runView({ state: 'COMPLETED' })) }),
+    );
+    await waitFor(() => {
+      expect(
+        main(container).querySelector('[data-testid="decision-trace"] [data-fact]'),
+      ).not.toBeNull();
+    });
+    const trace = text(container, '[data-testid="trace-freshness"]');
+    expect(trace).toContain('Context checked for the decision:');
+    expect(trace).not.toContain('limit');
+    expect(text(container, '[data-testid="why-route"]')).not.toContain('limit');
+    // The rule is named in words; its raw id and version stay in the tooltip.
+    const rule = main(container).querySelector('[data-testid="decision-trace"] dd span[title]');
+    expect(rule?.textContent).toBe('Open quality risk on this scope');
+    expect(rule?.getAttribute('title')).toBe('applicableQualityRisk 1.0.0');
+  });
+
   it('routes an unresolved scope to context review and shows the unknown fact as unknown', async () => {
     const { container } = await mountShell(
       path,

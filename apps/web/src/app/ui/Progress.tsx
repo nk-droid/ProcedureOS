@@ -13,6 +13,8 @@ export type ProgressRingProps = {
   readonly size?: number;
   /** Accessible label; defaults to "{done} of {total} done". */
   readonly label?: string;
+  /** Leave the `done/total` out of the middle when the count is written beside the ring. */
+  readonly hideValue?: boolean;
 };
 
 /** A ring in the accent colour with `done/total` in the middle (`role="img"`, labelled). */
@@ -21,6 +23,7 @@ export function ProgressRing({
   total,
   size = 64,
   label,
+  hideValue = false,
 }: ProgressRingProps): React.JSX.Element {
   const t = useT();
   const safeTotal = Math.max(total, 0);
@@ -63,17 +66,19 @@ export function ProgressRing({
           transform={`rotate(-90 ${String(centre)} ${String(centre)})`}
         />
       ) : null}
-      <text
-        className="pos-ring__text"
-        x={centre}
-        y={centre}
-        textAnchor="middle"
-        dominantBaseline="central"
-        fontSize={Math.round(size / 4)}
-        aria-hidden="true"
-      >
-        {fraction}
-      </text>
+      {hideValue ? null : (
+        <text
+          className="pos-ring__text"
+          x={centre}
+          y={centre}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize={Math.round(size / 4)}
+          aria-hidden="true"
+        >
+          {fraction}
+        </text>
+      )}
     </svg>
   );
 }
