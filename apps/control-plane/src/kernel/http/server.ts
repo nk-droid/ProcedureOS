@@ -8,6 +8,12 @@ import type { ContextBuilder, TenantBindingMode } from '../fit/context-builder.j
 import { TokenVault, takeForwardedTokens } from '../fit/token-vault.js';
 import type { FitVerifier } from '../fit/types.js';
 import { FitVerificationError } from '../fit/types.js';
+import {
+  PERSONA_HEADER,
+  SampleRoutingError,
+  WORKSPACE_HEADER,
+  sampleRoutingResponse,
+} from '../fit/sample-routing.js';
 import type { MetricRecorder } from '../metrics.js';
 import { installBodyGuard } from './body-guard.js';
 import { CORRELATION_HEADER, resolveCorrelationId } from './correlation.js';
@@ -191,8 +197,22 @@ export function buildServer(deps: ServerDeps): KernelServer {
           correlationId: request.correlationId,
           tokens: request.forwardedTokens ?? TokenVault.empty(),
           tenantBinding,
+          workspace: {
+            workspace: request.headers[WORKSPACE_HEADER],
+            persona: request.headers[PERSONA_HEADER],
+          },
         });
       } catch (error) {
+        if (error instanceof SampleRoutingError) {
+          // A verified caller whose workspace headers were refused (judge path A2).
+          request.log.warn(
+            { reason: error.reason, route: request.routeOptions.url },
+            'sample.routing_rejected',
+          );
+          if (reply.sent) return reply;
+          const response = sampleRoutingResponse(error, request.correlationId);
+          return reply.code(response.status).headers(response.headers).send(response.body);
+        }
         const reason = error instanceof FitVerificationError ? error.reason : 'FIT_MALFORMED';
         const detail = error instanceof FitVerificationError ? error.detail : {};
         deps.metrics?.record((m) => {
@@ -218,6 +238,7 @@ export function buildServer(deps: ServerDeps): KernelServer {
           environmentId: request.fit.environment.id,
           principalType: context.principal.type,
           principalHash: deps.pseudonymize.principalHash(context.principal),
+          workspace: context.workspace,
           moduleKey: request.fit.moduleKey,
           moduleType: request.fit.moduleType,
           surface: context.surface,

@@ -10,6 +10,8 @@ import type {
   UnboundContext,
 } from '@procedureos/contracts';
 import { KernelInvariantError } from '@procedureos/kernel';
+import { SampleRoutingError, parseWorkspaceHeaders } from './sample-routing.js';
+import type { SampleWorkspaceRouting, WorkspaceHeaders } from './sample-routing.js';
 import type { SurfaceEntry, SurfaceRegistry } from './surface-registry.js';
 import type { TokenVault } from './token-vault.js';
 import { FitVerificationError } from './types.js';
@@ -34,6 +36,8 @@ export type BuildContextInput = {
    * unbound context: the lifecycle handler finds or creates the tenant itself (T02-038).
    */
   readonly tenantBinding: TenantBindingMode;
+  /** The workspace and persona headers (judge path A2); absent means LIVE. */
+  readonly workspace?: WorkspaceHeaders;
 };
 
 /** How a route binds its request to a tenant (see {@link BuildContextInput.tenantBinding}). */
@@ -51,6 +55,8 @@ export type ContextBuilderOptions = {
   maxCacheEntries?: number;
   /** Called after each answered resolution, for `pos_tenant_resolution_duration_seconds{cache}`. */
   onResolved?: (event: TenantResolutionTiming) => void;
+  /** Sample-workspace routing; without it every sample request is refused as not found. */
+  sample?: SampleWorkspaceRouting;
 };
 
 export type TenantResolutionTiming = {
@@ -108,6 +114,7 @@ export class ContextBuilder {
   readonly #negativeTtlMs: number;
   readonly #maxEntries: number;
   readonly #onResolved: ((event: TenantResolutionTiming) => void) | undefined;
+  readonly #sample: SampleWorkspaceRouting | undefined;
   readonly #cache = new Map<string, CacheEntry>();
   readonly #inflight = new Map<string, Promise<TenantId | null>>();
 
@@ -120,6 +127,7 @@ export class ContextBuilder {
     this.#negativeTtlMs = options.negativeTtlMs ?? 10_000;
     this.#maxEntries = options.maxCacheEntries ?? 10_000;
     this.#onResolved = options.onResolved;
+    this.#sample = options.sample;
   }
 
   async build(input: BuildContextInput): Promise<BuiltContext> {
@@ -129,6 +137,15 @@ export class ContextBuilder {
       throw new FitVerificationError('FIT_MODULE_UNKNOWN', { moduleKey: fit.moduleKey });
     }
     const principal = principalFor(entry, fit);
+    // Header shape first: a malformed or persona-only request is refused before any lookup.
+    const requested = parseWorkspaceHeaders(input.workspace ?? {});
+    if (
+      requested.workspace === 'SAMPLE' &&
+      (principal.type !== 'USER' || input.tenantBinding !== 'REQUIRED')
+    ) {
+      // Personas stand in for a person on a tenant route; apps, agents and unbound routes never.
+      throw new SampleRoutingError('SAMPLE_WORKSPACE_NOT_ALLOWED');
+    }
 
     const { tokens } = input;
     // A user token is kept only when the surface acts for a user.
@@ -160,9 +177,35 @@ export class ContextBuilder {
     if (tenantId === null && input.tenantBinding === 'REQUIRED') {
       throw new FitVerificationError('FIT_INSTALLATION_UNKNOWN');
     }
-    return tenantId === null
-      ? { bound: false, context, tokens }
-      : { bound: true, context: { ...context, tenantId }, tokens };
+    if (tenantId === null) return { bound: false, context, tokens };
+    const live: TrustedContext = { ...context, tenantId };
+    if (requested.workspace === 'LIVE') return { bound: true, context: live, tokens };
+    const sample = await this.#sampleContext(live, requested.persona);
+    tokens.clear();
+    return { bound: true, context: sample, tokens };
+  }
+
+  /**
+   * The live context moved to the live tenant's current sample tenant, acted as the persona, with
+   * the real account as operator. Forwarded tokens are dropped: sample ports are fixtures.
+   */
+  async #sampleContext(live: TrustedContext, personaKey: string): Promise<TrustedContext> {
+    const persona = this.#sample?.persona(personaKey);
+    if (this.#sample === undefined) throw new SampleRoutingError('SAMPLE_WORKSPACE_NOT_FOUND');
+    if (persona === undefined) throw new SampleRoutingError('SAMPLE_PERSONA_UNKNOWN');
+    if (live.principal.type !== 'USER') {
+      throw new SampleRoutingError('SAMPLE_WORKSPACE_NOT_ALLOWED');
+    }
+    const sampleTenantId = await this.#sample.currentSampleTenant(live);
+    if (sampleTenantId === null) throw new SampleRoutingError('SAMPLE_WORKSPACE_NOT_FOUND');
+    return {
+      ...live,
+      tenantId: sampleTenantId,
+      workspace: 'SAMPLE',
+      principal: persona,
+      operator: { accountId: live.principal.accountId },
+      tokens: { user: false, app: false },
+    };
   }
 
   /** Drops cached resolutions (all, or one installation); S03 calls this on tenant changes. */

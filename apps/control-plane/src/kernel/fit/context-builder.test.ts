@@ -7,6 +7,7 @@ import type {
   TenantBindingMode,
   TenantResolutionTiming,
 } from './context-builder.js';
+import { SampleRoutingError } from './sample-routing.js';
 import { S01_SURFACES, SurfaceRegistry } from './surface-registry.js';
 import { TokenVault } from './token-vault.js';
 import { FitVerificationError } from './types.js';
@@ -267,5 +268,120 @@ describe('ContextBuilder (S02 design §5.2, context-builder)', () => {
     expect(app.context.tokens).toEqual({ user: false, app: true });
     expect(app.tokens).toBe(appTokens);
     expect(appTokens.available).toEqual({ user: false, app: true });
+  });
+});
+
+describe('ContextBuilder sample routing (judge path A2)', () => {
+  const SAMPLE = 'tnt_01JF00000000000000000000SA' as TenantId;
+  const routing = (current: TenantId | null = SAMPLE) => ({
+    currentSampleTenant: () => Promise.resolve(current),
+    persona: (key: string) =>
+      key === 'quality-reviewer'
+        ? ({ type: 'USER', accountId: 'sample:quality-reviewer' } as const)
+        : undefined,
+  });
+  const withHeaders = (
+    workspace: string | undefined,
+    persona: string | undefined,
+    f: FitDerivedContext = fit(),
+    tenantBinding: TenantBindingMode = 'REQUIRED',
+  ) => ({ ...input(f, tenantBinding), workspace: { workspace, persona } });
+
+  async function routingReason(promise: Promise<unknown>): Promise<string> {
+    try {
+      await promise;
+    } catch (error) {
+      if (error instanceof SampleRoutingError) return error.reason;
+      throw error;
+    }
+    throw new Error('expected a refusal');
+  }
+
+  it('moves a sample request to the sample tenant, as the persona, with the operator kept', async () => {
+    const { builder } = setup({ sample: routing() });
+    const tokens = TokenVault.empty();
+    const built = await builder.build({
+      ...withHeaders('sample', 'quality-reviewer'),
+      tokens,
+    });
+    expect(built.context).toMatchObject({
+      tenantId: SAMPLE,
+      workspace: 'SAMPLE',
+      principal: { type: 'USER', accountId: 'sample:quality-reviewer' },
+      operator: { accountId: FIT_TEST.accountId },
+      tokens: { user: false, app: false },
+    });
+    expect(tokens.available).toEqual({ user: false, app: false });
+  });
+
+  it('stays LIVE without headers or with an explicit live workspace', async () => {
+    const { builder } = setup({ sample: routing() });
+    for (const workspace of [undefined, 'live', 'LIVE']) {
+      const built = await builder.build(withHeaders(workspace, undefined));
+      expect(built.context).toMatchObject({
+        tenantId: TENANT,
+        workspace: 'LIVE',
+        principal: { type: 'USER', accountId: FIT_TEST.accountId },
+      });
+      expect(built.context).not.toHaveProperty('operator');
+    }
+  });
+
+  it('refuses a persona without the sample workspace, so personas never act in LIVE', async () => {
+    const { builder } = setup({ sample: routing() });
+    expect(await routingReason(builder.build(withHeaders(undefined, 'quality-reviewer')))).toBe(
+      'SAMPLE_WORKSPACE_REQUIRED',
+    );
+    expect(await routingReason(builder.build(withHeaders('live', 'quality-reviewer')))).toBe(
+      'SAMPLE_WORKSPACE_REQUIRED',
+    );
+  });
+
+  it('refuses unknown, missing or malformed personas and workspaces', async () => {
+    const { builder } = setup({ sample: routing() });
+    expect(await routingReason(builder.build(withHeaders('sample', 'publisher')))).toBe(
+      'SAMPLE_PERSONA_UNKNOWN',
+    );
+    expect(await routingReason(builder.build(withHeaders('sample', 'Bad Key')))).toBe(
+      'SAMPLE_PERSONA_UNKNOWN',
+    );
+    expect(await routingReason(builder.build(withHeaders('sample', undefined)))).toBe(
+      'SAMPLE_PERSONA_REQUIRED',
+    );
+    expect(await routingReason(builder.build(withHeaders('staging', undefined)))).toBe(
+      'SAMPLE_WORKSPACE_INVALID',
+    );
+    const repeated = { ...input(fit()), workspace: { workspace: ['sample', 'sample'] } };
+    expect(await routingReason(builder.build(repeated))).toBe('SAMPLE_WORKSPACE_INVALID');
+  });
+
+  it('refuses a sample request when the tenant has no sample workspace', async () => {
+    const none = setup({ sample: routing(null) });
+    expect(await routingReason(none.builder.build(withHeaders('sample', 'quality-reviewer')))).toBe(
+      'SAMPLE_WORKSPACE_NOT_FOUND',
+    );
+    const unwired = setup();
+    expect(
+      await routingReason(unwired.builder.build(withHeaders('sample', 'quality-reviewer'))),
+    ).toBe('SAMPLE_WORKSPACE_NOT_FOUND');
+  });
+
+  it('refuses sample requests from app and agent surfaces and on unbound routes', async () => {
+    const { builder } = setup({ sample: routing() });
+    const app = fit({ moduleKey: 'pos-issue-trigger', principal: { kind: 'APP' } });
+    expect(await routingReason(builder.build(withHeaders('sample', 'quality-reviewer', app)))).toBe(
+      'SAMPLE_WORKSPACE_NOT_ALLOWED',
+    );
+    const agent = fit({ moduleKey: 'pos-rovo-run' });
+    expect(
+      await routingReason(builder.build(withHeaders('sample', 'quality-reviewer', agent))),
+    ).toBe('SAMPLE_WORKSPACE_NOT_ALLOWED');
+    for (const binding of ['OPTIONAL', 'NONE'] as const) {
+      expect(
+        await routingReason(
+          builder.build(withHeaders('sample', 'quality-reviewer', fit(), binding)),
+        ),
+      ).toBe('SAMPLE_WORKSPACE_NOT_ALLOWED');
+    }
   });
 });
