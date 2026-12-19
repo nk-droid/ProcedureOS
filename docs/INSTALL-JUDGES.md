@@ -1,16 +1,12 @@
 # Judge installation guide (draft)
 
-This guide lets a judge install ProcedureOS on an Atlassian Cloud site and reproduce the demo story. It is a draft: the judge host is not chosen yet, several steps are marked `[VERIFY: …]`, and nothing here has been timed by a non-developer (Gate I).
+This guide lets a judge install ProcedureOS on an Atlassian Cloud site and reproduce the demo story. It is a draft: several steps are marked `[VERIFY: …]`, and nothing here has been timed by a non-developer (Gate I).
 
-## To fill once the host is chosen
+## Still to fill
 
-Replace these before the guide is frozen. Nothing else in this file names a real site, account or host.
+Replace these before the guide is frozen. Nothing in this file names a real site or account.
 
-- [ ] `<JUDGE_HOST>`: the HTTPS base URL of the hosted control plane that the production Forge environment calls (section 3).
-- [ ] `<JUDGE_INSTALL_LINK>`: the Forge installation link for the production environment `[VERIFY: SPK-01]`.
-- [ ] `<JUDGE_HEALTH_URL>`: `<JUDGE_HOST>/v1/health`, to confirm the backend is up before installing.
 - [ ] `<VIDEO_URL>` and `<DEVPOST_URL>`: links in section 0.
-- [ ] `<STATUS_CONTACT>`: where to report a problem (section 18).
 - [ ] Path B (section 17): decide whether a reference site is offered. Credentials go only in the Devpost testing-instructions field, never in this repository.
 - [ ] Measured times for each step (section 0), from the Gate I dry run by a non-developer.
 - [ ] Screenshots, with alt text and the SYNTHETIC label visible.
@@ -67,11 +63,11 @@ All organizations, people, incidents and results are synthetic (Northstar Indust
 
 ## 3. Install (Path A)
 
-1. Open `<JUDGE_INSTALL_LINK>` while signed in as the site administrator and choose your site. `[VERIFY: SPK-01]` for the link mechanics and the consent screen.
+1. Open the [installation link](https://developer.atlassian.com/console/install/d586381c-4c00-4d11-95fd-c7f93620c97e?signature=AYABeDVuFbR521r0eSFeabUm4VYAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBj7UhzwM4ZUS5bYhaCb0AcwAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDNJGk8czTmM9Mb6dlQIBEIA7DIwOsg8fTNt1%2BKVEs32gdK0jt1GlktGYM%2BslO9jvoDtzaxhLmjDDcDd4XQSj8ptymOzQJgrI3%2BB8yzwAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgHMZJk9oL%2B9BrYfaIziFHcmAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMWWUNkgIENyQwoyYXAgEQgDuIVS9l4iq3xTcc85ITPWQV5KAhiRWfgI198UeTAQ8fC3%2FelAEHeMj7V5lxDwLbDL6JxjKM1klHEf3FXwAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAdzqOJct2L5UWY0mlNHdIMkAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAwfnsyiOvbiM5p%2BcwkCARCAO56WCsbBlRKvLWzxX4ZqgNJ4zctblYH2VOKQDBemzkIEDXUR%2FFNtbiR8pjJPFl%2FcUe4sBN4e0alJPtuZAgAAAAAMAAAQAAAAAAAAAAAAAAAAAGNkauOocsFQlbQmLHMH9p%2F%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJh1%2FYkP4HvkqMvKYg8DLEMkalMuxsULpAr%2FlYD%2BwKIxSSSgDmam%2F3w22rSa8xHyDmucchC963k4DuGKxsKXcawC1E%3D&product=confluence&product=jira) while signed in as the site administrator and choose your site. Install the app on both Jira and Confluence. `[VERIFY: the consent screen on a fresh site]`
 2. Approve the permissions listed in section 4.
 3. Check the install: open Jira, then Apps, then ProcedureOS (the global page). Open any Jira issue and look for the ProcedureOS panel. `[VERIFY: menu path on a fresh site]`
 4. First use: the first time a site administrator opens ProcedureOS, a card reads "ProcedureOS has no administrator yet" with the action "Claim administration". Press it. You become the ProcedureOS administrator.
-5. If the page shows the app cannot reach its backend, open `<JUDGE_HEALTH_URL>` in a browser; it should answer with a health response. Otherwise see section 16.
+5. If the page shows the app cannot reach its backend, open the [health page](https://procedureos.duckdns.org/v1/health) in a browser; it should answer with a health response. Otherwise see section 16.
 
 If the site already has a development build of this app, uninstall it first or use a fresh site; the install link installs the production environment only.
 
@@ -86,7 +82,7 @@ For people building from the repository instead of using the link, the operator 
 | `read:page:confluence`  | Import SOP pages you can read; read the page version               | Sources                        |
 | `read:space:confluence` | Show space names in the import picker                              | Sources                        |
 
-There are no write scopes. ProcedureOS never edits Jira or Confluence; the sample data is created by hand (section 7). The app calls one declared external backend, the ProcedureOS control plane at `<JUDGE_HOST>`, through Forge Remote with a signed Forge token. The control plane stores the imported SOP text, procedures, runs, evidence and audit records for your tenant. This table must match `apps/forge/manifest.yml`; check it again whenever the manifest changes. `[VERIFY: scope list against the production manifest]`
+There are no write scopes. ProcedureOS never edits Jira or Confluence; the sample data is created by hand (section 7). The app calls one declared external backend, the ProcedureOS control plane at `https://procedureos.duckdns.org`, through Forge Remote with a signed Forge token. The control plane stores the imported SOP text, procedures, runs, evidence and audit records for your tenant. This table must match `apps/forge/manifest.yml`; check it again whenever the manifest changes. `[VERIFY: scope list against the production manifest]`
 
 ## 5. Authority boundary
 
@@ -213,16 +209,16 @@ In the sample workspace, **Reset sample data** starts again. For the story on yo
 
 ## 16. Troubleshooting
 
-| Symptom                                                   | Cause                                              | Fix                                                                            |
-| --------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Install is blocked                                        | Site policy or you are not a site administrator    | Use a site you administer, or ask its administrator                            |
-| App cannot reach its backend                              | Backend is down or its URL is not allowed          | Open `<JUDGE_HEALTH_URL>`; report to `<STATUS_CONTACT>` if it fails            |
-| "ProcedureOS has no administrator yet" and you cannot act | Nobody has claimed administration                  | A Jira site administrator opens ProcedureOS and presses "Claim administration" |
-| Run is hidden from U2                                     | Reviewers see a run only once it has work for them | Expected; continue from U1's containment submission (DEMO-FIXTURES Part C)     |
-| Decision refused with the independence sentence           | Separation of duties                               | Use the other persona                                                          |
-| Context looks stale                                       | More than 120 s since the last read                | Refresh the context, then retry                                                |
-| Clause headings missing after import                      | Page format `[VERIFY: SPK-03 Q10]`                 | Check the page against the version 1.0 file                                    |
-| Backend unavailable                                       | Hosting outage                                     | Wait and retry; report to `<STATUS_CONTACT>`                                   |
+| Symptom                                                   | Cause                                              | Fix                                                                                           |
+| --------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Install is blocked                                        | Site policy or you are not a site administrator    | Use a site you administer, or ask its administrator                                           |
+| App cannot reach its backend                              | Backend is down or its URL is not allowed          | Open the [health page](https://procedureos.duckdns.org/v1/health); see section 18 if it fails |
+| "ProcedureOS has no administrator yet" and you cannot act | Nobody has claimed administration                  | A Jira site administrator opens ProcedureOS and presses "Claim administration"                |
+| Run is hidden from U2                                     | Reviewers see a run only once it has work for them | Expected; continue from U1's containment submission (DEMO-FIXTURES Part C)                    |
+| Decision refused with the independence sentence           | Separation of duties                               | Use the other persona                                                                         |
+| Context looks stale                                       | More than 120 s since the last read                | Refresh the context, then retry                                                               |
+| Clause headings missing after import                      | Page format `[VERIFY: SPK-03 Q10]`                 | Check the page against the version 1.0 file                                                   |
+| Backend unavailable                                       | Hosting outage                                     | Wait and retry; see section 18                                                                |
 
 ## 17. Path B — reference site
 
@@ -230,4 +226,4 @@ In the sample workspace, **Reset sample data** starts again. For the story on yo
 
 ## 18. Contact
 
-Use the Devpost project page: `<STATUS_CONTACT>`. Questions are answered through the official channel only.
+Use the Devpost project page, or the email address on the [privacy policy](https://procedureos.duckdns.org/privacy). The policy also says what the app stores and how to have it deleted.
