@@ -35,13 +35,13 @@ modules:
         endpoint: pos-control-plane-endpoint
   # The ProcedureOS guide (plans/specs/00-program/platform-depth.md): it explains and starts drafts,
   # as the user. No action approves, accepts evidence, decides or publishes, and the control plane
-  # refuses those to an agent in any case (ADR-009). The control plane knows the action and the
-  # endpoint keys, because the docs do not say which one the invocation token names [VERIFY: SPK-05].
+  # refuses those to an agent in any case (ADR-009). The invocation token of a call names the
+  # action's key (seen live on 2026-12-19); the endpoint keys are registered too, in case it changes.
   rovo:agent:
     - key: pos-guide
       name: ProcedureOS guide
       description: Explains why a run took its route, what still blocks it, where an SOP clause is used and what changed. It cannot approve or decide.
-      icon: resource:icons;pos.svg
+      icon: resource:icons;guide.svg
       prompt: resource:rovo;guide-prompt.md
       conversationStarters:
         - What is still blocking the decision on this issue?
