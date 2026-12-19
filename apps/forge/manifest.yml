@@ -5,6 +5,15 @@ app:
   id: ari:cloud:ecosystem::app/d586381c-4c00-4d11-95fd-c7f93620c97e
   runtime:
     name: nodejs22.x # [VERIFY: SPK-01 Q08] supported runtime identifier
+  # Required for apps with rovo:mcp from 5 Jan 2027 (manifest reference: Rovo metadata, read 2026-12-19).
+  rovo:
+    tag: procos
+    description: Explains enforced procedures, their open obligations and their SOP clauses
+    keywords:
+      - procedure
+      - sop
+      - obligation
+      - clause
 modules:
   jira:globalPage:
     - key: pos-workspace
@@ -24,6 +33,123 @@ modules:
       icon: resource:icons;pos.svg
       resolver:
         endpoint: pos-control-plane-endpoint
+  # The ProcedureOS guide (plans/specs/00-program/platform-depth.md): it explains and starts drafts,
+  # as the user. No action approves, accepts evidence, decides or publishes, and the control plane
+  # refuses those to an agent in any case (ADR-009). The control plane knows the action and the
+  # endpoint keys, because the docs do not say which one the invocation token names [VERIFY: SPK-05].
+  rovo:agent:
+    - key: pos-guide
+      name: ProcedureOS guide
+      description: Explains why a run took its route, what still blocks it, where an SOP clause is used and what changed. It cannot approve or decide.
+      icon: resource:icons;pos.svg
+      prompt: resource:rovo;guide-prompt.md
+      conversationStarters:
+        - What is still blocking the decision on this issue?
+        - Why did this run get the enhanced route?
+        - Which procedures rely on clause SQ-4.5?
+        - What changed in the supplier qualification SOP?
+      actions:
+        - pos-explain-route
+        - pos-open-obligations
+        - pos-trace-clause
+        - pos-sop-changes
+        - pos-draft-from-sop
+  # The same actions as tools for Rovo Studio agents and other MCP clients (Preview).
+  rovo:mcp:
+    - key: pos-mcp
+      name: ProcedureOS
+      tools:
+        - pos-explain-route
+        - pos-open-obligations
+        - pos-trace-clause
+        - pos-sop-changes
+        - pos-draft-from-sop
+  action:
+    - key: pos-explain-route
+      name: Explain the route
+      endpoint: pos-explain-route-ep
+      actionVerb: GET
+      description: >-
+        Explain why a run took its route, such as the enhanced route: the rule that fired and the facts behind it. Use for questions like why did this get the enhanced route.
+      inputs:
+        issueKey:
+          title: Jira issue key
+          type: string
+          required: false
+          description: 'Key of the Jira issue the run is linked to, for example QR-101'
+        run:
+          title: Run ID
+          type: string
+          required: false
+          description: 'ProcedureOS run ID starting with run_, if known'
+    - key: pos-open-obligations
+      name: Show open obligations
+      endpoint: pos-open-obligations-ep
+      actionVerb: GET
+      description: >-
+        Show what still blocks a run or its decision: open obligations, the evidence or approval each one needs and the role that must act. Use for what is blocking or what is left.
+      inputs:
+        issueKey:
+          title: Jira issue key
+          type: string
+          required: false
+          description: 'Key of the Jira issue the run is linked to, for example QR-101'
+        run:
+          title: Run ID
+          type: string
+          required: false
+          description: 'ProcedureOS run ID starting with run_, if known'
+    - key: pos-trace-clause
+      name: Trace an SOP clause
+      endpoint: pos-trace-clause-ep
+      actionVerb: GET
+      description: >-
+        Show which published procedures, steps and obligations rely on an SOP clause such as SQ-4.5. Use when asked where a clause is used or what depends on it.
+      inputs:
+        clause:
+          title: Clause
+          type: string
+          required: true
+          description: 'Clause number as written in the SOP, for example SQ-4.5'
+        source:
+          title: SOP
+          type: string
+          required: false
+          description: 'Title, page ID or ProcedureOS ID of the SOP; leave empty when there is only one'
+    - key: pos-sop-changes
+      name: Show SOP changes
+      endpoint: pos-sop-changes-ep
+      actionVerb: GET
+      description: >-
+        Compare the two latest imported versions of an SOP: clauses added, removed or reworded and the procedure parts they affect. Use when asked what changed in the SOP.
+      inputs:
+        source:
+          title: SOP
+          type: string
+          required: false
+          description: 'Title, page ID or ProcedureOS ID of the SOP; leave empty when there is only one'
+    - key: pos-draft-from-sop
+      name: Draft a procedure from an SOP
+      endpoint: pos-draft-from-sop-ep
+      actionVerb: TRIGGER
+      description: >-
+        Start a procedure draft from an imported SOP for a person to review. It never submits or publishes. Use only when the person clearly asks for a draft; an AI draft uses AI credits.
+      inputs:
+        source:
+          title: SOP
+          type: string
+          required: false
+          description: 'Title, page ID or ProcedureOS ID of the SOP; leave empty when there is only one'
+        procedure:
+          title: Procedure
+          type: string
+          required: false
+          description: 'Name or key of the procedure to save the draft under; leave empty when there is only one'
+        withoutAi:
+          title: Plain skeleton only
+          type: boolean
+          required: false
+          description: 'True to make a plain skeleton without AI, which uses no AI credits'
   endpoint:
     - key: pos-control-plane-endpoint
       remote: pos-control-plane
@@ -35,6 +161,35 @@ modules:
           enabled: true
         appUserToken:
           enabled: true
+    - key: pos-explain-route-ep
+      remote: pos-control-plane
+      route:
+        path: /v1/agent/explain-route
+      auth: &agent-auth
+        appSystemToken:
+          enabled: true
+        appUserToken:
+          enabled: true
+    - key: pos-open-obligations-ep
+      remote: pos-control-plane
+      route:
+        path: /v1/agent/open-obligations
+      auth: *agent-auth
+    - key: pos-trace-clause-ep
+      remote: pos-control-plane
+      route:
+        path: /v1/agent/trace-clause
+      auth: *agent-auth
+    - key: pos-sop-changes-ep
+      remote: pos-control-plane
+      route:
+        path: /v1/agent/sop-changes
+      auth: *agent-auth
+    - key: pos-draft-from-sop-ep
+      remote: pos-control-plane
+      route:
+        path: /v1/agent/draft-from-sop
+      auth: *agent-auth
   function:
     - key: resolver
       handler: index.resolver
@@ -45,6 +200,8 @@ resources:
     path: static/issue-panel
   - key: icons
     path: icons
+  - key: rovo
+    path: rovo
 remotes:
   - key: pos-control-plane
     # Per-environment base URL (S01-DR-038, SPK-01 Q10): development default; staging and
