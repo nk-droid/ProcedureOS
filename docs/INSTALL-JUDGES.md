@@ -155,7 +155,23 @@ Beat 7 of section 9. Replace the page body with the version 1.1 file (DEMO-FIXTU
 
 ## 12. Ask the agent
 
-This needs Rovo on your site and the story data on your own Jira and Confluence (sections 6 and 7). The agent does not answer about the sample workspace.
+This needs Rovo on your site.
+
+### In the sample workspace
+
+Load the sample workspace first ("Try it with sample data"). Then open **Rovo** chat, choose the agent **ProcedureOS guide (Jira)** and say that you mean the sample:
+
+| Ask                                                                 | What you get                                                   |
+| ------------------------------------------------------------------- | -------------------------------------------------------------- |
+| "In the sample workspace, why did QR-101 get the enhanced route?"   | The rule, the fictional finding behind it and the SOP clauses  |
+| "In the sample workspace, what is blocking the decision on QR-101?" | Each open obligation, what it needs and the role that must act |
+| "In the sample workspace, which procedures rely on SQ-4.5?"         | The procedure version and the parts that cite the clause       |
+
+The agent only reads the sample workspace, as the fictional requester. It starts no drafts there. If you do not mention the sample, it looks in your own workspace and may ask which one you mean.
+
+### On your own Jira and Confluence
+
+This also needs the story data (sections 6 and 7).
 
 1. Open a Jira issue that has a run, then **Ask Rovo**, and choose the agent **ProcedureOS guide (Jira)**. On the SOP page in Confluence, choose **ProcedureOS guide (Confluence)**.
 2. Ask one of these:
@@ -189,7 +205,7 @@ In the sample workspace, **Reset sample data** starts again. For the story on yo
 - The restricted qualification expires after at most 7 days; afterwards the current record shows it as expired while the completed run is unchanged.
 - Context comes from Jira directly. Teamwork Graph discovery, the dossier export, sandbox tests, and holding or migrating an in-flight run are not in this build.
 - The change story is partly built (section 11).
-- The Rovo agent answers about your own workspace, not the sample workspace. The MCP server is declared, but no external client has been tested.
+- The Rovo agent only reads the sample workspace. The MCP server is declared, but no external client has been tested.
 - Confluence changes are picked up asynchronously, and the data is not available instantly.
 - Some Forge platform behavior is still unconfirmed (`[VERIFY: SPK-01]`, `[VERIFY: SPK-03]`).
 

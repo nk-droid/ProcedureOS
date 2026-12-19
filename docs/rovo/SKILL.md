@@ -21,6 +21,8 @@ Every call acts as the signed-in person. It returns what that person may see and
 
 Inside Jira or Confluence, leave out the issue or page that is already open: it arrives with the call. Name it when you mean another one.
 
+Every tool also takes `workspace`. Leave it out for the person's own data. Set it to `sample` only when the person asks about the sample workspace, which holds fictional records. There the tools only read: `pos-draft-from-sop` answers `DENIED`. When the person's own workspace has no answer and a sample workspace is loaded, `limits` says so. Ask which one they mean; do not switch by yourself.
+
 ## Reading an answer
 
 Every answer has the same shape:
@@ -30,7 +32,7 @@ Every answer has the same shape:
 - `data`: the details, with rule, clause, role and obligation keys exactly as ProcedureOS stores them.
 - `links`: addresses in the app. Absent when none is known.
 - `limits`: what is missing or was cut. Always pass this on.
-- `candidates`: with `NEEDS_INPUT`, the choices to offer the person.
+- `candidates`: with `NEEDS_INPUT` or `NOT_FOUND`, the choices to offer the person.
 - `humanOnly`: what only a person can do, in one sentence.
 
 `NOT_FOUND` means the item does not exist **or** the person may not see it. The tool does not say which. Do not guess.
