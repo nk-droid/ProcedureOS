@@ -58,7 +58,9 @@ export function startProcedureDraftingCommand(deps: StartDraftingDeps) {
     result: StartProcedureDraftingResult,
     permission: 'procedure.author',
     readPermission: 'procedure.read',
-    allowedPrincipals: ['USER'],
+    // A Rovo agent or MCP client may start a run for its user; the draft is still a draft a
+    // person reviews, and the job saves it as that user.
+    allowedPrincipals: ['USER', 'AGENT_ON_BEHALF_OF_USER'],
     timeoutMs: 30_000,
     auditPayload: StartDraftingAudit,
     auditRefs: (payload, result) => ({
@@ -82,7 +84,10 @@ export function startProcedureDraftingCommand(deps: StartDraftingDeps) {
     async handler(ctx, payload): Promise<HandlerResult<Result>> {
       const { trusted, tx } = ctx;
       const tenantId = trusted.tenantId;
-      if (trusted.principal.type !== 'USER') {
+      if (
+        trusted.principal.type !== 'USER' &&
+        trusted.principal.type !== 'AGENT_ON_BEHALF_OF_USER'
+      ) {
         throw new DomainRejection('FORBIDDEN', { reason: 'DRAFTING_REQUIRES_USER' });
       }
       const procedure = await readDraftingProcedure(tx, tenantId, payload.procedureId, ctx.now);
