@@ -1129,6 +1129,7 @@
   "pos.route.overview.title": "Overview",
   "pos.route.procedure.title": "Procedure",
   "pos.route.procedureCompare.title": "Compare versions",
+  "pos.route.procedureDraft.title": "Edit draft",
   "pos.route.procedures.title": "Library",
   "pos.route.procedureVersion.title": "Procedure version",
   "pos.route.project.title": "Project {projectKey}",

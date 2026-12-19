@@ -27,7 +27,8 @@ export type CreateProcedureDraftResult = z.output<typeof CreateProcedureDraftRes
 
 export const SaveProcedureDraftPayload = z.strictObject({
   draftId: zId('drf'),
-  document: zPdlDocument,
+  /** Left out when an author saves edited `yamlText`: the server parses it into the document. */
+  document: zPdlDocument.optional(),
   yamlText: zYamlText.optional(),
   /** `false`: the document must equal the stored one (S08-DR-025). */
   yamlValid: z.boolean().optional(),
@@ -63,7 +64,13 @@ export const DraftContributor = z.strictObject({
 });
 export type DraftContributor = z.output<typeof DraftContributor>;
 
-/** The `getProcedureDraft` result. */
+export const GetProcedureDraftParams = z.strictObject({ draftId: zId('drf') });
+export type GetProcedureDraftParams = z.output<typeof GetProcedureDraftParams>;
+
+/**
+ * The `getProcedureDraft` result. `yamlText` is the text as its author saved it, else the document
+ * printed as text; `null` when that text would be over the size limit.
+ */
 export const ProcedureDraftView = z.strictObject({
   id: zId('drf'),
   procedureId: zId('prc'),
@@ -82,6 +89,27 @@ export const ProcedureDraftView = z.strictObject({
   updatedAt: zInstant,
 });
 export type ProcedureDraftView = z.output<typeof ProcedureDraftView>;
+
+export const ListProcedureDraftsParams = z.strictObject({ procedureId: zId('prc') });
+export type ListProcedureDraftsParams = z.output<typeof ListProcedureDraftsParams>;
+
+/** A draft that can still be edited, submitted or not. */
+export const ProcedureDraftItem = z.strictObject({
+  draftId: zId('drf'),
+  origin: DraftOrigin,
+  baseVersionId: zId('pv').nullable(),
+  stepCount: z.number().int().min(0),
+  lastEditedBy: zAccountId.nullable(),
+  revision: z.number().int().min(1),
+  updatedAt: zInstant,
+});
+export type ProcedureDraftItem = z.output<typeof ProcedureDraftItem>;
+
+/** `listProcedureDrafts`: the open drafts of one procedure, last edited first. */
+export const ListProcedureDraftsResult = z.strictObject({
+  items: z.array(ProcedureDraftItem).max(50),
+});
+export type ListProcedureDraftsResult = z.output<typeof ListProcedureDraftsResult>;
 
 export const JsonPatchOp = z.strictObject({
   op: z.enum(['add', 'remove', 'replace']),

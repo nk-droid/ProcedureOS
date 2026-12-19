@@ -5181,6 +5181,14 @@ export const DEEP_LINK_ROUTES: {
         };
         readonly query: Readonly<Record<string, never>>;
     };
+    readonly procedureDraft: {
+        readonly path: string;
+        readonly params: {
+            readonly procedureId: DeepLinkIdSpec<"prc">;
+            readonly draftId: DeepLinkIdSpec<"drf">;
+        };
+        readonly query: Readonly<Record<string, never>>;
+    };
     readonly procedureCompare: {
         readonly path: string;
         readonly params: {
@@ -11116,6 +11124,14 @@ export const GetMyCapabilitiesResult: z.ZodObject<{
 // @public (undocumented)
 export type GetMyCapabilitiesResult = z.output<typeof GetMyCapabilitiesResult>;
 
+// @public (undocumented)
+export const GetProcedureDraftParams: z.ZodObject<{
+    draftId: z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type GetProcedureDraftParams = z.output<typeof GetProcedureDraftParams>;
+
 // @public
 export const GetProcedureParams: z.ZodObject<{
     procedureId: z.ZodOptional<z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>>;
@@ -12754,6 +12770,38 @@ export type ListFeatureFlagsParams = z.output<typeof ListFeatureFlagsParams>;
 
 // @public
 export const ListIssueSecurityAttestationsParams: z.ZodObject<{}, z.core.$strict>;
+
+// @public (undocumented)
+export const ListProcedureDraftsParams: z.ZodObject<{
+    procedureId: z.ZodType<`prc_${string}`, string, z.core.$ZodTypeInternals<`prc_${string}`, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ListProcedureDraftsParams = z.output<typeof ListProcedureDraftsParams>;
+
+// @public
+export const ListProcedureDraftsResult: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        draftId: z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>;
+        origin: z.ZodEnum<{
+            CHANGE_REVIEW: "CHANGE_REVIEW";
+            AGENT_DRAFT: "AGENT_DRAFT";
+            TEMPLATE: "TEMPLATE";
+            MANUAL: "MANUAL";
+            EXTRACTION: "EXTRACTION";
+            NEW_VERSION: "NEW_VERSION";
+            IMPORT: "IMPORT";
+        }>;
+        baseVersionId: z.ZodNullable<z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>>;
+        stepCount: z.ZodNumber;
+        lastEditedBy: z.ZodNullable<z.ZodString>;
+        revision: z.ZodNumber;
+        updatedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ListProcedureDraftsResult = z.output<typeof ListProcedureDraftsResult>;
 
 // @public
 export const ListProceduresParams: z.ZodObject<{
@@ -14917,6 +14965,28 @@ export const ProcedureCriticality: z.ZodEnum<{
 
 // @public (undocumented)
 export type ProcedureCriticality = z.infer<typeof ProcedureCriticality>;
+
+// @public
+export const ProcedureDraftItem: z.ZodObject<{
+    draftId: z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>;
+    origin: z.ZodEnum<{
+        CHANGE_REVIEW: "CHANGE_REVIEW";
+        AGENT_DRAFT: "AGENT_DRAFT";
+        TEMPLATE: "TEMPLATE";
+        MANUAL: "MANUAL";
+        EXTRACTION: "EXTRACTION";
+        NEW_VERSION: "NEW_VERSION";
+        IMPORT: "IMPORT";
+    }>;
+    baseVersionId: z.ZodNullable<z.ZodType<`pv_${string}`, string, z.core.$ZodTypeInternals<`pv_${string}`, string>>>;
+    stepCount: z.ZodNumber;
+    lastEditedBy: z.ZodNullable<z.ZodString>;
+    revision: z.ZodNumber;
+    updatedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ProcedureDraftItem = z.output<typeof ProcedureDraftItem>;
 
 // @public
 export type ProcedureDraftService = {
@@ -20054,7 +20124,7 @@ export type SaveKind = z.infer<typeof SaveKind>;
 // @public (undocumented)
 export const SaveProcedureDraftPayload: z.ZodObject<{
     draftId: z.ZodType<`drf_${string}`, string, z.core.$ZodTypeInternals<`drf_${string}`, string>>;
-    document: z.ZodType<Record<string, unknown>, Record<string, unknown>, z.core.$ZodTypeInternals<Record<string, unknown>, Record<string, unknown>>>;
+    document: z.ZodOptional<z.ZodType<Record<string, unknown>, Record<string, unknown>, z.core.$ZodTypeInternals<Record<string, unknown>, Record<string, unknown>>>>;
     yamlText: z.ZodOptional<z.ZodString>;
     yamlValid: z.ZodOptional<z.ZodBoolean>;
     saveKind: z.ZodEnum<{

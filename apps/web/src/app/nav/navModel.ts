@@ -258,6 +258,7 @@ const NAV_KEY_BY_ROUTE: Readonly<Record<DeepLinkRouteName, NavItemKey | undefine
   procedures: 'library',
   procedure: 'library',
   procedureVersion: 'library',
+  procedureDraft: 'library',
   procedureCompare: 'library',
   sources: 'library',
   source: 'library',

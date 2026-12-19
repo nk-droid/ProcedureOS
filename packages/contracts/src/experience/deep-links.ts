@@ -100,6 +100,11 @@ export const DEEP_LINK_ROUTES = {
     { procedureId: id('prc'), versionId: id('pv') },
     NONE,
   ),
+  procedureDraft: route(
+    '/procedures/:procedureId/drafts/:draftId',
+    { procedureId: id('prc'), draftId: id('drf') },
+    NONE,
+  ),
   procedureCompare: route(
     '/procedures/:procedureId/compare',
     { procedureId: id('prc') },

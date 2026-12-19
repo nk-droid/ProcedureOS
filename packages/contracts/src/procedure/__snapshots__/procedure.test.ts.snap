@@ -300,6 +300,125 @@ exports[`JSON Schema snapshot (T09-001) > GateResult keeps its shape 1`] = `
 }
 `;
 
+exports[`JSON Schema snapshot (T09-001) > GetProcedureDraftParams keeps its shape 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "draftId": {
+      "maxLength": 32,
+      "type": "string",
+    },
+  },
+  "required": [
+    "draftId",
+  ],
+  "type": "object",
+}
+`;
+
+exports[`JSON Schema snapshot (T09-001) > ListProcedureDraftsParams keeps its shape 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "procedureId": {
+      "maxLength": 32,
+      "type": "string",
+    },
+  },
+  "required": [
+    "procedureId",
+  ],
+  "type": "object",
+}
+`;
+
+exports[`JSON Schema snapshot (T09-001) > ListProcedureDraftsResult keeps its shape 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "baseVersionId": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
+          "draftId": {
+            "maxLength": 32,
+            "type": "string",
+          },
+          "lastEditedBy": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
+          "origin": {
+            "enum": [
+              "MANUAL",
+              "TEMPLATE",
+              "EXTRACTION",
+              "CHANGE_REVIEW",
+              "NEW_VERSION",
+              "AGENT_DRAFT",
+              "IMPORT",
+            ],
+            "type": "string",
+          },
+          "revision": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "stepCount": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer",
+          },
+          "updatedAt": {
+            "maxLength": 24,
+            "type": "string",
+          },
+        },
+        "required": [
+          "draftId",
+          "origin",
+          "baseVersionId",
+          "stepCount",
+          "lastEditedBy",
+          "revision",
+          "updatedAt",
+        ],
+        "type": "object",
+      },
+      "maxItems": 50,
+      "type": "array",
+    },
+  },
+  "required": [
+    "items",
+  ],
+  "type": "object",
+}
+`;
+
 exports[`JSON Schema snapshot (T09-001) > ListProceduresParams keeps its shape 1`] = `
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -329,6 +448,158 @@ exports[`JSON Schema snapshot (T09-001) > ListProceduresParams keeps its shape 1
       "type": "string",
     },
   },
+  "type": "object",
+}
+`;
+
+exports[`JSON Schema snapshot (T09-001) > ProcedureDraftView keeps its shape 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "baseVersionId": {
+      "anyOf": [
+        {
+          "maxLength": 32,
+          "type": "string",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
+    "contributors": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "accountId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string",
+          },
+          "firstAt": {
+            "maxLength": 24,
+            "type": "string",
+          },
+          "lastAt": {
+            "maxLength": 24,
+            "type": "string",
+          },
+          "saves": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer",
+          },
+        },
+        "required": [
+          "accountId",
+          "firstAt",
+          "lastAt",
+          "saves",
+        ],
+        "type": "object",
+      },
+      "maxItems": 200,
+      "type": "array",
+    },
+    "document": {},
+    "documentHash": {
+      "maxLength": 71,
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "type": "string",
+    },
+    "id": {
+      "maxLength": 32,
+      "type": "string",
+    },
+    "lastCompilationErrorCount": {
+      "anyOf": [
+        {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
+    "nodeCount": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "type": "integer",
+    },
+    "origin": {
+      "enum": [
+        "MANUAL",
+        "TEMPLATE",
+        "EXTRACTION",
+        "CHANGE_REVIEW",
+        "NEW_VERSION",
+        "AGENT_DRAFT",
+        "IMPORT",
+      ],
+      "type": "string",
+    },
+    "procedureId": {
+      "maxLength": 32,
+      "type": "string",
+    },
+    "revision": {
+      "maximum": 9007199254740991,
+      "minimum": 1,
+      "type": "integer",
+    },
+    "schemaVersion": {
+      "maxLength": 32,
+      "minLength": 1,
+      "type": "string",
+    },
+    "status": {
+      "enum": [
+        "OPEN",
+        "LOCKED_IN_REVIEW",
+        "CLOSED_PUBLISHED",
+        "ABANDONED",
+      ],
+      "type": "string",
+    },
+    "updatedAt": {
+      "maxLength": 24,
+      "type": "string",
+    },
+    "yamlText": {
+      "anyOf": [
+        {
+          "maxLength": 2097152,
+          "type": "string",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
+    "yamlValid": {
+      "type": "boolean",
+    },
+  },
+  "required": [
+    "id",
+    "procedureId",
+    "status",
+    "origin",
+    "baseVersionId",
+    "document",
+    "documentHash",
+    "yamlText",
+    "yamlValid",
+    "schemaVersion",
+    "nodeCount",
+    "lastCompilationErrorCount",
+    "contributors",
+    "revision",
+    "updatedAt",
+  ],
   "type": "object",
 }
 `;
@@ -599,7 +870,6 @@ exports[`JSON Schema snapshot (T09-001) > SaveProcedureDraftPayload keeps its sh
   },
   "required": [
     "draftId",
-    "document",
     "saveKind",
   ],
   "type": "object",
