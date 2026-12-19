@@ -9,7 +9,12 @@ export type ParsedBody = {
   /** Key names the body carried, for the log line (never values). */
   readonly keys: readonly string[];
   readonly issueKey?: string;
+  /** Only when the question is about the issue the person is on. */
   readonly issueId?: string;
+  /** The issue the person is on, whichever one they ask about. */
+  readonly pageIssueKey?: string;
+  /** `https://<site>` of the page the call came from; only an Atlassian cloud host. */
+  readonly site?: string;
   readonly run?: string;
   readonly clause?: string;
   readonly source?: string;
@@ -54,6 +59,18 @@ function flag(value: unknown): boolean | undefined {
   return undefined;
 }
 
+const CLOUD_HOST = /^[a-z0-9][a-z0-9-]{0,62}\.(?:atlassian\.net|jira\.com)$/i;
+
+/** The site of a page address, or nothing: it only ever becomes a link back to that site. */
+function siteOf(value: unknown): string | undefined {
+  const raw = text(value, 2_048);
+  if (raw === undefined || !URL.canParse(raw)) return undefined;
+  const url = new URL(raw);
+  return url.protocol === 'https:' && url.port === '' && CLOUD_HOST.test(url.hostname)
+    ? `https://${url.hostname}`
+    : undefined;
+}
+
 const first = (...values: (string | undefined)[]): string | undefined =>
   values.find((value) => value !== undefined);
 
@@ -70,17 +87,29 @@ export function parseBody(body: unknown): ParsedBody {
   const confluence = isRecord(context['confluence']) ? context['confluence'] : {};
 
   const keys = [
-    ...new Set([...Object.keys(outer), ...(wrapped === undefined ? [] : Object.keys(wrapped))]),
+    ...new Set([
+      ...Object.keys(outer),
+      ...(wrapped === undefined ? [] : Object.keys(wrapped)),
+      ...Object.keys(context).map((key) => `context.${key}`),
+      ...Object.keys(jira).map((key) => `context.jira.${key}`),
+      ...Object.keys(confluence).map((key) => `context.confluence.${key}`),
+    ]),
   ]
     .slice(0, MAX_KEYS)
     .map((key) => key.slice(0, 40));
 
-  const issueKey = first(
-    text(inputs['issueKey'], CAPS.issueKey),
-    text(jira['issueKey'], CAPS.issueKey),
-  );
-  const issueId = first(text(inputs['issueId'], CAPS.issueId), text(jira['issueId'], CAPS.issueId));
+  const pageIssueKey = text(jira['issueKey'], CAPS.issueKey);
   const run = text(inputs['run'], CAPS.run);
+  // A model may put the issue key in either field. The page's issue ID stands only for its own key.
+  const askedKey = first(text(inputs['issueKey'], CAPS.issueKey), run);
+  const aboutPage =
+    askedKey === undefined || askedKey.toUpperCase() === pageIssueKey?.toUpperCase();
+  const issueKey = first(text(inputs['issueKey'], CAPS.issueKey), pageIssueKey);
+  const issueId = first(
+    text(inputs['issueId'], CAPS.issueId),
+    aboutPage ? text(jira['issueId'], CAPS.issueId) : undefined,
+  );
+  const site = first(siteOf(jira['url']), siteOf(confluence['url']), siteOf(context['url']));
   const clause = text(inputs['clause'], CAPS.clause);
   const source = text(inputs['source'], CAPS.source);
   const pageId = first(
@@ -95,6 +124,8 @@ export function parseBody(body: unknown): ParsedBody {
     keys,
     ...(issueKey === undefined ? {} : { issueKey }),
     ...(issueId === undefined ? {} : { issueId }),
+    ...(pageIssueKey === undefined ? {} : { pageIssueKey }),
+    ...(site === undefined ? {} : { site }),
     ...(run === undefined ? {} : { run }),
     ...(clause === undefined ? {} : { clause }),
     ...(source === undefined ? {} : { source }),

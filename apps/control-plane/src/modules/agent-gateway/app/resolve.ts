@@ -32,6 +32,7 @@ export type RunInput = {
   readonly run?: string | undefined;
   readonly issueKey?: string | undefined;
   readonly issueId?: string | undefined;
+  readonly pageIssueKey?: string | undefined;
 };
 
 const NEED_RUN =
@@ -74,7 +75,14 @@ export async function resolveRun(bus: AgentBusPort, input: RunInput): Promise<st
   }
   const found: Run[] = [];
   for (const issueId of issueIds) found.push(...(await runsOfIssue(bus, issueId, wanted)));
-  return pickRun(found, issueKey);
+  const page = input.pageIssueKey;
+  return pickRun(
+    found,
+    issueKey,
+    page === undefined || page.toUpperCase() === wanted
+      ? ''
+      : ` The person is looking at ${page}; use that key if they mean this issue.`,
+  );
 }
 
 type Run = { readonly runId: string; readonly label: string };
@@ -90,13 +98,13 @@ async function runsOfIssue(
     .map((l) => ({ runId: l.runId, label: `${l.linkRole} link, ${l.linkState}` }));
 }
 
-function pickRun(runs: readonly Run[], subject: string): string {
+function pickRun(runs: readonly Run[], subject: string, hint = ''): string {
   const unique = [...new Map(runs.map((run) => [run.runId, run])).values()];
   const [only] = unique;
   if (only !== undefined && unique.length === 1) return only.runId;
   if (only === undefined) {
     // Same answer whether the run does not exist or the user may not read it.
-    throw new ToolStop('NOT_FOUND', `No run linked to ${subject} is visible to you.`);
+    throw new ToolStop('NOT_FOUND', `No run linked to ${subject} is visible to you.${hint}`);
   }
   throw new ToolStop(
     'NEEDS_INPUT',

@@ -1,13 +1,9 @@
 import { GetSourceResult } from '@procedureos/contracts';
-import type {
-  AgentAnswer,
-  AgentBusPort,
-  AgentCandidate,
-  TraceClauseInput,
-} from '@procedureos/contracts';
+import type { AgentBusPort, AgentCandidate, TraceClauseInput } from '@procedureos/contracts';
 import { untrusted } from '../../domain/text.js';
 import { z } from 'zod';
 import { ToolStop, ask, link, okAnswer, pageOf } from '../answer.js';
+import type { ToolAnswer } from '../answer.js';
 import { UNPINNED_NOTE, resolveSource, scanClauseUsage, useView } from '../resolve.js';
 
 /** The parts of a clause an answer uses; the bus has already checked the whole item. */
@@ -39,7 +35,7 @@ export async function traceClause(
   bus: AgentBusPort,
   input: TraceClauseInput,
   aborted: () => boolean,
-): Promise<AgentAnswer> {
+): Promise<ToolAnswer> {
   const wanted = input.clause;
   if (wanted === undefined) {
     throw new ToolStop('NEEDS_INPUT', 'Say which clause to trace, for example SQ-4.5.');

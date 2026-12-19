@@ -182,8 +182,14 @@ describe('the five tools', () => {
     expect(answer).toMatchObject({
       status: 'OK',
       tool: 'explain-route',
-      data: { route: 'ENHANCED' },
+      data: {
+        route: 'ENHANCED',
+        rules: [
+          { rule: 'applicableQualityRisk', sopClauses: ['SQ-4.3', 'SQ-4.3.1', 'SQ-4.5', 'SQ-4.6'] },
+        ],
+      },
     });
+    expect(answer['summary']).toContain('qualityContext.applicableUnresolvedFinding = true');
   });
 
   it('explain-route and open-obligations find the run through the Jira context', async () => {
@@ -202,6 +208,12 @@ describe('the five tools', () => {
   it('open-obligations: what is open, what it needs and who must act', async () => {
     const answer = await call(U1, 'open-obligations', { run: runId });
     expect(answer).toMatchObject({ status: 'OK', data: { decisionCanBeRecorded: false } });
+    const { blockingTheDecision, followUpsAfterTheDecision } = answer['data'] as Record<
+      string,
+      { key: string }[]
+    >;
+    expect(blockingTheDecision).toHaveLength(6);
+    expect(followUpsAfterTheDecision?.map((o) => o.key)).toEqual(['effectivenessFollowUp']);
   });
 
   it('trace-clause: where a clause is used, with a short excerpt', async () => {

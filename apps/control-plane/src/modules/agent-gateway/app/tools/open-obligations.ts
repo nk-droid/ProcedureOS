@@ -5,13 +5,14 @@ import {
   GetRequiredEvidenceResult,
 } from '@procedureos/contracts';
 import type {
-  AgentAnswer,
   AgentBusPort,
+  ObligationView,
   OpenObligationsInput,
   RequiredEvidenceItem,
 } from '@procedureos/contracts';
 import { untrusted } from '../../domain/text.js';
 import { ask, link, okAnswer, tryAsk } from '../answer.js';
+import type { ToolAnswer } from '../answer.js';
 import { resolveRun } from '../resolve.js';
 
 const MAX_OPEN = 15;
@@ -19,15 +20,16 @@ const MAX_DONE = 10;
 const OPEN_STATUSES = new Set(['ACTIVE', 'REQUIRES_REVIEW']);
 
 /**
- * `open-obligations`: what still stands between the run and its decision. Open and satisfied
- * obligations come from the run, what each needs from the evidence contracts, and the role that
- * must act from the obligation or the contract's reviewer. Whether the decision can be recorded
- * is only told, never done: people record it.
+ * `open-obligations`: what still stands between the run and its decision. Only an
+ * `EXECUTION_GATE` does; a `QUALIFICATION_CONDITION` is a follow-up that stays open after the
+ * decision (the same split as the run's checklist in the web app), and a finished run is blocked
+ * by nothing. What each obligation needs comes from its evidence contract, and the role that must
+ * act from the obligation or the contract's reviewer. People record the decision.
  */
 export async function openObligations(
   bus: AgentBusPort,
   input: OpenObligationsInput,
-): Promise<AgentAnswer> {
+): Promise<ToolAnswer> {
   const runId = await resolveRun(bus, input);
   const run = await ask(bus, 'getExecution', { runId }, ExecutionView);
   const obligations = await ask(
@@ -43,20 +45,18 @@ export async function openObligations(
   );
   if (!evidence.ok) limits.push('The evidence each obligation needs is not available to you.');
 
-  const open = obligations.items.filter((o) => OPEN_STATUSES.has(o.status));
-  const closed = obligations.items.filter((o) => !OPEN_STATUSES.has(o.status));
-  const openShown = open.slice(0, MAX_OPEN).map((o) => {
+  const view = (o: ObligationView) => {
     const item = byObligation.get(o.obligationId);
-    const needs: string[] = [];
-    if (item !== undefined) needs.push('evidence');
-    if (o.approvalRoleKey !== undefined) needs.push('approval');
     const role =
       o.approvalRoleKey ?? item?.nextAction.roleKey ?? item?.contract.reviewerRole?.roleKey;
     return {
       key: o.key,
       status: o.status,
       activatedByRule: o.activatingRuleId ?? null,
-      needs,
+      needs: [
+        ...(item === undefined ? [] : ['evidence']),
+        ...(o.approvalRoleKey === undefined ? [] : ['approval']),
+      ],
       mustAct: role === undefined ? null : { role },
       ...(item === undefined
         ? {}
@@ -73,9 +73,15 @@ export async function openObligations(
             },
           }),
     };
-  });
-  if (open.length > MAX_OPEN) {
-    limits.push(`Only ${String(MAX_OPEN)} of ${String(open.length)} open obligations are listed.`);
+  };
+  const open = obligations.items.filter((o) => OPEN_STATUSES.has(o.status));
+  const closed = obligations.items.filter((o) => !OPEN_STATUSES.has(o.status));
+  const finished = (EXECUTION_TERMINAL_STATES as readonly string[]).includes(run.state);
+  const gates = open.filter((o) => o.lifecycle === 'EXECUTION_GATE');
+  const followUps = open.filter((o) => o.lifecycle === 'QUALIFICATION_CONDITION');
+  const blocking = finished ? [] : gates;
+  if (blocking.length > MAX_OPEN) {
+    limits.push(`Only ${String(MAX_OPEN)} of ${String(blocking.length)} are listed.`);
   }
   if (closed.length > MAX_DONE) {
     limits.push(
@@ -83,29 +89,38 @@ export async function openObligations(
     );
   }
 
-  const decisionReady =
-    open.length === 0 && !(EXECUTION_TERMINAL_STATES as readonly string[]).includes(run.state);
-  const blockedBy = run.blockReasons.map((reason) => ({
-    code: reason.code,
-    mustAct: reason.responsibleRoleKey === undefined ? null : { role: reason.responsibleRoleKey },
-    nextAction: reason.nextAction,
-  }));
+  const shown = blocking.slice(0, MAX_OPEN).map(view);
+  const follow =
+    followUps.length === 0
+      ? ''
+      : ` ${String(followUps.length)} follow-up(s) stay open after the decision and do not block it: ` +
+        `${followUps.map((o) => o.key).join(', ')}.`;
+  const recorded = run.finalDecisionAck;
+  const status = finished
+    ? recorded === undefined
+      ? `is ${run.state} and no longer waits for a decision.`
+      : `is ${run.state}: a person recorded the decision on ${recorded.at}. Nothing blocks it.`
+    : blocking.length === 0
+      ? `is ${run.state}: no obligation blocks the decision. A person records it in ProcedureOS.`
+      : `is ${run.state}: ${String(blocking.length)} obligation(s) must close before the decision: ` +
+        `${shown.map((o) => (o.mustAct === null ? o.key : `${o.key} (${o.mustAct.role})`)).join(', ')}.`;
   return okAnswer({
     tool: 'open-obligations',
-    summary:
-      `Run ${runId} is ${run.state}: ${String(open.length)} obligation(s) open, ` +
-      `${String(closed.length)} resolved. ` +
-      (open.length === 0
-        ? 'Nothing blocks the decision on obligations; a person records it in ProcedureOS.'
-        : 'The decision cannot be recorded until they are resolved.'),
+    summary: `Run ${runId} ${status}${follow}`,
     data: {
       runId,
       state: run.state,
-      counts: run.obligations,
-      open: openShown,
+      ...(recorded === undefined ? {} : { decisionRecordedAt: recorded.at }),
+      blockingTheDecision: shown,
+      followUpsAfterTheDecision: followUps.slice(0, MAX_OPEN).map(view),
       resolved: closed.slice(0, MAX_DONE).map((o) => ({ key: o.key, status: o.status })),
-      blockedBy,
-      decisionCanBeRecorded: decisionReady,
+      runBlockedBy: run.blockReasons.map((reason) => ({
+        code: reason.code,
+        mustAct:
+          reason.responsibleRoleKey === undefined ? null : { role: reason.responsibleRoleKey },
+        nextAction: reason.nextAction,
+      })),
+      decisionCanBeRecorded: !finished && gates.length === 0,
     },
     links: [link('Open the run', 'execution', { runId }, { tab: 'evidence' })],
     limits,

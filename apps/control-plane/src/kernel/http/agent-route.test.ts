@@ -11,6 +11,7 @@ import { createFitVerifier } from '../fit/verify-fit.js';
 import { createLogger, telemetryPseudonyms } from '../logging.js';
 import { NO_ROUTES } from './dispatch.js';
 import type { RouteDispatcher } from './dispatch.js';
+import { appPathOf } from './routes/agent-route.js';
 import type { AgentGatewayService } from './routes/agent-route.js';
 import { DEFAULT_HTTP_LIMITS, buildServer } from './server.js';
 import type { KernelServer } from './server.js';
@@ -234,5 +235,18 @@ describe('POST /v1/agent/:toolKey', () => {
     });
     expect(typeof line?.['durationMs']).toBe('number');
     expect(logLines.join('')).not.toContain('SECRET-VALUE');
+  });
+});
+
+describe('appPathOf', () => {
+  it('reads the app and environment of the verified token, and nothing else', () => {
+    const app = '11111111-2222-3333-4444-555555555555';
+    const env = '66666666-7777-8888-9999-000000000000';
+    expect(appPathOf(`ari:cloud:ecosystem::environment/${app}/${env}`)).toBe(
+      `/jira/apps/${app}/${env}`,
+    );
+    for (const odd of [undefined, '', env, `ari:cloud:ecosystem::environment/${app}/../x`]) {
+      expect(appPathOf(odd)).toBeUndefined();
+    }
   });
 });

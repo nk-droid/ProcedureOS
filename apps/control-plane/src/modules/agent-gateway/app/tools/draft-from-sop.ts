@@ -1,12 +1,8 @@
 import { createHash } from 'node:crypto';
 import { DraftingRunSummary, StartProcedureDraftingResult } from '@procedureos/contracts';
-import type {
-  AgentAnswer,
-  AgentBusPort,
-  AgentCallContext,
-  DraftFromSopInput,
-} from '@procedureos/contracts';
+import type { AgentBusPort, AgentCallContext, DraftFromSopInput } from '@procedureos/contracts';
 import { ToolStop, ask, link, okAnswer, pageOf, stopOf } from '../answer.js';
+import type { ToolAnswer } from '../answer.js';
 import { resolveProcedure, resolveSource } from '../resolve.js';
 
 const REVIEW_NOTE = 'A person must review the draft in ProcedureOS before anything is used.';
@@ -25,7 +21,7 @@ export async function draftFromSop(
   bus: AgentBusPort,
   input: DraftFromSopInput,
   ctx: AgentCallContext,
-): Promise<AgentAnswer> {
+): Promise<ToolAnswer> {
   const { summary: source } = await resolveSource(bus, input);
   const snapshotId = source.currentSnapshotId;
   if (snapshotId === null) {

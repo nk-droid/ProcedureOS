@@ -4,7 +4,6 @@ import type {
   AgentBusFailure,
   AgentBusPort,
   AgentCandidate,
-  AgentLink,
   AgentStatus,
   AgentToolKey,
   DeepLinkRouteName,
@@ -73,13 +72,30 @@ function parseResult<T>(schema: ZodType<T>, result: unknown): T {
 export const pageOf = <T>(item: ZodType<T>) =>
   z.object({ items: z.array(item), nextCursor: z.string().optional() }).loose();
 
+/** A link inside the app, before its site is known. */
+export type AppLink = { readonly label: string; readonly path: string };
+
+/** What a tool returns: an answer whose links are still in-app paths. */
+export type ToolAnswer = Omit<AgentAnswer, 'links'> & { readonly links: readonly AppLink[] };
+
+/** Full addresses when the site is known; no links otherwise, since a bare path leads nowhere. */
+export function withAddresses(answer: ToolAnswer, base: string | undefined): AgentAnswer {
+  return {
+    ...answer,
+    links:
+      base === undefined
+        ? []
+        : answer.links.map(({ label, path }) => ({ label, url: base + path })),
+  };
+}
+
 /** An in-app link; the route grammar rejects an ID or value that does not belong, which throws. */
 export function link(
   label: string,
   route: DeepLinkRouteName,
   params: Readonly<Record<string, string>>,
   query?: Readonly<Record<string, string>>,
-): AgentLink {
+): AppLink {
   return { label, path: buildDeepLink(route, params as never, query as never) };
 }
 
@@ -87,11 +103,11 @@ export type AnswerParts = {
   readonly tool: AgentToolKey;
   readonly summary: string;
   readonly data?: Readonly<Record<string, unknown>>;
-  readonly links?: readonly AgentLink[];
+  readonly links?: readonly AppLink[];
   readonly limits?: readonly string[];
 };
 
-export const okAnswer = (parts: AnswerParts): AgentAnswer => ({
+export const okAnswer = (parts: AnswerParts): ToolAnswer => ({
   status: 'OK',
   tool: parts.tool,
   summary: parts.summary,

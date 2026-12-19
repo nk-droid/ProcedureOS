@@ -5,7 +5,10 @@ describe('parseBody', () => {
   it('reads the flat shape: inputs beside a context', () => {
     expect(
       parseBody({ issueKey: 'QR-101', context: { jira: { issueKey: 'QR-1' }, cloudId: 'x' } }),
-    ).toMatchObject({ issueKey: 'QR-101', keys: ['issueKey', 'context'] });
+    ).toMatchObject({
+      issueKey: 'QR-101',
+      keys: ['issueKey', 'context', 'context.jira', 'context.cloudId', 'context.jira.issueKey'],
+    });
   });
 
   it('reads the wrapped shape {payload: {...inputs, context}}', () => {
@@ -19,14 +22,15 @@ describe('parseBody', () => {
 
   it('uses the context only where the input is absent', () => {
     const context = { jira: { issueKey: 'ctx-1', issueId: 10101 }, confluence: { resourceId: 77 } };
-    expect(parseBody({ issueKey: 'QR-101', context })).toMatchObject({
-      issueKey: 'QR-101',
-      issueId: '10101',
-      pageId: '77',
-    });
-    expect(parseBody({ context })).toMatchObject({ issueKey: 'ctx-1' });
+    const other = parseBody({ issueKey: 'QR-101', context });
+    expect(other).toMatchObject({ issueKey: 'QR-101', pageIssueKey: 'ctx-1', pageId: '77' });
+    // The ID belongs to the issue on screen, not to the one asked about.
+    expect(other).not.toHaveProperty('issueId');
+    expect(parseBody({ run: 'QR-101', context })).not.toHaveProperty('issueId');
+    expect(parseBody({ issueKey: 'CTX-1', context })).toMatchObject({ issueId: '10101' });
+    expect(parseBody({ context })).toMatchObject({ issueKey: 'ctx-1', issueId: '10101' });
     expect(parseBody({ source: '  ', context: { confluence: { contentId: '5' } } })).toEqual({
-      keys: ['source', 'context'],
+      keys: ['source', 'context', 'context.confluence', 'context.confluence.contentId'],
       pageId: '5',
     });
   });

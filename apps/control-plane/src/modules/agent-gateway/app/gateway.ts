@@ -7,7 +7,8 @@ import type {
 } from '@procedureos/contracts';
 import { parseBody } from '../domain/body.js';
 import type { ParsedBody } from '../domain/body.js';
-import { ToolStop, fitAnswer, stopAnswer } from './answer.js';
+import { ToolStop, fitAnswer, stopAnswer, withAddresses } from './answer.js';
+import type { ToolAnswer } from './answer.js';
 import { draftFromSop } from './tools/draft-from-sop.js';
 import { explainRoute } from './tools/explain-route.js';
 import { openObligations } from './tools/open-obligations.js';
@@ -19,7 +20,7 @@ export type ToolRun = (
   input: ParsedBody,
   ctx: AgentCallContext,
   aborted: () => boolean,
-) => Promise<AgentAnswer>;
+) => Promise<ToolAnswer>;
 
 /** One binding per tool. Each reaches data only through the bus port, as the calling agent. */
 export const TOOL_TABLE: Readonly<Record<AgentToolKey, ToolRun>> = {
@@ -59,7 +60,11 @@ export function createAgentGateway(): AgentGateway {
       const input = parseBody(body);
       try {
         const answer = await TOOL_TABLE[toolKey](bus, input, ctx, () => signal.aborted);
-        return { answer: fitAnswer(answer), bodyKeys: input.keys };
+        const base =
+          input.site === undefined || ctx.appPath === undefined
+            ? undefined
+            : input.site + ctx.appPath;
+        return { answer: fitAnswer(withAddresses(answer, base)), bodyKeys: input.keys };
       } catch (error) {
         if (error instanceof ToolStop) {
           return { answer: stopAnswer(toolKey, error), bodyKeys: input.keys };

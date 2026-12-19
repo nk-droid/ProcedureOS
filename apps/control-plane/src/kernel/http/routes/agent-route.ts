@@ -45,6 +45,14 @@ function commandIdFor(idempotencyKey: string): string {
   return id;
 }
 
+const ENVIRONMENT_ARI = /^ari:cloud:ecosystem::environment\/([0-9a-f-]{36})\/([0-9a-f-]{36})$/i;
+
+/** The app's global page on any site, from the environment the verified token names. */
+export function appPathOf(environmentId: string | undefined): string | undefined {
+  const match = ENVIRONMENT_ARI.exec(environmentId ?? '');
+  return match === null ? undefined : `/jira/apps/${String(match[1])}/${String(match[2])}`;
+}
+
 /**
  * The tools' only road to data: the same dispatchers the bus routes use, so token scoping,
  * metering and every pipeline stage (including the agent's own `agent.use` check) apply. A
@@ -133,6 +141,7 @@ export function registerAgentRoute(
       const anyTool = (AGENT_ANY_TOOL_KEYS as readonly string[]).includes(surfaceTool);
       if (!anyTool && surfaceTool !== toolKey) return refuse('FORBIDDEN');
 
+      const appPath = appPathOf(request.fit?.environment.id);
       const started = performance.now();
       const outcome = await gateway.invoke({
         toolKey,
@@ -145,7 +154,11 @@ export function registerAgentRoute(
           signal: request.deadline.signal,
           log: request.log,
         }),
-        ctx: { accountId: principal.accountId, receivedAt: built.context.receivedAt },
+        ctx: {
+          accountId: principal.accountId,
+          receivedAt: built.context.receivedAt,
+          ...(appPath === undefined ? {} : { appPath }),
+        },
         signal: request.deadline.signal,
       });
       request.log.info(

@@ -34,6 +34,8 @@ export const AGENT_ANSWER_MAX_BYTES = 24 * 1024;
 export const ExplainRouteInput = z.strictObject({
   issueKey: z.string().max(64).optional(),
   issueId: z.string().max(20).optional(),
+  /** The issue the person is on, when they ask about another one. */
+  pageIssueKey: z.string().max(64).optional(),
   run: z.string().max(64).optional(),
 });
 export type ExplainRouteInput = z.output<typeof ExplainRouteInput>;
@@ -70,8 +72,8 @@ export type AgentUntrusted = { readonly untrusted: true; readonly text: string }
 export const AGENT_STATUSES = ['OK', 'NEEDS_INPUT', 'NOT_FOUND', 'DENIED', 'ERROR'] as const;
 export type AgentStatus = (typeof AGENT_STATUSES)[number];
 
-/** `path` is the in-app route; `url` only when an absolute address is known. */
-export type AgentLink = { readonly label: string; readonly path: string; readonly url?: string };
+/** A full address: an agent shows a bare in-app path as a link that leads nowhere. */
+export type AgentLink = { readonly label: string; readonly url: string };
 
 export type AgentCandidate = { readonly id: string; readonly title: AgentUntrusted };
 
@@ -120,4 +122,6 @@ export type AgentBusPort = {
 export type AgentCallContext = {
   readonly accountId: string;
   readonly receivedAt: string;
+  /** The app's global page on its site (`/jira/apps/<app>/<environment>`), when known. */
+  readonly appPath?: string;
 };

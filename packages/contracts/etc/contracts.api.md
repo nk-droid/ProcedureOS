@@ -851,6 +851,7 @@ export type AgentBusResult = {
 export type AgentCallContext = {
     readonly accountId: string;
     readonly receivedAt: string;
+    readonly appPath?: string;
 };
 
 // @public (undocumented)
@@ -865,8 +866,7 @@ export type AgentKind = (typeof AGENT_KINDS)[number];
 // @public
 export type AgentLink = {
     readonly label: string;
-    readonly path: string;
-    readonly url?: string;
+    readonly url: string;
 };
 
 // @public (undocumented)
@@ -9795,6 +9795,7 @@ export type ExplainedFact = z.output<typeof ExplainedFact>;
 export const ExplainRouteInput: z.ZodObject<{
     issueKey: z.ZodOptional<z.ZodString>;
     issueId: z.ZodOptional<z.ZodString>;
+    pageIssueKey: z.ZodOptional<z.ZodString>;
     run: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
 
@@ -13600,6 +13601,7 @@ export type OpenCoverageLedgerResult = z.infer<typeof OpenCoverageLedgerResult>;
 export const OpenObligationsInput: z.ZodObject<{
     issueKey: z.ZodOptional<z.ZodString>;
     issueId: z.ZodOptional<z.ZodString>;
+    pageIssueKey: z.ZodOptional<z.ZodString>;
     run: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
 

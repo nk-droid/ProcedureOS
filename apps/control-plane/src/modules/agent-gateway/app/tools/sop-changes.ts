@@ -1,7 +1,8 @@
 import { DiffSourceSnapshotsResult, GetSourceResult } from '@procedureos/contracts';
-import type { AgentAnswer, AgentBusPort, SopChangesInput } from '@procedureos/contracts';
+import type { AgentBusPort, SopChangesInput } from '@procedureos/contracts';
 import { untrusted } from '../../domain/text.js';
 import { ToolStop, ask, link, okAnswer, pageOf } from '../answer.js';
+import type { ToolAnswer } from '../answer.js';
 import { CLAUSE, CLAUSE_ITEM } from './trace-clause.js';
 import { UNPINNED_NOTE, resolveSource, scanClauseUsage, useView } from '../resolve.js';
 import type { ClauseUse } from '../resolve.js';
@@ -19,7 +20,7 @@ export async function sopChanges(
   bus: AgentBusPort,
   input: SopChangesInput,
   aborted: () => boolean,
-): Promise<AgentAnswer> {
+): Promise<ToolAnswer> {
   const { summary: found, partial } = await resolveSource(bus, input);
   const source = await ask(bus, 'getSource', { sourceId: found.sourceId }, GetSourceResult);
   if ('restricted' in source) {
