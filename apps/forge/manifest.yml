@@ -48,6 +48,7 @@ modules:
         - Why did this run get the enhanced route?
         - Which procedures rely on clause SQ-4.5?
         - What changed in the supplier qualification SOP?
+        - In the sample workspace, what is blocking the decision on QR-101?
       actions:
         - pos-explain-route
         - pos-open-obligations
@@ -72,6 +73,11 @@ modules:
       description: >-
         Explain why a run took its route, such as the enhanced route: the rule that fired and the facts behind it. Use for questions like why did this get the enhanced route.
       inputs:
+        workspace:
+          title: Workspace
+          type: string
+          required: false
+          description: 'Put "sample" here only when the person asks about the sample workspace; otherwise leave empty'
         issueKey:
           title: Jira issue key
           type: string
@@ -89,6 +95,11 @@ modules:
       description: >-
         Show what still blocks a run or its decision: open obligations, the evidence or approval each one needs and the role that must act. Use for what is blocking or what is left.
       inputs:
+        workspace:
+          title: Workspace
+          type: string
+          required: false
+          description: 'Put "sample" here only when the person asks about the sample workspace; otherwise leave empty'
         issueKey:
           title: Jira issue key
           type: string
@@ -106,6 +117,11 @@ modules:
       description: >-
         Show which published procedures, steps and obligations rely on an SOP clause such as SQ-4.5. Use when asked where a clause is used or what depends on it.
       inputs:
+        workspace:
+          title: Workspace
+          type: string
+          required: false
+          description: 'Put "sample" here only when the person asks about the sample workspace; otherwise leave empty'
         clause:
           title: Clause
           type: string
@@ -123,6 +139,11 @@ modules:
       description: >-
         Compare the two latest imported versions of an SOP: clauses added, removed or reworded and the procedure parts they affect. Use when asked what changed in the SOP.
       inputs:
+        workspace:
+          title: Workspace
+          type: string
+          required: false
+          description: 'Put "sample" here only when the person asks about the sample workspace; otherwise leave empty'
         source:
           title: SOP
           type: string
@@ -135,6 +156,11 @@ modules:
       description: >-
         Start a procedure draft from an imported SOP for a person to review. It never submits or publishes. Use only when the person clearly asks for a draft; an AI draft uses AI credits.
       inputs:
+        workspace:
+          title: Workspace
+          type: string
+          required: false
+          description: 'Put "sample" here only when the person asks about the sample workspace; otherwise leave empty'
         source:
           title: SOP
           type: string
