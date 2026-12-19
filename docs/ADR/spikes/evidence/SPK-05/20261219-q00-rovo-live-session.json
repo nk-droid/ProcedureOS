@@ -1,0 +1,72 @@
+{
+  "spike": "SPK-05",
+  "question": "Q00",
+  "label": "LIVE",
+  "environment": {
+    "site": "the demo site (URL withheld), Forge development environment, app version 6.26 and the version after it",
+    "callers": "three signed-in browser sessions on the site (U01 to U03); account IDs withheld",
+    "capture": "Rovo chat in Jira and Confluence, 2026-12-19, with the control plane's request log; key names only, values withheld",
+    "data": "the synthetic Northstar demo project and SOP page"
+  },
+  "results": [
+    {
+      "supports": ["Q01", "Q14"],
+      "observation": "The agent deployed with `forge lint` clean and answers in Rovo chat in Jira and in Confluence. Its prompt is a file resource; the actions are listed by key."
+    },
+    {
+      "supports": ["Q02", "Q09"],
+      "observation": "Four `action` modules with actionVerb GET run without a prompt. The one with TRIGGER shows a 'Please review' card with the inputs and the buttons 'Confirm selected' and 'Cancel'; the remote is called only after 'Confirm selected'."
+    },
+    {
+      "supports": ["Q06"],
+      "observation": "The FIT names the action itself, not its endpoint.",
+      "fit": {
+        "app.module.key": "pos-explain-route",
+        "app.module.type": "core:action",
+        "principal": "the signed-in person's account ID",
+        "forwardedTokens": ["user", "app"]
+      }
+    },
+    {
+      "supports": ["Q10"],
+      "observation": "The page context arrives in the request body next to the declared inputs.",
+      "jiraIssuePage": [
+        "issueKey",
+        "orgId",
+        "context.agentId",
+        "context.accountId",
+        "context.jira.url",
+        "context.jira.resourceType",
+        "context.jira.issueKey",
+        "context.jira.issueId",
+        "context.jira.issueType",
+        "context.jira.issueTypeId",
+        "context.jira.projectName",
+        "context.jira.projectKey",
+        "context.jira.projectId"
+      ],
+      "confluencePage": [
+        "source",
+        "clause",
+        "orgId",
+        "context.agentId",
+        "context.accountId",
+        "context.confluence.url",
+        "context.confluence.resourceType",
+        "context.confluence.contentId",
+        "context.confluence.spaceKey",
+        "context.confluence.spaceId"
+      ]
+    },
+    {
+      "supports": ["Q12"],
+      "observation": "`rovo:mcp` deployed with the five action keys under `tools`. An unauthenticated POST to https://mcp.atlassian.com/forge/<app ID> answers 401 with a resource_metadata address for this app."
+    }
+  ],
+  "notProbed": [
+    "an external MCP client (Q13)",
+    "Rovo on other plans (Q14)",
+    "output sizes (Q08)",
+    "retries and invocation IDs (Q11)"
+  ]
+}

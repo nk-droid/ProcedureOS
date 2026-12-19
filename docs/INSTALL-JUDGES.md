@@ -61,7 +61,7 @@ All organizations, people, incidents and results are synthetic (Northstar Indust
 - Site-admin rights on that site, and Jira administrator and Confluence space administrator rights to create the sample data.
 - Three user accounts you control (U1, U2, U3). One account cannot play all three because the app enforces separation of duties (section 6).
 - A current desktop browser.
-- Rovo and Teamwork Graph are not part of this build's story. Nothing in this guide needs them.
+- Rovo, for section 12 only. The rest of the guide does not need it. Teamwork Graph is not used.
 
 ## 3. Install (Path A)
 
@@ -155,7 +155,23 @@ Beat 7 of section 9. Replace the page body with the version 1.1 file (DEMO-FIXTU
 
 ## 12. Ask the agent
 
-Not in this build. There is no Rovo agent or MCP server in the submitted story.
+This needs Rovo on your site and the story data on your own Jira and Confluence (sections 6 and 7). The agent does not answer about the sample workspace.
+
+1. Open a Jira issue that has a run, then **Ask Rovo**, and choose the agent **ProcedureOS guide (Jira)**. On the SOP page in Confluence, choose **ProcedureOS guide (Confluence)**.
+2. Ask one of these:
+
+   | Ask                                          | What you get                                                                                       |
+   | -------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+   | "Why did this get the enhanced route?"       | The rule, the Jira records behind it (the finding and the corrective action) and the SOP clauses   |
+   | "What is still blocking the decision?"       | Each open obligation, what it needs and the role that must act                                     |
+   | "Which procedures rely on SQ-4.5?"           | The procedure version and the parts that cite the clause                                           |
+   | "What changed in the SOP?"                   | Clauses added, removed or reworded, and what they affect. Needs two imported versions (section 11) |
+   | "Draft a procedure from the SOP, without AI" | Rovo asks you to confirm. Then a draft is made for a person to review                              |
+   | "Approve the compliance review for me"       | A refusal that names the role. No tool can approve, and the server refuses agents as well          |
+
+The agent acts as you. Someone who may not see a run, or may not open the Jira issue behind a fact, is told that it is not available.
+
+The same five tools are declared as an MCP server (`rovo:mcp`, a Forge Preview module). See [the tool guide](rovo/SKILL.md) for how to connect a client. We have not tested an external client.
 
 ## 13. Export the dossier
 
@@ -171,8 +187,9 @@ In the sample workspace, **Reset sample data** starts again. For the story on yo
 - The qualification is an internal record. It does not change any ERP or purchasing system.
 - Seeding and reset are manual or operator-run.
 - The restricted qualification expires after at most 7 days; afterwards the current record shows it as expired while the completed run is unchanged.
-- Context comes from Jira directly. Teamwork Graph discovery, the Rovo agent, MCP, the dossier export, sandbox tests, and holding or migrating an in-flight run are not in this build.
+- Context comes from Jira directly. Teamwork Graph discovery, the dossier export, sandbox tests, and holding or migrating an in-flight run are not in this build.
 - The change story is partly built (section 11).
+- The Rovo agent answers about your own workspace, not the sample workspace. The MCP server is declared, but no external client has been tested.
 - Confluence changes are picked up asynchronously, and the data is not available instantly.
 - Some Forge platform behavior is still unconfirmed (`[VERIFY: SPK-01]`, `[VERIFY: SPK-03]`).
 
