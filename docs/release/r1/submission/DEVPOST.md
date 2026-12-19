@@ -56,8 +56,8 @@ All data in the demo is synthetic (a fictional manufacturer, Northstar). The dem
   <!-- claim: agent access and refusal -> apps/control-plane/test/integration/agent-gateway.test.ts "gets DENIED where the user may not act, and nothing about what it may not see", "is refused every controlled command by the command bus, whoever it acts for" -->
 - **A model drafts, code checks, people approve.** A model can propose a procedure from the SOP. Every proposed item must cite a clause; code checks each citation, compiles the result and sends compiler errors back for repair. What comes out is a draft that goes through the same review.
   <!-- claim: drafter -> apps/control-plane/test/integration/extraction-drafting.test.ts "drafts with the model, grounded in the imported clauses", "falls back to the skeleton once the daily allowance is used" -->
-- **A sample workspace for one person.** One button creates a separate workspace with synthetic data and three fictional people to act as, so one person can follow the story and still meet the separation-of-duties refusals.
-  <!-- claim: sample workspace -> apps/control-plane/test/integration/sample-workspace.test.ts "loads within a request, through the command bus, without one Atlassian call", "4. the personas finish QR-101; SoD refuses the reviewer’s own decision" -->
+- **A sample workspace for one person.** One button creates a separate workspace with synthetic data and three fictional people to act as, so one person can follow the story and still meet the separation-of-duties refusals. The agent answers about it too, read-only.
+  <!-- claim: sample workspace -> apps/control-plane/test/integration/sample-workspace.test.ts "loads within a request, through the command bus, without one Atlassian call", "4. the personas finish QR-101; SoD refuses the reviewer’s own decision", "explains a sample run, its finding and its clauses, without one Atlassian call", "starts no draft there, and the live workspace only points to it" -->
 
 ## How we built it: Forge
 
@@ -118,7 +118,7 @@ Two problems passed the unit tests and showed up when we installed the app on a 
 ## Limitations and roadmap
 
 - Scope of this release: one demo story. Not built: holding or migrating a run already in flight when the SOP changes, Teamwork Graph discovery, the dossier export, sandbox comparisons and a visual designer.
-- The Rovo agent answers about your own workspace, not the sample workspace. We have not connected an external MCP client.
+- We have not connected an external MCP client.
 - All data is synthetic. There is no customer data and no production outcome is claimed.
 - The qualification is an internal record. It is not a compliance result and it does not change an ERP.
 - The app has no write scopes, so to follow the story on your own Jira and Confluence you create the issues and the page by hand. The sample workspace needs none of that.
@@ -135,9 +135,9 @@ Install link: `<JUDGE_INSTALL_LINK>`. Steps and expected screens: [INSTALL-JUDGE
 
 ## Category and bonuses
 
-Category: Apps for Specialized Industries `[VERIFY: official rules]`. No bonus prize is claimed in this submission.
+Category: Apps for Specialized Industries `[VERIFY: official rules]`. Bonus: Best Rovo Agent, for the ProcedureOS guide.
 
-<!-- claim: no bonus -> docs/release/r1/official-requirements.md OR-10 -->
+<!-- claim: agent bonus -> apps/forge/manifest.yml (module rovo:agent); apps/control-plane/test/integration/agent-gateway.test.ts "is refused every controlled command by the command bus, whoever it acts for"; live session recorded in docs/ADR/spikes/SPK-05-rovo-mcp.md -->
 
 <!-- DEVPOST TEXT ENDS -->
 
