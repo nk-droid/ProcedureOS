@@ -359,6 +359,34 @@ describe('drafting a procedure from an imported SOP', () => {
       [tenantId],
     );
     expect(usage?.calls).toBe(2);
+
+    // The author corrects the AI's draft as text, without taking it anywhere else.
+    const draftId = String(run['draftId']);
+    const read = async () => ok(await api.query(caller(U1), 'getProcedureDraft', { draftId }));
+    const view = await read();
+    const text = String(view['yamlText']);
+    expect(text.startsWith("schemaVersion: '1.1'\nkey: manufacturing.drafted-ai\n")).toBe(true);
+    expect(ok(await api.query(caller(U1), 'listProcedureDrafts', { procedureId }))).toMatchObject({
+      items: [{ draftId, origin: 'EXTRACTION', stepCount: steps.length }],
+    });
+    const edited = text.replace(/^name: .*$/m, 'name: Corrected by a person');
+    const saved = ok(
+      await api.command(
+        caller(U1),
+        'saveProcedureDraft',
+        { draftId, saveKind: 'EXPLICIT', yamlText: edited },
+        {
+          expected: [
+            { aggregate: 'procedure_draft', id: draftId, revision: Number(view['revision']) },
+          ],
+        },
+      ),
+    );
+    expect(saved['revision']).toBe(Number(view['revision']) + 1);
+    expect(await read()).toMatchObject({
+      yamlText: edited,
+      document: { ...draft?.document, name: 'Corrected by a person' },
+    });
   });
 
   it('falls back to the skeleton once the daily allowance is used', async () => {
