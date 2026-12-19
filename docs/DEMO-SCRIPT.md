@@ -4,12 +4,14 @@ This is the storyboard, shot list and narration for the Codegeist 2026 video. It
 
 **Status:** draft for rehearsal. Beat 7 matches DEMO-FIXTURES (Sources: "Check for changes", the clause comparison and the affected procedure versions). The claims audit (T23-026) has run on the Devpost text; read the narration against `docs/release/r1/claims-audit.csv` if you change it.
 
+**Recorded cut (19 December 2026, 4:39):** the video follows these beats after an animated opening on the problem, and adds three scenes that were built later: the AI drafter's result in the sample workspace (after the import), the ProcedureOS agent in Rovo explaining a route and declining to approve a review (after beat 5), and opening the sample workspace (before the end card). The shot times and narration below are the original plan, not a transcript.
+
 ## Limits and rules
 
 - Hard limit: strictly under 5:00 (300 s). Planned total: **4:35 (275 s)**; acceptable range 255–290 s.
 - Every synthetic object on screen carries its "(SYNTHETIC — Northstar demo)" suffix or a visible SYNTHETIC label. The first title card says the data is fictional.
 - Every compressed wait or hand-off between users shows a lower-third "Time skipped: …".
-- Integration labels show only what is true: this build resolves context from Jira directly, so the label reads "LIVE · Jira direct". Do not show a Teamwork Graph or Rovo label; neither is in this story.
+- Integration labels show only what is true: this build resolves context from Jira directly, so the label reads "LIVE · Jira direct". Do not show a Teamwork Graph label; it is not in this story. Show Rovo only where the ProcedureOS agent really answers.
 - A restricted qualification is never styled green, and the narration says "restricted" each time.
 - No claim of compliance, certification, customers, savings or comparison. The qualification record is an internal ProcedureOS record; say so on screen in beat 6.
 - Record on the prepared site with fresh runs (see DEMO-FIXTURES, "Reset between rehearsals" and "Checks before recording"). Notifications off; browser bookmarks hidden; persona display names only.
@@ -38,7 +40,7 @@ U1, U2 and U3 are the COMPACT_3 personas from DEMO-FIXTURES Part B.
 | End  | 4:25  | 4:35 | 10      | End card                                 | —                  | DEM-009, DEM-010                 |
 |      |       |      | **275** | Total (4:35)                             |                    |                                  |
 
-SEQ-09 and SEQ-12/13/15/16 (active-run change handling, Rovo agent, dossier) are not in the R1 demo cut and are not shown or claimed.
+SEQ-09 and SEQ-12/13/15/16 (active-run change handling, agent, dossier) are not in the R1 demo cut. The recorded cut shows only the agent answering and declining; it shows and claims no other part of them.
 
 ## Beat 1 — The request and what is at stake (0:00–0:30)
 
