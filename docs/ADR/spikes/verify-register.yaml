@@ -4030,7 +4030,7 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
-  - id: vf_e8e2818ba637
+  - id: vf_eeb7131600bf
     spec: S01
     file: docs/release/r1/official-requirements.md
     section: Requirements this repository cannot confirm
@@ -4038,7 +4038,7 @@ entries:
     spikes:
       - SPK-05
     status: OPEN
-  - id: vf_bc3b8d965537
+  - id: vf_d9433b459a49
     spec: S01
     file: docs/release/r1/official-requirements.md
     section: Requirements this repository cannot confirm
@@ -4158,6 +4158,14 @@ entries:
     spikes:
       - SPK-06
     status: OPEN
+  - id: vf_b31929c3d7a6
+    spec: S22
+    file: docs/security/sample-workspace-threat-model.md
+    section: 4. Residual risks and open items
+    text: "[VERIFY: SPK-01 Q01]"
+    spikes:
+      - SPK-01
+    status: OPEN
   - id: vf_907d2a7dd6ec
     spec: S02
     file: apps/control-plane/src/kernel/fit/claim-paths.ts
@@ -4197,6 +4205,14 @@ entries:
     text: "[VERIFY: SPK-01 Q01]"
     spikes:
       - SPK-01
+    status: OPEN
+  - id: vf_644137c022c4
+    spec: S02
+    file: apps/control-plane/src/kernel/fit/surface-registry.ts
+    section: code
+    text: "[VERIFY: SPK-05]"
+    spikes:
+      - SPK-05
     status: OPEN
   - id: vf_144bf5397b89
     spec: S02
@@ -4242,14 +4258,6 @@ entries:
   - id: vf_5bad5d950d1e
     spec: S02
     file: apps/control-plane/src/modules/context/adapters/jira-register/adapter.test.ts
-    section: code
-    text: "[VERIFY: SPK-03]"
-    spikes:
-      - SPK-03
-    status: OPEN
-  - id: vf_a9cbdfc2a7cc
-    spec: S02
-    file: apps/control-plane/src/modules/context/adapters/jira-register/adapter.ts
     section: code
     text: "[VERIFY: SPK-03]"
     spikes:
@@ -4479,6 +4487,14 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
+  - id: vf_48727d0b8010
+    spec: S17
+    file: apps/web/src/app/bridge/forge.ts
+    section: code
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
   - id: vf_cf5974583465
     spec: S17
     file: apps/web/src/app/bridge/forge.ts
@@ -4488,6 +4504,14 @@ entries:
       - SPK-01
     status: OPEN
   - id: vf_64a01fb44555
+    spec: S17
+    file: apps/web/src/app/bridge/forge.ts
+    section: code
+    text: "[VERIFY: SPK-01 Q01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+  - id: vf_ab8bc64b9c70
     spec: S17
     file: apps/web/src/app/bridge/forge.ts
     section: code
@@ -4559,7 +4583,7 @@ entries:
     spikes:
       - SPK-01
     status: OPEN
-  - id: vf_326c8b664d8c
+  - id: vf_cd2dfdac50d1
     spec: S17
     file: apps/web/vite-plugins/designTokens.ts
     section: code
@@ -5436,3 +5460,39 @@ archived:
       - SPK-03
     status: OPEN
     archivedAt: 2026-12-17T04:04:22.591Z
+  - id: vf_e8e2818ba637
+    spec: S01
+    file: docs/release/r1/official-requirements.md
+    section: Requirements this repository cannot confirm
+    text: "[VERIFY: SPK-05]"
+    spikes:
+      - SPK-05
+    status: OPEN
+    archivedAt: 2026-12-19T08:54:04.816Z
+  - id: vf_bc3b8d965537
+    spec: S01
+    file: docs/release/r1/official-requirements.md
+    section: Requirements this repository cannot confirm
+    text: "[VERIFY: SPK-02]"
+    spikes:
+      - SPK-02
+    status: OPEN
+    archivedAt: 2026-12-19T08:54:04.816Z
+  - id: vf_a9cbdfc2a7cc
+    spec: S02
+    file: apps/control-plane/src/modules/context/adapters/jira-register/adapter.ts
+    section: code
+    text: "[VERIFY: SPK-03]"
+    spikes:
+      - SPK-03
+    status: OPEN
+    archivedAt: 2026-12-19T08:54:04.816Z
+  - id: vf_326c8b664d8c
+    spec: S17
+    file: apps/web/vite-plugins/designTokens.ts
+    section: code
+    text: "[VERIFY: SPK-01]"
+    spikes:
+      - SPK-01
+    status: OPEN
+    archivedAt: 2026-12-19T08:54:04.816Z
