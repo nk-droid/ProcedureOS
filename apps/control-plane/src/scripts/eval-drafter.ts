@@ -395,8 +395,8 @@ async function main(argv: string[]): Promise<number> {
     console.error('--runs must be 1 to 20');
     return 2;
   }
-  if (values.sop !== undefined && values.sop !== 'v1.0' && values.sop !== 'v1.1') {
-    console.error('--sop must be v1.0 or v1.1');
+  if (values.sop !== undefined && !['v1.0', 'v1.1', 'adversarial'].includes(values.sop)) {
+    console.error('--sop must be v1.0, v1.1 or adversarial');
     return 2;
   }
   let live: AiProvider | null = null;
