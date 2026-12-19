@@ -19,7 +19,7 @@ Runs the whole control plane on one small virtual machine: PostgreSQL, the API, 
 On the server, as root, with the repository's files in `src/`:
 
 1. Build the image: `docker build -f src/apps/control-plane/Dockerfile --build-arg POS_BUILD_SHA=<commit> --build-arg POS_VERSION=<version> -t pos-control-plane:<commit> src`
-2. Copy `compose.yaml`, `Caddyfile`, `setup.sh` and `apps/control-plane/db/bootstrap-roles.sql` into one folder.
+2. Copy `compose.yaml`, `Caddyfile`, `setup.sh`, `site/` (the privacy policy, served at `/privacy`) and `apps/control-plane/db/bootstrap-roles.sql` into one folder.
 3. Run `setup.sh` with the settings named at the top of the file. The Ollama key goes in on standard input.
 4. Write `.env` with `POS_IMAGE` and `POS_DOMAIN`, then run `docker compose up -d`. Migrations run before the API and the worker start.
 5. Check `https://<domain>/v1/health`.

@@ -1,5 +1,13 @@
-# HTTPS for the API; the certificate is requested and renewed automatically.
+# HTTPS for the API and the public privacy policy; the certificate is requested and renewed
+# automatically.
 {$POS_DOMAIN} {
 	encode gzip
-	reverse_proxy api:8080
+	handle /privacy {
+		root * /srv/site
+		rewrite * /privacy.html
+		file_server
+	}
+	handle {
+		reverse_proxy api:8080
+	}
 }
