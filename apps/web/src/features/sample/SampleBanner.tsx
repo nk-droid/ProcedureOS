@@ -1,9 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Field } from '../../app/ui/Field.js';
 import { Msg, useT } from '../../app/i18n/Msg.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { useSampleState, useSampleStore } from '../../app/sample/useSample.js';
 import './sample.css';
+
+/** Stands in for the people until they are loaded; a raw persona key never shows. */
+const LOADING_LABEL = '…';
 
 /*
  * The bar over every screen while the sample workspace is on (judge path A2): what this is, who the
@@ -15,7 +18,10 @@ export function SampleBanner(): React.JSX.Element | null {
   const store = useSampleStore();
   const t = useT();
   const workspace = usePosQuery('getSampleWorkspace', {}, { enabled: mode === 'sample' });
-  const personas = workspace.data?.result.personas;
+  const listed = workspace.data?.result.personas;
+  // Switching person refetches everything; the list stays as it was until the new answer is there.
+  const [personas, setPersonas] = useState(listed);
+  if (listed !== undefined && listed !== personas) setPersonas(listed);
 
   // A saved persona the server does not list (for example after a reset) falls back to the first.
   const first = personas?.[0]?.key;
@@ -42,7 +48,7 @@ export function SampleBanner(): React.JSX.Element | null {
               }}
             >
               {personas === undefined ? (
-                <option value={persona}>{persona}</option>
+                <option value={persona}>{LOADING_LABEL}</option>
               ) : (
                 personas.map((p) => (
                   <option key={p.key} value={p.key}>

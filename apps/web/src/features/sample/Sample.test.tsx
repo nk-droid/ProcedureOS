@@ -301,6 +301,9 @@ describe('persona switcher', () => {
     const before = requests.length;
     await choose(select!, 'quality-reviewer');
     expect(store.getState().persona).toBe('quality-reviewer');
+    // The names stay while everything refetches; a raw role key never shows.
+    expect(container.querySelectorAll('.pos-sample-bar__select option')).toHaveLength(3);
+    expect(select?.textContent).not.toContain('quality-reviewer');
     await waitFor(() => {
       const later = requests.slice(before);
       expect(later.length).toBeGreaterThan(0);

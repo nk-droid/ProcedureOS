@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, waitFor } from '../../../test/render.js';
 import type { Rendered } from '../../../test/render.js';
+import { posKeys } from '../../query/keys.js';
 import { useAccountName } from '../useAccountName.js';
 
 const forge = vi.hoisted(() => ({
@@ -19,15 +20,14 @@ afterEach(() => {
   forge.getJiraDisplayName.mockReset();
 });
 
-function Name(): React.JSX.Element {
-  return <span>{useAccountName(ACCOUNT)}</span>;
+function Name({ accountId }: { accountId: string }): React.JSX.Element {
+  return <span>{useAccountName(accountId)}</span>;
 }
 
-async function show(): Promise<HTMLElement> {
-  const client = new QueryClient();
+async function show(accountId = ACCOUNT, client = new QueryClient()): Promise<HTMLElement> {
   rendered = await render(
     <QueryClientProvider client={client}>
-      <Name />
+      <Name accountId={accountId} />
     </QueryClientProvider>,
     { intl: false },
   );
@@ -56,5 +56,26 @@ describe('useAccountName', () => {
     await waitFor(() => {
       expect(container.textContent).toBe(ACCOUNT);
     });
+  });
+
+  it('names the sample people from the loaded sample workspace, without asking Jira', async () => {
+    const client = new QueryClient();
+    const container = await show('sample:quality-reviewer', client);
+    expect(container.textContent).toBe('…');
+    client.setQueryData(posKeys.query('getSampleWorkspace', {}), {
+      result: {
+        personas: [{ key: 'quality-reviewer', displayName: 'Tomas Lindqvist', roles: [] }],
+      },
+    });
+    await waitFor(() => {
+      expect(container.textContent).toBe('Tomas Lindqvist');
+    });
+    expect(forge.getJiraDisplayName).not.toHaveBeenCalled();
+  });
+
+  it('names the account that fills the sample workspace', async () => {
+    const container = await show('sample:admin');
+    expect(container.textContent).toBe('Sample administrator');
+    expect(forge.getJiraDisplayName).not.toHaveBeenCalled();
   });
 });
