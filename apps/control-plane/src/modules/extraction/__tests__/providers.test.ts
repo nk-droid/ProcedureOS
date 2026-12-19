@@ -93,17 +93,44 @@ describe('reading model replies', () => {
   it('takes the JSON object out of fences and prose, and checks it', () => {
     const ok = readModelReply('Sure!\n```json\n{"items":[{"key":"a"}]}\n```', Schema);
     expect(ok).toEqual({ ok: true, value: { items: [{ key: 'a' }] } });
-    const bad = readModelReply('{"items":[{"key":"far-too-long-key"}]}', Schema);
+    const bad = readModelReply('{"items":[{"key":["private"]}]}', Schema);
     expect(bad).toMatchObject({
       ok: false,
-      issues: [{ path: '/items/0/key', code: 'TOO_BIG' }],
+      issues: [{ path: '/items/0/key', code: 'INVALID_TYPE' }],
       outputHash: expect.stringMatching(/^sha256:/) as unknown,
     });
-    expect(JSON.stringify(bad)).not.toContain('far-too-long');
+    expect(JSON.stringify(bad)).not.toContain('private');
     expect(readModelReply('no json here', Schema)).toMatchObject({
       ok: false,
       issues: [{ code: 'NOT_JSON' }],
     });
+  });
+
+  it('cuts text over its limit instead of rejecting the reply, but never drops list entries', () => {
+    const Limits = z.object({
+      quote: z.string().max(20),
+      key: z.string().regex(/^[a-z][a-zA-Z0-9]{0,47}$/),
+      stepKey: z.string().regex(/^[a-z][a-zA-Z0-9]{0,47}$/),
+      refs: z.array(z.string()).max(1),
+    });
+    const key = 'k'.repeat(60);
+    const reply = { quote: 'the report must be of the drawing', key, stepKey: key, refs: ['a'] };
+    expect(readModelReply(JSON.stringify(reply), Limits)).toEqual({
+      ok: true,
+      value: {
+        quote: 'the report must be',
+        key: 'k'.repeat(48),
+        stepKey: 'k'.repeat(48),
+        refs: ['a'],
+      },
+    });
+    const bad = [
+      { ...reply, refs: ['a', 'b'] },
+      { ...reply, key: 'Not a key' },
+    ];
+    for (const value of bad) {
+      expect(readModelReply(JSON.stringify(value), Limits).ok).toBe(false);
+    }
   });
 });
 
