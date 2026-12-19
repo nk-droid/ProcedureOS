@@ -272,8 +272,7 @@ export const useView = (use: ClauseUse) => ({
   procedure: use.procedureKey,
   version: use.version,
   versionState: use.state,
-  // The compiler calls a step a node; people do not.
-  kind: use.kind === 'node' ? 'step' : use.kind,
+  kind: use.kind,
   element: use.element,
   sopVersionPinned: use.pinned,
 });

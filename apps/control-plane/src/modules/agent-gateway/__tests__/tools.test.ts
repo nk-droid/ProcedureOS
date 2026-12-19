@@ -715,7 +715,7 @@ describe('trace-clause', () => {
     ...published([
       cites('rule', 'applicableQualityRisk', 'id:SQ-3.3'),
       cites('obligation', 'containment', 'id:SQ-3.3', null),
-      cites('role', '/roles/qualityEngineer', 'id:SQ-3.3'),
+      cites('field', '/roles/qualityEngineer', 'id:SQ-3.3'),
       // Another SOP uses the same clause number.
       cites('evidence', 'otherSop', 'id:SQ-3.3', `snp_${ULID(8)}`),
       cites('rule', 'elsewhere', 'id:SQ-4.5'),
