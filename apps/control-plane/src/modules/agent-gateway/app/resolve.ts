@@ -35,19 +35,29 @@ export type RunInput = {
   readonly pageIssueKey?: string | undefined;
 };
 
+export type ResolvedRun = {
+  readonly runId: string;
+  /** What the answer must say about the choice, for its `limits`. */
+  readonly limits: readonly string[];
+};
+
+/** Other runs of the issue named in an answer. */
+const MAX_OTHER_RUNS = 5;
+
 const NEED_RUN =
   'Say which run: a run id (run_...) or the Jira issue key the run is linked to, for example QR-101.';
 
 /**
  * The run a question is about: an explicit run id, else the Jira issue it is linked to. A key
  * has no direct index, so the most recent readable runs are checked for a link that carries it;
- * an issue ID (from the Jira context) is looked up directly.
+ * an issue ID (from the Jira context) is looked up directly. An issue with several runs means its
+ * newest one, and the answer says so: people know the issue, not the run ids.
  */
-export async function resolveRun(bus: AgentBusPort, input: RunInput): Promise<string> {
+export async function resolveRun(bus: AgentBusPort, input: RunInput): Promise<ResolvedRun> {
   let issueKey = input.issueKey;
   if (input.run !== undefined) {
     const id = normalizeId(input.run, 'run');
-    if (id !== null) return id;
+    if (id !== null) return { runId: id, limits: [] };
     if (!ISSUE_KEY.test(input.run)) {
       throw new ToolStop(
         'NEEDS_INPUT',
@@ -85,7 +95,7 @@ export async function resolveRun(bus: AgentBusPort, input: RunInput): Promise<st
   );
 }
 
-type Run = { readonly runId: string; readonly label: string };
+type Run = { readonly runId: string; readonly linkedAt: string };
 
 async function runsOfIssue(
   bus: AgentBusPort,
@@ -95,24 +105,28 @@ async function runsOfIssue(
   const links = await ask(bus, 'getIssueLinks', { jiraIssueId }, GetIssueLinksResult);
   return links.links
     .filter((l) => key === undefined || l.issue?.key.toUpperCase() === key)
-    .map((l) => ({ runId: l.runId, label: `${l.linkRole} link, ${l.linkState}` }));
+    .map((l) => ({ runId: l.runId, linkedAt: l.createdAt }));
 }
 
-function pickRun(runs: readonly Run[], subject: string, hint = ''): string {
-  const unique = [...new Map(runs.map((run) => [run.runId, run])).values()];
-  const [only] = unique;
-  if (only !== undefined && unique.length === 1) return only.runId;
-  if (only === undefined) {
+function pickRun(runs: readonly Run[], subject: string, hint = ''): ResolvedRun {
+  const newestFirst = [...new Map(runs.map((run) => [run.runId, run])).values()].sort(
+    (a, b) => Date.parse(b.linkedAt) - Date.parse(a.linkedAt),
+  );
+  const [newest, ...older] = newestFirst;
+  if (newest === undefined) {
     // Same answer whether the run does not exist or the user may not read it.
     throw new ToolStop('NOT_FOUND', `No run linked to ${subject} is visible to you.${hint}`);
   }
-  throw new ToolStop(
-    'NEEDS_INPUT',
-    `Several runs are linked to ${subject}. Say which one by run id.`,
-    unique
-      .slice(0, 10)
-      .map((run): AgentCandidate => ({ id: run.runId, title: untrusted(run.label) })),
-  );
+  if (older.length === 0) return { runId: newest.runId, limits: [] };
+  const others = older.slice(0, MAX_OTHER_RUNS).map((run) => run.runId);
+  const more = older.length > others.length ? ' and more' : '';
+  return {
+    runId: newest.runId,
+    limits: [
+      `${String(newestFirst.length)} runs are linked to ${subject}; this is the newest. ` +
+        `Ask by run id for another: ${others.join(', ')}${more}.`,
+    ],
+  };
 }
 
 export type SourceInput = {

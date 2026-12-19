@@ -30,7 +30,7 @@ export async function openObligations(
   bus: AgentBusPort,
   input: OpenObligationsInput,
 ): Promise<ToolAnswer> {
-  const runId = await resolveRun(bus, input);
+  const { runId, limits: runLimits } = await resolveRun(bus, input);
   const run = await ask(bus, 'getExecution', { runId }, ExecutionView);
   const obligations = await ask(
     bus,
@@ -38,7 +38,7 @@ export async function openObligations(
     { runId },
     GetExecutionObligationsResult,
   );
-  const limits: string[] = [];
+  const limits: string[] = [...runLimits];
   const evidence = await tryAsk(bus, 'getRequiredEvidence', { runId }, GetRequiredEvidenceResult);
   const byObligation = new Map<string, RequiredEvidenceItem>(
     evidence.ok ? evidence.value.required.map((item) => [item.obligationId, item]) : [],

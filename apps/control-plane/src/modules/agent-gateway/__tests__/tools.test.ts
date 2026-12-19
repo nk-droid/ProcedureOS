@@ -440,7 +440,7 @@ describe('run resolution', () => {
   });
 
   it('finds a run through the Jira issue ID of the context', async () => {
-    const link = (runId: string) => ({
+    const link = (runId: string, createdAt: string = AT) => ({
       linkId: `ilk_${ULID(1)}`,
       runId,
       linkRole: 'ORIGIN_REQUEST',
@@ -449,7 +449,7 @@ describe('run resolution', () => {
       viewerAccess: 'VISIBLE',
       issue: { key: 'QR-101' },
       mirrorNotice: 'JIRA_STATUS_IS_NOT_PROCEDURE_STATE',
-      createdAt: AT,
+      createdAt,
     });
     const one = fakeBus({
       getIssueLinks: () => ok({ links: [link(RUN)] }),
@@ -463,11 +463,17 @@ describe('run resolution', () => {
     expect(answer.status).toBe('OK');
     expect(one.calls[0]).toMatchObject({ name: 'getIssueLinks', params: { jiraIssueId: '10101' } });
 
-    const many = fakeBus({ getIssueLinks: () => ok({ links: [link(RUN), link(RUN2)] }) });
+    // Several runs: the newest one, and the answer names the others.
+    const many = fakeBus({
+      getIssueLinks: () =>
+        ok({ links: [link(RUN), link(RUN2, new Date(Date.parse(AT) + 1000).toISOString())] }),
+      getExecution: () => ok(execution({ runId: RUN2, currentDecision: undefined })),
+    });
     const several = await run('explain-route', { issueId: '10101' }, many.bus);
-    expect(several.status).toBe('NEEDS_INPUT');
-    expect(several.candidates?.map((c) => c.id)).toEqual([RUN, RUN2]);
-    expect(several.candidates?.[0]?.title).toMatchObject({ untrusted: true });
+    expect(several.status).toBe('OK');
+    expect(many.calls[1]).toMatchObject({ name: 'getExecution', params: { runId: RUN2 } });
+    expect(several.limits.join(' ')).toContain('2 runs are linked to this issue');
+    expect(several.limits.join(' ')).toContain(RUN);
 
     const none = fakeBus({ getIssueLinks: () => ok({ links: [] }) });
     expect((await run('explain-route', { issueId: '10101' }, none.bus)).status).toBe('NOT_FOUND');

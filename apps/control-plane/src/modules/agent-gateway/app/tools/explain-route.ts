@@ -70,7 +70,7 @@ export async function explainRoute(
   bus: AgentBusPort,
   input: ExplainRouteInput,
 ): Promise<ToolAnswer> {
-  const runId = await resolveRun(bus, input);
+  const { runId, limits: runLimits } = await resolveRun(bus, input);
   const run = await ask(bus, 'getExecution', { runId }, ExecutionView);
   const links = [link('Open the run', 'execution', { runId }, { tab: 'context' })];
   const decision = run.currentDecision;
@@ -85,10 +85,11 @@ export async function explainRoute(
       summary: `Run ${runId} is ${run.state} and has no recorded routing decision yet.`,
       data: { ...base, route: null, rules: [] },
       links,
+      limits: runLimits,
     });
   }
 
-  const limits: string[] = [];
+  const limits: string[] = [...runLimits];
   const explained = await tryAsk(
     bus,
     'getDecisionExplanation',
