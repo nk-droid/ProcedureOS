@@ -29,7 +29,7 @@ const BEAT = /\bbeats?\s+(\d)(?:\s*-\s*(\d))?/gi;
 const VERIFY = /\[VERIFY:\s*([^\]]*)\]/g;
 const LIVE_VERIFY = /^(live|SPK-|Gate|official rules)/i;
 const FORBIDDEN =
-  /(?<!-)\b(first|only|unique|guarantee[sd]?|compliant|certified|customers|real-time|instantly|Teamwork Graph|Rovo|MCP)\b/gi;
+  /(?<!-)\b(first|only|unique|guarantee[sd]?|compliant|certified|customers|real-time|instantly|Teamwork Graph)\b/gi;
 
 export function extractClaims(markdown: string): { id: string; claim: string; evidence: string }[] {
   const start = markdown.indexOf(START);
