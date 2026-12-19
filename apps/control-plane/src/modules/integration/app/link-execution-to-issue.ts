@@ -54,8 +54,10 @@ export function linkExecutionToIssueCommand(
       ) {
         throw new DomainRejection('FORBIDDEN', { reason: 'NOT_RUN_INITIATOR' });
       }
-      const visible = await deps.issues.visibleIssueIds(trusted, [payload.jiraIssueId]);
-      if (!visible.has(payload.jiraIssueId)) {
+      const issue = (await deps.issues.visibleIssues(trusted, [payload.jiraIssueId])).get(
+        payload.jiraIssueId,
+      );
+      if (issue === undefined) {
         throw new DomainRejection('SOURCE_ACCESS_DENIED', { reason: 'ISSUE_NOT_BROWSABLE' });
       }
       const { link, replayed } = await service.recordIssueLink(tx, trusted, ctx.ids, {
@@ -71,7 +73,7 @@ export function linkExecutionToIssueCommand(
           refs: { executionId: payload.runId },
         });
       }
-      return { result: { link: issueLinkView(link, true), replayed }, revisions: {} };
+      return { result: { link: issueLinkView(link, issue), replayed }, revisions: {} };
     },
   });
 }

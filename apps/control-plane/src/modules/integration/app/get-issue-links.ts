@@ -73,11 +73,11 @@ export function getIssueLinksQuery(deps: IssueLinkModuleDeps) {
         );
         if (decision.allowed) readable.push(link);
       }
-      const issueVisible =
-        readable.length > 0 &&
-        deps.issues !== undefined &&
-        (await deps.issues.visibleIssueIds(trusted, [jiraIssueId])).has(jiraIssueId);
-      const links: IssueLinkView[] = readable.map((link) => issueLinkView(link, issueVisible));
+      const issue =
+        readable.length === 0
+          ? undefined
+          : (await deps.issues?.visibleIssues(trusted, [jiraIssueId]))?.get(jiraIssueId);
+      const links: IssueLinkView[] = readable.map((link) => issueLinkView(link, issue));
       return { links };
     },
   });

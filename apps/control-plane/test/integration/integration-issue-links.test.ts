@@ -75,11 +75,20 @@ const runs: IssueLinkRunReader = {
   },
 };
 
+const JIRA_NOW = {
+  key: 'QR-101',
+  statusName: 'In Progress',
+  statusCategory: 'IN_PROGRESS',
+} as const;
+
 const issues: IssueVisibility = {
-  visibleIssueIds: (ctx, issueIds) =>
+  visibleIssues: (ctx, issueIds) =>
     Promise.resolve(
-      new Set(
-        ctx.principal.type === 'USER' && browsable.has(ctx.principal.accountId) ? issueIds : [],
+      new Map(
+        (ctx.principal.type === 'USER' && browsable.has(ctx.principal.accountId)
+          ? issueIds
+          : []
+        ).map((id) => [id, JIRA_NOW]),
       ),
     ),
 };
@@ -200,14 +209,15 @@ describe('getIssueLinks', () => {
   it('returns the runs linked to the issue, with the key only to someone who can browse it', async () => {
     ok(await link(starter));
     const seen = ok(await issueLinks(starter));
-    const list = seen['links'] as { runId: string; viewerAccess: string }[];
+    const list = seen['links'] as { runId: string; viewerAccess: string; issue?: unknown }[];
     expect(list.map((l) => l.runId)).toEqual([runId]);
-    expect(list[0]?.viewerAccess).toBe('VISIBLE');
+    expect(list[0]).toMatchObject({ viewerAccess: 'VISIBLE', issue: JIRA_NOW });
     const limited = ok(await issueLinks(viewer)) as { links: { viewerAccess: string }[] };
     expect(limited.links[0]?.viewerAccess).toBe('VISIBLE');
     browsable.delete(VIEWER);
     const noBrowse = ok(await issueLinks(viewer)) as { links: { viewerAccess: string }[] };
     expect(noBrowse.links[0]?.viewerAccess).toBe('ACCESS_LIMITED');
+    expect(noBrowse.links[0]).not.toHaveProperty('issue');
   });
 
   it("shows a participant-only user the runs they take part in, and nothing of other people's runs", async () => {

@@ -189,8 +189,17 @@ export async function startDemoWorld(
       links: new ExecutionIssueLinkRepository(clock),
       // The browse proof as the signed-in user: every persona can see the request issue.
       issues: {
-        visibleIssueIds: (_ctx, issueIds) =>
-          Promise.resolve(new Set(issueIds.filter((id) => id === QR_101_ISSUE_ID))),
+        visibleIssues: (_ctx, issueIds) =>
+          Promise.resolve(
+            new Map(
+              issueIds
+                .filter((id) => id === QR_101_ISSUE_ID)
+                .map((id) => [
+                  id,
+                  { key: 'QR-101', statusName: 'In Progress', statusCategory: 'IN_PROGRESS' },
+                ]),
+            ),
+          ),
       },
     },
   });

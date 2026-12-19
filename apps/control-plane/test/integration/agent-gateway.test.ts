@@ -194,6 +194,7 @@ describe('the five tools', () => {
 
   it('explain-route and open-obligations find the run through the Jira context', async () => {
     const context = { jira: { issueKey: 'QR-101', issueId: QR_101_ISSUE_ID } };
+    const elsewhere = { jira: { issueKey: 'QR-900', issueId: '90000' } };
     const byIssue = await call(U1, 'explain-route', { context }, 'pos-explain-route-ep');
     expect(byIssue).toMatchObject({ status: 'OK', data: { runId, route: 'ENHANCED' } });
     const wrapped = await call(
@@ -203,6 +204,9 @@ describe('the five tools', () => {
       'pos-open-obligations',
     );
     expect(wrapped).toMatchObject({ status: 'OK', data: { runId } });
+    // Asked by key from another issue's page: the named issue's run, through its current key.
+    const named = await call(U1, 'explain-route', { issueKey: 'qr-101', context: elsewhere });
+    expect(named).toMatchObject({ status: 'OK', data: { runId } });
   });
 
   it('open-obligations: what is open, what it needs and who must act', async () => {

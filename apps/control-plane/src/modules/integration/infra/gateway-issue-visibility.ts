@@ -12,19 +12,24 @@ export type VisibilityJiraClients = (call: GatewayCall) => Pick<JiraClient, 'vis
  */
 export function gatewayIssueVisibility(jira: VisibilityJiraClients): IssueVisibility {
   return {
-    async visibleIssueIds(ctx: TrustedContext, issueIds) {
+    async visibleIssues(ctx: TrustedContext, issueIds) {
       const person =
         ctx.principal.type === 'USER' || ctx.principal.type === 'AGENT_ON_BEHALF_OF_USER';
-      if (!person || issueIds.length === 0) return new Set();
+      if (!person || issueIds.length === 0) return new Map();
       try {
         const { visible } = await jira({
           ctx,
           operationClass: 'DISPLAY_READ',
           as: 'USER',
         }).visibleIssueIds(issueIds);
-        return new Set(visible.map((issue) => issue.id));
+        return new Map(
+          visible.map(({ id, key, statusName, statusCategory }) => [
+            id,
+            { key, statusName, statusCategory },
+          ]),
+        );
       } catch {
-        return new Set();
+        return new Map();
       }
     },
   };
