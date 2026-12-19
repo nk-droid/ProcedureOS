@@ -14,7 +14,7 @@ import type {
   SourcePrincipalMode,
   SourceRepresentation,
 } from '../ports/confluence-source.port.js';
-import { requireUserMode } from '../ports/confluence-source.port.js';
+import { requireUserMode, requireUserTokenForProof } from '../ports/confluence-source.port.js';
 
 /** A user-mode source-import call: the only call that may read a page body (S15-DR-016). */
 export type SourceImportCall = GatewayCall & {
@@ -111,9 +111,18 @@ export class GatewayConfluenceSource implements ConfluenceSourcePort {
     as: SourcePrincipalMode,
     pageId: string,
   ): Promise<PageReadAccess> {
-    requireUserMode(ctx, as);
+    requireUserTokenForProof(ctx, as);
     try {
-      await this.getPageVersionMetadata(ctx, 'USER', pageId);
+      // An agent has no version-metadata cell in the gateway policy; its proof is a display read.
+      const client = this.#clients.forMetadata({
+        ctx,
+        operationClass:
+          ctx.principal.type === 'AGENT_ON_BEHALF_OF_USER'
+            ? 'DISPLAY_READ'
+            : 'SOURCE_VERSION_METADATA',
+        as: 'USER',
+      });
+      meta(await client.getPageVersionMetadata(pageId));
       return 'ALLOWED';
     } catch (error) {
       if (error instanceof GatewayError && error.code === 'SOURCE_ACCESS_DENIED') return 'DENIED';

@@ -43,7 +43,7 @@ describe('ViewerAccessService (S04-DR-131)', () => {
     expect(port.calls).toEqual(['1', '1', '2']);
   });
 
-  it('fails closed without caching on errors, and for agents or a missing user token', async () => {
+  it('fails closed without caching on errors, and for a missing user token', async () => {
     const port = confluence(new GatewayError('SOURCE_UNAVAILABLE'), 'ALLOWED');
     const access = new ViewerAccessService(port);
     expect(await access.canRead(viewer, '1', at(0))).toBe(false);
@@ -56,7 +56,15 @@ describe('ViewerAccessService (S04-DR-131)', () => {
         toolKey: 't',
       },
     } as never);
-    expect(await access.canRead(agent, '1', at(1))).toBe(false);
+    // An agent acts for its user with that user's token: the same answer as the user's.
+    expect(await access.canRead(agent, '1', at(1))).toBe(true);
+    expect(
+      await access.canRead(
+        trustedContext({ ...agent, tokens: { user: false, app: true } }),
+        '2',
+        at(1),
+      ),
+    ).toBe(false);
     expect(
       await access.canRead(trustedContext({ tokens: { user: false, app: true } }), '1', at(1)),
     ).toBe(false);

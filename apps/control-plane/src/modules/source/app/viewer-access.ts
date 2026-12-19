@@ -34,7 +34,13 @@ export class ViewerAccessService {
 
   async canRead(ctx: TrustedContext, pageId: string, now: Instant): Promise<boolean> {
     const { principal } = ctx;
-    if (principal.type !== 'USER' || !ctx.tokens.user) return false;
+    // An agent acts for its user with that user's own token, so it reads what the user reads.
+    if (
+      (principal.type !== 'USER' && principal.type !== 'AGENT_ON_BEHALF_OF_USER') ||
+      !ctx.tokens.user
+    ) {
+      return false;
+    }
     const key = `${ctx.tenantId}\u0000${principal.accountId}\u0000${pageId}`;
     const at = Date.parse(now);
     const cached = this.#entries.get(key);

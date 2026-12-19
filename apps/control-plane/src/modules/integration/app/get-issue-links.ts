@@ -54,7 +54,9 @@ export function getIssueLinksQuery(deps: IssueLinkModuleDeps) {
       Promise.resolve(
         RUN_REGISTER(
           ctx.receivedAt,
-          ctx.principal.type === 'USER' ? [ctx.principal.accountId] : [],
+          ctx.principal.type === 'USER' || ctx.principal.type === 'AGENT_ON_BEHALF_OF_USER'
+            ? [ctx.principal.accountId]
+            : [],
         ),
       ),
     async handler({ trusted, tx }, { jiraIssueId }) {

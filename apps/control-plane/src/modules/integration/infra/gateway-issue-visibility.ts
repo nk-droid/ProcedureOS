@@ -6,13 +6,16 @@ export type VisibilityJiraClients = (call: GatewayCall) => Pick<JiraClient, 'vis
 
 /**
  * The browse proof over the S15 gateway: one `id in (...)` search as the signed-in user
- * (`DISPLAY_READ`, S15 design §7.4). Only people have the right to prove access; an app or job
- * principal sees nothing, and a gateway failure fails closed (nothing is visible).
+ * (`DISPLAY_READ`, S15 design §7.4). Only people, and agents acting for them, have the right to
+ * prove access; an app or job principal sees nothing, and a gateway failure fails closed (nothing
+ * is visible).
  */
 export function gatewayIssueVisibility(jira: VisibilityJiraClients): IssueVisibility {
   return {
     async visibleIssueIds(ctx: TrustedContext, issueIds) {
-      if (ctx.principal.type !== 'USER' || issueIds.length === 0) return new Set();
+      const person =
+        ctx.principal.type === 'USER' || ctx.principal.type === 'AGENT_ON_BEHALF_OF_USER';
+      if (!person || issueIds.length === 0) return new Set();
       try {
         const { visible } = await jira({
           ctx,

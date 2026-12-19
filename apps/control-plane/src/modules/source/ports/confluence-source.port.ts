@@ -71,3 +71,14 @@ export function requireUserMode(ctx: TrustedContext, as: SourcePrincipalMode): v
     throw new GatewayError('FORBIDDEN', { detail: { policyReason: 'PRINCIPAL_MODE' } });
   }
 }
+
+/**
+ * The read-access proof for a page runs as the invoking user's own token, for a person or for an
+ * agent acting for one (S00 §19.9: display reads are allowed to agents). It reads no body.
+ */
+export function requireUserTokenForProof(ctx: TrustedContext, as: SourcePrincipalMode): void {
+  const person = ctx.principal.type === 'USER' || ctx.principal.type === 'AGENT_ON_BEHALF_OF_USER';
+  if (as !== 'USER' || !person || !ctx.tokens.user) {
+    throw new GatewayError('FORBIDDEN', { detail: { policyReason: 'PRINCIPAL_MODE' } });
+  }
+}
