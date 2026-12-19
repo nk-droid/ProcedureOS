@@ -194,7 +194,10 @@ const runtime = {
   DATABASE_URL_KERNEL: postgresUrl(),
   DB_POOL_APP_MAX: int(1, 100).default(10),
   DB_POOL_KERNEL_MAX: int(1, 50).default(4),
-  /** KMS key ARN or alias; a file path is accepted only when `POS_ENV=local`. */
+  /**
+   * KMS key ARN or alias; a file path is accepted only when `POS_ENV=local`. Optional everywhere
+   * while no code signs artifacts (D-08 is still proposed); the first signer must require it again.
+   */
   ARTIFACT_SIGNING_KEY_REF: z.string().min(1).max(1024).optional(),
 };
 
@@ -325,12 +328,12 @@ export function crossFieldProblems(role: PosRole, cfg: CommonParsed): ConfigProb
     if (cfg.DB_SSL_MODE === 'disable') problems.push({ key: 'DB_SSL_MODE', reason: 'invalid' });
     if (cfg.POS_BUILD_SHA === undefined) problems.push({ key: 'POS_BUILD_SHA', reason: 'missing' });
     if (cfg.POS_VERSION === undefined) problems.push({ key: 'POS_VERSION', reason: 'missing' });
-    if (role !== 'migrate') {
-      if (cfg.ARTIFACT_SIGNING_KEY_REF === undefined) {
-        problems.push({ key: 'ARTIFACT_SIGNING_KEY_REF', reason: 'missing' });
-      } else if (!isKmsKeyRef(cfg.ARTIFACT_SIGNING_KEY_REF)) {
-        problems.push({ key: 'ARTIFACT_SIGNING_KEY_REF', reason: 'invalid' });
-      }
+    if (
+      role !== 'migrate' &&
+      cfg.ARTIFACT_SIGNING_KEY_REF !== undefined &&
+      !isKmsKeyRef(cfg.ARTIFACT_SIGNING_KEY_REF)
+    ) {
+      problems.push({ key: 'ARTIFACT_SIGNING_KEY_REF', reason: 'invalid' });
     }
     if (role === 'api' && cfg.POS_DATA_REGION === undefined) {
       problems.push({ key: 'POS_DATA_REGION', reason: 'missing' });

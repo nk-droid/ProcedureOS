@@ -287,12 +287,11 @@ describe('environment rules', () => {
     ]);
   });
 
-  it('requires build identity, a KMS signing key and a data region outside local', () => {
+  it('requires build identity and a data region outside local, and checks a signing key if set', () => {
     const staging: Env = { ...LOCAL_API, POS_ENV: 'staging' };
     expect(problemsOf(() => loadConfig('api', staging, opts))).toEqual([
       { key: 'POS_BUILD_SHA', reason: 'missing' },
       { key: 'POS_VERSION', reason: 'missing' },
-      { key: 'ARTIFACT_SIGNING_KEY_REF', reason: 'missing' },
       { key: 'POS_DATA_REGION', reason: 'missing' },
     ]);
     expect(
@@ -300,6 +299,10 @@ describe('environment rules', () => {
         loadConfig('api', { ...PROD_API, ARTIFACT_SIGNING_KEY_REF: '/keys/local.key' }, opts),
       ),
     ).toEqual([{ key: 'ARTIFACT_SIGNING_KEY_REF', reason: 'invalid' }]);
+    const unsigned = Object.fromEntries(
+      Object.entries(PROD_API).filter(([key]) => key !== 'ARTIFACT_SIGNING_KEY_REF'),
+    );
+    expect(loadConfig('api', unsigned, opts).ARTIFACT_SIGNING_KEY_REF).toBeUndefined();
     const local = loadConfig('api', { ...LOCAL_API, ARTIFACT_SIGNING_KEY_REF: '/keys/a' }, opts);
     expect(local.ARTIFACT_SIGNING_KEY_REF).toBe('/keys/a');
     expect(
