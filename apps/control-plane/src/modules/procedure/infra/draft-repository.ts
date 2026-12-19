@@ -101,6 +101,46 @@ export async function countOpenDrafts(
   return Number(row.count);
 }
 
+export type OpenDraft = Pick<
+  StoredDraft,
+  'id' | 'origin' | 'baseVersionId' | 'nodeCount' | 'contributors' | 'updatedAt' | 'revision'
+>;
+
+/** The procedure's drafts still open, last edited first. */
+export async function listOpenDrafts(
+  tx: Tx,
+  tenantId: TenantId,
+  procedureId: string,
+): Promise<OpenDraft[]> {
+  const rows = await db(tx)
+    .selectFrom('procedure_drafts')
+    .select([
+      'id',
+      'origin',
+      'base_version_id',
+      'node_count',
+      'contributors',
+      'updated_at',
+      'revision',
+    ])
+    .where('tenant_id', '=', tenantId)
+    .where('procedure_id', '=', procedureId)
+    .where('status', '=', 'OPEN')
+    .orderBy('updated_at', 'desc')
+    .orderBy('id', 'desc')
+    .limit(50)
+    .execute();
+  return rows.map((row) => ({
+    id: row.id,
+    origin: row.origin,
+    baseVersionId: row.base_version_id,
+    nodeCount: row.node_count,
+    contributors: row.contributors as DraftContributor[],
+    updatedAt: row.updated_at,
+    revision: Number(row.revision),
+  }));
+}
+
 export type NewDraft = {
   readonly id: string;
   readonly procedureId: string;

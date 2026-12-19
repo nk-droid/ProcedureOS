@@ -2,6 +2,7 @@ import { PROCEDURE_DRAFT_AGGREGATE } from '@procedureos/contracts';
 import type { Instant } from '@procedureos/contracts';
 import { DomainRejection, fieldError, tableAggregateLock } from '@procedureos/kernel';
 import type { HandlerContext, ResolvedResource } from '@procedureos/kernel';
+import { parsePdl } from '@procedureos/pdl';
 import type { StoredDraft } from '../infra/draft-repository.js';
 import type { StoredProcedure } from '../infra/procedure-repository.js';
 
@@ -51,5 +52,23 @@ export function assertOpen(draft: Pick<StoredDraft, 'status'>): void {
   throw new DomainRejection('PRECONDITION_FAILED', {
     fieldErrors: [fieldError(['payload', 'draftId'], `CUSTOM:${code}`)],
     reason: code,
+  });
+}
+
+/**
+ * The document of PDL text an author typed. Text that does not parse is `VALIDATION_FAILED`
+ * (`YAML_INVALID`); the second field error names the line: `payload.yamlText.lines[12]`.
+ */
+export function documentFromText(yamlText: string): Record<string, unknown> {
+  const parsed = parsePdl(yamlText);
+  if (parsed.ok) return structuredClone(parsed.value) as Record<string, unknown>;
+  const line = parsed.diagnostics.find((d) => d.severity === 'ERROR')?.location.range?.start.line;
+  const path = ['payload', 'yamlText'];
+  throw new DomainRejection('VALIDATION_FAILED', {
+    fieldErrors: [
+      fieldError(path, 'CUSTOM:YAML_INVALID'),
+      ...(line === undefined ? [] : [fieldError([...path, 'lines', line], 'CUSTOM:YAML_INVALID')]),
+    ],
+    reason: 'YAML_INVALID',
   });
 }

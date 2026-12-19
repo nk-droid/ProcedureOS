@@ -10,6 +10,7 @@ import type {
 } from '@procedureos/contracts';
 import { KernelInvariantError } from '@procedureos/kernel';
 import type { CommandBus, Secret, TenantJobContext } from '@procedureos/kernel';
+import { printPdl } from '@procedureos/pdl';
 import type { CompileCatalog } from '../modules/compiler/index.js';
 import { OllamaProvider, runDraftingTask } from '../modules/extraction/index.js';
 import type {
@@ -177,6 +178,7 @@ export function busDraftWriter(holder: DrafterBus, ids: IdGenerator): DraftWrite
           payload: {
             draftId,
             document: input.document,
+            yamlText: printPdl(input.document),
             saveKind: 'SYSTEM',
             sourceSnapshotIds: [input.snapshotId],
           },

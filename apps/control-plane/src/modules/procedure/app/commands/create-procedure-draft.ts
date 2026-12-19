@@ -7,7 +7,6 @@ import {
 import type { CreateProcedureDraftResult as Result } from '@procedureos/contracts';
 import { CanonicalJsonError } from '@procedureos/contracts';
 import { DomainRejection, defineCommand, fieldError } from '@procedureos/kernel';
-import { parsePdl } from '@procedureos/pdl';
 import type { HandlerResult } from '@procedureos/kernel';
 import { z } from 'zod';
 import {
@@ -26,6 +25,7 @@ import { countOpenDrafts, insertDraft } from '../../infra/draft-repository.js';
 import { readProcedure } from '../../infra/procedure-repository.js';
 import { versionBelongsTo } from '../../infra/version-repository.js';
 import { procedureResource } from '../catalog.js';
+import { documentFromText } from '../draft-support.js';
 
 const CreateDraftAudit = z.object({
   procedureId: CreateProcedureDraftPayload.shape.procedureId,
@@ -95,9 +95,7 @@ export function createProcedureDraftCommand() {
       // The author may paste the PDL text instead of a parsed document (the web's draft form).
       let document = payload.document;
       if (document === undefined && payload.yamlText !== undefined) {
-        const parsed = parsePdl(payload.yamlText);
-        if (!parsed.ok) throw refuse(['yamlText'], 'YAML_INVALID', 'YAML_INVALID');
-        document = structuredClone(parsed.value) as Record<string, unknown>;
+        document = documentFromText(payload.yamlText);
       }
       document ??= emptyDocument(procedure.key);
       if (document['key'] !== procedure.key) {

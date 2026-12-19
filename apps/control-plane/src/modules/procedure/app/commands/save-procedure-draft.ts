@@ -22,7 +22,12 @@ import {
 } from '../../domain/draft.js';
 import { insertDraftRevision, readDraft, writeDraftSave } from '../../infra/draft-repository.js';
 import { readProcedure } from '../../infra/procedure-repository.js';
-import { assertOpen, draftResource, lockedDraftRevision } from '../draft-support.js';
+import {
+  assertOpen,
+  documentFromText,
+  draftResource,
+  lockedDraftRevision,
+} from '../draft-support.js';
 
 const SaveDraftAudit = z.object({
   draftId: SaveProcedureDraftPayload.shape.draftId,
@@ -39,6 +44,7 @@ const invalid = (path: string[], code: string, reason: string) =>
  * `saveProcedureDraft` (S09 design §5.3, T09-007; S09-DR-010..015, 017): replaces the document of
  * an open draft at the revision `expected` names. The document is kept as sent: it is hashed in
  * JCS form and stored verbatim, never parsed back through a schema that would drop unknown fields.
+ * Saved as `yamlText` alone, the text is parsed here and text that does not parse is refused.
  * It need not compile (S09-AC-005). Past the limits, with another key, or with `yamlValid: false`
  * and a changed document, the save is `VALIDATION_FAILED`. Every kind but `AUTOSAVE` keeps a
  * revision snapshot.
@@ -72,7 +78,16 @@ export function saveProcedureDraftCommand() {
       if (procedure === null)
         throw new DomainRejection('NOT_FOUND', { reason: 'PROCEDURE_NOT_FOUND' });
 
-      const { document } = payload;
+      // The author may save the edited text alone (the web's draft editor).
+      const document =
+        payload.document ??
+        (payload.yamlText === undefined ? undefined : documentFromText(payload.yamlText));
+      if (document === undefined) {
+        throw new DomainRejection('VALIDATION_FAILED', {
+          fieldErrors: [fieldError(['payload', 'document'], 'REQUIRED')],
+          reason: 'DOCUMENT_REQUIRED',
+        });
+      }
       if (document['key'] !== procedure.key) {
         throw invalid(['document', 'key'], 'KEY_MISMATCH', 'DOCUMENT_KEY_MISMATCH');
       }

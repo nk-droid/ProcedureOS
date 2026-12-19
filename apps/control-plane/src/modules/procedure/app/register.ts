@@ -21,8 +21,10 @@ import { archiveProcedureCommand } from './commands/archive-procedure.js';
 import { createProcedureCommand } from './commands/create-procedure.js';
 import { updateProcedureMetadataCommand } from './commands/update-procedure-metadata.js';
 import { getEligibleVersionPreviewQuery } from './queries/get-eligible-version-preview.js';
+import { getProcedureDraftQuery } from './queries/get-procedure-draft.js';
 import { getProcedureQuery } from './queries/get-procedure.js';
 import { getProcedureVersionDiffQuery } from './queries/get-procedure-version-diff.js';
+import { listProcedureDraftsQuery } from './queries/list-procedure-drafts.js';
 import { listProcedureVersionsQuery } from './queries/list-procedure-versions.js';
 import { listProcedureTemplatesQuery } from './queries/list-procedure-templates.js';
 import { listProceduresQuery } from './queries/list-procedures.js';
@@ -91,6 +93,8 @@ export function registerProcedureQueries(
     .register(getProcedureQuery())
     .register(listProceduresQuery())
     .register(listProcedureVersionsQuery())
+    .register(listProcedureDraftsQuery())
+    .register(getProcedureDraftQuery())
     .register(
       getProcedureVersionDiffQuery({
         ...(deps.versions === undefined ? {} : { versions: deps.versions }),

@@ -287,6 +287,89 @@ describe('saveProcedureDraft', () => {
   });
 });
 
+describe('editing a draft as text', () => {
+  const read = (draftId: string, caller = author()) =>
+    world.api.query(caller, 'getProcedureDraft', { draftId });
+
+  it('gives a draft saved as a document as text, in reading order', async () => {
+    const d = await createDraft();
+    const document = doc(d.key, { steps: [{ type: 'end', name: 'Done', id: 'done' }] });
+    ok(await save(d.draftId, 1, { document }));
+    const view = ok(await read(d.draftId));
+    expect(view).toMatchObject({
+      id: d.draftId,
+      procedureId: d.id,
+      status: 'OPEN',
+      origin: 'MANUAL',
+      revision: 2,
+      yamlValid: true,
+      document,
+    });
+    expect(view['yamlText']).toContain(
+      ['steps:', '  - id: done', '    type: end', '    name: Done', ''].join('\n'),
+    );
+  });
+
+  it('saves edited text alone and gives the same text back, comments included', async () => {
+    const d = await createDraft();
+    const yamlText = `# mine\nschemaVersion: '1.1'\nkey: ${d.key}\nname: Edited\nsteps: []\n`;
+    ok(await save(d.draftId, 1, { yamlText }));
+    expect(ok(await read(d.draftId))).toMatchObject({
+      yamlText,
+      document: { key: d.key, name: 'Edited', steps: [] },
+      revision: 2,
+      contributors: [{ accountId: AUTHOR, saves: 2 }],
+    });
+  });
+
+  it('refuses text that does not parse with its line, and keeps the draft', async () => {
+    const d = await createDraft();
+    const broken = await save(d.draftId, 1, {
+      yamlText: `schemaVersion: '1.1'\nkey: ${d.key}\nsteps: [broken\n`,
+    });
+    expect(errorOf(broken)?.code).toBe('VALIDATION_FAILED');
+    expect(errorOf(broken)?.fieldErrors).toMatchObject([
+      { path: 'payload.yamlText', code: 'CUSTOM:YAML_INVALID' },
+      { path: expect.stringMatching(/^payload\.yamlText\.lines\[\d+\]$/) as string },
+    ]);
+    expect(errorOf(await save(d.draftId, 1, {}))?.fieldErrors?.[0]).toMatchObject({
+      path: 'payload.document',
+      code: 'REQUIRED',
+    });
+    expect(ok(await read(d.draftId))['revision']).toBe(1);
+  });
+
+  it('lists the open drafts of a procedure, last edited first', async () => {
+    const first = await createDraft();
+    const second = ok(
+      await world.api.command(author(), 'createProcedureDraft', {
+        procedureId: first.id,
+        origin: 'MANUAL',
+      }),
+    );
+    ok(
+      await save(first.draftId, 1, { document: doc(first.key, { steps: [{ id: 'a' }] }) }, owner()),
+    );
+    const list = async (caller = author()) =>
+      world.api.query(caller, 'listProcedureDrafts', { procedureId: first.id });
+    expect(ok(await list())['items']).toMatchObject([
+      { draftId: first.draftId, stepCount: 1, lastEditedBy: OWNER, revision: 2 },
+      { draftId: second['draftId'], stepCount: 0, lastEditedBy: AUTHOR, revision: 1 },
+    ]);
+    ok(
+      await world.api.command(
+        author(),
+        'abandonProcedureDraft',
+        { draftId: second['draftId'] },
+        expected('procedure_draft', second['draftId'], 1),
+      ),
+    );
+    expect(ok(await list())['items']).toHaveLength(1);
+    expect((await list(world.user(STRANGER))).body.ok).toBe(false);
+    expect((await read(first.draftId, world.user(STRANGER))).body.ok).toBe(false);
+  });
+});
+
 describe('abandonProcedureDraft', () => {
   it('abandons an open draft once', async () => {
     const d = await createDraft();
