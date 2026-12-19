@@ -55,6 +55,12 @@ import type {
   SourceSummary,
   StartExecutionPayload,
   StartExecutionResult,
+  GetProcedureDraftParams,
+  ListProcedureDraftsParams,
+  ListProcedureDraftsResult,
+  ProcedureDraftView,
+  SaveProcedureDraftPayload,
+  SaveProcedureDraftResult,
   SubmitProcedureForReviewPayload,
   SubmitProcedureForReviewResult,
   ValidateProcedurePayload,
@@ -180,6 +186,9 @@ export type QueryCatalog = {
     params: ListProcedureVersionsParams;
     result: ListProcedureVersionsResult;
   };
+  // The draft editor: a draft with its text, and the drafts of a procedure still open.
+  getProcedureDraft: { params: GetProcedureDraftParams; result: ProcedureDraftView };
+  listProcedureDrafts: { params: ListProcedureDraftsParams; result: ListProcedureDraftsResult };
   getProcedureVersionDiff: {
     params: GetProcedureVersionDiffParams;
     result: ProcedureVersionDiffView;
@@ -242,6 +251,7 @@ export type CommandCatalog = {
     payload: CreateProcedureDraftPayload;
     result: CreateProcedureDraftResult;
   };
+  saveProcedureDraft: { payload: SaveProcedureDraftPayload; result: SaveProcedureDraftResult };
   validateProcedure: { payload: ValidateProcedurePayload; result: ValidateProcedureResult };
   submitProcedureForReview: {
     payload: SubmitProcedureForReviewPayload;

@@ -49,6 +49,12 @@
   border-top: 1px solid var(--pos-border);
 }
 
+/* In a card of its own the section needs no line above it. */
+.pos-pcard > .pos-draft__section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
 .pos-draft__bar {
   width: 100%;
   height: 8px;
@@ -101,7 +107,12 @@
 .pos-draft__tags {
   display: inline-flex;
   gap: 4px;
-  grid-row: span 2;
+  grid-row: span 3;
+}
+
+.pos-draft__item .pos-button {
+  grid-column: 2;
+  justify-self: start;
 }
 
 .pos-draft__clauses {

@@ -1,7 +1,7 @@
 import { useEffect, useId } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { buildDeepLink } from '@procedureos/contracts';
-import type { DraftingReviewItemKind, DraftingRunView as Run } from '@procedureos/contracts';
+import type { DraftingRunView as Run } from '@procedureos/contracts';
 import { Msg } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
 import { posKeys } from '../../app/query/keys.js';
@@ -13,13 +13,8 @@ import { Lozenge } from '../../app/ui/Lozenge.js';
 import { SEP } from '../../app/ui/Sep.js';
 import { StepGroup, StepRow } from '../../app/ui/StepRow.js';
 import type { StepRowProps } from '../../app/ui/StepRow.js';
-import {
-  DRAFTING_POLL_MS,
-  FALLBACK_COPY,
-  REVIEW_KIND_COPY,
-  STATUS_COPY,
-  isActive,
-} from './copy.js';
+import { DRAFTING_POLL_MS, FALLBACK_COPY, STATUS_COPY, isActive } from './copy.js';
+import { Clause, ReviewItems, useClauseNames } from './ReviewItems.js';
 import './drafting.css';
 
 /*
@@ -102,21 +97,6 @@ function Stages({ run }: { run: Run }): React.JSX.Element {
   );
 }
 
-/** What a person calls a clause: its number, else its heading, else "a clause". */
-function useClauseNames(snapshotId: Run['snapshotId']): (clauseId: string) => string {
-  const clauses = usePosQuery('getSourceClauses', { snapshotId }, { page: { limit: 200 } });
-  const names = new Map<string, string>();
-  for (const item of clauses.data?.result.items ?? []) {
-    if ('restricted' in item) continue;
-    names.set(item.clauseId, item.explicitClauseId ?? item.headingPath.at(-1) ?? '');
-  }
-  return (clauseId) => names.get(clauseId) ?? '';
-}
-
-function Clause({ name }: { name: string }): React.JSX.Element {
-  return name === '' ? <Msg id="pos.drafting.coverage.clause" /> : <>{name}</>;
-}
-
 function Coverage({ run }: { run: Run }): React.JSX.Element {
   const headingId = useId();
   const nameOf = useClauseNames(run.snapshotId);
@@ -143,69 +123,6 @@ function Coverage({ run }: { run: Run }): React.JSX.Element {
             ))}
           </ul>
         </>
-      )}
-    </section>
-  );
-}
-
-function ReviewItems({ run }: { run: Run }): React.JSX.Element {
-  const headingId = useId();
-  const nameOf = useClauseNames(run.snapshotId);
-  const groups = new Map<DraftingReviewItemKind, Run['reviewItems']>();
-  for (const item of run.reviewItems) {
-    groups.set(item.kind, [...(groups.get(item.kind) ?? []), item]);
-  }
-  return (
-    <section className="pos-draft__section" aria-labelledby={headingId} data-testid="review-items">
-      <h3 id={headingId} className="pos-eyebrow">
-        <Msg id="pos.drafting.review.title" />
-      </h3>
-      {groups.size === 0 ? (
-        <p className="pos-draft__line">
-          <Msg id="pos.drafting.review.none" />
-        </p>
-      ) : (
-        [...groups].map(([kind, items]) => (
-          <div key={kind} className="pos-draft__group" data-kind={kind}>
-            <h4 className="pos-draft__group-title">
-              <Msg id={REVIEW_KIND_COPY[kind]} />
-              <span>{SEP + String(items.length)}</span>
-            </h4>
-            <ul className="pos-draft__items">
-              {items.map((item) => (
-                <li key={item.id} className="pos-draft__item">
-                  <span className="pos-draft__tags">
-                    <Lozenge tone={item.severity === 'BLOCKING' ? 'refused' : 'neutral'}>
-                      <Msg
-                        id={
-                          item.severity === 'BLOCKING'
-                            ? 'pos.drafting.review.blocking'
-                            : 'pos.drafting.review.advisory'
-                        }
-                      />
-                    </Lozenge>
-                    {item.pointer === null ? null : (
-                      <Lozenge tone="waiting">
-                        <Msg id="pos.drafting.review.suggestion" />
-                      </Lozenge>
-                    )}
-                  </span>
-                  <span className="pos-draft__detail">{item.detail}</span>
-                  {item.clauseIds.length === 0 ? null : (
-                    <span className="pos-draft__clauses">
-                      {item.clauseIds.map((clauseId, index) => (
-                        <span key={clauseId}>
-                          {index === 0 ? '' : ', '}
-                          <Clause name={nameOf(clauseId)} />
-                        </span>
-                      ))}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))
       )}
     </section>
   );
@@ -270,7 +187,10 @@ function Result({ run }: { run: Run }): React.JSX.Element {
         ) : (
           <Link
             className="pos-button pos-button--primary"
-            to={buildDeepLink('procedure', { procedureId: run.procedureId })}
+            to={buildDeepLink('procedureDraft', {
+              procedureId: run.procedureId,
+              draftId: run.draftId,
+            })}
           >
             <Msg id="pos.drafting.run.open" />
           </Link>

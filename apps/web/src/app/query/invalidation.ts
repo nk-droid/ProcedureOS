@@ -136,12 +136,19 @@ export const COMMAND_INVALIDATIONS: Readonly<
   archiveSavedView: ['listSavedViews'],
   setDefaultSavedView: ['listSavedViews', 'getUiBootstrap'],
   createProcedure: ['listProcedures', 'getOverviewDashboard'],
-  createProcedureDraft: ['listProcedureVersions'],
+  createProcedureDraft: ['listProcedureVersions', 'listProcedureDrafts'],
+  saveProcedureDraft: ['getProcedureDraft', 'listProcedureDrafts'],
   importSource: SOURCE_STATE,
   refreshSource: [...SOURCE_STATE, 'getSourceStatusForPage'],
   validateProcedure: ['getCompilationResult', 'listProcedureVersions'],
-  submitProcedureForReview: ['listProcedureVersions', 'getProcedure'],
-  recordProcedureReview: ['listProcedureVersions'],
+  // Submitting locks the draft; a review that asks for changes opens it again.
+  submitProcedureForReview: [
+    'listProcedureVersions',
+    'getProcedure',
+    'getProcedureDraft',
+    'listProcedureDrafts',
+  ],
+  recordProcedureReview: ['listProcedureVersions', 'getProcedureDraft', 'listProcedureDrafts'],
   publishProcedureVersion: [
     'listProcedureVersions',
     'getProcedureVersionDiff',

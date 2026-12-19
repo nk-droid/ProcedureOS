@@ -3,6 +3,7 @@ import { LoadingState } from '@procedureos/ui-kit';
 import { AdminLandingScreen, AdminSectionScreen } from '../features/admin/AdminScreens.js';
 import { ExecutionWorkspaceScreen } from '../features/executions/ExecutionWorkspaceScreen.js';
 import { ExecutionsScreen } from '../features/executions/ExecutionsScreen.js';
+import { DraftEditorScreen } from '../features/procedures/draft/DraftEditorScreen.js';
 import { ProcedureDetailScreen } from '../features/procedures/ProcedureDetailScreen.js';
 import { ProceduresScreen } from '../features/procedures/ProceduresScreen.js';
 import { SourceDetailScreen } from '../features/sources/SourceDetailScreen.js';
@@ -29,6 +30,7 @@ export const WORKSPACE_SCREENS: ScreenRegistry = {
   procedures: (props) => <ProceduresScreen {...props} />,
   procedure: (props) => <ProcedureDetailScreen {...props} />,
   procedureVersion: (props) => <ProcedureDetailScreen {...props} />,
+  procedureDraft: (props) => <DraftEditorScreen {...props} />,
   executions: (props) => <ExecutionsScreen {...props} />,
   execution: (props) => <ExecutionWorkspaceScreen {...props} />,
   sources: (props) => <SourcesScreen {...props} />,

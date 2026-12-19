@@ -439,6 +439,13 @@ a:hover {
   text-decoration: underline;
 }
 
+.pos-crumbs a + a::before {
+  content: '/';
+  display: inline-block;
+  margin: 0 8px;
+  color: var(--pos-text-subtlest);
+}
+
 /* ---- Cards ---------------------------------------------------------------------------------- */
 
 .pos-card {

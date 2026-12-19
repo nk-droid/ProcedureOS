@@ -68,7 +68,13 @@ function DiagnosticEntry({
   );
 }
 
-function ProblemCard({ diagnostic }: { diagnostic: CompilerDiagnosticView }): React.JSX.Element {
+function ProblemCard({
+  diagnostic,
+  onShow,
+}: {
+  diagnostic: CompilerDiagnosticView;
+  onShow: ((pointer: string) => void) | undefined;
+}): React.JSX.Element {
   return (
     <li className="pos-diag__problem" data-human-severity={diagnostic.severity}>
       <p className="pos-diag__message">
@@ -84,6 +90,17 @@ function ProblemCard({ diagnostic }: { diagnostic: CompilerDiagnosticView }): Re
           </span>{' '}
           {diagnostic.fixHint}
         </p>
+      )}
+      {onShow === undefined || diagnostic.pointer === '' ? null : (
+        <button
+          type="button"
+          className="pos-button pos-button--subtle pos-diag__show"
+          onClick={() => {
+            onShow(diagnostic.pointer);
+          }}
+        >
+          <Msg id="pos.procedures.diagnostics.show" />
+        </button>
       )}
     </li>
   );
@@ -117,6 +134,7 @@ export function DiagnosticsPanel({
   version,
   headingLevel = 3,
   card = false,
+  onShow,
   children,
 }: {
   compilationId: PrefixedId<'cmp'>;
@@ -125,6 +143,8 @@ export function DiagnosticsPanel({
   headingLevel?: 2 | 3;
   /** Rendered as a card of its own (the detail rail); otherwise it sits inside one. */
   card?: boolean;
+  /** Offers to show each problem where it is in the draft (the draft editor). */
+  onShow?: (pointer: string) => void;
   /** What to do about the result, said right under the status line. */
   children?: ReactNode;
 }): React.JSX.Element {
@@ -184,6 +204,7 @@ export function DiagnosticsPanel({
                     <ProblemCard
                       key={`${diagnostic.code}:${diagnostic.pointer}:${String(index)}`}
                       diagnostic={diagnostic}
+                      onShow={onShow}
                     />
                   ))}
                 </ul>

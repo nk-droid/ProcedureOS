@@ -32,7 +32,9 @@ import {
   SampleTourProgress,
   SampleWorkspaceView,
   TenantSettingsView,
+  ListProcedureDraftsResult,
   ListProcedureVersionsResult,
+  ProcedureDraftView,
   ProcedureVersionDiffView,
   QualificationStatusView,
 } from '@procedureos/contracts';
@@ -89,6 +91,8 @@ const RESULT_SCHEMAS: Readonly<Record<QueryName, Schema>> = {
   getExecutionTimeline: GetExecutionTimelineResult,
   getRejectedAttempts: GetRejectedAttemptsResult,
   listProcedureVersions: ListProcedureVersionsResult,
+  getProcedureDraft: ProcedureDraftView,
+  listProcedureDrafts: ListProcedureDraftsResult,
   getProcedureVersionDiff: ProcedureVersionDiffView,
   getIssueLinks: GetIssueLinksResult,
   getDecisionExplanation: PermissionFilteredExplanation,

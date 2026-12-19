@@ -349,7 +349,7 @@ describe('drafting run view', () => {
     const link = [...container.querySelectorAll('a')].find(
       (a) => a.textContent === 'Open the draft',
     );
-    expect(link?.getAttribute('href')).toBe(`/procedures/${PROCEDURE_ID}`);
+    expect(link?.getAttribute('href')).toBe(`/procedures/${PROCEDURE_ID}/drafts/${DRAFT_ID}`);
   });
 
   it.each([

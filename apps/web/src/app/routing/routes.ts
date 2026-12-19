@@ -17,7 +17,7 @@ export const ROUTE_AVAILABILITY: Readonly<Record<DeepLinkRouteName, RouteAvailab
   procedures: 'READY',
   procedure: 'READY',
   procedureVersion: 'READY',
-  procedureDraft: 'COMING_SOON',
+  procedureDraft: 'READY',
   procedureCompare: 'COMING_SOON',
   designer: 'COMING_SOON',
   sources: 'READY',

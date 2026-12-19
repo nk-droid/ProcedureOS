@@ -795,3 +795,211 @@
   background: var(--pos-surface);
   font-size: 12px;
 }
+
+/* ---- Drafts still being written, and the draft editor ------------------------------------------ */
+.pos-drafts,
+.pos-dedit__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pos-drafts__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pos-space-100) var(--pos-space-200);
+  padding: var(--pos-space-150) 0;
+  border-top: 1px solid var(--pos-border);
+}
+
+.pos-drafts__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pos-space-100) var(--pos-space-200);
+}
+
+.pos-dedit__views {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--pos-border);
+  border-radius: 8px;
+  background: var(--pos-surface-sunken);
+}
+
+.pos-dedit__view {
+  min-height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pos-text-subtle);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pos-dedit__view[aria-pressed='true'] {
+  background: var(--pos-surface);
+  color: var(--pos-accent-text);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--pos-border);
+}
+
+.pos-dedit__group {
+  margin: 0 0 var(--pos-space-300);
+}
+
+.pos-dedit__group > .pos-eyebrow {
+  margin: 0 0 var(--pos-space-100);
+}
+
+.pos-dedit__row {
+  margin: 0 0 6px;
+  border: 1px solid var(--pos-border);
+  border-radius: 8px;
+  background: var(--pos-surface);
+}
+
+.pos-dedit__row > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--pos-space-150);
+  padding: 10px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.pos-dedit__what {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 20px;
+}
+
+.pos-dedit__marks {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px var(--pos-space-150);
+  max-width: 45%;
+}
+
+.pos-dedit__row > summary::-webkit-details-marker {
+  display: none;
+}
+
+.pos-dedit__row > summary::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid var(--pos-text-subtlest);
+  border-bottom: 2px solid var(--pos-text-subtlest);
+  transform: rotate(-45deg);
+}
+
+.pos-dedit__row[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.pos-dedit__row > summary:hover {
+  background: var(--pos-surface-sunken);
+}
+
+.pos-dedit__name {
+  font-weight: 600;
+}
+
+.pos-dedit__kind,
+.pos-dedit__clauses {
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-dedit__kind {
+  margin-left: 6px;
+}
+
+.pos-dedit__fields {
+  padding: var(--pos-space-100) 14px 14px 32px;
+}
+
+.pos-dedit__settle {
+  margin: var(--pos-space-100) 0 0;
+}
+
+.pos-dedit__missing,
+.pos-dedit__source {
+  margin: 0 0 var(--pos-space-100);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.pos-dedit__source {
+  color: var(--pos-text-subtle);
+}
+
+.pos-dedit__sourceLabel {
+  font-weight: 600;
+}
+
+.pos-dedit__branch {
+  margin: var(--pos-space-150) 0 0;
+  padding: var(--pos-space-150) 0 0;
+  border-top: 1px solid var(--pos-border);
+}
+
+.pos-dedit__branchTo {
+  margin: 0 0 var(--pos-space-100);
+  font-weight: 600;
+}
+
+.pos-dedit__text {
+  white-space: pre;
+  overflow: auto;
+}
+
+/* Stays in view while the author works down a long draft. */
+.pos-dedit__actions {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 0 var(--pos-space-200);
+  padding: var(--pos-space-100) 0;
+  border-bottom: 1px solid var(--pos-border);
+  background: var(--pos-surface);
+}
+
+.pos-dedit__saved {
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-dedit__conflict {
+  margin: var(--pos-space-200) 0 0;
+  padding: var(--pos-space-150) 14px;
+  border: 1px solid var(--ds-border-warning, #e56910);
+  border-left-width: 4px;
+  border-radius: 8px;
+}
+
+.pos-dedit__conflict > p {
+  margin: 0 0 var(--pos-space-150);
+}
+
+.pos-diag__show {
+  width: fit-content;
+  margin: 6px 0 0 -8px;
+}
+
+@media (max-width: 720px) {
+  .pos-dedit__fields {
+    padding-left: 14px;
+  }
+}
