@@ -514,6 +514,20 @@ function contractKnown(draft: Draft, ref: string): boolean {
   return draft.ctx.vocabulary.evidenceContracts.some((c) => c.ref === ref);
 }
 
+/**
+ * The approval by `role` at a node, or the drafted one directly after it; `undefined` when there is
+ * none. An approval of the base version is never given new work: a person decides that.
+ */
+function approvalAt(draft: Draft, nodeId: string, role: string): string | undefined {
+  const drafted = new Set(draft.stepIds.values());
+  const next = new Set((forwardTransitions(draft, nodeId) ?? []).map((t) => t.to));
+  const after = next.size === 1 ? [...next].filter((id) => drafted.has(id)) : [];
+  return [nodeId, ...after].find((id) => {
+    const node = draft.node(id);
+    return node?.type === 'approval' && node['approverRole'] === role;
+  });
+}
+
 function addObligations(draft: Draft, items: DraftItems): void {
   const obligations = draft.record('obligations');
   const rules = rulesOf(draft.doc);
@@ -531,9 +545,31 @@ function addObligations(draft: Draft, items: DraftItems): void {
       });
       continue;
     }
+    if (draft.node(nodeId)?.type === 'decision') {
+      draft.review({
+        kind: 'UNKNOWN_REFERENCE',
+        severity: 'BLOCKING',
+        code: 'OBLIGATION_ON_DECISION',
+        clauseIds: item.refs.map((r) => r.clauseId),
+        item: item.itemId,
+        detail:
+          'A decision only chooses a path, so it cannot meet this obligation; it was left out. Write it as a branch, or name the step that meets it.',
+      });
+      continue;
+    }
     const id = uniqueId(item.key, new Set(Object.keys(obligations)));
     draft.obligationIds.set(item.key, id);
-    const decl: Json = { node: nodeId, label: item.label };
+    const approvalRole =
+      item.approvalRoleKey === null
+        ? undefined
+        : (draft.roleIds.get(item.approvalRoleKey) ??
+          (draft.record('roles')[item.approvalRoleKey] === undefined
+            ? undefined
+            : item.approvalRoleKey));
+    // Models often name the step that collects the document, not the approval that follows it.
+    const approval =
+      approvalRole === undefined ? undefined : approvalAt(draft, nodeId, approvalRole);
+    const decl: Json = { node: approval ?? nodeId, label: item.label };
     let placeholder: DraftingPlaceholder | undefined;
     const rule = item.ruleId === null ? undefined : rules.find((r) => r['id'] === item.ruleId);
     if (item.applicability === 'BY_RULE' && rule !== undefined) {
@@ -560,18 +596,25 @@ function addObligations(draft: Draft, items: DraftItems): void {
     if (contract !== null && contractKnown(draft, contract)) {
       decl['evidenceContract'] = contract;
       draft.contractsUsed.add(contract);
-      requireEvidence(draft, nodeId, contract, decl['applicability'] === 'always' ? null : id);
+      // An approval that meets the obligation must see the evidence too.
+      for (const at of new Set([nodeId, approval ?? nodeId])) {
+        requireEvidence(draft, at, contract, decl['applicability'] === 'always' ? null : id);
+      }
     } else if (contract !== null) {
       unboundContract(draft, item.itemId, item.refs);
     }
-    const approvalRole =
-      item.approvalRoleKey === null
-        ? undefined
-        : (draft.roleIds.get(item.approvalRoleKey) ??
-          (draft.record('roles')[item.approvalRoleKey] === undefined
-            ? undefined
-            : item.approvalRoleKey));
-    if (approvalRole !== undefined) decl['approvalRole'] = approvalRole;
+    if (approvalRole !== undefined && approval !== undefined) decl['approvalRole'] = approvalRole;
+    else if (approvalRole !== undefined) {
+      draft.review({
+        kind: 'UNKNOWN_REFERENCE',
+        severity: 'BLOCKING',
+        code: 'OBLIGATION_APPROVAL_MISSING',
+        clauseIds: item.refs.map((r) => r.clauseId),
+        item: item.itemId,
+        detail:
+          'The source asks a role to approve this, but no approval by that role follows the step; add one.',
+      });
+    }
     if (item.waivable !== 'UNSTATED') decl['waivable'] = item.waivable === 'YES';
     decl['provenance'] = provenanceOf(draft.ctx, item.refs, item.grounding);
     decl[MARKER] = markerOf(draft.ctx, item.itemId, item.grounding, {

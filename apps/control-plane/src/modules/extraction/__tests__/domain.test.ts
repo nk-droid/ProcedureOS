@@ -459,6 +459,58 @@ describe('the patch assembler', () => {
     expect(bumpMinor('2.3.4')).toBe('2.4.0');
   });
 
+  describe('an obligation that needs an approval', () => {
+    const contract = 'evidence:first-article-inspection@1.1.0';
+    const needsApproval = items.obligations.map((o) => ({ ...o, approvalRoleKey: 'owner' }));
+    const obligationOf = (document: Record<string, unknown>) =>
+      (document['obligations'] as Record<string, Record<string, unknown>>)['inspection'];
+
+    it('moves to the drafted approval after its step, which then sees the evidence', () => {
+      const { document, reviews } = assemblePatch(CTX, base, {
+        ...items,
+        steps: [...items.steps, step('accept', 'APPROVAL', { roleKey: 'owner', after: 'inspect' })],
+        obligations: needsApproval,
+      });
+      expect(obligationOf(document)).toMatchObject({ node: 'accept', approvalRole: 'owner' });
+      for (const id of ['inspect', 'accept']) {
+        const at = (document['steps'] as Record<string, unknown>[]).find((s) => s['id'] === id);
+        expect(at?.['evidence']).toMatchObject([{ contract }]);
+      }
+      expect(reviews.map((r) => r.code)).not.toContain('OBLIGATION_APPROVAL_MISSING');
+    });
+
+    it('never gives a base approval new work: a person adds the approval', () => {
+      const withApprover = {
+        ...base,
+        steps: base.steps.map((s) => (s.id === 'review' ? { ...s, approverRole: 'owner' } : s)),
+      };
+      const { document, reviews } = assemblePatch(CTX, withApprover, {
+        ...items,
+        obligations: needsApproval,
+      });
+      expect(obligationOf(document)).toMatchObject({ node: 'inspect' });
+      expect(obligationOf(document)).not.toHaveProperty('approvalRole');
+      expect(reviews).toContainEqual(
+        expect.objectContaining({ code: 'OBLIGATION_APPROVAL_MISSING', severity: 'BLOCKING' }),
+      );
+      const review = (document['steps'] as Record<string, unknown>[]).find(
+        (s) => s['id'] === 'review',
+      );
+      expect(review).toEqual({ id: 'review', type: 'approval', approverRole: 'owner' });
+    });
+
+    it('leaves out an obligation placed on a decision, for a person to resolve', () => {
+      const { document, reviews } = assemblePatch(CTX, base, {
+        ...items,
+        steps: [step('inspect', 'DECISION', { roleKey: null, after: 'collect' })],
+      });
+      expect(obligationOf(document)).toBeUndefined();
+      expect(reviews).toContainEqual(
+        expect.objectContaining({ code: 'OBLIGATION_ON_DECISION', severity: 'BLOCKING' }),
+      );
+    });
+  });
+
   it('reviews base elements that cite removed or reworded clauses', () => {
     const scope = patchScope(
       [
