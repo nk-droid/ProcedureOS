@@ -81,7 +81,8 @@ import { composeTasks } from './composition/tasks.js';
 import { composeTenantResolver, tenancyTelemetry } from './composition/tenancy.js';
 import { ContextBuilder } from './kernel/fit/context-builder.js';
 import { JwksCache } from './kernel/fit/jwks-cache.js';
-import { S01_SURFACES, SurfaceRegistry } from './kernel/fit/surface-registry.js';
+import { createAgentGateway } from './modules/agent-gateway/index.js';
+import { AGENT_SURFACES, S01_SURFACES, SurfaceRegistry } from './kernel/fit/surface-registry.js';
 import { claimGatewayTokenReader } from './kernel/fit/token-vault.js';
 import { FIT_FAILURE_REASONS } from './kernel/fit/types.js';
 import { createFitVerifier } from './kernel/fit/verify-fit.js';
@@ -271,7 +272,7 @@ async function main(): Promise<void> {
   // Confluence source import and reads (S04, T04-008/009) over the same gateway core.
   const source = composeSource({ core: gatewayCore, metrics: late, confluence: sample.confluence });
   const contextBuilder = new ContextBuilder({
-    surfaces: new SurfaceRegistry(S01_SURFACES),
+    surfaces: new SurfaceRegistry([...S01_SURFACES, ...AGENT_SURFACES]),
     tenants,
     clock,
     onResolved: tenancy.onResolution,
@@ -525,6 +526,7 @@ async function main(): Promise<void> {
     ),
     queries: atlassianTokens.scoped(meteredDispatcher(sample.queries(queries.dispatcher), usage)),
     events,
+    agent: createAgentGateway(),
     pseudonymize: telemetryPseudonyms(config.TELEMETRY_PSEUDONYM_SALT),
     lag,
     logger,

@@ -29,7 +29,7 @@ declare module 'fastify' {
     deadline: AbortController;
   }
   interface FastifyContextConfig {
-    kind?: BusRouteKind | 'events' | 'health';
+    kind?: BusRouteKind | 'events' | 'health' | 'agent';
     deadlineMs?: number;
   }
 }

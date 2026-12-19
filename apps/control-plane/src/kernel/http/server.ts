@@ -24,6 +24,8 @@ import { installResponseHeaders } from './headers.js';
 import { ROUTE_PARAM, registerBusRoute, routeName } from './routes/bus-route.js';
 import { FORGE_EVENTS_ROUTE, registerForgeEventsRoute } from './routes/events-forge.js';
 import type { ForgeEventsDeps } from './routes/events-forge.js';
+import { AGENT_ROUTE, registerAgentRoute } from './routes/agent-route.js';
+import type { AgentGatewayService } from './routes/agent-route.js';
 import { registerHealthRoute } from './routes/health.js';
 import type { KernelServer } from './types.js';
 
@@ -63,6 +65,8 @@ export type ServerDeps = {
   readonly queries: RouteDispatcher;
   /** Forge event kinds and their ingress (T02-038); without them every kind is `NOT_FOUND`. */
   readonly events?: ForgeEventsDeps;
+  /** The Rovo/MCP tools (platform depth #5); without them every tool is `NOT_FOUND`. */
+  readonly agent?: AgentGatewayService;
   /** Keyed pseudonyms for logs: principals, installations and clouds are never logged raw. */
   readonly pseudonymize: TelemetryPseudonyms;
   readonly lag: LagProbe;
@@ -81,6 +85,7 @@ export const HTTP_ROUTES: readonly string[] = Object.freeze([
   `/v1/query/:${ROUTE_PARAM.query}`,
   `/v1/cmd/:${ROUTE_PARAM.cmd}`,
   FORGE_EVENTS_ROUTE,
+  AGENT_ROUTE,
   UNMATCHED_ROUTE,
 ]);
 
@@ -262,6 +267,16 @@ export function buildServer(deps: ServerDeps): KernelServer {
     dispatcher: deps.commands,
     authenticate,
     deadlineMs: limits.commandDeadlineMs,
+  });
+  registerAgentRoute(app, {
+    gateway: deps.agent ?? {
+      has: () => false,
+      invoke: () => Promise.reject(new Error('no agent')),
+    },
+    queries: deps.queries,
+    commands: deps.commands,
+    authenticate,
+    deadlineMs: limits.queryDeadlineMs,
   });
   registerForgeEventsRoute(app, {
     events: deps.events ?? NO_EVENTS,

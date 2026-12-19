@@ -35,6 +35,40 @@ export const S01_SURFACES: readonly SurfaceEntry[] = [
   { moduleKey: 'pos-issue-panel', surface: 'UI_ISSUE_PANEL', principal: 'USER' },
 ];
 
+const AGENT_ACTIONS = [
+  'explain-route',
+  'open-obligations',
+  'trace-clause',
+  'sop-changes',
+  'draft-from-sop',
+] as const;
+
+/**
+ * Rovo agent and MCP surfaces (platform depth, #5). Each action has its own endpoint module in the
+ * manifest (`<key>-ep`, Forge needs unique keys) and the docs do not say whether the invocation
+ * token names the action or the endpoint [VERIFY: SPK-05], so both keys map to the same tool.
+ * `guide` (the Rovo agent) and `mcp` may call any tool; the route checks the rest.
+ */
+export const AGENT_SURFACES: readonly SurfaceEntry[] = [
+  ...AGENT_ACTIONS.flatMap((tool): SurfaceEntry[] =>
+    [`pos-${tool}`, `pos-${tool}-ep`].map((moduleKey): SurfaceEntry => ({
+      moduleKey,
+      surface: 'ROVO_ACTION',
+      principal: 'AGENT',
+      agent: 'ROVO',
+      toolKey: tool,
+    })),
+  ),
+  {
+    moduleKey: 'pos-guide',
+    surface: 'ROVO_ACTION',
+    principal: 'AGENT',
+    agent: 'ROVO',
+    toolKey: 'guide',
+  },
+  { moduleKey: 'pos-mcp', surface: 'MCP_TOOL', principal: 'AGENT', agent: 'MCP', toolKey: 'mcp' },
+];
+
 function invalid(entry: SurfaceEntry, why: string): KernelInvariantError {
   return new KernelInvariantError(
     'surface_registry.invalid_entry',

@@ -64,6 +64,11 @@ export const CONTROL_PLANE_LOG_FIELDS: LogFieldSpecs = Object.freeze({
   kind: 'string',
   fallbackReason: 'string',
   repairRounds: 'number',
+  // Rovo/MCP tool calls: the tool, its answer status and the NAMES of the body keys (no values)
+  tool: 'string',
+  status: 'string',
+  bodyKeys: 'names',
+  defect: 'string',
 });
 
 export const CONTROL_PLANE_SERVICE = 'procedureos-control-plane';

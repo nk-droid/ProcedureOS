@@ -90,8 +90,13 @@ import { composeQueries } from '../../../src/composition/queries.js';
 import { composeTenantResolver, tenancyTelemetry } from '../../../src/composition/tenancy.js';
 import { ContextBuilder } from '../../../src/kernel/fit/context-builder.js';
 import { JwksCache } from '../../../src/kernel/fit/jwks-cache.js';
-import { S01_SURFACES, SurfaceRegistry } from '../../../src/kernel/fit/surface-registry.js';
+import {
+  AGENT_SURFACES,
+  S01_SURFACES,
+  SurfaceRegistry,
+} from '../../../src/kernel/fit/surface-registry.js';
 import { createFitVerifier } from '../../../src/kernel/fit/verify-fit.js';
+import { createAgentGateway } from '../../../src/modules/agent-gateway/index.js';
 import { DEFAULT_HTTP_LIMITS, buildServer } from '../../../src/kernel/http/server.js';
 import type { KernelServer } from '../../../src/kernel/http/server.js';
 import { accountPseudonymizer, createLogger } from '../../../src/kernel/logging.js';
@@ -120,7 +125,12 @@ export type ScriptedSite = {
   /** How long the administrator check takes to answer. */
   adminCheckMs: number;
   /** The body Confluence serves for the fixture page; default: the coverage suite's ADF. */
-  page?: { readonly format: 'atlas_doc_format' | 'storage'; readonly value: string };
+  page?: {
+    readonly format: 'atlas_doc_format' | 'storage';
+    readonly value: string;
+    /** The page's version number; default: the fixture's. A higher one is a newer edit. */
+    readonly version?: number;
+  };
   /**
    * Issue-security schemes on the quality register project (`NSQ`, ID 10234): Jira lists them to
    * administrators only and refuses anyone else (403). Default 0.
@@ -141,6 +151,8 @@ export type Caller = {
   readonly userToken?: boolean;
   /** Extra request headers, as the Custom UI sends them (`x-pos-workspace`, `x-pos-persona`). */
   readonly headers?: Readonly<Record<string, string>>;
+  /** The Forge module the call arrives through (default: the global page). */
+  readonly moduleKey?: string;
 };
 
 export type ApiResponse = {
@@ -202,6 +214,12 @@ export type AdministrationApi = {
     params: Record<string, unknown>,
     page?: { cursor?: string; limit?: number },
   ): Promise<ApiResponse>;
+  /** `POST /v1/agent/{toolKey}`: the caller's `moduleKey` decides the agent surface. */
+  agent(
+    caller: Caller,
+    toolKey: string,
+    body?: Record<string, unknown>,
+  ): Promise<{ status: number; body: Record<string, unknown> }>;
   /** Lets the policy cache's 5 s TTL lapse, so the next check reads the latest version. */
   expirePolicyCache(): void;
   stop(): Promise<void>;
@@ -292,6 +310,14 @@ function scriptedTransport(
           // The page `importSource` reads in the coverage suite (T04-008).
           return reply(200, {
             ...confluenceFixtures.v2Page(),
+            ...(site.page?.version === undefined
+              ? {}
+              : {
+                  version: {
+                    ...(confluenceFixtures.v2Page() as { version: object }).version,
+                    number: site.page.version,
+                  },
+                }),
             ...(site.page === undefined
               ? confluenceFixtures.withBody('atlas_doc_format', COVERAGE_PAGE_ADF)
               : confluenceFixtures.withBody(site.page.format, site.page.value)),
@@ -645,8 +671,9 @@ export async function startAdministrationApi(
     ...(auditQueries === undefined ? {} : { auditQueries }),
     ...(bound?.workQueries === undefined ? {} : { work: bound.workQueries }),
     ...(extraction === null ? {} : { extraction: true }),
-    // The source reads (T04-009), which the sample tour's first step uses.
-    ...(sample === null ? {} : { sampleWorkspace: {}, source: source.queries }),
+    // The source reads (T04-009): the sample tour's first step and the agent tools use them.
+    source: source.queries,
+    ...(sample === null ? {} : { sampleWorkspace: {} }),
   });
   extraction?.bind(commandBus.bus);
   sample?.bindBus(commandBus.bus);
@@ -666,7 +693,7 @@ export async function startAdministrationApi(
       maxLifetimeSeconds: 3_600,
     }),
     contextBuilder: new ContextBuilder({
-      surfaces: new SurfaceRegistry(S01_SURFACES),
+      surfaces: new SurfaceRegistry([...S01_SURFACES, ...AGENT_SURFACES]),
       tenants: composeTenantResolver({
         db: tdb.db,
         clock,
@@ -689,6 +716,7 @@ export async function startAdministrationApi(
       sample === null ? queries.dispatcher : tokens.scoped(sample.queries(queries.dispatcher)),
     pseudonymize: accountPseudonymizer(new Secret(new Uint8Array(32).fill(7))),
     lag: { lagMs: () => 0 },
+    agent: createAgentGateway(),
     logger: createLogger({ level: 'fatal' }),
     limits: DEFAULT_HTTP_LIMITS,
   });
@@ -698,8 +726,16 @@ export async function startAdministrationApi(
   const post = async (caller: Caller, url: string, body: Record<string, unknown>) => {
     const token = await signer.sign({
       principal: caller.accountId,
-      app: { installationId: caller.site.installationId },
-      context: { cloudId: caller.site.cloudId },
+      app: {
+        installationId: caller.site.installationId,
+        ...(caller.moduleKey === undefined
+          ? {}
+          : { module: { type: 'rovo:action', key: caller.moduleKey } }),
+      },
+      context: {
+        cloudId: caller.site.cloudId,
+        ...(caller.moduleKey === undefined ? {} : { moduleKey: caller.moduleKey }),
+      },
     });
     const res = await server.inject({
       method: 'POST',
@@ -776,6 +812,7 @@ export async function startAdministrationApi(
         ...(page === undefined ? {} : { page }),
       });
     },
+    agent: (caller, toolKey, body = {}) => post(caller, `/v1/agent/${toolKey}`, body),
     expirePolicyCache() {
       clock.advance(6_000);
     },
