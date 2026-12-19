@@ -83,6 +83,27 @@ describe('printPdl', () => {
     expect(parsed(printPdl(document)).value).toEqual(document);
   });
 
+  it('keeps a long mark on one line and never mistakes a value for it', () => {
+    const run = { runId: 'exr_01MA6KGSR79JD5XAPT34A6BC5R', item: 'role:oneLine0', note: 'a, b: c' };
+    const document = {
+      schemaVersion: '1.1',
+      key: 'one.line',
+      name: 'oneLine0',
+      roles: {
+        buyer: {
+          label: 'oneLine1',
+          binding: 'role-mapping:procurement',
+          'x-pos-extraction': { ...run, conditionText: `It applies when ${'x'.repeat(200)}` },
+        },
+      },
+      'x-pos-extraction': run,
+    };
+    const text = printPdl(document);
+    expect(parsed(text).value).toEqual(document);
+    expect(text.split('\n').filter((line) => line.includes('x-pos-extraction:'))).toHaveLength(2);
+    expect(text.split('\n')).toHaveLength(11);
+  });
+
   it('writes out an object that is used twice instead of an alias, which the reader refuses', () => {
     const shared = {
       role: 'qualityReviewer',

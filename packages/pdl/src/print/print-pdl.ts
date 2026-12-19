@@ -1,4 +1,4 @@
-import { Document, isMap, isScalar, isSeq, type Node, type Pair } from 'yaml';
+import { Document, isMap, isScalar, isSeq, Scalar, type Node, type Pair } from 'yaml';
 import { DOCUMENT_FIELDS } from '../schema/document.js';
 
 /**
@@ -32,6 +32,15 @@ const isTrailing = (key: string): boolean => key === 'provenance' || key.startsW
 
 const LINE_WIDTH = 100;
 
+const OPTIONS = {
+  version: '1.2',
+  schema: 'core',
+  merge: false,
+  // The reader refuses anchors and aliases (S06-DR-004), so repeated objects are written out.
+  aliasDuplicateObjects: false,
+} as const;
+const STYLE = { singleQuote: true, flowCollectionPadding: true } as const;
+
 function rankOf(order: readonly string[], key: string): number {
   if (isTrailing(key)) return order.length + 1;
   const at = order.indexOf(key);
@@ -48,9 +57,17 @@ function isShortLeaf(node: Node): boolean {
   return JSON.stringify(node.toJSON()).length <= 60;
 }
 
-function arrange(node: unknown, order: readonly string[]): void {
+/** One line however long it is: the library only breaks flow collections to fit a line width. */
+function onOneLine(value: unknown): string {
+  const yaml = new Document(value, OPTIONS);
+  if (isMap(yaml.contents) || isSeq(yaml.contents)) yaml.contents.flow = true;
+  return yaml.toString({ ...STYLE, lineWidth: 0 }).trimEnd();
+}
+
+/** Puts keys in reading order and hands every trailing value to `trail`, which names its line. */
+function arrange(node: unknown, order: readonly string[], trail: (value: Node) => string): void {
   if (isSeq(node)) {
-    for (const item of node.items) arrange(item, ELEMENT_ORDER);
+    for (const item of node.items) arrange(item, ELEMENT_ORDER, trail);
     return;
   }
   if (!isMap(node)) return;
@@ -58,22 +75,24 @@ function arrange(node: unknown, order: readonly string[]): void {
   node.items.sort((a, b) => rankOf(order, keyOf(a)) - rankOf(order, keyOf(b)));
   for (const pair of node.items) {
     const value = pair.value;
-    if (isSeq(value) || isMap(value)) {
-      if (isTrailing(keyOf(pair)) || isShortLeaf(value)) value.flow = true;
-      else arrange(value, ELEMENT_ORDER);
-    }
+    if (!isSeq(value) && !isMap(value)) continue;
+    if (isTrailing(keyOf(pair))) pair.value = new Scalar(trail(value));
+    else if (isShortLeaf(value)) value.flow = true;
+    else arrange(value, ELEMENT_ORDER, trail);
   }
 }
 
 export function printPdl(document: Readonly<Record<string, unknown>>): string {
-  const yaml = new Document(document, {
-    version: '1.2',
-    schema: 'core',
-    merge: false,
-    // The reader refuses anchors and aliases (S06-DR-004), so repeated objects are written out.
-    aliasDuplicateObjects: false,
+  const yaml = new Document(document, OPTIONS);
+  // Trailing values are printed on their own and put in afterwards, where a name stood for them.
+  const source = JSON.stringify(document);
+  let name = 'oneLine';
+  while (source.includes(name)) name += 'x';
+  const lines: string[] = [];
+  arrange(yaml.contents, BLOCK_ORDER, (value) => {
+    lines.push(onOneLine(value.toJSON()));
+    return `${name}${String(lines.length - 1)}`;
   });
-  arrange(yaml.contents, BLOCK_ORDER);
   if (isMap(yaml.contents)) {
     for (const pair of yaml.contents.items) {
       const value = pair.value;
@@ -82,5 +101,7 @@ export function printPdl(document: Readonly<Record<string, unknown>>): string {
       }
     }
   }
-  return yaml.toString({ lineWidth: LINE_WIDTH, singleQuote: true, flowCollectionPadding: true });
+  return yaml
+    .toString({ ...STYLE, lineWidth: LINE_WIDTH })
+    .replace(new RegExp(`${name}(\\d+)$`, 'gm'), (_whole, at: string) => lines[Number(at)] ?? '');
 }
