@@ -154,7 +154,7 @@ modules:
       endpoint: pos-draft-from-sop-ep
       actionVerb: TRIGGER
       description: >-
-        Start a procedure draft from an imported SOP for a person to review. It never submits or publishes. Use only when the person clearly asks for a draft; an AI draft uses AI credits.
+        Start a procedure draft from an imported SOP for a person to review. It never submits or publishes. Use only when the person clearly asks for a draft, and never for the sample workspace; an AI draft uses AI credits.
       inputs:
         workspace:
           title: Workspace
