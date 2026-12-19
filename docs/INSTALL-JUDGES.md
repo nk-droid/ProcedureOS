@@ -51,6 +51,8 @@ How it stays safe: the sample is its own tenant, isolated by row-level security;
 
 On a source's page, **Draft a procedure from this SOP** turns the SOP into a procedure draft. A model proposes steps, roles and rules; every item must cite SOP clauses, and code checks each citation, assembles the procedure and compiles it, sending compiler errors back for up to three repair rounds. The result is a draft only: nothing is submitted, and review and separation of duties apply as usual. The run view shows clause coverage, items to review and any remaining compiler messages. **Start from a plain skeleton (no AI)** gives one placeholder step per clause instead. If AI is not set up on the server, or a daily limit is reached, the drafter says so and makes the skeleton.
 
+**Open the draft** on the run view lets you correct it in the app. **Steps** lists the steps, people and rules, with what the model suggested and what needs a person; **Full text** shows the whole procedure as text. **Save and check** compiles it and points to each problem in the draft. When it compiles, submit it for review from the same screen. A procedure's page lists its open drafts under **Drafts being written**.
+
 ## 1. Data and honesty notice
 
 All organizations, people, incidents and results are synthetic (Northstar Industrial Systems, Acme Industrial Components). Every seeded object carries the suffix "(SYNTHETIC — Northstar demo)". There is no customer data. ProcedureOS is not a compliance or certification tool, and no result here is a production customer outcome.
