@@ -18,13 +18,14 @@ import { PosTime } from '../../app/ui/PosTime.js';
 import { ProgressSegments } from '../../app/ui/Progress.js';
 import { CriticalityLabel } from './Criticality.js';
 import { DiagnosticsPanel } from './DiagnosticsPanel.js';
+import { OpenDrafts } from './draft/OpenDrafts.js';
 import { ACTIONABLE, VersionActions } from './VersionActions.js';
 import { VersionDiffPanel } from './VersionDiffPanel.js';
 import './procedures.css';
 
 /*
  * Procedure detail (T17-017 thin): a header with the name, the latest published version and the
- * owner; the versions as a timeline; a rail with the one next step for the newest version that can
+ * owner; the drafts still being written; the versions as a timeline; a rail with the one next step for the newest version that can
  * still move (check and submit a draft, review, publish) and the compile check of the version in
  * view; then what changed between two published versions, by class, with the source clauses
  * behind each change. Hashes and the procedure key sit under "Technical details".
@@ -342,7 +343,12 @@ function ProcedureDetail({
     <>
       <Header title={title} procedure={procedure.data?.result} />
       <DataBoundary query={procedure} target="resource" headingLevel={2}>
-        {(ok) => <Versions procedure={ok.result} />}
+        {(ok) => (
+          <>
+            <OpenDrafts procedureId={ok.result.id} />
+            <Versions procedure={ok.result} />
+          </>
+        )}
       </DataBoundary>
     </>
   );

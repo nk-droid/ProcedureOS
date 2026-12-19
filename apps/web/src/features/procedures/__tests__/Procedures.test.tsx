@@ -718,6 +718,52 @@ describe('Version comparison (Tier 1b, S06 semantic diff through S09)', () => {
     ).toHaveLength(2);
   });
 
+  it('saves the corrected text into the same draft when it is checked again', async () => {
+    const { container, requests } = await mountShell(
+      '/procedures',
+      baseRoutes({
+        listProcedures: page([PROCEDURE]),
+        createProcedureDraft: okResponse({ draftId: DRAFT_ID, revision: 1 }),
+        saveProcedureDraft: okResponse({
+          draftId: DRAFT_ID,
+          revision: 2,
+          documentHash: HASH,
+          savedAt: NOW,
+        }),
+        validateProcedure: VALIDATE_RESULT,
+        getCompilationResult: CLEAN,
+      }),
+    );
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="draft-workbench"]')).not.toBeNull();
+    });
+    await setFieldValue(findField(container, 'input[name="procedureName"]'), 'Scoped supplier');
+    const text = findField(container, 'textarea[name="procedureText"]');
+    await setFieldValue(text, `key: ${PROCEDURE.key}\nsteps: []`);
+    await click(buttonNamed(container, 'Check draft'));
+    await waitFor(() => {
+      expect(main(container).querySelector('[data-testid="draft-submit-form"]')).not.toBeNull();
+    });
+    await setFieldValue(text, `key: ${PROCEDURE.key}\nname: Corrected`);
+    await click(buttonNamed(container, 'Check draft'));
+    await waitFor(() => {
+      expect(named(requests, 'validateProcedure')).toHaveLength(2);
+    });
+    expect(named(requests, 'createProcedureDraft')).toHaveLength(1);
+    expect(bodyOf(named(requests, 'saveProcedureDraft')[0])).toMatchObject({
+      payload: {
+        draftId: DRAFT_ID,
+        saveKind: 'EXPLICIT',
+        yamlText: `key: ${PROCEDURE.key}\nname: Corrected`,
+      },
+      expected: [{ aggregate: 'procedure_draft', id: DRAFT_ID, revision: 1 }],
+    });
+    expect(bodyOf(named(requests, 'validateProcedure')[1])?.payload).toEqual({
+      draftId: DRAFT_ID,
+      expectedDraftRevision: 2,
+    });
+  });
+
   it('adds the draft to the procedure the key already names instead of creating it again', async () => {
     const { container, requests } = await mountShell(
       '/procedures',
