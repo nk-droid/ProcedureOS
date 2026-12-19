@@ -529,7 +529,7 @@ export async function startAdministrationApi(
           compiler: compiler.service,
           ...(executionOptions.catalog === undefined ? {} : { catalog: executionOptions.catalog }),
           ...(executionOptions.context === undefined ? {} : { context: executionOptions.context }),
-          ...(executionOptions.viewer === undefined ? {} : { viewer: executionOptions.viewer }),
+          viewer: executionOptions.viewer ?? context?.viewer ?? null,
           ...(executionOptions.contextContracts === undefined
             ? {}
             : { contextContracts: executionOptions.contextContracts }),

@@ -334,6 +334,7 @@ async function main(): Promise<void> {
     context: context.resolver,
     contextContracts: context.registry,
     logger,
+    viewer: context.viewer,
     catalog,
   });
   logger.info(

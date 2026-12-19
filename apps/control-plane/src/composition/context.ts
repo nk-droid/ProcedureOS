@@ -8,11 +8,12 @@ import {
   ContextRegistry,
   ContextResolver,
   JiraRegisterAdapter,
+  JiraViewerAccess,
   SnapshotWriter,
   SubjectResolution,
 } from '../modules/context/index.js';
 import { findRegisterAttestation } from '../modules/context/index.js';
-import type { AttestedRegister, RegisterBindings } from '../modules/context/index.js';
+import type { AttestedRegister, RegisterBindings, ViewerAccess } from '../modules/context/index.js';
 import {
   gatewayJiraRegisterPort,
   gatewaySiteSource,
@@ -92,6 +93,8 @@ export type ComposedContext = {
   readonly registry: ContextRegistry;
   readonly subjects: SubjectResolution;
   readonly resolver: ContextResolver;
+  /** The viewer's own access to the sources behind a decision; `null` without Jira. */
+  readonly viewer: ViewerAccess | null;
 };
 
 /**
@@ -101,11 +104,14 @@ export type ComposedContext = {
  */
 export function composeContext(deps: ContextCompositionDeps): ComposedContext {
   const catalog = new ContextExtensionCatalog();
+  let viewer: ViewerAccess | null = null;
   if (deps.jira !== undefined) {
     const gateway = { jira: deps.jira.clients, context: deps.jira.context };
+    const port = gatewayJiraRegisterPort(gateway);
+    viewer = new JiraViewerAccess(port);
     catalog.registerContextAdapter(
       new JiraRegisterAdapter({
-        port: gatewayJiraRegisterPort(gateway),
+        port,
         templates: QUALITY_REGISTER_TEMPLATES,
         fieldIds: {},
         scopeValue: canonicalRecordScopeValue,
@@ -147,5 +153,5 @@ export function composeContext(deps: ContextCompositionDeps): ComposedContext {
     bindings: deps.bindings ?? (deps.jira === undefined ? NO_REGISTER_BINDINGS : QUALITY_BINDINGS),
     writer,
   });
-  return { catalog, registry, subjects, resolver };
+  return { catalog, registry, subjects, resolver, viewer };
 }

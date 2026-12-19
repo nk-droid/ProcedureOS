@@ -152,6 +152,8 @@ async function main(): Promise<void> {
     authorization,
     compiler: compiler.service,
     context: context.resolver,
+    // No person reads explanations through the worker.
+    viewer: null,
     catalog,
   });
   // The AI drafter's job (judge-path plan §4 B): the model from this role's configuration (none

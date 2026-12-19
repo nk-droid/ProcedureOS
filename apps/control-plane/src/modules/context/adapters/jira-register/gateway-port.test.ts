@@ -193,4 +193,17 @@ describe('gatewayJiraRegisterPort (IF-10)', () => {
     ]);
     expect(results[0]?.issue?.id).toBe('1');
   });
+
+  it('reads the title with the links, for the person a direct read is shown to', async () => {
+    const asked: unknown[] = [];
+    const { port } = harness({
+      getIssue: (_ref: unknown, fields: readonly string[]) => {
+        asked.push(fields);
+        return Promise.resolve({ issue: { ...raw('1'), fields: { summary: 'Open finding' } } });
+      },
+    });
+    const [read] = await port.readIssues(USER, ['1']);
+    expect(asked).toEqual([['issuelinks', 'summary']]);
+    expect(read?.issue?.fields['summary']).toBe('Open finding');
+  });
 });

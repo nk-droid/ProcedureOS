@@ -22,7 +22,6 @@ export type GatewayJiraRegisterDeps = {
   readonly registerScope?: () => RegisterScope | undefined;
 };
 
-const STANDARD_SELECTABLE = new Set(['issuelinks']);
 const CUSTOM = /^customfield_[0-9]{1,20}$/;
 const NUMERIC = /^[0-9]{1,20}$/;
 
@@ -61,17 +60,24 @@ type GatewayIssue = {
   readonly key: string;
   readonly projectId: string;
   readonly updatedAt: string;
-  readonly fields: { readonly issuelinks?: readonly { issueId: string; type: string }[] };
+  readonly fields: {
+    readonly issuelinks?: readonly { issueId: string; type: string }[];
+    readonly summary?: unknown;
+  };
   readonly customFields: Readonly<Record<string, unknown>>;
 };
 
+/** What a direct read asks for: the links, and the title shown to the person who read it. */
+const READ_FIELDS = ['issuelinks', 'summary'] as const;
+
 function toIssue(issue: GatewayIssue): JiraIssue {
+  const title = issue.fields.summary;
   return {
     id: issue.id,
     key: issue.key,
     projectId: issue.projectId,
     version: issue.updatedAt,
-    fields: { ...issue.customFields },
+    fields: { ...issue.customFields, ...(typeof title === 'string' ? { summary: title } : {}) },
     links: issue.fields.issuelinks ?? [],
   };
 }
@@ -207,7 +213,7 @@ export function gatewayJiraRegisterPort(deps: GatewayJiraRegisterDeps): JiraRegi
         }[] = [];
         for (const issueId of issueIds) {
           try {
-            const { issue } = await client.getIssue({ issueId }, [...STANDARD_SELECTABLE] as never);
+            const { issue } = await client.getIssue({ issueId }, READ_FIELDS);
             results.push({
               issueId,
               result: 'FOUND',

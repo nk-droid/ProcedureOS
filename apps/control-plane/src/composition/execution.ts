@@ -70,10 +70,11 @@ export type ExecutionCompositionDeps = {
   /** Reports run checkpoints whose context resolution failed (the run blocks either way). */
   readonly logger?: RunContextLogger;
   /**
-   * The viewer's own Jira access for decision explanations (S05-DR-123). Without it every source
-   * and object reads as `UNAVAILABLE`, so explanations disclose no fact values (fail closed).
+   * The viewer's own Jira access for decision explanations (S05-DR-123). With `null` every source
+   * and object reads as `UNAVAILABLE`, so explanations disclose no fact values (fail closed). It is
+   * required because leaving it out looks the same as a viewer without access.
    */
-  readonly viewer?: ViewerAccess;
+  readonly viewer: ViewerAccess | null;
   /**
    * The installed packages (the compile catalog): S12 reads the evidence contracts a version
    * imports from here. Without it only contracts a version declares inline are served.

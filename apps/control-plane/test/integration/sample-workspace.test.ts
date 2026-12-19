@@ -325,6 +325,31 @@ describe('loading the sample workspace (judge path A1)', () => {
     );
   });
 
+  it('explains an ENHANCED route with the finding behind it, for a persona who can see it', async () => {
+    const list = ok(await api.query(author(), 'listExecutions', {}));
+    const decisions: string[] = [];
+    for (const run of list['items'] as { runId: string }[]) {
+      const view = ok(await api.query(author(), 'getExecution', { runId: run.runId }));
+      const decision = view['currentDecision'] as { decisionId: string; route: string } | undefined;
+      if (decision?.route === 'ENHANCED') decisions.push(decision.decisionId);
+    }
+    expect(decisions.length).toBeGreaterThan(0);
+    for (const decisionId of decisions) {
+      const explained = ok(await api.query(author(), 'getDecisionExplanation', { decisionId }));
+      const chains = explained['chains'] as {
+        disclosureLevel: string;
+        facts: { path: string; value: unknown; sources: { displayKey: string; title: string }[] }[];
+      }[];
+      expect(chains.map((c) => c.disclosureLevel)).not.toContain('ACTION_ONLY');
+      const finding = chains
+        .flatMap((c) => c.facts)
+        .find((f) => f.path.endsWith('applicableUnresolvedFinding'));
+      expect(finding?.value).toBe(true);
+      expect(finding?.sources[0]?.displayKey).toMatch(/^NCR-/);
+      expect(finding?.sources[0]?.title).toContain('BRK-17');
+    }
+  });
+
   it('refuses an unknown persona, and loading from inside a sample workspace', async () => {
     const unknown = await api.query(as('site-admin'), 'getSampleWorkspace', {});
     expect(unknown.status).toBe(400);

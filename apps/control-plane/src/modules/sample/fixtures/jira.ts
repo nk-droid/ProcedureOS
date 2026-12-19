@@ -28,6 +28,7 @@ export const SAMPLE_PROJECT: JiraProject = {
 export type SampleRegisterIssue = {
   readonly id: string;
   readonly key: string;
+  readonly title: string;
   readonly updatedAt: Instant;
   readonly fields: Readonly<Record<string, readonly string[]>>;
 };
@@ -85,6 +86,7 @@ export function sampleFindings(
   return SAMPLE_SITES.map((site, i) => ({
     id: findingIdOf(site),
     key: i === 0 ? 'NCR-204' : `NCR-${String(210 + i)}`,
+    title: 'Open major finding: BRK-17 rev C at Plant 01',
     updatedAt: UPDATED_AT,
     fields: {
       [field('supplierId')]: ['SUP-ACME'],
@@ -154,7 +156,11 @@ export function sampleJiraClients(options: SampleJiraOptions): (call: GatewayCal
         );
         if (issue === undefined) return Promise.reject(notFound());
         return Promise.resolve({
-          issue: { ...summary(issue), fields: {}, customFields: {} },
+          issue: {
+            ...summary(issue),
+            fields: { issuelinks: [], ...('title' in issue ? { summary: issue.title } : {}) },
+            customFields: {},
+          },
           meta: meta(),
         });
       },
