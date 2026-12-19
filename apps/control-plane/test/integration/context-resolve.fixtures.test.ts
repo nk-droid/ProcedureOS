@@ -301,6 +301,33 @@ describe('ContextResolver.resolve (design §5.5)', () => {
     expect(fields['sourceFindingIds']?.value).toEqual(['jira:issue:204', 'jira:issue:88']);
   });
 
+  it('records the project the search covered, not the placeholder a package binding declares', async () => {
+    resolver = new ContextResolver({
+      db: tdb.db,
+      clock,
+      ids,
+      registry,
+      catalog: {
+        adapter: (ref) =>
+          ref === adapter.ref
+            ? {
+                ref: adapter.ref,
+                kind: adapter.kind,
+                capabilities: adapter.capabilities,
+                query: async (c, q) => ({ ...(await adapter.query(c, q)), projectIds: ['10077'] }),
+              }
+            : undefined,
+        profiles: () => [REFERENCE_PROFILE],
+      },
+      subjects: new SubjectResolution(),
+      bindings: tenantBindings,
+      writer,
+    });
+    const snapshot = await resolver.resolve(ctx(), request());
+    // The explanation checks the viewer against this project, so a placeholder hides every fact.
+    expect(snapshot.sources.map((s) => s.declaredScope.projectIds)).toEqual([['10077'], ['10077']]);
+  });
+
   it('Jira 503 on every attempt → UNAVAILABLE, unknown, still persisted (S05-AC-014)', async () => {
     const down = new JiraRegisterError('SOURCE_UNAVAILABLE');
     fakes({ failures: { 0: down, 1: down, 2: down } });

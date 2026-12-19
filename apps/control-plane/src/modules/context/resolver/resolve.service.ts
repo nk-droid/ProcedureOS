@@ -618,7 +618,7 @@ export class ContextResolver {
         reasons: [...coverage.reasons],
         declaredScope: {
           ...(binding === null ? {} : { templateRef: binding.jqlTemplateRef }),
-          projectIds: binding === null ? [] : [...binding.projectIds],
+          projectIds: binding === null ? [] : [...(result?.projectIds ?? binding.projectIds)],
           ...(source.bound === null ? {} : { boundValuesHash: sha256Canonical(source.bound) }),
           ...(binding === null ? {} : { fieldMappingVersion: binding.domainFieldMappingsRef }),
         },

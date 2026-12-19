@@ -96,6 +96,9 @@ describe('JiraRegisterAdapter over the S19 register data', () => {
       `project = 10077 AND ${cf('recordType')} in ("NCR", "INCOMING_INSPECTION") AND ${cf('supplierSiteId')} = "SUP-ACME-SITE-01" AND ${cf('componentId')} = "BRK-17" ORDER BY id ASC`,
     );
     expect(result.outcome).toBe('OK');
+    // Not the placeholder of the package's binding: who may see the facts is checked against this.
+    expect(query.binding.projectIds).toEqual(['0']);
+    expect(result.projectIds).toEqual(['10077']);
     expect(result.records[0]).toMatchObject({
       objectKey: 'jira:issue:10204',
       fields: { dispositionState: 'OPEN', severity: 'MAJOR', nonWaivable: false },

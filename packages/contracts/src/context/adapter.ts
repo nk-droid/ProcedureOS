@@ -187,6 +187,16 @@ export const AdapterResult = z
     checkedAt: zInstant,
     durationMs: z.number().int().min(0).max(3_600_000),
     queryFingerprint: zSha256.optional(),
+    /** The projects the search really covered, when the adapter resolved them on the site. */
+    projectIds: z
+      .array(
+        z
+          .string()
+          .max(20)
+          .regex(/^[0-9]{1,20}$/),
+      )
+      .max(50)
+      .optional(),
     upstreamQueryId: z.string().max(256).optional(),
     callPath: AdapterCallPath,
   })

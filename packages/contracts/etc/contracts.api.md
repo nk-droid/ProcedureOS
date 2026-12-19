@@ -360,6 +360,7 @@ export const AdapterResult: z.ZodObject<{
     checkedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
     durationMs: z.ZodNumber;
     queryFingerprint: z.ZodOptional<z.ZodType<Sha256, string, z.core.$ZodTypeInternals<Sha256, string>>>;
+    projectIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
     upstreamQueryId: z.ZodOptional<z.ZodString>;
     callPath: z.ZodEnum<{
         GATEWAY_USER: "GATEWAY_USER";

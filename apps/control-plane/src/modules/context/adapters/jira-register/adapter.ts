@@ -384,6 +384,8 @@ export class JiraRegisterAdapter implements ContextAdapter {
       access,
       unsupportedFields,
       queryFingerprint: fingerprint,
+      // The declared binding may hold a placeholder; later visibility checks need the real project.
+      projectIds: binding.projectIds.filter((id) => /^[0-9]{1,20}$/.test(id)),
       completeness: {
         assertedComplete: last && !truncated && consistent && outcome === 'OK',
         pagesFetched: pages,
