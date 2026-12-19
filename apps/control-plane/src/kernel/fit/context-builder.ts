@@ -10,10 +10,14 @@ import type {
   UnboundContext,
 } from '@procedureos/contracts';
 import { KernelInvariantError } from '@procedureos/kernel';
-import { SampleRoutingError, parseWorkspaceHeaders } from './sample-routing.js';
+import {
+  AGENT_SAMPLE_PERSONA,
+  SampleRoutingError,
+  parseWorkspaceHeaders,
+} from './sample-routing.js';
 import type { SampleWorkspaceRouting, WorkspaceHeaders } from './sample-routing.js';
 import type { SurfaceEntry, SurfaceRegistry } from './surface-registry.js';
-import type { TokenVault } from './token-vault.js';
+import { TokenVault } from './token-vault.js';
 import { FitVerificationError } from './types.js';
 import type { FitDerivedContext } from './types.js';
 
@@ -145,7 +149,8 @@ export class ContextBuilder {
         input.tenantBinding !== 'REQUIRED' ||
         entry.surface === 'UI_ISSUE_PANEL')
     ) {
-      // Personas stand in for a person on a tenant route; apps, agents and unbound routes never.
+      // Personas stand in for a person on a tenant route; apps and unbound routes never. An agent
+      // gets there only through `sampleForAgent`, never by naming a persona.
       // An issue panel is open on a real issue, which no sample workspace holds.
       throw new SampleRoutingError('SAMPLE_WORKSPACE_NOT_ALLOWED');
     }
@@ -189,6 +194,31 @@ export class ContextBuilder {
   }
 
   /**
+   * The same agent call in the tenant's sample workspace (platform depth #5), or `null` when there
+   * is none ready. The agent acts for the fixed `AGENT_SAMPLE_PERSONA` with the real account as
+   * operator, and holds no token; the live context and its tokens are left as they were. The agent
+   * route gives the result a read-only bus.
+   */
+  async sampleForAgent(built: BuiltContext): Promise<BuiltContext | null> {
+    if (
+      !built.bound ||
+      built.context.workspace !== 'LIVE' ||
+      built.context.principal.type !== 'AGENT_ON_BEHALF_OF_USER'
+    ) {
+      throw new SampleRoutingError('SAMPLE_WORKSPACE_NOT_ALLOWED');
+    }
+    try {
+      const context = await this.#sampleContext(built.context, AGENT_SAMPLE_PERSONA);
+      return { bound: true, context, tokens: TokenVault.empty() };
+    } catch (error) {
+      if (error instanceof SampleRoutingError && error.reason === 'SAMPLE_WORKSPACE_NOT_FOUND') {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  /**
    * The live context moved to the live tenant's current sample tenant, acted as the persona, with
    * the real account as operator. The forwarded tokens are cleared: sample ports are fixtures and
    * the gateway refuses sample calls. `tokens` then says what the fixtures grant the persona (user
@@ -198,7 +228,11 @@ export class ContextBuilder {
     const persona = this.#sample?.persona(personaKey);
     if (this.#sample === undefined) throw new SampleRoutingError('SAMPLE_WORKSPACE_NOT_FOUND');
     if (persona === undefined) throw new SampleRoutingError('SAMPLE_PERSONA_UNKNOWN');
-    if (live.principal.type !== 'USER') {
+    const { principal } = live;
+    if (
+      persona.type !== 'USER' ||
+      (principal.type !== 'USER' && principal.type !== 'AGENT_ON_BEHALF_OF_USER')
+    ) {
       throw new SampleRoutingError('SAMPLE_WORKSPACE_NOT_ALLOWED');
     }
     const sampleTenantId = await this.#sample.currentSampleTenant(live);
@@ -207,8 +241,9 @@ export class ContextBuilder {
       ...live,
       tenantId: sampleTenantId,
       workspace: 'SAMPLE',
-      principal: persona,
-      operator: { accountId: live.principal.accountId },
+      principal:
+        principal.type === 'USER' ? persona : { ...principal, accountId: persona.accountId },
+      operator: { accountId: principal.accountId },
       tokens: { user: true, app: true },
     };
   }

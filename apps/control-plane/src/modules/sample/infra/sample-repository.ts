@@ -73,6 +73,7 @@ type SampleTables = {
     tenant_id: string;
     seq: string;
     kind: string;
+    principal_type: string;
     action: string;
     result: string;
     error_code: string | null;
@@ -319,6 +320,8 @@ export async function tourEvidence(
     .select(['kind', 'action', 'result', 'error_code', 'aggregate_id'])
     .where('tenant_id', '=', tenantId)
     .where('seq', '>', from)
+    // What the person did in the app, not what an agent looked up for them.
+    .where('principal_type', '=', 'USER')
     .where('action', 'in', [
       'getSourceClauses',
       'validateProcedure',

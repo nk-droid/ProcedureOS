@@ -43,6 +43,8 @@ export type ResolvedRun = {
 
 /** Other runs of the issue named in an answer. */
 const MAX_OTHER_RUNS = 5;
+/** Runs offered when the question names none that the user can see. */
+const MAX_OFFERED = 5;
 
 const NEED_RUN =
   'Say which run: a run id (run_...) or the Jira issue key the run is linked to, for example QR-101.';
@@ -51,7 +53,8 @@ const NEED_RUN =
  * The run a question is about: an explicit run id, else the Jira issue it is linked to. A key
  * has no direct index, so the most recent readable runs are checked for a link that carries it;
  * an issue ID (from the Jira context) is looked up directly. An issue with several runs means its
- * newest one, and the answer says so: people know the issue, not the run ids.
+ * newest one, and the answer says so: people know the issue, not the run ids. When the question
+ * names no run, or one the user cannot see, the runs they can see are offered as candidates.
  */
 export async function resolveRun(bus: AgentBusPort, input: RunInput): Promise<ResolvedRun> {
   let issueKey = input.issueKey;
@@ -70,52 +73,77 @@ export async function resolveRun(bus: AgentBusPort, input: RunInput): Promise<Re
     throw new ToolStop('NEEDS_INPUT', `That is not a Jira issue key. ${NEED_RUN}`);
   }
   if (input.issueId !== undefined && ISSUE_ID.test(input.issueId)) {
-    const runs = await runsOfIssue(bus, input.issueId, undefined);
+    const runs = await runsOfIssue(bus, input.issueId);
     return pickRun(runs, issueKey ?? 'this issue');
   }
-  if (issueKey === undefined) throw new ToolStop('NEEDS_INPUT', NEED_RUN);
+  if (issueKey === undefined) {
+    throw new ToolStop('NEEDS_INPUT', NEED_RUN, candidatesOf(await recentRuns(bus)));
+  }
 
-  const list = await ask(bus, 'listExecutions', {}, pageOf(ExecutionSummary), { limit: RUN_SCAN });
+  const runs = await recentRuns(bus);
   const wanted = issueKey.toUpperCase();
+  const page = input.pageIssueKey;
+  return pickRun(
+    runs.filter((run) => run.key?.toUpperCase() === wanted),
+    issueKey,
+    page === undefined || page.toUpperCase() === wanted
+      ? ''
+      : ` The person is looking at ${page}; use that key if they mean this issue.`,
+    runs,
+  );
+}
+
+type Run = { readonly runId: string; readonly linkedAt: string; readonly key?: string };
+
+/** The runs of the issues behind the most recent readable runs, with the issue keys of today. */
+async function recentRuns(bus: AgentBusPort): Promise<Run[]> {
+  const list = await ask(bus, 'listExecutions', {}, pageOf(ExecutionSummary), { limit: RUN_SCAN });
   const issueIds = new Set<string>();
   for (const summary of list.items) {
     const view = await tryAsk(bus, 'getExecution', { runId: summary.runId }, ExecutionView);
     const issueId = view.ok ? view.value.linkedIssueRef?.issueId : undefined;
     if (issueId !== undefined) issueIds.add(issueId);
   }
-  const found: Run[] = [];
-  for (const issueId of issueIds) found.push(...(await runsOfIssue(bus, issueId, wanted)));
-  const page = input.pageIssueKey;
-  return pickRun(
-    found,
-    issueKey,
-    page === undefined || page.toUpperCase() === wanted
-      ? ''
-      : ` The person is looking at ${page}; use that key if they mean this issue.`,
+  const runs: Run[] = [];
+  for (const issueId of issueIds) runs.push(...(await runsOfIssue(bus, issueId)));
+  return runs;
+}
+
+/** Runs to offer, by the issue key people know them by; none when there is nothing to offer. */
+function candidatesOf(runs: readonly Run[]): readonly AgentCandidate[] | undefined {
+  const byRun = new Map(
+    runs.flatMap((run) => (run.key === undefined ? [] : [[run.runId, run.key]])),
   );
+  if (byRun.size === 0) return undefined;
+  return [...byRun].slice(0, MAX_OFFERED).map(([id, key]) => ({ id, title: untrusted(key) }));
 }
 
-type Run = { readonly runId: string; readonly linkedAt: string };
-
-async function runsOfIssue(
-  bus: AgentBusPort,
-  jiraIssueId: string,
-  key: string | undefined,
-): Promise<Run[]> {
+async function runsOfIssue(bus: AgentBusPort, jiraIssueId: string): Promise<Run[]> {
   const links = await ask(bus, 'getIssueLinks', { jiraIssueId }, GetIssueLinksResult);
-  return links.links
-    .filter((l) => key === undefined || l.issue?.key.toUpperCase() === key)
-    .map((l) => ({ runId: l.runId, linkedAt: l.createdAt }));
+  return links.links.map((l) => ({
+    runId: l.runId,
+    linkedAt: l.createdAt,
+    ...(l.issue === undefined ? {} : { key: l.issue.key }),
+  }));
 }
 
-function pickRun(runs: readonly Run[], subject: string, hint = ''): ResolvedRun {
+function pickRun(
+  runs: readonly Run[],
+  subject: string,
+  hint = '',
+  readable: readonly Run[] = [],
+): ResolvedRun {
   const newestFirst = [...new Map(runs.map((run) => [run.runId, run])).values()].sort(
     (a, b) => Date.parse(b.linkedAt) - Date.parse(a.linkedAt),
   );
   const [newest, ...older] = newestFirst;
   if (newest === undefined) {
     // Same answer whether the run does not exist or the user may not read it.
-    throw new ToolStop('NOT_FOUND', `No run linked to ${subject} is visible to you.${hint}`);
+    throw new ToolStop(
+      'NOT_FOUND',
+      `No run linked to ${subject} is visible to you.${hint}`,
+      candidatesOf(readable),
+    );
   }
   if (older.length === 0) return { runId: newest.runId, limits: [] };
   const others = older.slice(0, MAX_OTHER_RUNS).map((run) => run.runId);

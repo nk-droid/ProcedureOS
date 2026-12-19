@@ -14,6 +14,12 @@ import { errorResponse } from '../http/error-mapper.js';
 export const WORKSPACE_HEADER = 'x-pos-workspace';
 export const PERSONA_HEADER = 'x-pos-persona';
 
+/**
+ * The persona an agent reads the sample workspace as: the requester who started every sample run.
+ * The server fixes it, so a call can ask for the sample workspace but never choose who it acts as.
+ */
+export const AGENT_SAMPLE_PERSONA = 'requester-author';
+
 /** Persona keys: lowercase words joined by hyphens. */
 const PERSONA_KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 

@@ -117,14 +117,18 @@ export const okAnswer = (parts: AnswerParts): ToolAnswer => ({
   humanOnly: AGENT_HUMAN_ONLY,
 });
 
-export const stopAnswer = (tool: AgentToolKey, stop: ToolStop): AgentAnswer => ({
+export const stopAnswer = (
+  tool: AgentToolKey,
+  stop: ToolStop,
+  limits: readonly string[] = [],
+): AgentAnswer => ({
   status: stop.status,
   tool,
   summary: stop.summary,
   data: {},
   ...(stop.candidates === undefined ? {} : { candidates: stop.candidates }),
   links: [],
-  limits: [],
+  limits,
   humanOnly: AGENT_HUMAN_ONLY,
 });
 

@@ -27,11 +27,17 @@ export type SampleConfluenceOptions = {
   readonly pageVersion: (ctx: TrustedContext) => Promise<1 | 2>;
 };
 
-/** Bodies and access checks as the persona only, as for a live page (S04-DR-003). */
+const refuse = () => new GatewayError('FORBIDDEN', { detail: { policyReason: 'PRINCIPAL_MODE' } });
+
+/** Bodies as the persona only, as for a live page (S04-DR-003). */
 function requirePersona(ctx: TrustedContext, as: Mode): void {
-  if (as !== 'USER' || ctx.principal.type !== 'USER' || ctx.workspace !== 'SAMPLE') {
-    throw new GatewayError('FORBIDDEN', { detail: { policyReason: 'PRINCIPAL_MODE' } });
-  }
+  if (as !== 'USER' || ctx.principal.type !== 'USER' || ctx.workspace !== 'SAMPLE') throw refuse();
+}
+
+/** An access check also for an agent acting for the persona, as the gateway's policy allows. */
+function requireReader(ctx: TrustedContext, as: Mode): void {
+  if (ctx.principal.type !== 'AGENT_ON_BEHALF_OF_USER') requirePersona(ctx, as);
+  else if (as !== 'USER' || ctx.workspace !== 'SAMPLE') throw refuse();
 }
 
 /** The fixture behind `ConfluenceSourcePort` for sample contexts. */
@@ -75,7 +81,7 @@ export function sampleConfluenceSource(options: SampleConfluenceOptions): Conflu
     },
     checkPageReadAccess(ctx, as, pageId) {
       return Promise.resolve().then(() => {
-        requirePersona(ctx, as);
+        requireReader(ctx, as);
         return pageId === SAMPLE_SOP_PAGE_ID ? 'ALLOWED' : 'NOT_FOUND';
       });
     },

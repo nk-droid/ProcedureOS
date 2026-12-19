@@ -276,6 +276,7 @@ export function buildServer(deps: ServerDeps): KernelServer {
     queries: deps.queries,
     commands: deps.commands,
     authenticate,
+    sample: (built) => contextBuilder.sampleForAgent(built),
     deadlineMs: limits.queryDeadlineMs,
   });
   registerForgeEventsRoute(app, {

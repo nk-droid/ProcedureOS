@@ -24,11 +24,13 @@ export type AgentGatewayService = {
     readonly toolKey: AgentToolKey;
     readonly body: unknown;
     readonly bus: AgentBusPort;
+    readonly sample: () => Promise<AgentBusPort | null>;
     readonly ctx: AgentCallContext;
     readonly signal: AbortSignal;
   }): Promise<{
     readonly answer: AgentAnswer;
     readonly bodyKeys: readonly string[];
+    readonly workspace: 'LIVE' | 'SAMPLE';
     readonly defect?: string;
   }>;
 };
@@ -60,7 +62,8 @@ export function appPathOf(environmentId: string | undefined): string | undefined
  */
 function busPort(deps: {
   readonly queries: RouteDispatcher;
-  readonly commands: RouteDispatcher;
+  /** `null`: a read-only port, which refuses every command. */
+  readonly commands: RouteDispatcher | null;
   readonly built: BuiltContext;
   readonly correlationId: CorrelationId;
   readonly signal: AbortSignal;
@@ -91,21 +94,27 @@ function busPort(deps: {
         params,
         ...(page === undefined ? {} : { page }),
       }),
-    command: (name, payload, idempotencyKey) =>
-      run(deps.commands, name, {
+    command: (name, payload, idempotencyKey) => {
+      if (deps.commands === null) {
+        const { code, messageKey, message } = errorResponse('FORBIDDEN', correlationId).body.error;
+        return Promise.resolve({ ok: false, failure: { code, messageKey, message } });
+      }
+      return run(deps.commands, name, {
         command: name,
         schemaVersion: '1',
         commandId: commandIdFor(idempotencyKey),
         idempotencyKey,
         payload,
-      }),
+      });
+    },
   };
 }
 
 /**
  * `POST /v1/agent/{toolKey}` (platform depth #5). Authenticated like the bus routes, tenant
  * binding required. Only an `AGENT_ON_BEHALF_OF_USER` is served, and a surface whose tool key is
- * one of the five tools may call only that tool. Once authenticated, a domain outcome is an HTTP 200
+ * one of the five tools may call only that tool. A body that asks for the sample workspace is served
+ * from the tenant's own sample tenant through a read-only bus, as a persona the server fixes. Once authenticated, a domain outcome is an HTTP 200
  * whose `status` the model can read; only the refusals above are HTTP errors. One log line per
  * call carries the tool, status, duration and the NAMES of the body keys, never values.
  */
@@ -116,6 +125,8 @@ export function registerAgentRoute(
     readonly queries: RouteDispatcher;
     readonly commands: RouteDispatcher;
     readonly authenticate: Authenticate;
+    /** The same call in the tenant's sample workspace (`ContextBuilder.sampleForAgent`). */
+    readonly sample: (built: BuiltContext) => Promise<BuiltContext | null>;
     readonly deadlineMs: number;
   },
 ): void {
@@ -143,17 +154,20 @@ export function registerAgentRoute(
 
       const appPath = appPathOf(request.fit?.environment.id);
       const started = performance.now();
+      const call = {
+        queries: options.queries,
+        correlationId: request.correlationId,
+        signal: request.deadline.signal,
+        log: request.log,
+      };
       const outcome = await gateway.invoke({
         toolKey,
         body: request.body,
-        bus: busPort({
-          queries: options.queries,
-          commands: options.commands,
-          built,
-          correlationId: request.correlationId,
-          signal: request.deadline.signal,
-          log: request.log,
-        }),
+        bus: busPort({ ...call, commands: options.commands, built }),
+        sample: async () => {
+          const sample = await options.sample(built);
+          return sample === null ? null : busPort({ ...call, commands: null, built: sample });
+        },
         ctx: {
           accountId: principal.accountId,
           receivedAt: built.context.receivedAt,
@@ -165,6 +179,7 @@ export function registerAgentRoute(
         {
           tool: toolKey,
           status: outcome.answer.status,
+          workspace: outcome.workspace,
           durationMs: Math.round(performance.now() - started),
           bodyKeys: outcome.bodyKeys,
           ...(outcome.defect === undefined ? {} : { defect: outcome.defect }),

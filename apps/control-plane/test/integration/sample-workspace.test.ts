@@ -246,6 +246,16 @@ describe('routing by headers (judge path A2)', () => {
     });
   });
 
+  it('tells an agent that asks for the sample workspace that none is loaded', async () => {
+    const res = await api.agent({ ...judge, moduleKey: 'pos-guide' }, 'explain-route', {
+      workspace: 'sample',
+      issueKey: 'QR-101',
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: 'NOT_FOUND', data: {} });
+    expect(String(res.body['summary'])).toContain('Try it with sample data');
+  });
+
   it('refuses a sample request while the tenant has no sample workspace', async () => {
     const before = ok(await api.query(judge, 'getSampleWorkspace', {}));
     expect(before).toMatchObject({ workspace: 'LIVE', status: 'NONE' });
@@ -423,6 +433,81 @@ describe('loading the sample workspace (judge path A1)', () => {
     expect(refusal?.principal_ref.endsWith(AUTHOR)).toBe(true);
     expect(refusal?.error_code).toMatch(/SOD_VIOLATION|FORBIDDEN/);
     expect(refusal?.operator_ref).toBe(JUDGE);
+  });
+});
+
+describe('the Rovo agent in the sample workspace (platform depth #5)', () => {
+  const agent = (tool: string, body: Record<string, unknown> = {}) =>
+    api.agent({ ...judge, moduleKey: 'pos-guide' }, tool, body);
+  const inSample = async (tool: string, body: Record<string, unknown> = {}) => {
+    const res = await agent(tool, { workspace: 'sample', ...body });
+    expect(res.status).toBe(200);
+    return res.body as Record<string, unknown> & { data: Record<string, unknown> };
+  };
+
+  it('explains a sample run, its finding and its clauses, without one Atlassian call', async () => {
+    const before = api.calls.length;
+    const answer = await inSample('explain-route', {
+      issueKey: 'QR-101',
+      // The real issue on screen plays no part.
+      context: { jira: { issueKey: 'NSQ-3', issueId: '10003' } },
+    });
+    expect(answer).toMatchObject({
+      status: 'OK',
+      data: {
+        runId: await runOf(sampleTenant, QR_101.issueId),
+        route: 'ENHANCED',
+        rules: [{ rule: 'applicableQualityRisk' }],
+      },
+    });
+    expect(answer['summary']).toMatch(
+      /^Sample workspace: .*applicableUnresolvedFinding = true \(from NCR-/,
+    );
+    expect(answer['summary']).toContain('SQ-4.5');
+    const open = await inSample('open-obligations', { run: 'QR-101' });
+    expect((open.data['blockingTheDecision'] as unknown[]).length).toBeGreaterThan(0);
+    const finished = await inSample('open-obligations', { run: 'QR-103' });
+    expect(finished.data['blockingTheDecision']).toEqual([]);
+    expect(api.calls.length).toBe(before);
+  });
+
+  it('offers the sample runs by key when none is named', async () => {
+    const answer = await inSample('explain-route');
+    expect(answer).toMatchObject({ status: 'NEEDS_INPUT' });
+    const titles = (answer['candidates'] as { title: { text: string } }[]).map((c) => c.title.text);
+    expect([...titles].sort()).toEqual(['QR-101', 'QR-102', 'QR-103']);
+  });
+
+  it('traces a clause of the sample SOP; the read is audited and ticks no tour step', async () => {
+    const answer = await inSample('trace-clause', { clause: 'SQ-4.5' });
+    expect(answer['status']).toBe('OK');
+    expect((answer.data['usedBy'] as unknown[]).length).toBeGreaterThan(0);
+    expect((await inSample('sop-changes'))['status']).toBe('OK');
+    const rows = await sql<{ principal_type: string; principal_ref: string; operator_ref: string }>(
+      `SELECT DISTINCT principal_type, principal_ref, operator_ref FROM kernel.audit_events
+        WHERE tenant_id = $1 AND action = 'getSourceClauses' AND kind = 'READ'`,
+      [sampleTenant],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      principal_type: 'AGENT_ON_BEHALF_OF_USER',
+      operator_ref: JUDGE,
+    });
+    expect(rows[0]?.principal_ref.endsWith(AUTHOR)).toBe(true);
+    const progress = ok(await api.query(author(), 'getSampleTourProgress', {}));
+    expect(progress['completed']).toBe(0);
+  });
+
+  it('starts no draft there, and the live workspace only points to it', async () => {
+    const drafts = () =>
+      sql<{ n: string }>(`SELECT count(*) AS n FROM public.extraction_runs`).then((r) => r[0]?.n);
+    const before = await drafts();
+    expect((await inSample('draft-from-sop', { withoutAi: true }))['status']).toBe('DENIED');
+    expect(await drafts()).toBe(before);
+    const live = await agent('explain-route', { issueKey: 'QR-101' });
+    expect(live.body['status']).not.toBe('OK');
+    expect(JSON.stringify(live.body)).toContain('workspace \\"sample\\"');
+    expect(JSON.stringify(live.body)).not.toContain('NCR-');
   });
 });
 

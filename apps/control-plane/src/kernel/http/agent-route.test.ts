@@ -9,7 +9,6 @@ import { JwksCache } from '../fit/jwks-cache.js';
 import { AGENT_SURFACES, S01_SURFACES, SurfaceRegistry } from '../fit/surface-registry.js';
 import { createFitVerifier } from '../fit/verify-fit.js';
 import { createLogger, telemetryPseudonyms } from '../logging.js';
-import { NO_ROUTES } from './dispatch.js';
 import type { RouteDispatcher } from './dispatch.js';
 import { appPathOf } from './routes/agent-route.js';
 import type { AgentGatewayService } from './routes/agent-route.js';
@@ -46,21 +45,53 @@ const answer = (tool: string): AgentAnswer => ({
 });
 
 /** What the stub gateway saw, and the bus answers it got when it asked. */
-const seen: { tool?: string; body?: unknown; query?: AgentBusResult; account?: string }[] = [];
+const seen: {
+  tool?: string;
+  body?: unknown;
+  query?: AgentBusResult;
+  account?: string;
+  sample?: { query: AgentBusResult; command: AgentBusResult } | null;
+}[] = [];
+/** The contexts the buses were reached with. */
+const reached: { kind: 'query' | 'command'; context: unknown }[] = [];
+let sampleTenant: TenantId | null = null;
 
 const gateway: AgentGatewayService = {
   has: (key) => key === 'explain-route' || key === 'open-obligations',
-  async invoke({ toolKey, body, bus, ctx }) {
+  async invoke({ toolKey, body, bus, sample, ctx }) {
     const result = await bus.query('getExecution', { runId: 'run_X' });
-    seen.push({ tool: toolKey, body, query: result, account: ctx.accountId });
-    return { answer: answer(toolKey), bodyKeys: ['issueKey', 'context'] };
+    const port = await sample();
+    seen.push({
+      tool: toolKey,
+      body,
+      query: result,
+      account: ctx.accountId,
+      sample:
+        port === null
+          ? null
+          : {
+              query: await port.query('getExecution', { runId: 'run_X' }),
+              command: await port.command('startProcedureDrafting', {}, 'key'),
+            },
+    });
+    return { answer: answer(toolKey), bodyKeys: ['issueKey', 'context'], workspace: 'LIVE' };
   },
 };
 
 /** A query bus that rejects the way the kernel does, carrying detail that must not leak. */
 const queries: RouteDispatcher = {
   describe: () => ({ tenantBinding: 'REQUIRED' }),
-  dispatch: () => Promise.reject(new KernelError('NOT_FOUND', 'row 42 of secret_table is hidden')),
+  dispatch: ({ built }) => {
+    reached.push({ kind: 'query', context: built.context });
+    return Promise.reject(new KernelError('NOT_FOUND', 'row 42 of secret_table is hidden'));
+  },
+};
+const commands: RouteDispatcher = {
+  describe: () => ({ tenantBinding: 'REQUIRED' }),
+  dispatch: ({ built }) => {
+    reached.push({ kind: 'command', context: built.context });
+    return Promise.reject(new KernelError('INTERNAL_ERROR', 'a command was sent'));
+  },
 };
 
 let signer: FitSigner;
@@ -101,8 +132,12 @@ beforeAll(async () => {
       clock,
       positiveTtlMs: 0,
       negativeTtlMs: 0,
+      sample: {
+        currentSampleTenant: () => Promise.resolve(sampleTenant),
+        persona: (key) => ({ type: 'USER', accountId: `sample:${key}` }),
+      },
     }),
-    commands: NO_ROUTES,
+    commands,
     queries,
     agent: gateway,
     pseudonymize: telemetryPseudonyms(new Secret(new Uint8Array(32).fill(7))),
@@ -120,6 +155,8 @@ afterAll(async () => {
 
 beforeEach(() => {
   seen.length = 0;
+  reached.length = 0;
+  sampleTenant = null;
   logLines.length = 0;
 });
 
@@ -211,6 +248,29 @@ describe('POST /v1/agent/:toolKey', () => {
     expect(res.statusCode).toBeLessThan(500);
     expect(JSON.stringify(res.json())).toContain('SAMPLE_WORKSPACE_NOT_ALLOWED');
     expect(seen).toEqual([]);
+  });
+
+  it('opens the sample workspace read-only, as the fixed persona, only when there is one', async () => {
+    const body = { workspace: 'sample', persona: 'control-owner', tenantId: 'tnt_other' };
+    await call('explain-route', 'pos-explain-route', { body });
+    expect(seen[0]?.sample).toBeNull();
+
+    sampleTenant = 'tnt_01JF00000000000000000000SA';
+    reached.length = 0;
+    await call('explain-route', 'pos-explain-route', { body });
+    expect(seen[1]?.sample).toMatchObject({
+      query: { ok: false, failure: { code: 'NOT_FOUND' } },
+      command: { ok: false, failure: { code: 'FORBIDDEN' } },
+    });
+    // The command never left the route, and the body chose neither the persona nor the tenant.
+    expect(reached.map((r) => r.kind)).toEqual(['query', 'query']);
+    expect(reached[0]?.context).toMatchObject({ tenantId: TENANT, workspace: 'LIVE' });
+    expect(reached[1]?.context).toMatchObject({
+      tenantId: sampleTenant,
+      workspace: 'SAMPLE',
+      principal: { type: 'AGENT_ON_BEHALF_OF_USER', accountId: 'sample:requester-author' },
+      operator: { accountId: FIT_TEST.accountId },
+    });
   });
 
   it('hands the tool the verified account and a bus that returns the safe failure only', async () => {

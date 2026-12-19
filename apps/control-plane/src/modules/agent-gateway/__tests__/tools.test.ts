@@ -51,16 +51,19 @@ const onIssue = (key: string, issueId: string) => ({
   jira: { issueKey: key, issueId, url: `https://example.atlassian.net/browse/${key}` },
 });
 const APP = 'https://example.atlassian.net/jira/apps/a/e';
+const NO_SAMPLE = () => Promise.resolve(null);
 const run = async (
   tool: string,
   body: unknown,
   bus: AgentBusPort,
   ctx = CTX,
+  sample: () => Promise<AgentBusPort | null> = NO_SAMPLE,
 ): Promise<AgentAnswer> => {
   const { answer } = await gateway.invoke({
     toolKey: tool as never,
     body,
     bus,
+    sample,
     ctx,
     signal: new AbortController().signal,
   });
@@ -172,6 +175,7 @@ describe('the gateway', () => {
       toolKey: 'explain-route',
       body: { run: RUN },
       bus,
+      sample: NO_SAMPLE,
       ctx: CTX,
       signal: new AbortController().signal,
     });
@@ -420,10 +424,72 @@ describe('open-obligations', () => {
   });
 });
 
+describe('the sample workspace', () => {
+  const undecided = () => ok(execution({ currentDecision: undefined }));
+  const ask = (
+    tool: string,
+    body: Record<string, unknown>,
+    bus: AgentBusPort,
+    sample: AgentBusPort | null,
+  ) => run(tool, body, bus, CTX, () => Promise.resolve(sample));
+
+  it('answers from the sample when asked to, says so, and leaves the live workspace alone', async () => {
+    const live = fakeBus({ getExecution: undecided });
+    const sample = fakeBus({ getExecution: undecided });
+    const answer = await ask(
+      'explain-route',
+      { workspace: 'sample', run: RUN },
+      live.bus,
+      sample.bus,
+    );
+    expect(answer.status).toBe('OK');
+    expect(answer.summary).toMatch(/^Sample workspace: /);
+    expect(answer.limits[0]).toContain('not your Jira or Confluence');
+    expect(live.calls).toEqual([]);
+    expect(sample.calls.map((c) => c.name)).toEqual(['getExecution']);
+  });
+
+  it('never starts anything there, and never in the live workspace instead', async () => {
+    const live = fakeBus({});
+    const sample = fakeBus({});
+    const body = { workspace: 'sample', withoutAi: true };
+    const answer = await ask('draft-from-sop', body, live.bus, sample.bus);
+    expect(answer.status).toBe('DENIED');
+    expect(answer.summary).toContain('only reads the sample workspace');
+    expect([...live.calls, ...sample.calls]).toEqual([]);
+  });
+
+  it('says how to load one when there is none', async () => {
+    const live = fakeBus({ getExecution: undecided });
+    const answer = await ask('explain-route', { workspace: 'sample', run: RUN }, live.bus, null);
+    expect(answer).toMatchObject({ status: 'NOT_FOUND', data: {} });
+    expect(answer.summary).toContain('Try it with sample data');
+    expect(live.calls).toEqual([]);
+  });
+
+  it('offers it when the live workspace has no answer, without reading it', async () => {
+    const live = fakeBus({});
+    const sample = fakeBus({ getExecution: undecided });
+    const answer = await ask('explain-route', { run: RUN }, live.bus, sample.bus);
+    expect(answer.status).toBe('NOT_FOUND');
+    expect(answer.limits.join()).toContain('ask again with workspace "sample"');
+    expect(sample.calls).toEqual([]);
+    // No offer without a sample workspace, for a tool that starts something, or if looking fails.
+    expect((await ask('explain-route', { run: RUN }, live.bus, null)).limits).toEqual([]);
+    expect((await ask('draft-from-sop', {}, live.bus, sample.bus)).limits).toEqual([]);
+    const failing = () => Promise.reject(new Error('db down'));
+    const unsure = await run('explain-route', { run: RUN }, live.bus, CTX, failing);
+    expect(unsure).toMatchObject({ status: 'NOT_FOUND', limits: [] });
+  });
+});
+
 describe('run resolution', () => {
   it('asks which run when none is named, and refuses a malformed name', async () => {
-    const { bus, calls } = fakeBus({});
-    expect((await run('explain-route', {}, bus)).status).toBe('NEEDS_INPUT');
+    const { bus, calls } = fakeBus({ listExecutions: () => ok({ items: [] }) });
+    const unnamed = await run('explain-route', {}, bus);
+    expect(unnamed.status).toBe('NEEDS_INPUT');
+    expect(unnamed).not.toHaveProperty('candidates');
+    calls.length = 0;
     expect((await run('explain-route', { run: 'not-a-run' }, bus)).status).toBe('NEEDS_INPUT');
     expect((await run('explain-route', { issueKey: 'drop table' }, bus)).status).toBe(
       'NEEDS_INPUT',
@@ -518,6 +584,11 @@ describe('run resolution', () => {
     const other = await run('explain-route', { issueKey: 'QR-101' }, fakeBus(handlers('QR-7')).bus);
     expect(other.status).toBe('NOT_FOUND');
     expect(other.summary).toBe('No run linked to QR-101 is visible to you.');
+    // The runs the person can see are offered, by issue key; also when no run is named.
+    const offered = [{ id: RUN, title: { untrusted: true, text: 'QR-7' } }];
+    expect(other.candidates).toEqual(offered);
+    const unnamed = await run('explain-route', {}, fakeBus(handlers('QR-7')).bus);
+    expect(unnamed).toMatchObject({ status: 'NEEDS_INPUT', candidates: offered });
     // Asked about one issue from another: never answered with the run of the issue on screen.
     for (const asked of [{ issueKey: 'QR-101' }, { run: 'QR-101' }]) {
       const elsewhere = fakeBus(handlers('QR-7'));

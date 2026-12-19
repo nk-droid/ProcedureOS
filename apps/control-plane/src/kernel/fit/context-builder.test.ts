@@ -276,8 +276,8 @@ describe('ContextBuilder sample routing (judge path A2)', () => {
   const routing = (current: TenantId | null = SAMPLE) => ({
     currentSampleTenant: () => Promise.resolve(current),
     persona: (key: string) =>
-      key === 'quality-reviewer'
-        ? ({ type: 'USER', accountId: 'sample:quality-reviewer' } as const)
+      key === 'quality-reviewer' || key === 'requester-author'
+        ? ({ type: 'USER', accountId: `sample:${key}` } as const)
         : undefined,
   });
   const withHeaders = (
@@ -378,6 +378,48 @@ describe('ContextBuilder sample routing (judge path A2)', () => {
       await routingReason(builder.build(withHeaders('sample', 'quality-reviewer', panel))),
     ).toBe('SAMPLE_WORKSPACE_NOT_ALLOWED');
     expect((await builder.build(withHeaders(undefined, undefined, panel))).bound).toBe(true);
+  });
+
+  it('moves an agent call to the sample tenant as the fixed persona, without its tokens', async () => {
+    const { builder } = setup({ sample: routing() });
+    const live = await builder.build(input(fit({ moduleKey: 'pos-rovo-run' })));
+    if (!live.bound) throw new Error('expected a bound context');
+    const before = { tokens: live.tokens.available, context: structuredClone(live.context) };
+    const sample = await builder.sampleForAgent(live);
+    if (sample?.bound !== true) throw new Error('expected a sample context');
+    expect(sample.context).toMatchObject({
+      tenantId: SAMPLE,
+      workspace: 'SAMPLE',
+      principal: { type: 'AGENT_ON_BEHALF_OF_USER', accountId: 'sample:requester-author' },
+      operator: {
+        accountId:
+          live.context.principal.type === 'AGENT_ON_BEHALF_OF_USER' &&
+          live.context.principal.accountId,
+      },
+    });
+    expect(sample.tokens.available).toEqual({ user: false, app: false });
+    // The live call goes on as it was.
+    expect(live.tokens.available).toEqual(before.tokens);
+    expect(live.context).toEqual(before.context);
+  });
+
+  it('gives an agent no sample workspace when there is none, and a person none this way', async () => {
+    const agent = input(fit({ moduleKey: 'pos-rovo-run' }));
+    const none = setup({ sample: routing(null) }).builder;
+    expect(await none.sampleForAgent(await none.build(agent))).toBeNull();
+    const unwired = setup({}).builder;
+    expect(
+      await unwired.sampleForAgent(await unwired.build(agent)).catch(() => 'refused'),
+    ).not.toBe(undefined);
+    const { builder } = setup({ sample: routing() });
+    const person = await builder.build(input(fit()));
+    expect(await routingReason(builder.sampleForAgent(person))).toBe(
+      'SAMPLE_WORKSPACE_NOT_ALLOWED',
+    );
+    const already = await builder.build(withHeaders('sample', 'quality-reviewer'));
+    expect(await routingReason(builder.sampleForAgent(already))).toBe(
+      'SAMPLE_WORKSPACE_NOT_ALLOWED',
+    );
   });
 
   it('refuses sample requests from app and agent surfaces and on unbound routes', async () => {

@@ -52,6 +52,23 @@ describe('parseBody', () => {
     expect(parseBody({ withoutAi: {} })).not.toHaveProperty('withoutAi');
   });
 
+  it('asks about the sample workspace only when told to, and then leaves the page out', () => {
+    const context = {
+      jira: { issueKey: 'NSQ-3', issueId: '10003', url: 'https://x.atlassian.net/browse/NSQ-3' },
+      confluence: { contentId: '163842' },
+      resourceId: '9',
+    };
+    expect(parseBody({ context })).not.toHaveProperty('sample');
+    for (const workspace of ['', 'live', 'my own', 7, {}]) {
+      expect(parseBody({ workspace, context })).not.toHaveProperty('sample');
+    }
+    for (const workspace of ['sample', ' Sample ', 'the sample workspace']) {
+      const { keys, ...parsed } = parseBody({ workspace, run: 'QR-101', context });
+      expect(parsed).toEqual({ sample: true, run: 'QR-101', site: 'https://x.atlassian.net' });
+      expect(keys).toContain('context.jira.issueId');
+    }
+  });
+
   it('caps lengths and survives a body that is not an object', () => {
     expect(parseBody({ source: 'x'.repeat(5_000) }).source).toHaveLength(200);
     for (const body of [null, undefined, 'text', 7, [1, 2]]) {

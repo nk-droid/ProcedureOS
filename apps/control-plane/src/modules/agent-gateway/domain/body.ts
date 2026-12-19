@@ -2,7 +2,8 @@
  * Lenient body parsing for the tools (S16 trimmed). Forge sends `{...inputs, context}` or wraps
  * that in `{payload: ...}`; the shape is not verified live, so numbers and strings are both
  * accepted, unknown keys are ignored, empty strings are absent and every value is length-capped.
- * `context` only fills in what the inputs leave out.
+ * `context` only fills in what the inputs leave out, and never for the sample workspace: the page
+ * the person is on is a real one, which no sample workspace holds.
  */
 
 export type ParsedBody = {
@@ -21,6 +22,8 @@ export type ParsedBody = {
   readonly pageId?: string;
   readonly procedure?: string;
   readonly withoutAi?: boolean;
+  /** The question is about the sample workspace, not the person's own. */
+  readonly sample?: true;
 };
 
 const CAPS = {
@@ -31,6 +34,7 @@ const CAPS = {
   source: 200,
   pageId: 64,
   procedure: 200,
+  workspace: 64,
 } as const;
 const MAX_KEYS = 40;
 
@@ -83,20 +87,30 @@ export function parseBody(body: unknown): ParsedBody {
     : isRecord(outer['context'])
       ? outer['context']
       : {};
-  const jira = isRecord(context['jira']) ? context['jira'] : {};
-  const confluence = isRecord(context['confluence']) ? context['confluence'] : {};
+  const jiraPage = isRecord(context['jira']) ? context['jira'] : {};
+  const confluencePage = isRecord(context['confluence']) ? context['confluence'] : {};
+  const sample = /\bsample\b/i.test(text(inputs['workspace'], CAPS.workspace) ?? '');
 
   const keys = [
     ...new Set([
       ...Object.keys(outer),
       ...(wrapped === undefined ? [] : Object.keys(wrapped)),
       ...Object.keys(context).map((key) => `context.${key}`),
-      ...Object.keys(jira).map((key) => `context.jira.${key}`),
-      ...Object.keys(confluence).map((key) => `context.confluence.${key}`),
+      ...Object.keys(jiraPage).map((key) => `context.jira.${key}`),
+      ...Object.keys(confluencePage).map((key) => `context.confluence.${key}`),
     ]),
   ]
     .slice(0, MAX_KEYS)
     .map((key) => key.slice(0, 40));
+
+  const site = first(
+    siteOf(jiraPage['url']),
+    siteOf(confluencePage['url']),
+    siteOf(context['url']),
+  );
+  const page = sample ? {} : context;
+  const jira = sample ? {} : jiraPage;
+  const confluence = sample ? {} : confluencePage;
 
   const pageIssueKey = text(jira['issueKey'], CAPS.issueKey);
   const run = text(inputs['run'], CAPS.run);
@@ -109,14 +123,13 @@ export function parseBody(body: unknown): ParsedBody {
     text(inputs['issueId'], CAPS.issueId),
     aboutPage ? text(jira['issueId'], CAPS.issueId) : undefined,
   );
-  const site = first(siteOf(jira['url']), siteOf(confluence['url']), siteOf(context['url']));
   const clause = text(inputs['clause'], CAPS.clause);
   const source = text(inputs['source'], CAPS.source);
   const pageId = first(
     text(inputs['pageId'], CAPS.pageId),
     text(confluence['contentId'], CAPS.pageId),
     text(confluence['resourceId'], CAPS.pageId),
-    text(context['resourceId'], CAPS.pageId),
+    text(page['resourceId'], CAPS.pageId),
   );
   const procedure = text(inputs['procedure'], CAPS.procedure);
   const withoutAi = flag(inputs['withoutAi']);
@@ -132,5 +145,6 @@ export function parseBody(body: unknown): ParsedBody {
     ...(pageId === undefined ? {} : { pageId }),
     ...(procedure === undefined ? {} : { procedure }),
     ...(withoutAi === undefined ? {} : { withoutAi }),
+    ...(sample ? { sample } : {}),
   };
 }
