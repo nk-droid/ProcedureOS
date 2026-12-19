@@ -123,6 +123,9 @@ export function SampleChecklist({ flow }: { flow: SampleFlow }): React.JSX.Eleme
           );
         }}
       </DataBoundary>
+      <p className="pos-sample-card__note">
+        <Msg id="pos.sample.checklist.agent" />
+      </p>
       <div className="pos-sample-card__footer">
         <button type="button" className="pos-button pos-button--subtle" onClick={flow.startReset}>
           <Msg id="pos.sample.reset.action" />

@@ -1143,6 +1143,7 @@
   "pos.sample.banner.label": "Sample workspace · synthetic data",
   "pos.sample.banner.persona": "{name} · {roles}",
   "pos.sample.banner.region": "Sample workspace",
+  "pos.sample.checklist.agent": "Have Rovo on this site? Open Rovo chat, choose ProcedureOS guide and ask: “In the sample workspace, why did QR-101 get the enhanced route?”",
   "pos.sample.checklist.intro": "Six steps through the sample. A step is ticked when it has happened in the workspace.",
   "pos.sample.checklist.progress": "{done} of {total} done",
   "pos.sample.checklist.title": "Sample walkthrough",

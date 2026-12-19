@@ -345,6 +345,9 @@ describe('guided checklist', () => {
     expect(container.querySelector('[data-testid="sample-checklist"]')?.textContent).toContain(
       '2 of 6 done',
     );
+    expect(container.querySelector('[data-testid="sample-checklist"]')?.textContent).toContain(
+      'In the sample workspace, why did QR-101 get the enhanced route?',
+    );
     const hrefs = rows.map((row) => row.querySelector('a')?.getAttribute('href'));
     expect(hrefs).toEqual([
       '/sources',
