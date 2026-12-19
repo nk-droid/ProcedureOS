@@ -141,9 +141,12 @@ export class ContextBuilder {
     const requested = parseWorkspaceHeaders(input.workspace ?? {});
     if (
       requested.workspace === 'SAMPLE' &&
-      (principal.type !== 'USER' || input.tenantBinding !== 'REQUIRED')
+      (principal.type !== 'USER' ||
+        input.tenantBinding !== 'REQUIRED' ||
+        entry.surface === 'UI_ISSUE_PANEL')
     ) {
       // Personas stand in for a person on a tenant route; apps, agents and unbound routes never.
+      // An issue panel is open on a real issue, which no sample workspace holds.
       throw new SampleRoutingError('SAMPLE_WORKSPACE_NOT_ALLOWED');
     }
 

@@ -68,15 +68,27 @@ export function createDataLayer(
 export function AppDataProvider({
   harness,
   children,
+  liveOnly = false,
   layer,
 }: {
   harness: boolean;
   children: ReactNode;
+  /**
+   * For surfaces about a real Jira or Confluence object, which the sample workspace does not hold:
+   * they ignore the sample choice the workspace app keeps in this browser, and leave it as it is.
+   */
+  liveOnly?: boolean;
   /** Tests inject a layer with a fake transport. */
   layer?: DataLayer;
 }): React.JSX.Element {
   const [{ queryClient, client, sample }] = useState(
-    () => layer ?? createDataLayer((hooks) => createAppPosClient({ harness, ...hooks })),
+    () =>
+      layer ??
+      createDataLayer(
+        (hooks) => createAppPosClient({ harness, ...hooks }),
+        undefined,
+        liveOnly ? createSampleStore({ storage: null }) : undefined,
+      ),
   );
   return (
     <QueryClientProvider client={queryClient}>

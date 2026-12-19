@@ -371,6 +371,15 @@ describe('ContextBuilder sample routing (judge path A2)', () => {
     ).toBe('SAMPLE_WORKSPACE_NOT_FOUND');
   });
 
+  it('refuses sample requests from an issue panel, which is open on a real issue', async () => {
+    const { builder } = setup({ sample: routing() });
+    const panel = fit({ moduleKey: 'pos-issue-panel' });
+    expect(
+      await routingReason(builder.build(withHeaders('sample', 'quality-reviewer', panel))),
+    ).toBe('SAMPLE_WORKSPACE_NOT_ALLOWED');
+    expect((await builder.build(withHeaders(undefined, undefined, panel))).bound).toBe(true);
+  });
+
   it('refuses sample requests from app and agent surfaces and on unbound routes', async () => {
     const { builder } = setup({ sample: routing() });
     const app = fit({ moduleKey: 'pos-issue-trigger', principal: { kind: 'APP' } });
