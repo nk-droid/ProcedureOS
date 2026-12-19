@@ -6,29 +6,43 @@
     "site": "the demo site (URL withheld), Forge development environment, app version 6.26 and the version after it",
     "callers": "three signed-in browser sessions on the site (U01 to U03); account IDs withheld",
     "capture": "Rovo chat in Jira and Confluence, 2026-12-19, with the control plane's request log; key names only, values withheld",
-    "data": "the synthetic Northstar demo project and SOP page"
+    "data": "the synthetic Northstar demo project and SOP page",
+    "app_version_sample_workspace": "6.28.0 and 6.29.0"
   },
   "results": [
     {
-      "supports": ["Q01", "Q14"],
+      "supports": [
+        "Q01",
+        "Q14"
+      ],
       "observation": "The agent deployed with `forge lint` clean and answers in Rovo chat in Jira and in Confluence. Its prompt is a file resource; the actions are listed by key."
     },
     {
-      "supports": ["Q02", "Q09"],
+      "supports": [
+        "Q02",
+        "Q09"
+      ],
       "observation": "Four `action` modules with actionVerb GET run without a prompt. The one with TRIGGER shows a 'Please review' card with the inputs and the buttons 'Confirm selected' and 'Cancel'; the remote is called only after 'Confirm selected'."
     },
     {
-      "supports": ["Q06"],
+      "supports": [
+        "Q06"
+      ],
       "observation": "The FIT names the action itself, not its endpoint.",
       "fit": {
         "app.module.key": "pos-explain-route",
         "app.module.type": "core:action",
         "principal": "the signed-in person's account ID",
-        "forwardedTokens": ["user", "app"]
+        "forwardedTokens": [
+          "user",
+          "app"
+        ]
       }
     },
     {
-      "supports": ["Q10"],
+      "supports": [
+        "Q10"
+      ],
       "observation": "The page context arrives in the request body next to the declared inputs.",
       "jiraIssuePage": [
         "issueKey",
@@ -59,8 +73,26 @@
       ]
     },
     {
-      "supports": ["Q12"],
+      "supports": [
+        "Q12"
+      ],
       "observation": "`rovo:mcp` deployed with the five action keys under `tools`. An unauthenticated POST to https://mcp.atlassian.com/forge/<app ID> answers 401 with a resource_metadata address for this app."
+    },
+    {
+      "supports": [
+        "Q02",
+        "Q10"
+      ],
+      "observation": "The sample workspace, asked in Rovo chat as U01 (from a real issue) and U02 (from no issue), versions 6.28.0 and 6.29.0. Rovo filled the optional `workspace` input from the words 'in the sample workspace' and kept it for follow-up questions.",
+      "answers": {
+        "why did QR-101 get the enhanced route (sample)": "explain-route OK: the rule, NCR-204 and clauses SQ-4.3, SQ-4.3.1, SQ-4.5, SQ-4.6",
+        "what is blocking QR-101 and QR-102 (sample)": "open-obligations OK: 6 and 5 obligations with roles",
+        "which procedures rely on SQ-4.5 (sample)": "trace-clause OK: version 1.0.0, 4 parts",
+        "what changed in the sample SOP": "sop-changes OK: one imported version, nothing to compare",
+        "draft from the sample SOP": "6.28.0: a confirmation card, then draft-from-sop DENIED by the server. 6.29.0, after a prompt change: declined without calling the tool",
+        "approve a review in the sample": "declined, no tool called",
+        "the same QR-101 question without naming the sample": "explain-route NOT_FOUND in the live workspace; the agent says a sample workspace is loaded and asks"
+      }
     }
   ],
   "notProbed": [
