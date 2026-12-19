@@ -587,8 +587,14 @@ describe('run resolution', () => {
     // The runs the person can see are offered, by issue key; also when no run is named.
     const offered = [{ id: RUN, title: { untrusted: true, text: 'QR-7' } }];
     expect(other.candidates).toEqual(offered);
-    const unnamed = await run('explain-route', {}, fakeBus(handlers('QR-7')).bus);
-    expect(unnamed).toMatchObject({ status: 'NEEDS_INPUT', candidates: offered });
+    const sample = () => Promise.resolve(fakeBus({}).bus);
+    const unnamed = await run('explain-route', {}, fakeBus(handlers('QR-7')).bus, CTX, sample);
+    expect(unnamed).toMatchObject({ status: 'NEEDS_INPUT', candidates: offered, limits: [] });
+    // A run that was named but is not here may be one of the sample's.
+    const named = { issueKey: 'QR-101' };
+    const missing = await run('explain-route', named, fakeBus(handlers('QR-7')).bus, CTX, sample);
+    expect(missing).toMatchObject({ status: 'NOT_FOUND', candidates: offered });
+    expect(missing.limits.join()).toContain('sample workspace');
     // Asked about one issue from another: never answered with the run of the issue on screen.
     for (const asked of [{ issueKey: 'QR-101' }, { run: 'QR-101' }]) {
       const elsewhere = fakeBus(handlers('QR-7'));

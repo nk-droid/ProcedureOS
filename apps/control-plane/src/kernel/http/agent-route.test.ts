@@ -291,6 +291,7 @@ describe('POST /v1/agent/:toolKey', () => {
     expect(line).toMatchObject({
       tool: 'explain-route',
       status: 'OK',
+      workspace: 'LIVE',
       bodyKeys: ['issueKey', 'context'],
     });
     expect(typeof line?.['durationMs']).toBe('number');

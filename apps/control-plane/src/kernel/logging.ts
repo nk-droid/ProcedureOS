@@ -40,6 +40,7 @@ export const CONTROL_PLANE_LOG_FIELDS: LogFieldSpecs = Object.freeze({
   moduleType: 'string',
   installationBound: 'boolean',
   forwardedTokens: 'names',
+  workspace: 'string',
   // Tenancy and listeners
   via: 'string',
   reconnected: 'boolean',

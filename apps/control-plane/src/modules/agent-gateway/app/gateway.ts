@@ -85,15 +85,17 @@ async function samplePort(toolKey: AgentToolKey, sample: AgentCall['sample']) {
 }
 
 /**
- * What to add when the person's own workspace had no answer and nothing to choose from: whether a
- * sample workspace is there to ask about. The agent asks the person; it never switches by itself.
+ * What to add when the person's own workspace had no answer: whether a sample workspace is there to
+ * ask about. The agent asks the person; it never switches by itself.
  */
 async function sampleOffer(
   toolKey: AgentToolKey,
   stop: ToolStop,
   sample: AgentCall['sample'],
 ): Promise<readonly string[]> {
-  if (STARTS.has(toolKey) || stop.status === 'ERROR' || stop.candidates !== undefined) return [];
+  if (STARTS.has(toolKey) || stop.status === 'ERROR') return [];
+  // With choices to offer, only something that was named and not found may be in the sample.
+  if (stop.candidates !== undefined && stop.status !== 'NOT_FOUND') return [];
   // The offer is an extra: failing to look for it must not cost the person the answer.
   const bus = await sample().catch(() => null);
   return bus === null ? [] : [SAMPLE_OFFER];
