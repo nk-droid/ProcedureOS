@@ -53,10 +53,11 @@ import { PASS_SCHEMAS, jsonSchemaOf } from '../schemas/passes.js';
  */
 
 export const MAX_REPAIR_ROUNDS = 3;
-const CALL_TIMEOUT_MS = 120_000;
+const CALL_TIMEOUT_MS = 240_000;
 /** A call is not started with less time than this left before the run's deadline. */
 const MIN_CALL_WINDOW_MS = 10_000;
-const MAX_OUTPUT_TOKENS = { OUTLINE: 8_000, RULES: 8_000, COMPILE_REPAIR: 4_000 } as const;
+/** Reasoning models spend this budget on thinking too, so it is far above the size of a reply. */
+const MAX_OUTPUT_TOKENS = { OUTLINE: 24_000, RULES: 24_000, COMPILE_REPAIR: 16_000 } as const;
 const MAX_REMAINING_DIAGNOSTICS = 200;
 
 export type DraftCompileResult = {
