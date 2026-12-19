@@ -28,6 +28,7 @@ export {
   type PdlFormat,
 } from './parse/parse-pdl.js';
 export { LineIndex, SourceMap, type SourceSpan } from './parse/source-map.js';
+export { printPdl } from './print/print-pdl.js';
 export * from './schema/document.js';
 export * from './schema/i18n.js';
 export * from './schema/imports.js';

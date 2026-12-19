@@ -99,6 +99,9 @@ const FRAGMENT_SHAPE = {
   i18n: I18nSchema.optional(),
 };
 
+/** The blocks of a document in reading order, as the schema lists them. */
+export const DOCUMENT_FIELDS: readonly string[] = Object.keys(FRAGMENT_SHAPE);
+
 /** Fields `FULL` mode requires on top of `schemaVersion` and `key` (S06-DR-007). */
 export const FULL_REQUIRED_FIELDS = [
   'releaseVersion',
