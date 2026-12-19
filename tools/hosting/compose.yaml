@@ -1,0 +1,100 @@
+# One-host deployment of the control plane (decision-log DL-010): PostgreSQL, the API, the worker
+# and Caddy for HTTPS, on one small virtual machine. `setup.sh` writes the files under `secrets/`.
+# Only Caddy publishes ports; the database is reachable from the app containers alone, over TLS.
+name: procedureos-host
+
+x-app: &app
+  image: ${POS_IMAGE:?set POS_IMAGE}
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  volumes:
+    - ./secrets/tls/ca.crt:/run/pos-tls/ca.crt:ro
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: '5' }
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf # 16.16
+    restart: unless-stopped
+    command: >-
+      postgres -c ssl=on -c ssl_cert_file=/run/pos-tls/server.crt
+      -c ssl_key_file=/run/pos-tls/server.key
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: procedureos
+      POSTGRES_PASSWORD_FILE: /run/pos-secrets/postgres-password
+    networks: [data]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./secrets/tls:/run/pos-tls:ro
+      - ./secrets/postgres-password:/run/pos-secrets/postgres-password:ro
+      - ./bootstrap-roles.sql:/docker-entrypoint-initdb.d/10-bootstrap-roles.sql:ro
+      - ./secrets/role-passwords.sql:/docker-entrypoint-initdb.d/20-role-passwords.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d procedureos']
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    logging: *logging
+
+  migrate:
+    <<: *app
+    command: ['migrate.js', 'up']
+    restart: 'no'
+    env_file: [secrets/migrate.env]
+    networks: [data]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *app
+    command: ['main-api.js']
+    env_file: [secrets/api.env]
+    networks: [data, edge]
+    stop_grace_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/v1/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    <<: *app
+    command: ['main-worker.js']
+    env_file: [secrets/worker.env]
+    networks: [data, edge]
+    stop_grace_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  caddy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    environment:
+      POS_DOMAIN: ${POS_DOMAIN:?set POS_DOMAIN}
+    ports: ['80:80', '443:443']
+    networks: [edge]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging: *logging
+
+networks:
+  data:
+    internal: true
+  edge:
+
+volumes:
+  pgdata:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,5 @@
+# HTTPS for the API; the certificate is requested and renewed automatically.
+{$POS_DOMAIN} {
+	encode gzip
+	reverse_proxy api:8080
+}
