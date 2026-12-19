@@ -789,11 +789,88 @@ export type AdminHealthOverview = z.output<typeof AdminHealthOverview>;
 // @public
 export const ADMINISTRATION_CLAIM_VERIFICATIONS: readonly ["SITE_OR_PRODUCT_ADMIN"];
 
+// @public
+export const AGENT_ANSWER_MAX_BYTES: number;
+
+// @public
+export const AGENT_ANY_TOOL_KEYS: readonly ["guide", "mcp"];
+
+// @public (undocumented)
+export const AGENT_HUMAN_ONLY = "Approvals, evidence acceptance and decisions are made by people in ProcedureOS.";
+
 // @public (undocumented)
 export const AGENT_KINDS: readonly ["ROVO", "MCP"];
 
 // @public (undocumented)
+export const AGENT_STATUSES: readonly ["OK", "NEEDS_INPUT", "NOT_FOUND", "DENIED", "ERROR"];
+
+// @public
+export const AGENT_TEXT_MAX = 280;
+
+// @public (undocumented)
+export const AGENT_TOOL_KEYS: readonly ["explain-route", "open-obligations", "trace-clause", "sop-changes", "draft-from-sop"];
+
+// @public (undocumented)
+export type AgentAnswer = {
+    readonly status: AgentStatus;
+    readonly tool: AgentToolKey;
+    readonly summary: string;
+    readonly data: Readonly<Record<string, unknown>>;
+    readonly candidates?: readonly AgentCandidate[];
+    readonly links: readonly AgentLink[];
+    readonly limits: readonly string[];
+    readonly humanOnly: string;
+};
+
+// @public
+export type AgentBusFailure = {
+    readonly code: string;
+    readonly messageKey: string;
+    readonly message: string;
+};
+
+// @public
+export type AgentBusPort = {
+    query(name: string, params: Readonly<Record<string, unknown>>, page?: {
+        readonly limit?: number;
+        readonly cursor?: string;
+    }): Promise<AgentBusResult>;
+    command(name: string, payload: Readonly<Record<string, unknown>>, idempotencyKey: string): Promise<AgentBusResult>;
+};
+
+// @public (undocumented)
+export type AgentBusResult = {
+    readonly ok: true;
+    readonly result: unknown;
+} | {
+    readonly ok: false;
+    readonly failure: AgentBusFailure;
+};
+
+// @public
+export type AgentCallContext = {
+    readonly accountId: string;
+    readonly receivedAt: string;
+};
+
+// @public (undocumented)
+export type AgentCandidate = {
+    readonly id: string;
+    readonly title: AgentUntrusted;
+};
+
+// @public (undocumented)
 export type AgentKind = (typeof AGENT_KINDS)[number];
+
+// @public
+export type AgentLink = {
+    readonly label: string;
+    readonly path: string;
+    readonly url?: string;
+};
+
+// @public (undocumented)
+export type AgentStatus = (typeof AGENT_STATUSES)[number];
 
 // @public
 export const AgentToolClass: z.ZodEnum<{
@@ -805,6 +882,24 @@ export const AgentToolClass: z.ZodEnum<{
 
 // @public (undocumented)
 export type AgentToolClass = z.infer<typeof AgentToolClass>;
+
+// @public (undocumented)
+export const AgentToolKey: z.ZodEnum<{
+    "explain-route": "explain-route";
+    "open-obligations": "open-obligations";
+    "trace-clause": "trace-clause";
+    "sop-changes": "sop-changes";
+    "draft-from-sop": "draft-from-sop";
+}>;
+
+// @public (undocumented)
+export type AgentToolKey = z.infer<typeof AgentToolKey>;
+
+// @public
+export type AgentUntrusted = {
+    readonly untrusted: true;
+    readonly text: string;
+};
 
 // @public (undocumented)
 export const AGGREGATE_NAME_PATTERN: RegExp;
@@ -6306,6 +6401,17 @@ export const DraftContributor: z.ZodObject<{
 // @public (undocumented)
 export type DraftContributor = z.output<typeof DraftContributor>;
 
+// @public (undocumented)
+export const DraftFromSopInput: z.ZodObject<{
+    source: z.ZodOptional<z.ZodString>;
+    pageId: z.ZodOptional<z.ZodString>;
+    procedure: z.ZodOptional<z.ZodString>;
+    withoutAi: z.ZodOptional<z.ZodBoolean>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DraftFromSopInput = z.output<typeof DraftFromSopInput>;
+
 // @public
 export const DRAFTING_FALLBACK_REASONS: readonly ["REQUESTED", "AI_NOT_CONFIGURED", "DAILY_CAP_REACHED", "PROVIDER_FAILED", "OUTPUT_REJECTED", "DEADLINE_EXCEEDED"];
 
@@ -9686,6 +9792,16 @@ export const ExplainedFact: z.ZodObject<{
 export type ExplainedFact = z.output<typeof ExplainedFact>;
 
 // @public
+export const ExplainRouteInput: z.ZodObject<{
+    issueKey: z.ZodOptional<z.ZodString>;
+    issueId: z.ZodOptional<z.ZodString>;
+    run: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ExplainRouteInput = z.output<typeof ExplainRouteInput>;
+
+// @public
 export const EXPLANATION_MESSAGE_KEY_PATTERN: RegExp;
 
 // @public
@@ -12195,6 +12311,9 @@ export type IntegrityStatus = z.infer<typeof IntegrityStatus>;
 export const INTERNAL_RECORD_BOUNDARY_LABEL = "Internal ProcedureOS decision record \u2014 no external system was changed";
 
 // @public (undocumented)
+export const isAgentToolKey: (value: string) => value is AgentToolKey;
+
+// @public (undocumented)
 export function isCatalogedEventType(type: string): type is CatalogedEventType;
 
 // @public (undocumented)
@@ -13476,6 +13595,16 @@ export const OpenCoverageLedgerResult: z.ZodObject<{
 
 // @public (undocumented)
 export type OpenCoverageLedgerResult = z.infer<typeof OpenCoverageLedgerResult>;
+
+// @public (undocumented)
+export const OpenObligationsInput: z.ZodObject<{
+    issueKey: z.ZodOptional<z.ZodString>;
+    issueId: z.ZodOptional<z.ZodString>;
+    run: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type OpenObligationsInput = ExplainRouteInput;
 
 // @public
 export const OPERATION_NAME_PATTERN: RegExp;
@@ -20388,6 +20517,15 @@ export type SodResult = 'PASS' | 'VIOLATION' | 'NOT_APPLICABLE';
 // @public (undocumented)
 export type SodRuleKey = (typeof SOD_RULE_KEYS)[number];
 
+// @public (undocumented)
+export const SopChangesInput: z.ZodObject<{
+    source: z.ZodOptional<z.ZodString>;
+    pageId: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SopChangesInput = z.output<typeof SopChangesInput>;
+
 // @public
 export const SOURCE_BLOCK_ID_PATTERN: RegExp;
 
@@ -23009,6 +23147,16 @@ export const TIME_FORMATS: readonly ["H24", "H12"];
 
 // @public (undocumented)
 export type TimeFormat = (typeof TIME_FORMATS)[number];
+
+// @public (undocumented)
+export const TraceClauseInput: z.ZodObject<{
+    clause: z.ZodOptional<z.ZodString>;
+    source: z.ZodOptional<z.ZodString>;
+    pageId: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type TraceClauseInput = z.output<typeof TraceClauseInput>;
 
 // @public
 export const TRUNCATION_REASONS: readonly ["MAX_RECORDS", "MAX_PAGES", "DEADLINE", "UPSTREAM_CAP"];

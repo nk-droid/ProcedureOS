@@ -41,4 +41,5 @@ export { zProcedureKey } from './procedure/index.js';
 export * from './evidence/index.js';
 export * from './integration/index.js';
 export * from './extraction/index.js';
+export * from './agent-gateway/index.js';
 export * from './ai/ai-provider.js';
