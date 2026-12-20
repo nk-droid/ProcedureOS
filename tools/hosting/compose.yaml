@@ -56,6 +56,10 @@ services:
     <<: *app
     command: ['main-api.js']
     env_file: [secrets/api.env]
+    # A command holds one connection while its checks open another, so readers and writers together
+    # need more than the default 10. PostgreSQL allows 100; the API and the worker stay below that.
+    environment:
+      DB_POOL_APP_MAX: '30'
     networks: [data, edge]
     stop_grace_period: 30s
     depends_on:
