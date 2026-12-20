@@ -18,6 +18,7 @@ import { useHumanize } from '../../app/ui/humanize.js';
 import { ClaimAdministrationCard } from '../onboarding/ClaimAdministrationCard.js';
 import { RunIssue } from '../executions/RunIssue.js';
 import { SampleSection } from '../sample/SampleSection.js';
+import { RunsSopChange } from '../sources/SopChangeNotice.js';
 import { SystemStatusCard } from '../system/SystemStatusCard.js';
 import { WaitingForYou } from './WaitingForYou.js';
 import './overview.css';
@@ -163,7 +164,12 @@ export function OverviewScreen({ title }: ScreenProps): React.JSX.Element {
       {unclaimed ? [sampleCard, claimCard] : [claimCard, sampleCard]}
       {unclaimed ? null : (
         <>
-          {runs.data === undefined ? null : <WaitingForYou runs={runs.data.result.items} />}
+          {runs.data === undefined ? null : (
+            <>
+              <WaitingForYou runs={runs.data.result.items} />
+              <RunsSopChange runs={runs.data.result.items} />
+            </>
+          )}
           <section className="pos-home__stats" aria-labelledby={statsId}>
             <h2 id={statsId} className="pos-visually-hidden">
               <Msg id="pos.overview.stats" />

@@ -470,3 +470,46 @@
   font-weight: 500;
   color: var(--pos-text);
 }
+
+/* "The SOP changed": a notice on a run and on Overview; a fact to act on, not an error. */
+.pos-sopchange {
+  min-width: 0;
+  margin: 0 0 var(--pos-space-300);
+  padding: var(--pos-space-200) var(--pos-space-300);
+  border: 1px solid var(--ds-border-warning, #cf9f02);
+  border-radius: var(--pos-radius-card);
+  background: var(--ds-background-warning, #fff7d6);
+}
+
+.pos-sopchange__title {
+  margin: 0 0 var(--pos-space-100);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 20px;
+}
+
+.pos-sopchange__line {
+  margin: 0 0 var(--pos-space-100);
+  overflow-wrap: anywhere;
+}
+
+.pos-sopchange__clauses + .pos-sopchange__clauses {
+  margin-left: var(--pos-space-100);
+}
+
+.pos-sopchange__clauses .pos-chipcode {
+  margin-right: 4px;
+}
+
+.pos-sopchange__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pos-space-100) var(--pos-space-200);
+  margin: 0;
+}
+
+.pos-sopchange__runs {
+  margin: 0 0 var(--pos-space-100);
+  padding: 0;
+  list-style: none;
+}

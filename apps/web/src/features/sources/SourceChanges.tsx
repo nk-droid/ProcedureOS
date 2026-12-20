@@ -52,10 +52,22 @@ export function splitClause(label: string, text: string): { title: string; body:
   return { title, body: text.slice(newline + 1).trim() };
 }
 
-function Affected({ diff }: { diff: SourceDiff }): React.JSX.Element {
+function Affected({
+  diff,
+  newest,
+}: {
+  diff: SourceDiff;
+  newest: SourceView['snapshots'][number];
+}): React.JSX.Element {
   const t = useT();
-  const result = useAffectedVersions(changedAnchors(diff));
-  const added = diffCounts(diff).added;
+  const result = useAffectedVersions(changedAnchors(diff), newest);
+  const uncovered =
+    result.status === 'READY'
+      ? diff.entries.filter(
+          ({ kind, toAnchor }) =>
+            kind === 'ADDED' && toAnchor !== undefined && !result.cited.has(toAnchor),
+        ).length
+      : 0;
   return (
     <div className="pos-affected" data-testid="affected-versions">
       <h4 className="pos-affected__title">
@@ -105,9 +117,9 @@ function Affected({ diff }: { diff: SourceDiff }): React.JSX.Element {
           ))}
         </ul>
       )}
-      {added > 0 ? (
+      {uncovered > 0 ? (
         <p className="pos-affected__note">
-          <Msg id="pos.sources.changes.affected.added" values={{ count: added }} />
+          <Msg id="pos.sources.changes.affected.added" values={{ count: uncovered }} />
         </p>
       ) : null}
     </div>
@@ -116,11 +128,12 @@ function Affected({ diff }: { diff: SourceDiff }): React.JSX.Element {
 
 function Compare({
   fromId,
-  toId,
+  newest,
 }: {
   fromId: SourceView['snapshots'][number]['snapshotId'];
-  toId: SourceView['snapshots'][number]['snapshotId'];
+  newest: SourceView['snapshots'][number];
 }): React.JSX.Element | null {
+  const toId = newest.snapshotId;
   const diffQuery = usePosQuery('diffSourceSnapshots', {
     fromSnapshotId: fromId,
     toSnapshotId: toId,
@@ -210,7 +223,7 @@ function Compare({
           })}
         </ul>
       )}
-      <Affected diff={result} />
+      <Affected diff={result} newest={newest} />
     </div>
   );
 }
@@ -355,7 +368,7 @@ export function SourceCard({ source }: { source: SourceSummary }): React.JSX.Ele
         <CommandFeedback command={refresh} headingLevel={4} />
       </div>
       {to !== undefined && from !== undefined ? (
-        <Compare fromId={from.snapshotId} toId={to.snapshotId} />
+        <Compare fromId={from.snapshotId} newest={to} />
       ) : null}
     </li>
   );

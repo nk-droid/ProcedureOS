@@ -18,6 +18,7 @@ import { PageHeader } from '../../app/routing/screens.js';
 import type { ScreenProps } from '../../app/routing/screens.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { Disclosure, TechnicalDetails } from '../../app/ui/Disclosure.js';
+import { RunSopChange } from '../sources/SopChangeNotice.js';
 import { BlockReasons } from './BlockReasons.js';
 import { buildChecklist } from './checklist.js';
 import type { Checklist } from './checklist.js';
@@ -159,6 +160,7 @@ function RunBody({
   return (
     <div className="pos-columns">
       <div>
+        <RunSopChange run={run} />
         {run.blockReasons.length === 0 ? null : (
           <section className="pos-banner" aria-labelledby={blockedId} data-testid="run-blocked">
             <h2 id={blockedId} className="pos-section__title">

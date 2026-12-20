@@ -118,7 +118,7 @@ describe('Overview home page', () => {
     it('links straight to a step the viewer can do now', async () => {
       const { container, requests } = await mountShell('/overview', waiting({ allowed: true }));
       await waitFor(() => {
-        expect(card(container)?.querySelector('[data-testid="work-mine"]')).not.toBeNull();
+        expect(card(container)?.querySelectorAll('[data-testid="work-mine"]')).toHaveLength(1);
       });
       const link = card(container)?.querySelector('[data-testid="work-mine"] a');
       expect(link?.textContent).toContain('Approve or reject');
