@@ -34,7 +34,7 @@ pnpm turbo run build typecheck lint test
 pnpm test:integration
 ```
 
-`pnpm install` also runs `lefthook install` through the `prepare` script. `lefthook.yml` has no hooks configured yet.
+`pnpm install` also runs `lefthook install` through the `prepare` script. The hooks format and lint staged files and check the commit subject.
 
 ### `pnpm run doctor`
 
@@ -256,7 +256,7 @@ Examples: `packages/kernel/test/integration/pipeline-stage-matrix.test.ts` (`set
 
 ## Forge dev loop and live steps
 
-Status on 10 Dec 2026: none of the steps below has been performed. The app is not registered, the manifest still contains placeholders, nothing is deployed or installed, and every SPK-01 question is `OPEN`. A person with the team's Atlassian account must do them, in this order. Run Forge CLI commands from the repository root with `pnpm forge …`, which runs the pinned CLI in `apps/forge` (it is a workspace dev dependency, so there is no global `forge` command). On first use the CLI asks whether to share usage analytics; to opt out without the prompt, run `pnpm forge settings set usage-analytics false` or set `FORGE_DISABLE_ANALYTICS=1`.
+The project's own app is registered, deployed to the Forge `development` and `production` environments and installed. Follow the steps below to run your own copy under your own Atlassian account, in this order. Run Forge CLI commands from the repository root with `pnpm forge …`, which runs the pinned CLI in `apps/forge` (it is a workspace dev dependency, so there is no global `forge` command). On first use the CLI asks whether to share usage analytics; to opt out without the prompt, run `pnpm forge settings set usage-analytics false` or set `FORGE_DISABLE_ANALYTICS=1`.
 
 1. **Log in.** `pnpm forge login` with an Atlassian API token for the team account (the app must be owned by the team account, not a person). Check with `pnpm run doctor --forge`.
 2. **Register the app.** `pnpm forge register`. Make sure `app.id` in `apps/forge/manifest.yml` is the registered ID and no longer the placeholder `ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000`, and commit the change. Use the same ARI for `FORGE_APP_ID`.

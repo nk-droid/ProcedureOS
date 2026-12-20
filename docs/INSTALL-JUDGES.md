@@ -17,7 +17,7 @@ ProcedureOS turns an approved Confluence SOP into a checked, versioned procedure
 
 | Item            | Value                                                                                           |
 | --------------- | ----------------------------------------------------------------------------------------------- |
-| Category        | Apps for Specialized Industries `[VERIFY: official rules]`                                      |
+| Category        | Apps for Specialized Industries                                                                 |
 | Products used   | Jira (global page and issue panel), Confluence (source import)                                  |
 | Video           | `<VIDEO_URL>`                                                                                   |
 | Devpost         | `<DEVPOST_URL>`                                                                                 |
@@ -189,7 +189,7 @@ The same five tools are declared as an MCP server (`rovo:mcp`, a Forge Preview m
 
 ## 13. Export the dossier
 
-Not in this build. To review a case, open the run workspace: the decision trace, evidence, approvals and the qualification record are on its tabs, and the audit trail is in the administration area `[VERIFY: audit screen name]`.
+Not in this build. To review a case, open the run workspace: the decision trace, evidence, approvals and the qualification record are on its tabs, and its **Timeline** tab lists everything that happened in the run, including refused attempts.
 
 ## 14. Reset
 
@@ -203,6 +203,9 @@ In the sample workspace, **Reset sample data** starts again. For the story on yo
 - The restricted qualification expires after at most 7 days; afterwards the current record shows it as expired while the completed run is unchanged.
 - Context comes from Jira directly. Teamwork Graph discovery, the dossier export, sandbox tests, and holding or migrating an in-flight run are not in this build.
 - The change story is partly built (section 11).
+- Nobody is notified outside the app when a step waits for them. They see it when they open ProcedureOS.
+- Evidence is typed into a form. There is no file upload.
+- A run cannot be cancelled, sent back a step or moved to a newer procedure version. Rejecting an approval, or requesting changes, ends the run; the screen says so before you confirm.
 - The Rovo agent only reads the sample workspace. The MCP server is declared, but no external client has been tested.
 - Confluence changes are picked up asynchronously, and the data is not available instantly.
 - Some Forge platform behavior is still unconfirmed (`[VERIFY: SPK-01]`, `[VERIFY: SPK-03]`).

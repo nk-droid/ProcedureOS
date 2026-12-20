@@ -8,22 +8,22 @@ Statements about Forge platform behaviour that spike SPK-01 has not confirmed ca
 
 ProcedureOS is a Forge app with a remote control plane (D-01, [ADR-001](ADR/ADR-001-forge-plus-remote-control-plane.md), `Proposed`). Forge provides the Atlassian-native surfaces; the control plane holds domain authority. A Forge-only design was rejected for R1 and R2 because durable long-running execution, single-transaction state + audit + outbox writes and compiler workloads do not fit Forge function limits and storage.
 
-| Part                         | Runtime                                   | Responsibility                                                                                                                                 | Code                                    |
-| ---------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| Custom UI                    | React 18 in Forge Custom UI iframes       | Presentation only. Never trusted for identity, tenant, permission or state                                                                     | `apps/web`                              |
-| Forge functions              | Forge Node.js runtime                     | Thin adapters (resolvers now; triggers, Rovo and MCP later). No domain decisions, no authoritative state                                       | `apps/forge`                            |
-| Control plane, `api` role    | Node.js 22, Fastify 5                     | Verifies Forge Invocation Tokens (FITs), derives the caller's context, runs queries and commands                                               | `apps/control-plane/src/main-api.ts`    |
-| Control plane, `worker` role | Same image; Graphile Worker 0.18 (DL-006) | Outbox publication, timers, retries, projections. Today it runs the job runner and the outbox publisher; no task or consumer is registered yet | `apps/control-plane/src/main-worker.ts` |
-| PostgreSQL 16                | Managed service; local Docker             | Authoritative state, audit, outbox, jobs. Roles in `apps/control-plane/db/bootstrap-roles.sql`                                                 | —                                       |
-| Object storage               | S3-compatible                             | Evidence files and exports. Locally a SeaweedFS S3 gateway (DL-005)                                                                            | —                                       |
+| Part                         | Runtime                                   | Responsibility                                                                                   | Code                                    |
+| ---------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| Custom UI                    | React 18 in Forge Custom UI iframes       | Presentation only. Never trusted for identity, tenant, permission or state                       | `apps/web`                              |
+| Forge functions              | Forge Node.js runtime                     | Thin adapters (resolvers, Rovo agent actions). No domain decisions, no authoritative state       | `apps/forge`                            |
+| Control plane, `api` role    | Node.js 22, Fastify 5                     | Verifies Forge Invocation Tokens (FITs), derives the caller's context, runs queries and commands | `apps/control-plane/src/main-api.ts`    |
+| Control plane, `worker` role | Same image; Graphile Worker 0.18 (DL-006) | Outbox publication, timers, retries, projections                                                 | `apps/control-plane/src/main-worker.ts` |
+| PostgreSQL 16                | Managed service; local Docker             | Authoritative state, audit, outbox, jobs. Roles in `apps/control-plane/db/bootstrap-roles.sql`   | —                                       |
+| Object storage               | S3-compatible                             | Evidence files and exports. Locally a SeaweedFS S3 gateway (DL-005)                              | —                                       |
 
-Hosting (D-21) is a managed container platform with managed PostgreSQL, S3-compatible storage, KMS and a secret manager, provisioned by S22. Until then an interim dev host may run the same image (DL-001). No hosted environment exists yet. Environments are `local`, `dev`, `staging` and `prod`; each Forge environment (`development`, `staging`, `production`) is bound to exactly one control-plane deployment (D-20, S01-DR-037).
+Hosting (D-21) is a managed container platform with managed PostgreSQL, S3-compatible storage, KMS and a secret manager, provisioned by S22. Until then an interim dev host may run the same image (DL-001). For the hackathon the production control plane runs on one virtual machine (`tools/hosting/`): the API, the worker, PostgreSQL and an HTTPS proxy as containers. Environments are `local`, `dev`, `staging` and `prod`; each Forge environment (`development`, `staging`, `production`) is bound to exactly one control-plane deployment (D-20, S01-DR-037).
 
 ## Modular monolith
 
-The control plane is one deployable with two roles (D-02). Domain code is split into modules under `apps/control-plane/src/modules/<name>/`, each exposing only its `index.ts`. Twenty module placeholders exist: `tenancy`, `iam`, `source`, `context`, `compiler`, `extraction`, `designer`, `procedure`, `testing`, `runtime`, `work`, `evidence`, `audit`, `deviation`, `change`, `integration`, `agent-gateway`, `analytics`, `validation`, `ops`.
+The control plane is one deployable with two roles (D-02). Domain code is split into modules under `apps/control-plane/src/modules/<name>/`, each exposing only its `index.ts`. Built: `tenancy`, `iam`, `source`, `context`, `compiler`, `extraction`, `procedure`, `runtime`, `work`, `evidence`, `qualification`, `audit`, `integration`, `agent-gateway` and `sample`. Empty, for later releases: `designer`, `testing`, `deviation`, `change`, `analytics`, `validation`, `ops`.
 
-Shared infrastructure lives in `apps/control-plane/src/kernel/` (`config.ts`, `clock.ts`, `logging.ts`, `fit/`, `http/`) and, later, `packages/kernel`. `apps/control-plane/src/composition/industry.ts` is the only control-plane file allowed to import the manufacturing package (D-24).
+Shared infrastructure lives in `apps/control-plane/src/kernel/` (`config.ts`, `clock.ts`, `logging.ts`, `fit/`, `http/`) and `packages/kernel`. `apps/control-plane/src/composition/industry.ts` is the only control-plane file allowed to import the manufacturing package (D-24).
 
 Module rules (S00 §6):
 
@@ -36,18 +36,18 @@ Module rules (S00 §6):
 
 ## Packages and dependency rules
 
-| Package                               | Pure | Owner   | Contents today                                                             |
-| ------------------------------------- | ---- | ------- | -------------------------------------------------------------------------- |
-| `@procedureos/contracts`              | Yes  | S02     | Envelopes, error catalog, ID formats, `getSystemStatus` request and result |
-| `@procedureos/pdl`                    | Yes  | S06     | Placeholder                                                                |
-| `@procedureos/compiler`               | Yes  | S06     | Placeholder                                                                |
-| `@procedureos/runtime-core`           | Yes  | S10     | Placeholder                                                                |
-| `@procedureos/kernel`                 | No   | S02     | Placeholder; SPK-04 Graphile Worker spike tests                            |
-| `@procedureos/extension-sdk`          | No   | S02     | Placeholder                                                                |
-| `@procedureos/atlassian-gateway`      | No   | S15     | Placeholder                                                                |
-| `@procedureos/ui-kit`                 | No   | S17     | Placeholder                                                                |
-| `@procedureos/industry-manufacturing` | No   | S13/S19 | Placeholder                                                                |
-| `@procedureos/test-kit`               | No   | S21     | Placeholder                                                                |
+| Package                               | Pure | Owner   | Contents today                                                       |
+| ------------------------------------- | ---- | ------- | -------------------------------------------------------------------- |
+| `@procedureos/contracts`              | Yes  | S02     | Envelopes, commands, queries, events, error catalog, ID formats      |
+| `@procedureos/pdl`                    | Yes  | S06     | Procedure Definition Language: parser, schema, canonical form        |
+| `@procedureos/compiler`               | Yes  | S06     | Type, graph and control checks; semantic comparison of versions      |
+| `@procedureos/runtime-core`           | Yes  | S10     | Run state machine, decisions, obligations, retries                   |
+| `@procedureos/kernel`                 | No   | S02     | Command and query buses, database access, jobs, outbox, audit, cache |
+| `@procedureos/extension-sdk`          | No   | S02     | Interfaces an industry package implements                            |
+| `@procedureos/atlassian-gateway`      | No   | S15     | Jira and Confluence reads, with recorded fixtures for tests          |
+| `@procedureos/ui-kit`                 | No   | S17     | Design tokens, shared components, label catalog                      |
+| `@procedureos/industry-manufacturing` | No   | S13/S19 | Supplier qualification rules, evidence contracts, sample procedure   |
+| `@procedureos/test-kit`               | No   | S21     | Test helpers                                                         |
 
 `pnpm deps:check` runs dependency-cruiser with the rules below (`.dependency-cruiser.cjs`, S01-DR-010 to S01-DR-021). Zero violations are allowed and there is no baseline file. `tools/dev/test/deps-rules.test.ts` proves that each rule fails on a violating fixture.
 

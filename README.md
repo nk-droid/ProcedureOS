@@ -1,14 +1,45 @@
 # ProcedureOS
 
-ProcedureOS helps supplier-quality teams turn approved Confluence procedures into controlled work in Jira. It is an Atlassian Forge app backed by a remote control plane. Forge owns the Atlassian-native parts: modules, UI surfaces, identity entry points, product events, Rovo, MCP and the installation lifecycle. The control plane owns domain authority: compiling procedures written in the Procedure Definition Language (PDL), authorization, durable execution, obligations, evidence, qualification, change control, audit and analytics. The first industry package is Manufacturing Operations (supplier qualification). ProcedureOS is being built for Atlassian Codegeist 2026.
+ProcedureOS turns an approved Confluence procedure into controlled work in Jira. It is an Atlassian Forge app for supplier-quality, procurement and compliance teams.
 
-**Status:** Phase 0 / Wave 0: foundation and spikes.
+A team writes its procedure in Confluence and does the work in Jira, and nothing connects the two when someone decides whether a supplier is safe to use. ProcedureOS connects them: the procedure is checked like code before anyone can follow it, each Jira request runs through it step by step, and the final decision is refused until the evidence and approvals it requires are in.
 
-The repository contains the monorepo skeleton, toolchain and governance tooling, a local Docker stack, and the code for the first authenticated round trip (Custom UI → Forge Remote → control-plane query `getSystemStatus`). That round trip has not been run against a live Atlassian site yet (spike SPK-01 is planned). No product features exist yet, and most packages are placeholders.
+## Try it
 
-## Honesty labels
+The quickest way is the sample workspace. It needs one account and about ten minutes, and no Jira project, Confluence page or other people.
 
-Every test result, report, demo artifact and pull request states its evidence label:
+1. Install the app with the link in the [judge guide](docs/INSTALL-JUDGES.md#3-install-path-a) and open **Apps → ProcedureOS** in Jira.
+2. On Overview, choose **Try it with sample data**.
+3. Follow the **Sample walkthrough** on the same page. The **Acting as** menu switches between three fictional people, so you can do every part yourself.
+
+The [judge guide](docs/INSTALL-JUDGES.md) also covers the same story on your own Jira and Confluence, with three real accounts.
+
+## What works today
+
+| Area                 | What it does                                                                                                                                                                        |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sources              | Imports a Confluence page, splits it into clauses and keeps each imported version. Checks the page for changes and compares two versions clause by clause                           |
+| AI drafting          | Drafts a procedure from the SOP. Every proposed item must cite a clause; code checks the citations and compiles the result. The author corrects the draft in the app                |
+| Compiler             | Refuses a procedure in which a required control can be skipped, and names the problem and the step                                                                                  |
+| Review and publish   | The author, the reviewer and the publisher are different people, and the server enforces it. A published version never changes                                                      |
+| Runs                 | Started from a Jira issue. Open quality findings on the same supplier site, part and revision decide the route; the trace shows which rule and which record decided it              |
+| Evidence, approvals  | Submitted by one person and accepted by another. A decision sent too early, or on facts that have changed, is refused with the reason, and the attempt is kept in the run's history |
+| Qualification record | The result, with its restrictions and expiry date. It is an internal record of ProcedureOS                                                                                          |
+| Rovo agent           | Explains a route, what blocks a decision, where a clause is used and what changed in the SOP. It has no action that approves anything, and the server refuses agents that try       |
+| Sample workspace     | A separate tenant with synthetic data, three fictional people and a walkthrough that ticks itself off from what really happened                                                     |
+
+## Limits
+
+- One story is built from end to end: qualifying a supplier site for a part and revision. All data is synthetic, and no practitioner has validated the app yet.
+- The app only reads Jira and Confluence. It has no write scopes, and it does not change an ERP or a purchasing system.
+- There are no notifications outside the app, and evidence is typed into a form, not uploaded as files.
+- A run cannot be cancelled, sent back a step or moved to a newer procedure version. A rejected approval ends it.
+- Holding runs when the SOP changes, the dossier export, sandbox tests, a visual designer and Teamwork Graph discovery are not built. Some modules in `apps/control-plane/src/modules/` (`analytics`, `change`, `designer`, `deviation`, `ops`, `testing`, `validation`) are empty for that reason.
+- The same actions as the Rovo agent are declared as an MCP server, but no external client has been connected.
+
+## Evidence labels
+
+Test results, reports and demo artifacts state where their data came from:
 
 | Label             | Meaning                                                                              |
 | ----------------- | ------------------------------------------------------------------------------------ |
@@ -16,38 +47,45 @@ Every test result, report, demo artifact and pull request states its evidence la
 | `OFFLINE_FIXTURE` | Run against fakes or fixtures                                                        |
 | `SYNTHETIC`       | Uses generated data                                                                  |
 
-Nothing in this repository is `LIVE` yet. See [CONTRIBUTING.md](CONTRIBUTING.md#honesty-labels).
+The automated tests are `OFFLINE_FIXTURE`. The [claims audit](docs/release/r1/claims-audit.csv) lists the claims in the submission text with the test or recorded run behind each one. See also [CONTRIBUTING.md](CONTRIBUTING.md#honesty-labels).
 
 ## Architecture in brief
 
-A hybrid of a Forge app and a remote control plane (decision D-01, [ADR-001](docs/ADR/ADR-001-forge-plus-remote-control-plane.md), still `Proposed`). The control plane is a modular monolith (D-02): one Node.js 22 / Fastify 5 image with `api` and `worker` roles, and PostgreSQL 16 as the authoritative store. Every Forge → control-plane call carries a Forge Invocation Token (FIT) that the control plane verifies against the Forge JWKS. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+A Forge app and a remote control plane ([ADR-001](docs/ADR/ADR-001-forge-plus-remote-control-plane.md)).
+
+- **Forge** owns the Atlassian side: the Jira global page and issue panel (Custom UI), the Rovo agent and its actions, identity and the installation.
+- **The control plane** owns the decisions: one Node.js 22 / Fastify 5 service with `api` and `worker` roles, and PostgreSQL 16 as the only authoritative store. Tenants are separated by row-level security. Every change goes through one command pipeline that checks permission and separation of duties and writes an audit record.
+- **Every call** from Forge carries a signed token that the control plane verifies before it accepts the request. The browser is never trusted for identity, permission or state.
+- **The compiler, the procedure language and the runtime** are pure packages with no input or output, so they are tested without a database.
+
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Repository layout
 
 ```text
 apps/
-  control-plane/        Control plane: kernel (config, FIT verification, HTTP server, logging),
-                        20 module placeholders, api and worker entry points, db/ role bootstrap
-  forge/                Forge app: manifest.yml, resolver function, remote client,
-                        forge-env.schema.json; static/ is build output from apps/web
-  web/                  Custom UI single-page app (React 18, Vite); workspace entry
+  control-plane/            The service: kernel, domain modules, 32 SQL migrations, api and worker
+  forge/                    Forge app: manifest.yml, resolver, Rovo action handlers
+  web/                      Custom UI (React 18, Vite): global page and issue panel
 packages/
-  contracts/            Envelopes, error catalog, ID formats, getSystemStatus contract (pure)
-  kernel/               Placeholder; SPK-04 Graphile Worker spike tests
-  pdl/ compiler/ runtime-core/                         Pure packages (placeholders)
-  atlassian-gateway/ extension-sdk/ ui-kit/ test-kit/  Placeholders
-  industry-manufacturing/                              Placeholder (D-24 industry layer)
+  contracts/                Commands, queries, events, error catalog, ID formats (pure)
+  pdl/                      Procedure Definition Language: parser and schema (pure)
+  compiler/                 Type and control checks, semantic comparison (pure)
+  runtime-core/             Run state machine and decision rules (pure)
+  kernel/                   Command and query buses, database access, jobs, outbox, audit
+  atlassian-gateway/        Reads Jira and Confluence, with fixtures for tests
+  industry-manufacturing/   Supplier qualification: rules, evidence contracts, sample SOP
+  extension-sdk/            Interfaces an industry package implements
+  ui-kit/                   Design tokens and shared components
+  test-kit/                 Test helpers
 tools/
-  dev/                  doctor, local stack, generators, verify-flags, ADR/glossary/docs lint,
-                        pr-refs, ESLint plugin
-  contract-check/ seed/ traceability/                  Placeholders (S21, S19, S21)
-types/                  Type-only shim used by the pure packages
-docs/                   Architecture, development guide, glossary, ADRs, spikes, security,
-                        test estate
-docker-compose.yml      Local stack: PostgreSQL 16, S3-compatible storage, optional OTel profile
+  dev/                      Local stack, doctor, generators, documentation checks
+  seed/                     Demo data
+  hosting/                  Scripts and configuration for the hosted service
+  contract-check/ spikes/ traceability/
+docs/                       Guides, architecture, decision records, security, submission text
+docker-compose.yml          Local PostgreSQL 16 and S3-compatible storage
 ```
-
-Root configuration: `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json`, `eslint.config.js`, `.dependency-cruiser.cjs`, `.prettierrc.json`, `lefthook.yml`, `.nvmrc`, `.npmrc`, `.env.example`.
 
 ## Prerequisites
 
@@ -74,7 +112,7 @@ pnpm test:integration           # Docker required (Testcontainers)
 
 ## Forge dev loop
 
-The Forge app has not been registered, deployed or installed yet. The steps a person must perform (login, `forge register`, setting the remote base URL, deploy, install on DEV-1, control plane over HTTPS) are listed in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#forge-dev-loop-and-live-steps).
+`pnpm forge <args>` runs the pinned Forge CLI. To run your own copy of the app you register it under your own Atlassian account, point the manifest's remote at your control plane over HTTPS, then deploy and install it. The steps are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#forge-dev-loop-and-live-steps).
 
 ## Commands
 
@@ -120,29 +158,34 @@ All root scripts in `package.json`:
 
 ## Environments
 
-| Environment | Forge environment                 | Control plane                         | Status                        |
-| ----------- | --------------------------------- | ------------------------------------- | ----------------------------- |
-| local       | `forge tunnel` against a dev site | Local process + `docker-compose.yml`  | Available (no Forge loop yet) |
-| dev         | `development`                     | Interim dev host (decision DL-001)    | Not provisioned               |
-| staging     | `staging`                         | `staging` deployment                  | Not provisioned               |
-| prod        | `production`                      | `prod` deployment (judge environment) | Not provisioned               |
+| Environment | Forge environment | Control plane                                                                        |
+| ----------- | ----------------- | ------------------------------------------------------------------------------------ |
+| local       | none              | Local process and `docker-compose.yml`                                               |
+| dev         | `development`     | A developer machine behind an HTTPS tunnel                                           |
+| prod        | `production`      | [procedureos.duckdns.org](https://procedureos.duckdns.org/v1/health), for the judges |
+
+The committed `apps/forge/manifest.yml` holds a placeholder address for the control plane. The real one is set at deploy time and never committed.
 
 ## Documentation
 
-| Document                                                                     | Purpose                                                      |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)                                 | Architecture overview, dependency rules, IF-02 round trip    |
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)                                   | Local setup, local stack, tests, Forge dev loop              |
-| [CONTRIBUTING.md](CONTRIBUTING.md)                                           | Branching, commits, PRs, ADRs, verify flags, secrets         |
-| [docs/GLOSSARY.md](docs/GLOSSARY.md)                                         | Terms and canonical identifiers                              |
-| [docs/ADR/README.md](docs/ADR/README.md)                                     | ADR process and index                                        |
-| [docs/ADR/decision-log.md](docs/ADR/decision-log.md)                         | Decision log (`D-nn`, `DL-nnn`, `PRG-DEC-nn`)                |
-| [docs/ADR/spikes/](docs/ADR/spikes/)                                         | Phase 0 spike reports, platform constraints, verify register |
-| [docs/security/THREAT-MODEL.md](docs/security/THREAT-MODEL.md)               | Threat model v0 (trust boundaries TB-01 to TB-12)            |
-| [docs/security/DATA-CLASSIFICATION.md](docs/security/DATA-CLASSIFICATION.md) | Data classification v0 and `data-catalog.yaml`               |
-| [docs/dev/test-estate.yaml](docs/dev/test-estate.yaml)                       | Atlassian test sites, users and groups (no secrets)          |
+| Document                                                                       | Purpose                                                      |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| [docs/INSTALL-JUDGES.md](docs/INSTALL-JUDGES.md)                               | Install the app and follow the demo story                    |
+| [docs/release/r1/submission/DEVPOST.md](docs/release/r1/submission/DEVPOST.md) | Submission text, with the evidence for each claim            |
+| [docs/COMPILER.md](docs/COMPILER.md)                                           | What the compiler checks                                     |
+| [docs/rovo/SKILL.md](docs/rovo/SKILL.md)                                       | The agent and MCP tools                                      |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)                                   | Architecture overview, dependency rules, IF-02 round trip    |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)                                     | Local setup, local stack, tests, Forge dev loop              |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                                             | Branching, commits, PRs, ADRs, verify flags, secrets         |
+| [docs/GLOSSARY.md](docs/GLOSSARY.md)                                           | Terms and canonical identifiers                              |
+| [docs/ADR/README.md](docs/ADR/README.md)                                       | ADR process and index                                        |
+| [docs/ADR/decision-log.md](docs/ADR/decision-log.md)                           | Decision log (`D-nn`, `DL-nnn`, `PRG-DEC-nn`)                |
+| [docs/ADR/spikes/](docs/ADR/spikes/)                                           | Phase 0 spike reports, platform constraints, verify register |
+| [docs/security/THREAT-MODEL.md](docs/security/THREAT-MODEL.md)                 | Threat model v0 (trust boundaries TB-01 to TB-12)            |
+| [docs/security/DATA-CLASSIFICATION.md](docs/security/DATA-CLASSIFICATION.md)   | Data classification v0 and `data-catalog.yaml`               |
+| [docs/dev/test-estate.yaml](docs/dev/test-estate.yaml)                         | Atlassian test sites, users and groups (no secrets)          |
 
-The specifications (S00 to S23) are kept outside this repository, in `plans/specs/` next to the repository folder, until S21 mirrors them into `docs/specs/`. The remaining SRS §23 documents are due by 20 December 2026; `pnpm docs:check` lists the ones still missing.
+The specifications (S00 to S23) are kept outside this repository, in `plans/specs/` next to the repository folder, until S21 mirrors them into `docs/specs/`. `pnpm docs:check` lists the planned documents that are not written yet.
 
 ## Contributing
 

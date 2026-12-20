@@ -2,7 +2,7 @@
 
 This guide covers how changes reach `main`. Set up your machine first with [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Terms are defined in [docs/GLOSSARY.md](docs/GLOSSARY.md).
 
-Several of the controls below are specified but not yet active: the CI workflow (`.github/workflows/ci.yml`, task T01-006), branch protection (T01-008) and the pre-commit hooks. Until they exist, run the local equivalents listed under [Required checks](#required-checks) before you ask for review.
+The pre-commit hooks and the CI workflow (`.github/workflows/ci.yml`) are active. Branch protection on `main` (T01-008) is not set up yet, so run the [required checks](#required-checks) yourself before you ask for review.
 
 ## Branching
 
