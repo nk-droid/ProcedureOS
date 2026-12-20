@@ -13,6 +13,7 @@ import {
   unmountShell,
 } from '../../__tests__/harness.js';
 import { EXECUTION_SLOTS } from '../../executions/slots.js';
+import { taskDetail } from '../../participant/__tests__/data.js';
 import { registerEvidenceSlot } from '../register.js';
 import {
   EVIDENCE_ID,
@@ -94,9 +95,17 @@ describe('Required evidence submission (T12-032, SEQ-08)', () => {
       ...named9.required[0],
       stepIds: [uid('stp', '01JSTP9')],
     } as never;
+    const [other] = runView().activeSteps;
+    const steps = [
+      other,
+      { ...other, stepId: uid('stp', '01JSTP9'), nodeType: 'evidence_collection' },
+    ];
     const { container, requests } = await mountShell(
       path,
-      routes(named9, { submitEvidence: okResponse(submissionResult) }),
+      routes(named9, {
+        getExecution: okResponse(runView({ activeSteps: steps })),
+        submitEvidence: okResponse(submissionResult),
+      }),
     );
     await loaded(container, '[data-testid="evidence-submit-form"]');
     await setFieldValue(findField(container, 'input[name="field-key-0"]'), 'lotsContained');
@@ -215,6 +224,63 @@ describe('Required evidence submission (T12-032, SEQ-08)', () => {
     ).toBeNull();
     expect(
       find(main(denied.container), '[data-testid="evidence-not-permitted"]').textContent,
-    ).toContain('qualityManager');
+    ).toContain('Waiting for Quality manager to check it');
+  });
+
+  const STEP = uid('stp', '01JSTP1');
+  const open = async (item: Record<string, unknown>, extra = {}) => {
+    const evidence = missing();
+    evidence.required[0] = { ...evidence.required[0], stepIds: [STEP], ...item } as never;
+    const { container } = await mountShell(path, routes(evidence, extra));
+    return container;
+  };
+  const note = (container: HTMLElement) =>
+    main(container).querySelector('[data-testid="evidence-place"]')?.textContent;
+
+  it('asks for new evidence when the last was not accepted', async () => {
+    const container = await open({ nextAction: { kind: 'REPLACE', permitted: true } });
+    await loaded(container, '[data-testid="evidence-submit-form"]');
+    expect(
+      main(container).querySelector('[data-testid="evidence-replace"]')?.textContent,
+    ).toContain('was not accepted');
+  });
+
+  it('opens no form on a step that is someone else’s, not open yet, or an approval', async () => {
+    const details = async (container: HTMLElement) => {
+      await loaded(container, '[data-collapsed="true"]');
+      await click(buttonNamed(container, 'Details'));
+      expect(main(container).querySelector('[data-testid="evidence-submit-form"]')).toBeNull();
+    };
+    const theirs = await open(
+      {},
+      {
+        getTaskDetail: okResponse(
+          taskDetail({
+            stepId: STEP,
+            actions: {
+              complete: { allowed: false, reasonCode: 'NOT_ASSIGNEE' },
+              decide: { allowed: false, reasonCode: 'NOT_AN_APPROVAL' },
+            },
+          }),
+        ),
+      },
+    );
+    await waitFor(() => {
+      expect(main(theirs).querySelector('[data-testid="evidence-submit-form"]')).toBeNull();
+    });
+    await details(theirs);
+    await waitFor(() => {
+      expect(note(theirs)).toContain('The person this step is assigned to');
+    });
+    unmountShell();
+    const later = await open({ stepIds: [uid('stp', '01JSTPX')] });
+    await details(later);
+    expect(note(later)).toContain('when the steps before it are done');
+    unmountShell();
+    const approval = await open({
+      contract: { ...missing().required[0]?.contract, acceptedTypes: ['APPROVAL_RECORD'] },
+    });
+    await details(approval);
+    expect(note(approval)).toContain('The approval records this by itself');
   });
 });

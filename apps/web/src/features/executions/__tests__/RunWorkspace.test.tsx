@@ -7,7 +7,15 @@ import { taskDetail } from '../../participant/__tests__/data.js';
 import { registerParticipantSlot } from '../../participant/register.js';
 import { buildChecklist, progressNote } from '../checklist.js';
 import { EXECUTION_SLOTS } from '../slots.js';
-import { DECISION_ID, RUN_ID, STATE_ENTRY, explanation, fact, runView } from './data.js';
+import {
+  DECISION_ID,
+  RUN_ID,
+  STATE_ENTRY,
+  explanation,
+  fact,
+  requiredEvidence,
+  runView,
+} from './data.js';
 
 /*
  * The redesigned run workspace: the checklist by stage from the run's obligations, progress and
@@ -151,6 +159,58 @@ describe('Run workspace checklist (Run workspace design)', () => {
       (a) => a.textContent === 'Add evidence',
     );
     expect(evidence?.getAttribute('href')).toBe(`${path}?tab=evidence`);
+  });
+
+  const evidenceRoutes = (kind: string, permitted: boolean) => ({
+    getRequiredEvidence: okResponse({
+      ...requiredEvidence(false),
+      required: [
+        {
+          ...requiredEvidence(false).required[0],
+          stepIds: [CONTAINMENT.stepId],
+          nextAction: { kind, permitted, roleKey: 'supplier-quality' },
+        },
+      ],
+    }),
+  });
+  const containment = (container: HTMLElement) =>
+    main(container).querySelector('li.pos-step[data-obligation="containment"]');
+
+  it('waits for the reviewer once the evidence is in, and asks nothing more of the submitter', async () => {
+    const { container } = await mountShell(path, routes(evidenceRoutes('ASSESS', false)));
+    await waitFor(() => {
+      expect(containment(container)?.textContent).toContain(
+        'Waiting for Supplier quality to check the evidence',
+      );
+    });
+    expect(containment(container)?.getAttribute('data-state')).toBe('waiting');
+    expect(containment(container)?.textContent).not.toContain('Add evidence');
+  });
+
+  it('sends the reviewer to the evidence, without the submitter’s task', async () => {
+    const { container } = await mountShell(path, routes(evidenceRoutes('ASSESS', true)));
+    await waitFor(() => {
+      expect(containment(container)?.textContent).toContain('Check the evidence');
+    });
+    expect(containment(container)?.getAttribute('data-state')).toBe('turn');
+    expect(containment(container)?.querySelector('a')?.getAttribute('href')).toBe(
+      `${path}?tab=evidence`,
+    );
+    expect(containment(container)?.querySelector('[data-testid="participant-task"]')).toBeNull();
+  });
+
+  it('says completing the step is what is left once the evidence is accepted', async () => {
+    const { container } = await mountShell(path, routes(evidenceRoutes('NONE', true)));
+    await waitFor(() => {
+      expect(containment(container)?.querySelector('button[type="submit"]')?.textContent).toBe(
+        'Mark step complete',
+      );
+    });
+    expect(containment(container)?.textContent).toContain('The evidence was accepted');
+    expect(containment(container)?.textContent).not.toContain('Add evidence');
+    expect(containment(container)?.querySelector('button[type="submit"]')?.className).toContain(
+      'pos-button--primary',
+    );
   });
 
   it('says an ongoing condition is followed in its linked case once the decision is recorded', async () => {

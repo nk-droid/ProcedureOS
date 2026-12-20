@@ -1,4 +1,5 @@
-import type { ExecutionView, ObligationView } from '@procedureos/contracts';
+import type { ExecutionView, ObligationView, RequiredEvidenceItem } from '@procedureos/contracts';
+import type { TaskDetailView } from '../../app/bridge/proposedQueries.js';
 import type { MessageId } from '../../app/i18n/messages.js';
 import type { StateTone } from '../../app/ui/Lozenge.js';
 import { TERMINAL_STATES } from './labels.js';
@@ -12,12 +13,47 @@ import { TERMINAL_STATES } from './labels.js';
  * steps are the list and the progress comes from the run's obligation counts.
  *
  * Nothing here decides authorization: a row is the viewer's turn only when its step is a human or
- * evidence step the server still accepts a command for and says is theirs (`StepTurns`).
+ * evidence step the server still accepts a command for and says is theirs, or evidence it says
+ * they may check (`StepTurns`).
  */
 
-/** Open participant steps that are someone else's, or that the server is still being asked about. */
-export type StepTurns = ReadonlyMap<string, 'checking' | 'other'>;
+/**
+ * What an open participant step needs when it is not simply the viewer's to do:
+ * - `checking`: the server is still being asked;
+ * - `other`: it is assigned to someone else;
+ * - `review`: evidence was submitted and waits for a reviewer, who is not the viewer;
+ * - `check`: evidence was submitted and the viewer may check it;
+ * - `complete`: the evidence was accepted and the viewer marks their step complete.
+ */
+export type StepTurn = {
+  readonly kind: 'checking' | 'other' | 'review' | 'check' | 'complete';
+  /** The role that checks the evidence, when the server names it. */
+  readonly roleKey?: string;
+};
+export type StepTurns = ReadonlyMap<string, StepTurn>;
 const NO_TURNS: StepTurns = new Map();
+
+/** The evidence an active step collects: the open requirement the server ties to the step. */
+export function evidenceOf(
+  required: readonly RequiredEvidenceItem[] | undefined,
+  stepId: string,
+): RequiredEvidenceItem | undefined {
+  return required?.find((item) => item.stepIds?.some((id) => id === stepId) === true);
+}
+
+/** `StepTurn` from the server's answers; `undefined` when the step is the viewer's to do. */
+export function stepTurn(
+  task: Pick<TaskDetailView, 'actions'> | undefined,
+  item: RequiredEvidenceItem | undefined,
+): StepTurn | undefined {
+  const role = item?.nextAction.roleKey ?? item?.contract.reviewerRole?.roleKey;
+  const named = role === undefined ? {} : { roleKey: role };
+  if (item?.nextAction.kind === 'ASSESS')
+    return { kind: item.nextAction.permitted ? 'check' : 'review', ...named };
+  if (item?.nextAction.kind === 'WAIT_FOR_REVIEW') return { kind: 'review', ...named };
+  if (task?.actions.complete.reasonCode === 'NOT_ASSIGNEE') return { kind: 'other' };
+  return item?.nextAction.kind === 'NONE' ? { kind: 'complete' } : undefined;
+}
 
 export type ChecklistStage = 'before' | 'decision' | 'after';
 
@@ -37,8 +73,8 @@ export type ChecklistRow = {
   readonly counts: boolean;
   readonly step?: ActiveStep;
   readonly obligation?: ObligationView;
-  /** An open participant step that is assigned to someone else. */
-  readonly assignedElsewhere?: boolean;
+  /** What an open participant step needs, when it is not simply the viewer's to do. */
+  readonly turn?: StepTurn;
 };
 
 export type Checklist = {
@@ -101,7 +137,9 @@ function stepStatus(
 ): RowStatus {
   if (step.state === 'BLOCKED') return 'blocked';
   if (step.state === 'LOCKED') return 'later';
-  return isViewersTurn(run, step) && !turns.has(step.stepId) ? 'turn' : 'waiting';
+  if (!isViewersTurn(run, step)) return 'waiting';
+  const kind = turns.get(step.stepId)?.kind;
+  return kind === undefined || kind === 'check' || kind === 'complete' ? 'turn' : 'waiting';
 }
 
 function obligationStatus(
@@ -218,8 +256,10 @@ export function buildChecklist(
   obligations: readonly ObligationView[] | undefined,
   turns: StepTurns = NO_TURNS,
 ): Checklist {
-  const elsewhere = (step: ActiveStep | undefined): Pick<ChecklistRow, 'assignedElsewhere'> =>
-    step !== undefined && turns.get(step.stepId) === 'other' ? { assignedElsewhere: true } : {};
+  const turnOf = (step: ActiveStep | undefined): Pick<ChecklistRow, 'turn'> => {
+    const turn = step === undefined ? undefined : turns.get(step.stepId);
+    return turn === undefined ? {} : { turn };
+  };
   const steps = run.activeSteps;
   const current = obligations === undefined ? [] : applicable(obligations);
   if (current.length === 0) {
@@ -232,7 +272,7 @@ export function buildChecklist(
       stage: isDecisionStep(step) ? 'decision' : 'before',
       counts: false,
       step,
-      ...elsewhere(step),
+      ...turnOf(step),
     }));
     return withNext(
       rows,
@@ -256,7 +296,7 @@ export function buildChecklist(
       stage: obligation.lifecycle === 'QUALIFICATION_CONDITION' ? 'after' : 'before',
       counts: true,
       ...(step === undefined ? {} : { step }),
-      ...elsewhere(step),
+      ...turnOf(step),
       obligation,
     };
   });
@@ -269,7 +309,7 @@ export function buildChecklist(
       stage: isDecisionStep(step) ? 'decision' : 'before',
       counts: false,
       step,
-      ...elsewhere(step),
+      ...turnOf(step),
     });
   }
   const counted = rows.filter((row) => row.counts);

@@ -355,6 +355,30 @@ describe('the evidence demo path', () => {
     expect(await permitted(SUBMITTER)).toMatchObject({ kind: 'ASSESS', permitted: false });
   });
 
+  it('takes new evidence after a rejection, and passes once that is accepted', async () => {
+    participants.add(REVIEWER);
+    const next = async () => {
+      const required = ok(
+        await api.query(user(SUBMITTER), 'getRequiredEvidence', { runId: view.runId }),
+      );
+      return (required['required'] as { nextAction: { kind: string } }[])[0]?.nextAction.kind;
+    };
+    const first = ok(await submit(user(SUBMITTER)));
+    ok(
+      await assess(user(REVIEWER), first['evidenceId'], {
+        acceptance: 'REJECTED',
+        statement: 'The report is for another delivery.',
+        reason: 'Wrong delivery',
+      }),
+    );
+    expect(await next()).toBe('REPLACE');
+    const second = ok(await submit(user(SUBMITTER)));
+    expect(await next()).toBe('ASSESS');
+    ok(await assess(user(REVIEWER), second['evidenceId']));
+    expect(await next()).toBe('NONE');
+    expect((await gate()).outcome).toBe('SATISFIED');
+  });
+
   it('refuses a reviewer who is the submitter (S12-AC-015)', async () => {
     const submitted = ok(await submit(user(SUBMITTER)));
     ok(

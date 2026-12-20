@@ -44,7 +44,14 @@ function RowDetail({ row }: { row: ChecklistRow }): React.ReactNode {
       />
     );
   }
-  if (row.assignedElsewhere === true) return <Msg id="pos.execution.row.waitingForAssignee" />;
+  if (row.status === 'waiting' && row.turn?.kind === 'review') {
+    return row.turn.roleKey === undefined ? (
+      <Msg id="pos.execution.row.waitingForReviewer" />
+    ) : (
+      <Msg id="pos.execution.row.waitingForReview" values={{ role: humanize(row.turn.roleKey) }} />
+    );
+  }
+  if (row.turn?.kind === 'other') return <Msg id="pos.execution.row.waitingForAssignee" />;
   if (step?.dueAt !== undefined && row.status !== 'later') {
     return (
       <>
@@ -80,6 +87,8 @@ function Row({ run, row }: { run: ExecutionView; row: ChecklistRow }): React.JSX
   const Task = EXECUTION_SLOTS.participantTask;
   const own = row.status === 'turn' ? row.step : undefined;
   const mine = own !== undefined;
+  // The viewer checks the evidence of someone else's step; completing it stays with that person.
+  const checks = row.turn?.kind === 'check';
   // An ongoing condition is followed in its linked case; the app has no step that closes it.
   const tracked = row.stage === 'after' && row.status === 'later' && isPastDecision(run);
   const detail = (
@@ -102,22 +111,34 @@ function Row({ run, row }: { run: ExecutionView; row: ChecklistRow }): React.JSX
       expanded={mine}
       data={data}
     >
-      {own?.nodeType === 'evidence_collection' ? (
+      {own?.nodeType === 'evidence_collection' && row.turn?.kind === 'complete' ? (
+        <p className="pos-field__hint" data-testid="evidence-accepted">
+          <Msg id="pos.execution.row.evidenceAccepted" />
+        </p>
+      ) : own?.nodeType === 'evidence_collection' ? (
         <p>
           <Link
             to={buildDeepLink('execution', { runId: run.runId }, { tab: 'evidence' })}
             className="pos-button pos-button--primary"
           >
-            <Msg id="pos.execution.row.addEvidence" />
+            <Msg
+              id={checks ? 'pos.execution.row.checkEvidence' : 'pos.execution.row.addEvidence'}
+            />
           </Link>{' '}
           <span className="pos-field__hint">
-            <Msg id="pos.execution.row.evidenceHint" />
+            <Msg
+              id={checks ? 'pos.execution.row.checkEvidenceHint' : 'pos.execution.row.evidenceHint'}
+            />
           </span>
         </p>
       ) : null}
-      {own === undefined || Task === undefined
+      {own === undefined || checks || Task === undefined
         ? null
-        : Task({ runId: run.runId, stepId: own.stepId })}
+        : Task({
+            runId: run.runId,
+            stepId: own.stepId,
+            ...(row.turn?.kind === 'complete' ? { evidenceAccepted: true } : {}),
+          })}
     </StepRow>
   );
 }

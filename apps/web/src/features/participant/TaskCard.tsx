@@ -21,6 +21,12 @@ import type { FieldValue, FormValues } from './formModel.js';
  * (S17-AC-011). The form keeps what the user typed through every rejection.
  */
 
+/**
+ * An evidence-collection step: while it is `collecting`, "Add evidence" comes first and completing
+ * the step is the quieter button; once the evidence is `accepted`, completing it is the main one.
+ */
+type EvidenceStep = 'collecting' | 'accepted';
+
 const CLOSED_STATES = ['COMPLETED', 'SKIPPED', 'WAIVED', 'CANCELLED', 'FAILED'];
 
 function ClosedState({ result }: { result?: CompleteStepResult }): React.JSX.Element {
@@ -70,13 +76,12 @@ function TaskForm({
   task,
   revisions,
   onCompleted,
-  secondarySubmit,
+  evidenceStep,
 }: {
   task: TaskDetailView;
   revisions: ExecutionRevisions;
   onCompleted: (result: CompleteStepResult) => void;
-  /** The step's main action is elsewhere (adding evidence); completing it is the quieter button. */
-  secondarySubmit: boolean;
+  evidenceStep: EvidenceStep | undefined;
 }): React.JSX.Element {
   const t = useT();
   const definition = task.form?.definition ?? { schemaVersion: '1' as const, fields: [] };
@@ -187,14 +192,16 @@ function TaskForm({
           <div className="pos-form__actions">
             <button
               type="submit"
-              className={secondarySubmit ? 'pos-button' : 'pos-button pos-button--primary'}
+              className={
+                evidenceStep === 'collecting' ? 'pos-button' : 'pos-button pos-button--primary'
+              }
               aria-disabled={!canAct || complete.submitting || undefined}
             >
               <Msg
                 id={
                   complete.submitting
                     ? 'pos.task.submitting'
-                    : secondarySubmit
+                    : evidenceStep !== undefined
                       ? 'pos.task.markComplete'
                       : 'pos.task.submit'
                 }
@@ -213,12 +220,11 @@ export function TaskCard({
   closedResult,
   onCompleted,
   inRow = false,
-  evidenceStep = false,
+  evidenceStep,
 }: {
   /** Shown inside a checklist row, which already carries the title, state and details. */
   inRow?: boolean;
-  /** An evidence-collection step: "Add evidence" comes first, completing the step after it. */
-  evidenceStep?: boolean;
+  evidenceStep?: EvidenceStep;
   stepId: PrefixedId<'stp'>;
   revisions: ExecutionRevisions;
   closedResult?: CompleteStepResult;
@@ -264,7 +270,7 @@ export function TaskCard({
                   task={detail}
                   revisions={revisions}
                   onCompleted={onCompleted}
-                  secondarySubmit={evidenceStep}
+                  evidenceStep={evidenceStep}
                 />
               )}
               {inRow ? null : <TechnicalDetails task={detail} />}

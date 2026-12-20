@@ -11,6 +11,8 @@ export type ExecutionSlotProps = {
   readonly runId: PrefixedId<'run'>;
   /** Limits a step-level slot (the participant task) to one step, for the checklist row. */
   readonly stepId?: PrefixedId<'stp'>;
+  /** The step's evidence was accepted: completing the step is what is left to do. */
+  readonly evidenceAccepted?: boolean;
 };
 export type ExecutionSlot = (props: ExecutionSlotProps) => ReactNode;
 

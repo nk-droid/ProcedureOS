@@ -15,9 +15,11 @@ const PARTICIPANT_STEPS: ReadonlySet<string> = new Set(['human_task', 'evidence_
 export function ParticipantTasks({
   runId,
   stepId: only,
+  evidenceAccepted = false,
 }: {
   runId: PrefixedId<'run'>;
   stepId?: PrefixedId<'stp'>;
+  evidenceAccepted?: boolean;
 }): React.JSX.Element | null {
   const run = usePosQuery('getExecution', { runId });
   const [closed, setClosed] = useState<Readonly<Record<string, CompleteStepResult>>>({});
@@ -38,7 +40,7 @@ export function ParticipantTasks({
         stepId={stepId}
         {...(only === undefined ? {} : { inRow: true })}
         {...(human.find((step) => step.stepId === stepId)?.nodeType === 'evidence_collection'
-          ? { evidenceStep: true }
+          ? { evidenceStep: evidenceAccepted ? ('accepted' as const) : ('collecting' as const) }
           : {})}
         revisions={view.revisions}
         {...(closed[stepId] === undefined ? {} : { closedResult: closed[stepId] })}
