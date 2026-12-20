@@ -199,6 +199,44 @@ describe('Run workspace checklist (Run workspace design)', () => {
     expect(containment(container)?.querySelector('[data-testid="participant-task"]')).toBeNull();
   });
 
+  it('says an approval and the decision are the viewer’s turn when the server does', async () => {
+    const open = runView({
+      activeSteps: [REVIEW, { ...DECISION, state: 'READY' }],
+      nextActions: [
+        { kind: 'recordQualificationDecision', stepId: DECISION.stepId, allowed: true },
+      ],
+    });
+    const mine = okResponse(
+      taskDetail({
+        stepId: REVIEW.stepId,
+        nodeId: 'qualityReview',
+        nodeType: 'approval',
+        form: undefined,
+        actions: { complete: { allowed: false }, decide: { allowed: true } },
+      }),
+    );
+    const { container } = await mountShell(
+      path,
+      routes({ getExecution: okResponse(open), getTaskDetail: mine }),
+    );
+    const row = (selector: string) =>
+      main(container).querySelector(`[data-testid="steps"] li.pos-step[${selector}]`);
+    await waitFor(() => {
+      expect(row('data-obligation="independentQuality"')?.getAttribute('data-state')).toBe('turn');
+    });
+    const approval = row('data-obligation="independentQuality"');
+    expect(approval?.textContent).not.toContain('Waiting for');
+    expect(approval?.querySelector('a')?.textContent).toBe('Approve or reject');
+    expect(approval?.querySelector('a')?.getAttribute('href')).toBe(`${path}?tab=approvals`);
+    expect(approval?.querySelector('[data-testid="participant-task"]')).toBeNull();
+    const decision = row('data-step="recordQualificationDecision"');
+    expect(decision?.getAttribute('data-state')).toBe('turn');
+    expect(decision?.querySelector('a')?.textContent).toBe('Record the decision');
+    expect(main(container).querySelector('[data-testid="run-next"]')?.textContent).toContain(
+      'Next: you · Independent quality review',
+    );
+  });
+
   it('says completing the step is what is left once the evidence is accepted', async () => {
     const { container } = await mountShell(path, routes(evidenceRoutes('NONE', true)));
     await waitFor(() => {

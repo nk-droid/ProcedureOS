@@ -13,20 +13,21 @@ import { TERMINAL_STATES } from './labels.js';
  * steps are the list and the progress comes from the run's obligation counts.
  *
  * Nothing here decides authorization: a row is the viewer's turn only when its step is a human or
- * evidence step the server still accepts a command for and says is theirs, or evidence it says
- * they may check (`StepTurns`).
+ * evidence step the server still accepts a command for and says is theirs, evidence it says they
+ * may check or an approval it says they may decide (`StepTurns`), or the decision it offers them.
  */
 
 /**
- * What an open participant step needs when it is not simply the viewer's to do:
+ * What an open step needs when it is not simply the viewer's to do on its task card:
  * - `checking`: the server is still being asked;
  * - `other`: it is assigned to someone else;
  * - `review`: evidence was submitted and waits for a reviewer, who is not the viewer;
  * - `check`: evidence was submitted and the viewer may check it;
- * - `complete`: the evidence was accepted and the viewer marks their step complete.
+ * - `complete`: the evidence was accepted and the viewer marks their step complete;
+ * - `approve`: an approval that waits for the viewer.
  */
 export type StepTurn = {
-  readonly kind: 'checking' | 'other' | 'review' | 'check' | 'complete';
+  readonly kind: 'checking' | 'other' | 'review' | 'check' | 'complete' | 'approve';
   /** The role that checks the evidence, when the server names it. */
   readonly roleKey?: string;
 };
@@ -58,6 +59,18 @@ export function stepTurn(
   if (task?.actions.complete.reasonCode === 'NOT_ASSIGNEE') return { kind: 'other' };
   return item?.nextAction.kind === 'NONE' ? { kind: 'complete' } : undefined;
 }
+
+/** An approval still open for a decision; `getTaskDetail` says whether it is the viewer's. */
+export const isOpenApproval = (step: ActiveStep): boolean =>
+  step.nodeType === 'approval' && step.state !== 'LOCKED' && step.state !== 'BLOCKED';
+
+/** `StepTurn` of an approval; `undefined` when it waits for someone else. */
+export const approvalTurn = (
+  task: Pick<TaskDetailView, 'actions' | 'approval'> | undefined,
+): StepTurn | undefined =>
+  task?.actions.decide.allowed === true && task.approval?.resolved !== true
+    ? { kind: 'approve' }
+    : undefined;
 
 export type ChecklistStage = 'before' | 'decision' | 'after';
 
@@ -115,6 +128,8 @@ export const ROW_LABELS: Readonly<Record<RowStatus, MessageId>> = {
   later: 'pos.ui.state.neutral',
 };
 
+const isDecisionStep = (step: ActiveStep): boolean => step.nodeType === 'service_action';
+
 /** Steps a participant completes on the task card (the participant slot). */
 export const PARTICIPANT_STEP_TYPES: ReadonlySet<string> = new Set([
   'human_task',
@@ -141,8 +156,12 @@ function stepStatus(
 ): RowStatus {
   if (step.state === 'BLOCKED') return 'blocked';
   if (step.state === 'LOCKED') return 'later';
-  if (!isViewersTurn(run, step)) return 'waiting';
   const kind = turns.get(step.stepId)?.kind;
+  if (kind === 'approve') return 'turn';
+  if (isDecisionStep(step)) {
+    return run.nextActions.some((a) => a.stepId === step.stepId && a.allowed) ? 'turn' : 'waiting';
+  }
+  if (!isViewersTurn(run, step)) return 'waiting';
   return kind === undefined || kind === 'check' || kind === 'complete' ? 'turn' : 'waiting';
 }
 
@@ -167,8 +186,6 @@ function obligationStatus(
       return step === undefined ? 'later' : stepStatus(run, step, turns);
   }
 }
-
-const isDecisionStep = (step: ActiveStep): boolean => step.nodeType === 'service_action';
 
 /** Obligations that apply now: activated by the current decision, not retired or moved. */
 function applicable(obligations: readonly ObligationView[]): ObligationView[] {

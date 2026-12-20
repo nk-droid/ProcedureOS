@@ -62,9 +62,9 @@ function RowDetail({ row }: { row: ChecklistRow }): React.ReactNode {
   return null;
 }
 
-/** Approvals and the decision are made on the Approvals tab; the row leads there. */
+/** Approvals and the decision are made on the Approvals tab; someone else's row links there. */
 function RowLink({ run, row }: { run: ExecutionView; row: ChecklistRow }): React.ReactNode {
-  if (row.step === undefined || row.status === 'done' || row.status === 'waived') return null;
+  if (row.step === undefined || ['done', 'waived', 'turn'].includes(row.status)) return null;
   const label: MessageId | undefined =
     row.stage === 'decision'
       ? 'pos.execution.row.openDecision'
@@ -82,6 +82,22 @@ function RowLink({ run, row }: { run: ExecutionView; row: ChecklistRow }): React
   );
 }
 
+/** The viewer's own approval or decision: one button to the tab where it is made. */
+function DecideButton({ run, row }: { run: ExecutionView; row: ChecklistRow }): React.JSX.Element {
+  return (
+    <p className="pos-step__actions">
+      <Link
+        to={buildDeepLink('execution', { runId: run.runId }, { tab: 'approvals' })}
+        className="pos-button pos-button--primary"
+      >
+        <Msg
+          id={row.stage === 'decision' ? 'pos.overview.work.decide' : 'pos.overview.work.approve'}
+        />
+      </Link>
+    </p>
+  );
+}
+
 function Row({ run, row }: { run: ExecutionView; row: ChecklistRow }): React.JSX.Element {
   const humanize = useHumanize();
   const Task = EXECUTION_SLOTS.participantTask;
@@ -89,6 +105,7 @@ function Row({ run, row }: { run: ExecutionView; row: ChecklistRow }): React.JSX
   const mine = own !== undefined;
   // The viewer checks the evidence of someone else's step; completing it stays with that person.
   const checks = row.turn?.kind === 'check';
+  const decides = own?.nodeType === 'approval' || own?.nodeType === 'service_action';
   // An ongoing condition is followed in its linked case; the app has no step that closes it.
   const tracked = row.stage === 'after' && row.status === 'later' && isPastDecision(run);
   const detail = (
@@ -111,6 +128,7 @@ function Row({ run, row }: { run: ExecutionView; row: ChecklistRow }): React.JSX
       expanded={mine}
       data={data}
     >
+      {decides ? <DecideButton run={run} row={row} /> : null}
       {own?.nodeType === 'evidence_collection' && row.turn?.kind === 'complete' ? (
         <p className="pos-field__hint" data-testid="evidence-accepted">
           <Msg id="pos.execution.row.evidenceAccepted" />
@@ -132,7 +150,7 @@ function Row({ run, row }: { run: ExecutionView; row: ChecklistRow }): React.JSX
           </span>
         </p>
       ) : null}
-      {own === undefined || checks || Task === undefined
+      {own === undefined || checks || decides || Task === undefined
         ? null
         : Task({
             runId: run.runId,
