@@ -11,6 +11,7 @@ import type { ScreenProps } from '../../app/routing/screens.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
 import type { DataBoundaryProps } from '../../app/state/DataBoundary.js';
 import { useSampleState } from '../../app/sample/useSample.js';
+import { regionOf } from '../../app/state/region.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 import { SEP } from '../../app/ui/Sep.js';
 import { useHumanize } from '../../app/ui/humanize.js';
@@ -136,104 +137,126 @@ export function OverviewScreen({ title }: ScreenProps): React.JSX.Element {
   const allEmpty = [procedures, runs, sources].every(
     (query) => query.data?.result.items.length === 0,
   );
+  const settings = usePosQuery('getTenantSettings', {});
+  // A new install: nobody holds a role yet, so every list would be refused. Lead with the sample.
+  const unclaimed =
+    settings.data?.result.administrationClaimable === true &&
+    [procedures, runs, sources].every((query) => {
+      const { state } = regionOf<unknown>(query, { target: 'area' });
+      return state === 'DENIED' || state === 'LOADING';
+    });
+  // Keyed, so claiming keeps its confirmation on screen when the order changes back.
+  const claimCard = <ClaimAdministrationCard key="claim" quiet={unclaimed} />;
+  const sampleCard = (
+    <SampleSection
+      key="sample"
+      liveIsEmpty={unclaimed || procedures.data?.result.items.length === 0}
+    />
+  );
   return (
     <>
       <PageHeader title={title} />
       <p className="pos-page-intro">
         <Msg id="pos.overview.intro" />
       </p>
-      <ClaimAdministrationCard />
-      <SampleSection liveIsEmpty={procedures.data?.result.items.length === 0} />
-      <section className="pos-home__stats" aria-labelledby={statsId}>
-        <h2 id={statsId} className="pos-visually-hidden">
-          <Msg id="pos.overview.stats" />
-        </h2>
-        <StatCard
-          title={<Msg id="pos.overview.stat.procedures.title" />}
-          to={buildDeepLink('procedures', {})}
-          query={procedures}
-        >
-          {(page) => ({
-            value: (
-              <Count
-                page={{
-                  ...page,
-                  items: page.items.filter((item) => item.latestPublishedSemver !== null),
-                }}
-              />
-            ),
-            hint: (
-              <Msg id="pos.overview.stat.procedures.hint" values={{ total: page.items.length }} />
-            ),
-          })}
-        </StatCard>
-        <StatCard
-          title={<Msg id="pos.overview.stat.runs.title" />}
-          to={buildDeepLink('executions', {})}
-          query={runs}
-        >
-          {(page) => ({
-            value: (
-              <Count
-                page={{
-                  ...page,
-                  items: page.items.filter(
-                    (run) => !FINISHED.has(run.state) && !NOT_ACTIVE.has(run.state),
-                  ),
-                }}
-              />
-            ),
-            hint: (
-              <Msg
-                id="pos.overview.stat.runs.hint"
-                values={{ done: page.items.filter((run) => FINISHED.has(run.state)).length }}
-              />
-            ),
-          })}
-        </StatCard>
-        <StatCard
-          title={<Msg id="pos.overview.stat.sources.title" />}
-          to={buildDeepLink('sources', {})}
-          query={sources}
-        >
-          {(page) => ({
-            value: <Count page={page} />,
-            hint: <Msg id="pos.overview.stat.sources.hint" />,
-          })}
-        </StatCard>
-      </section>
-      {allEmpty ? (
-        <GetStarted />
-      ) : (
-        <section className="pos-home__card" aria-labelledby={recentId}>
-          <div className="pos-home__card-head">
-            <h2 id={recentId} className="pos-home__card-title">
-              <Msg id="pos.overview.recent.title" />
+      {unclaimed ? [sampleCard, claimCard] : [claimCard, sampleCard]}
+      {unclaimed ? null : (
+        <>
+          <section className="pos-home__stats" aria-labelledby={statsId}>
+            <h2 id={statsId} className="pos-visually-hidden">
+              <Msg id="pos.overview.stats" />
             </h2>
-            <Link to={buildDeepLink('executions', {})}>
-              <Msg id="pos.overview.recent.all" />
-            </Link>
-          </div>
-          <DataBoundary
-            query={runs}
-            target="area"
-            headingLevel={3}
-            isEmpty={(ok) => ok.result.items.length === 0}
-            empty={
-              <p className="pos-home__empty">
-                <Msg id="pos.overview.recent.empty" />
-              </p>
-            }
-          >
-            {(ok) => (
-              <ul className="pos-home__list">
-                {ok.result.items.slice(0, RECENT_RUNS).map((run) => (
-                  <RunRow key={run.runId} run={run} />
-                ))}
-              </ul>
-            )}
-          </DataBoundary>
-        </section>
+            <StatCard
+              title={<Msg id="pos.overview.stat.procedures.title" />}
+              to={buildDeepLink('procedures', {})}
+              query={procedures}
+            >
+              {(page) => ({
+                value: (
+                  <Count
+                    page={{
+                      ...page,
+                      items: page.items.filter((item) => item.latestPublishedSemver !== null),
+                    }}
+                  />
+                ),
+                hint: (
+                  <Msg
+                    id="pos.overview.stat.procedures.hint"
+                    values={{ total: page.items.length }}
+                  />
+                ),
+              })}
+            </StatCard>
+            <StatCard
+              title={<Msg id="pos.overview.stat.runs.title" />}
+              to={buildDeepLink('executions', {})}
+              query={runs}
+            >
+              {(page) => ({
+                value: (
+                  <Count
+                    page={{
+                      ...page,
+                      items: page.items.filter(
+                        (run) => !FINISHED.has(run.state) && !NOT_ACTIVE.has(run.state),
+                      ),
+                    }}
+                  />
+                ),
+                hint: (
+                  <Msg
+                    id="pos.overview.stat.runs.hint"
+                    values={{ done: page.items.filter((run) => FINISHED.has(run.state)).length }}
+                  />
+                ),
+              })}
+            </StatCard>
+            <StatCard
+              title={<Msg id="pos.overview.stat.sources.title" />}
+              to={buildDeepLink('sources', {})}
+              query={sources}
+            >
+              {(page) => ({
+                value: <Count page={page} />,
+                hint: <Msg id="pos.overview.stat.sources.hint" />,
+              })}
+            </StatCard>
+          </section>
+          {allEmpty ? (
+            <GetStarted />
+          ) : (
+            <section className="pos-home__card" aria-labelledby={recentId}>
+              <div className="pos-home__card-head">
+                <h2 id={recentId} className="pos-home__card-title">
+                  <Msg id="pos.overview.recent.title" />
+                </h2>
+                <Link to={buildDeepLink('executions', {})}>
+                  <Msg id="pos.overview.recent.all" />
+                </Link>
+              </div>
+              <DataBoundary
+                query={runs}
+                target="area"
+                headingLevel={3}
+                isEmpty={(ok) => ok.result.items.length === 0}
+                empty={
+                  <p className="pos-home__empty">
+                    <Msg id="pos.overview.recent.empty" />
+                  </p>
+                }
+              >
+                {(ok) => (
+                  <ul className="pos-home__list">
+                    {ok.result.items.slice(0, RECENT_RUNS).map((run) => (
+                      <RunRow key={run.runId} run={run} />
+                    ))}
+                  </ul>
+                )}
+              </DataBoundary>
+            </section>
+          )}
+        </>
       )}
       {/* The sample's people may not read the server's status; it is the site's, not the sample's. */}
       {sample ? null : <SystemStatusCard />}

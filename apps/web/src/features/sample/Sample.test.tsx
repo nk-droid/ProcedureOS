@@ -435,6 +435,59 @@ describe('guided checklist', () => {
     });
     expect(named(requests, 'resetSampleWorkspace')[0]?.headers['x-pos-workspace']).toBeUndefined();
   });
+
+  it('stays in the sample through a reset, and reads the fresh workspace again', async () => {
+    const store = createSampleStore({ storage: null });
+    store.enter();
+    let fresh = false;
+    const { container } = await mount(
+      sampleRoutes({
+        getSampleTourProgress: () => okResponse(tour(fresh ? 0 : 5)),
+        resetSampleWorkspace: () => {
+          fresh = true;
+          return okResponse({ status: 'READY', sampleTenantId: TENANT, created: true });
+        },
+      }),
+      store,
+    );
+    const modes = new Set<string>();
+    store.subscribe(() => modes.add(store.getState().mode));
+    await waitFor(() => {
+      expect(container.textContent).toContain('5 of 6 done');
+    });
+    await click(button(container, 'Reset sample data'));
+    await click(button(container, 'Reset sample data'));
+    await waitFor(() => {
+      expect(container.textContent).toContain('0 of 6 done');
+    });
+    expect([...modes]).toEqual(['sample']);
+  });
+});
+
+describe('a new install, before anyone claimed administration', () => {
+  it('leads with the sample and shows no refused lists', async () => {
+    const refused = errResponse('FORBIDDEN');
+    const { container } = await mount({
+      getSampleWorkspace: okResponse(workspaceView('LIVE', 'NONE')),
+      getTenantSettings: okResponse({ administrationClaimable: true }),
+      listProcedures: refused,
+      listExecutions: refused,
+      listSources: refused,
+    });
+    await waitFor(() => {
+      expect(main(container).querySelector('.pos-sample-card--prominent')).not.toBeNull();
+      expect(button(container, 'Claim administration')).toBeDefined();
+      expect(main(container).textContent).not.toContain('You do not have access');
+    });
+    const labels = [...main(container).querySelectorAll('button')].map((b) => b.textContent);
+    expect(labels.indexOf('Try it with sample data')).toBeLessThan(
+      labels.indexOf('Claim administration'),
+    );
+    // One primary action: the sample.
+    expect(
+      [...main(container).querySelectorAll('.pos-button--primary')].map((b) => b.textContent),
+    ).toEqual(['Try it with sample data']);
+  });
 });
 
 describe('the sample workspace’s own content', () => {

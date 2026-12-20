@@ -82,7 +82,12 @@ async function callerAdministers(queryClient: QueryClient): Promise<boolean> {
   return caps?.result.tenant['tenant.admin'] === 'ALLOWED';
 }
 
-export function ClaimAdministrationCard(): React.JSX.Element | null {
+export function ClaimAdministrationCard({
+  quiet = false,
+}: {
+  /** Something else is the screen's first action (the sample workspace, on a new install). */
+  quiet?: boolean;
+}): React.JSX.Element | null {
   const settings = usePosQuery('getTenantSettings', {});
   const queryClient = useQueryClient();
   // Success invalidates settings and capabilities through the data layer (COMMAND_INVALIDATIONS).
@@ -113,8 +118,8 @@ export function ClaimAdministrationCard(): React.JSX.Element | null {
     failure && claim.error !== undefined ? failureKind(claim.error, claim.phase) : undefined;
   const offerClaim = kind === undefined || canRetry(kind);
   return (
-    <section className="pos-section" aria-labelledby="pos-claim">
-      <h2 id="pos-claim" className="pos-section__title">
+    <section className={quiet ? 'pos-home__card' : 'pos-section'} aria-labelledby="pos-claim">
+      <h2 id="pos-claim" className={quiet ? 'pos-home__card-title' : 'pos-section__title'}>
         <Msg id="pos.onboarding.claim.title" />
       </h2>
       <p>
@@ -126,7 +131,7 @@ export function ClaimAdministrationCard(): React.JSX.Element | null {
       {offerClaim ? (
         <button
           type="button"
-          className="pos-button pos-button--primary"
+          className={quiet ? 'pos-button' : 'pos-button pos-button--primary'}
           aria-disabled={claim.submitting || undefined}
           aria-busy={claim.submitting}
           onClick={() => {
