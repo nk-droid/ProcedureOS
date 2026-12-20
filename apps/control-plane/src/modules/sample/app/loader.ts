@@ -2,6 +2,7 @@ import type {
   Clock,
   CommandEnvelope,
   IdGenerator,
+  Instant,
   OutboxWriter,
   TenantId,
   TrustedContext,
@@ -427,7 +428,7 @@ class Fill {
         suspectBatchIds: ['LOT-2026-1201'],
         quarantinedQuantity: '240',
         sortInspectionReportRef: 'confluence-page:163900',
-        containmentEffectiveAt: '2026-12-15T08:00:00.000Z',
+        containmentEffectiveAt: dayBefore(this.#deps.clock.now()),
         containmentStatus: 'CONTAINED',
       },
       people,
@@ -497,6 +498,17 @@ class Fill {
       rationale: 'Pilot supply only while the open finding and CAPA-88 stay open (sample).',
     });
   }
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * The day before the load, 08:00 UTC. The containment contract refuses evidence that is too old,
+ * so a fixed date would make every sample load fail some weeks after it was written.
+ */
+export function dayBefore(now: Instant): Instant {
+  const day = new Date(Date.parse(now) - DAY_MS).toISOString().slice(0, 10);
+  return `${day}T08:00:00.000Z` as Instant;
 }
 
 function scopeFields(site: string) {
