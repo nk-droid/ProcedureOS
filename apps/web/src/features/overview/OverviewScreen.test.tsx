@@ -7,11 +7,14 @@ import {
   baseRoutes,
   main,
   mountShell,
+  named,
   page,
   uid,
   unmountShell,
 } from '../__tests__/harness.js';
 import { PROCEDURE } from '../__tests__/procedureData.js';
+import { RUN_ID, runView } from '../executions/__tests__/data.js';
+import { taskDetail } from '../participant/__tests__/data.js';
 import { SOURCE_SUMMARY } from '../sources/__tests__/data.js';
 
 afterEach(unmountShell);
@@ -79,6 +82,75 @@ describe('Overview home page', () => {
     expect(first?.textContent).toBe('Supplier qualification');
     expect(first?.getAttribute('href')).toBe(`/executions/${uid('run', '01JRN1')}`);
     expect(main(container).textContent).not.toContain('Get started');
+  });
+
+  describe('Waiting for you', () => {
+    const STEP = uid('stp', '01JSTP1');
+    const waiting = (decide: unknown, extra = {}) =>
+      routes({
+        getExecution: okResponse(
+          runView({
+            activeSteps: [
+              {
+                stepId: STEP,
+                nodeId: 'qualityReview',
+                nodeType: 'approval',
+                state: 'WAITING_APPROVAL',
+                blockReasons: [],
+              },
+            ],
+          }),
+        ),
+        getTaskDetail: okResponse(
+          taskDetail({
+            stepId: STEP,
+            nodeId: 'qualityReview',
+            nodeType: 'approval',
+            actions: { complete: { allowed: false, reasonCode: 'NOT_A_WORK_STEP' }, decide },
+            approval: { roleKey: 'qualityReviewer', mode: 'SINGLE', resolved: false },
+          }),
+        ),
+        ...extra,
+      });
+    const card = (container: HTMLElement) =>
+      main(container).querySelector('[data-testid="waiting-for-you"]');
+
+    it('links straight to a step the viewer can do now', async () => {
+      const { container, requests } = await mountShell('/overview', waiting({ allowed: true }));
+      await waitFor(() => {
+        expect(card(container)?.querySelector('[data-testid="work-mine"]')).not.toBeNull();
+      });
+      const link = card(container)?.querySelector('[data-testid="work-mine"] a');
+      expect(link?.textContent).toContain('Approve or reject');
+      expect(link?.getAttribute('href')).toBe(`/executions/${RUN_ID}?tab=approvals`);
+      expect(card(container)?.textContent).not.toContain('Waiting for someone else');
+      // The finished run is not asked about.
+      expect(named(requests, 'getExecution')).toHaveLength(1);
+    });
+
+    it('names the role a run waits for when nothing is the viewer’s', async () => {
+      const { container } = await mountShell(
+        '/overview',
+        waiting({ allowed: false, reasonCode: 'FORBIDDEN' }),
+      );
+      await waitFor(() => {
+        expect(
+          card(container)?.querySelector('[data-testid="work-theirs"]')?.textContent,
+        ).toContain('approval by Quality reviewer');
+      });
+      expect(card(container)?.textContent).toContain('Nothing is waiting for you right now');
+    });
+
+    it('is not shown while no run is in progress', async () => {
+      const { container } = await mountShell(
+        '/overview',
+        waiting({ allowed: true }, { listExecutions: page([run('01JRN2', 'COMPLETED')]) }),
+      );
+      await waitFor(() => {
+        expect(main(container).querySelectorAll('.pos-home__run')).toHaveLength(1);
+      });
+      expect(card(container)).toBeNull();
+    });
   });
 
   it('offers the first steps when nothing exists yet', async () => {

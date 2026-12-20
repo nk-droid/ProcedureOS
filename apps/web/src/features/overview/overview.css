@@ -146,6 +146,51 @@ a.pos-home__stat:hover {
   background: var(--ds-icon-success, #22a06b);
 }
 
+/* An open step with its action: the title over the run it belongs to. */
+.pos-home__work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--pos-space-100) var(--pos-space-200);
+  min-width: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--pos-border);
+}
+
+.pos-home__work:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.pos-home__work-run {
+  display: block;
+  font-size: 13px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-home__work-title {
+  margin: var(--pos-space-200) 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--pos-text-subtle);
+}
+
+.pos-home__other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px var(--pos-space-200);
+  min-width: 0;
+  padding: var(--pos-space-100) 0;
+  border-top: 1px solid var(--pos-border);
+}
+
+.pos-home__other:first-child {
+  border-top: 0;
+}
+
 @media (max-width: 600px) {
   .pos-home__run {
     grid-template-columns: minmax(0, 1fr) auto;

@@ -19,10 +19,11 @@ import { ClaimAdministrationCard } from '../onboarding/ClaimAdministrationCard.j
 import { RunIssue } from '../executions/RunIssue.js';
 import { SampleSection } from '../sample/SampleSection.js';
 import { SystemStatusCard } from '../system/SystemStatusCard.js';
+import { WaitingForYou } from './WaitingForYou.js';
 import './overview.css';
 
 /*
- * Landing page (`/overview`): counts and recent runs from the list queries the Library, Runs and
+ * Landing page (`/overview`): what waits for the viewer, then counts and recent runs from the list queries the Library, Runs and
  * Sources screens already use, each card loading on its own so one failure leaves the rest. While
  * the workspace is empty it offers the three first steps. While the tenant has no administrator it
  * also offers the claim (interim slice of T17-033).
@@ -162,6 +163,7 @@ export function OverviewScreen({ title }: ScreenProps): React.JSX.Element {
       {unclaimed ? [sampleCard, claimCard] : [claimCard, sampleCard]}
       {unclaimed ? null : (
         <>
+          {runs.data === undefined ? null : <WaitingForYou runs={runs.data.result.items} />}
           <section className="pos-home__stats" aria-labelledby={statsId}>
             <h2 id={statsId} className="pos-visually-hidden">
               <Msg id="pos.overview.stats" />
