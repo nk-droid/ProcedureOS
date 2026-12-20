@@ -461,6 +461,7 @@ async function main(): Promise<void> {
           runtime: {
             state: runtime.repo,
             reads: runtime.reads,
+            ...(runtime.irs === null ? {} : { irs: runtime.irs }),
             scopes: snapshotScopes(),
             ...(bound?.deciderIndependent === undefined
               ? {}

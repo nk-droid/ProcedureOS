@@ -94,6 +94,8 @@ export type ComposedRuntime = {
   readonly decisions: RuntimeDecisionRepository;
   /** Read-side lookups for the runtime queries and S12's run reader. */
   readonly reads: RuntimeQueryRepository;
+  /** The pinned procedures, hash-verified; `null` until the IR source is composed. */
+  readonly irs: RuntimeIrCache | null;
   /** For the process task registry and cron registry (T10-017). */
   readonly tasks: readonly AnyTaskDefinition[];
   readonly crons: readonly CronDefinition[];
@@ -193,6 +195,7 @@ export function composeRuntime(deps: RuntimeCompositionDeps): ComposedRuntime {
     repo,
     decisions,
     reads,
+    irs,
     tasks: jobs.tasks,
     crons: jobs.crons,
     commands,

@@ -10,6 +10,7 @@ import { DomainRejection } from '@procedureos/kernel';
 import type { ResolvedResource } from '@procedureos/kernel';
 import type { RuntimeQueryRepository } from '../repo/query-repository.js';
 import type { RuntimeStateRepository } from '../repo/state-repository.js';
+import type { RuntimeIrCache } from '../services/ir-cache.js';
 import type { RuntimeQueryAuthz } from './read-model.js';
 
 /**
@@ -24,6 +25,8 @@ export type RuntimeQueryDeps = {
   readonly state: RuntimeStateRepository;
   readonly reads: RuntimeQueryRepository;
   readonly authz: RuntimeQueryAuthz;
+  /** The pinned procedures, for the order of their steps; without it obligations go by key. */
+  readonly irs?: Pick<RuntimeIrCache, 'load'>;
   /** The run's scope for `getExecution`; without it the view carries no `scopeDimensions`. */
   readonly scopes?: RunScopeSource;
   /**

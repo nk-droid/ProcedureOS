@@ -12,6 +12,8 @@ export type PinnedIr = {
   readonly procedureId: ReleaseManifest['procedureId'];
   readonly semver: string;
   readonly rawNodes: ReadonlyMap<string, RawIrNode>;
+  /** Where each node comes in the procedure, from `graph.topologicalOrder`. */
+  readonly nodeOrder: ReadonlyMap<string, number>;
   /** `procedure.displayName`, when the IR names one. */
   readonly displayName: string;
 };
@@ -62,14 +64,22 @@ export class RuntimeIrCache {
     if (!adapted.ok) {
       throw new KernelError('DEPENDENCY_UNAVAILABLE', `IR of ${versionId} does not adapt`);
     }
-    const raw = artifact.ir as { nodes?: unknown; procedure?: { name?: unknown; key?: unknown } };
+    const raw = artifact.ir as {
+      nodes?: unknown;
+      graph?: { topologicalOrder?: unknown };
+      procedure?: { name?: unknown; key?: unknown };
+    };
     const nodes = Array.isArray(raw.nodes) ? (raw.nodes as RawIrNode[]) : [];
+    const order = raw.graph?.topologicalOrder;
     const name = raw.procedure?.name ?? raw.procedure?.key;
     const pinned: PinnedIr = {
       ir: adapted.ir,
       procedureId: artifact.manifest.procedureId,
       semver: artifact.manifest.semver,
       rawNodes: new Map(nodes.map((n) => [n.id, n])),
+      nodeOrder: new Map(
+        (Array.isArray(order) ? (order as string[]) : []).map((id, position) => [id, position]),
+      ),
       displayName: typeof name === 'string' ? name : adapted.ir.procedureKey,
     };
     this.#entries.set(artifactHash, pinned);

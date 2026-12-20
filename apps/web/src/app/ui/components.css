@@ -257,6 +257,11 @@
   color: var(--pos-text-subtle);
 }
 
+/* A row with nothing to add keeps no empty line. */
+.pos-step__detail:empty {
+  display: none;
+}
+
 .pos-step__card {
   display: flex;
   flex: 1;
@@ -285,6 +290,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  margin: 0;
 }
 
 /* An embedded task card inside an expanded step sits flat on the step's card. */

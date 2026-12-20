@@ -680,6 +680,7 @@ export async function startAdministrationApi(
           runtime: {
             state: runtime.repo,
             reads: runtime.reads,
+            ...(runtime.irs === null ? {} : { irs: runtime.irs }),
             scopes: snapshotScopes(),
             ...(bound?.deciderIndependent === undefined
               ? {}

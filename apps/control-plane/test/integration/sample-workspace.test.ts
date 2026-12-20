@@ -596,6 +596,22 @@ describe('the tour, walked by personas (judge path A3)', () => {
     calls = api.calls.length;
   });
 
+  it('lists what a run needs in the order the procedure asks for it', async () => {
+    const listed = ok(await api.query(author(), 'getExecutionObligations', { runId }));
+    const items = listed['items'] as { key: string; activationState: string }[];
+    expect(
+      items.filter((o) => o.activationState === 'ACTIVATED_BY_CURRENT_DECISION').map((o) => o.key),
+    ).toEqual([
+      'containment',
+      'independentQuality',
+      'complianceReview',
+      'restrictedDisposition',
+      'supplierIdentity',
+      'financeApproval',
+      'effectivenessFollowUp',
+    ]);
+  });
+
   it('starts with no step done; the AI draft step is a hook that answers false', async () => {
     expect(await tour()).toEqual({
       SEE_SOP_CLAUSES: false,

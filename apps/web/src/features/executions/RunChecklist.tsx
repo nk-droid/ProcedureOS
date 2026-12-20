@@ -116,7 +116,7 @@ function Row({ run, row }: { run: ExecutionView; row: ChecklistRow }): React.JSX
           <Msg id="pos.execution.row.evidenceAccepted" />
         </p>
       ) : own?.nodeType === 'evidence_collection' ? (
-        <p>
+        <p className="pos-step__actions">
           <Link
             to={buildDeepLink('execution', { runId: run.runId }, { tab: 'evidence' })}
             className="pos-button pos-button--primary"
@@ -124,7 +124,7 @@ function Row({ run, row }: { run: ExecutionView; row: ChecklistRow }): React.JSX
             <Msg
               id={checks ? 'pos.execution.row.checkEvidence' : 'pos.execution.row.addEvidence'}
             />
-          </Link>{' '}
+          </Link>
           <span className="pos-field__hint">
             <Msg
               id={checks ? 'pos.execution.row.checkEvidenceHint' : 'pos.execution.row.evidenceHint'}
