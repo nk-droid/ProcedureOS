@@ -6,6 +6,8 @@ name: procedureos-host
 x-app: &app
   image: ${POS_IMAGE:?set POS_IMAGE}
   restart: unless-stopped
+  # One service that runs away restarts alone instead of starving the whole machine.
+  mem_limit: 1200m
   read_only: true
   cap_drop: [ALL]
   security_opt: ['no-new-privileges:true']
@@ -19,6 +21,7 @@ services:
   postgres:
     image: postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf # 16.16
     restart: unless-stopped
+    mem_limit: 768m
     command: >-
       postgres -c ssl=on -c ssl_cert_file=/run/pos-tls/server.crt
       -c ssl_key_file=/run/pos-tls/server.key
