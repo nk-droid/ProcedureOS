@@ -16,7 +16,8 @@ import { reasonMessageId, refusalOf } from './reasons.js';
  * one, a confirm step, then `decideApproval` with the revisions the user looked at (S17-DR-005).
  * The policy's outcomes and comment rules come from the task detail; the server enforces them
  * again and its refusal (separation of duties, permission, already decided, superseded) is shown
- * with its reason. The comment stays in the form after every refusal.
+ * with its reason. The comment stays in the form after every refusal. A procedure has no way back
+ * to an earlier step in this release, so anything but an approval says what it does to the run.
  */
 
 export const OUTCOME_LABELS: Readonly<Record<ApprovalOutcome, MessageId>> = {
@@ -128,6 +129,17 @@ export function DecisionDialog({
               </label>
             ))}
           </div>
+          {outcome === undefined || outcome === 'APPROVE' ? null : (
+            <p className="pos-approval-warning" role="status" data-testid="outcome-ends-run">
+              <Msg
+                id={
+                  outcome === 'REQUEST_CHANGES'
+                    ? 'pos.approvals.dialog.endsRun.requestChanges'
+                    : 'pos.approvals.dialog.endsRun.reject'
+                }
+              />
+            </p>
+          )}
         </fieldset>
         <Field
           label={

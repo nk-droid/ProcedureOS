@@ -42,3 +42,12 @@
   padding-top: var(--pos-space-200);
   border-top: 1px solid var(--pos-border);
 }
+
+/* What an answer other than an approval does to the run; shown as soon as it is chosen. */
+.pos-approval-warning {
+  margin: var(--pos-space-100) 0 0;
+  padding: var(--pos-space-100) var(--pos-space-150);
+  border-left: 3px solid var(--ds-border-warning, #e56910);
+  border-radius: 3px;
+  background: var(--ds-background-warning, #fff7d6);
+}

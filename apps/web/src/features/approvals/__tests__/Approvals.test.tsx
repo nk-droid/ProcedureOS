@@ -108,6 +108,17 @@ describe('Approvals and the decision dialog (T17-024, SEQ-08)', () => {
     );
   });
 
+  it('says that anything but an approval ends the run, before it is confirmed', async () => {
+    const { container } = await open({ decideApproval: okResponse(decideResult) });
+    const warning = () => main(container).querySelector('[data-testid="outcome-ends-run"]');
+    await click(findField(container, 'input[value="APPROVE"]'));
+    expect(warning()).toBeNull();
+    await click(findField(container, 'input[value="REQUEST_CHANGES"]'));
+    expect(warning()?.textContent).toContain('requesting changes ends the run as not qualified');
+    await click(findField(container, 'input[value="REJECT"]'));
+    expect(warning()?.textContent).toContain('rejecting ends the run as not qualified');
+  });
+
   it('requires a comment for reject and request changes, and sends it', async () => {
     const { container, requests } = await open({ decideApproval: okResponse(decideResult) });
     await click(findField(container, 'input[value="REJECT"]'));

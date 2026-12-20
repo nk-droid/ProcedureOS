@@ -153,6 +153,22 @@ describe('Run workspace checklist (Run workspace design)', () => {
     expect(evidence?.getAttribute('href')).toBe(`${path}?tab=evidence`);
   });
 
+  it('says an ongoing condition is followed in its linked case once the decision is recorded', async () => {
+    const decided = runView({
+      state: 'COMPLETED',
+      activeSteps: [],
+      terminal: { outcome: 'COMPLETED', at: NOW },
+    });
+    const { container } = await mountShell(path, routes({ getExecution: okResponse(decided) }));
+    const row = () =>
+      main(container).querySelector('li.pos-step[data-obligation="effectivenessFollowUp"]');
+    await waitFor(() => {
+      expect(row()?.textContent).toContain('In the linked case');
+    });
+    expect(row()?.textContent).toContain('No step here closes it');
+    expect(row()?.textContent).not.toContain('Later');
+  });
+
   it('explains the route as finding, clause and route, and lists who started the run', async () => {
     const { container } = await mountShell(path, routes());
     await waitFor(() => {

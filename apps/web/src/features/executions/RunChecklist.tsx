@@ -9,7 +9,7 @@ import { useHumanize } from '../../app/ui/humanize.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 import { StepGroup, StepRow } from '../../app/ui/StepRow.js';
 import { BLOCK_REASON_LABELS } from './labels.js';
-import { ROW_LABELS, ROW_TONES } from './checklist.js';
+import { ROW_LABELS, ROW_TONES, isPastDecision } from './checklist.js';
 import type { Checklist, ChecklistRow, ChecklistStage } from './checklist.js';
 import { EXECUTION_SLOTS } from './slots.js';
 
@@ -28,6 +28,9 @@ const STAGE_TITLES: Readonly<Record<ChecklistStage, MessageId>> = {
 function RowDetail({ row }: { row: ChecklistRow }): React.ReactNode {
   const humanize = useHumanize();
   const { obligation, step } = row;
+  if (row.stage === 'after' && row.status === 'later') {
+    return <Msg id="pos.execution.row.followUpCase" />;
+  }
   if ((row.status === 'done' || row.status === 'waived') && obligation?.satisfiedAt !== undefined) {
     return <PosTime instant={obligation.satisfiedAt} />;
   }
@@ -77,6 +80,8 @@ function Row({ run, row }: { run: ExecutionView; row: ChecklistRow }): React.JSX
   const Task = EXECUTION_SLOTS.participantTask;
   const own = row.status === 'turn' ? row.step : undefined;
   const mine = own !== undefined;
+  // An ongoing condition is followed in its linked case; the app has no step that closes it.
+  const tracked = row.stage === 'after' && row.status === 'later' && isPastDecision(run);
   const detail = (
     <>
       <RowDetail row={row} />
@@ -93,7 +98,7 @@ function Row({ run, row }: { run: ExecutionView; row: ChecklistRow }): React.JSX
       tone={ROW_TONES[row.status]}
       title={humanize(row.key)}
       detail={detail}
-      status={<Msg id={ROW_LABELS[row.status]} />}
+      status={<Msg id={tracked ? 'pos.execution.row.tracked' : ROW_LABELS[row.status]} />}
       expanded={mine}
       data={data}
     >
