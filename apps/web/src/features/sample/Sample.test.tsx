@@ -1,7 +1,13 @@
 /** @vitest-environment jsdom */
 import { act } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppDataProvider } from '../../app/AppDataProvider.js';
+import type * as ForgeBridge from '../../app/bridge/forge.js';
+import {
+  SAMPLE_DECISION_EXAMPLE,
+  sampleEvidenceExamples,
+  sampleIssueKey,
+} from '../../app/sample/sampleExamples.js';
 import { createSampleStore } from '../../app/sample/sampleStore.js';
 import type { SampleStore } from '../../app/sample/sampleStore.js';
 import { WorkspaceShell } from '../../app/WorkspaceApp.js';
@@ -17,6 +23,18 @@ import {
 } from '../../test/transport.js';
 import type { Answer } from '../../test/transport.js';
 import { baseRoutes, main, named, page } from '../__tests__/harness.js';
+import { runView } from '../executions/__tests__/data.js';
+import { parseFollowUpCase } from '../qualification/DecisionForm.js';
+
+const { jiraKeys } = vi.hoisted(() => ({
+  jiraKeys: vi.fn<(issueId: string) => Promise<string | undefined>>(() =>
+    Promise.resolve('FAC-39'),
+  ),
+}));
+vi.mock('../../app/bridge/forge.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof ForgeBridge>()),
+  getJiraIssueKey: jiraKeys,
+}));
 
 const TENANT = `tnt_${'01JSAMPLE'.padEnd(26, '0')}`;
 const PERSONAS = [
@@ -416,5 +434,69 @@ describe('guided checklist', () => {
       expect(store.getState().mode).toBe('sample');
     });
     expect(named(requests, 'resetSampleWorkspace')[0]?.headers['x-pos-workspace']).toBeUndefined();
+  });
+});
+
+describe('the sample workspace’s own content', () => {
+  const RUN = `run_${'01JRN1'.padEnd(26, '0')}`;
+  const summary = (runId: string, issueId: string) => ({
+    ...runView({ runId }),
+    blockReasonCodes: [],
+    linkedIssueRef: { issueId },
+    updatedAt: '2026-12-16T09:00:00.000Z',
+  });
+  const inSample = () => {
+    const store = createSampleStore({ storage: null });
+    store.enter();
+    return store;
+  };
+
+  it('names runs by the sample’s request keys and never asks Jira for them', async () => {
+    jiraKeys.mockClear();
+    const { container } = await mount(
+      sampleRoutes({
+        listExecutions: page([summary(RUN, '10101'), summary(`${RUN.slice(0, -1)}2`, '10102')]),
+      }),
+      inSample(),
+    );
+    await waitFor(() => {
+      expect(main(container).textContent).toContain('Recent runs');
+      expect(main(container).textContent).toContain('QR-101');
+      expect(main(container).textContent).toContain('QR-102');
+    });
+    expect(jiraKeys).not.toHaveBeenCalled();
+    // The walkthrough leads straight to the run its next step is about.
+    await waitFor(() => {
+      const open = [...main(container).querySelectorAll('a')].find(
+        (a) => a.textContent === 'Open QR-101',
+      );
+      expect(open?.getAttribute('href')).toContain(RUN);
+      expect(open?.getAttribute('href')).toContain('tab=approvals');
+    });
+    expect(main(container).querySelector('#pos-system-status')).toBeNull();
+  });
+
+  it('knows the made-up keys only', () => {
+    expect(['10101', '10102', '10204', '10211'].map(sampleIssueKey)).toEqual([
+      'QR-101',
+      'QR-102',
+      'NCR-204',
+      'NCR-211',
+    ]);
+    expect(sampleIssueKey('66405')).toBeUndefined();
+  });
+
+  it('offers example values the forms can send', () => {
+    const examples = sampleEvidenceExamples({ supplierId: 'S', supplierSiteId: 'S-1' });
+    const documents = JSON.parse(examples['documents']?.text ?? '') as {
+      appliesToSiteId: string;
+    }[];
+    expect(documents.map((d) => d.appliesToSiteId)).toEqual(['S-1', 'S-1', 'S-1']);
+    const effective = Date.parse(examples['containmentEffectiveAt']?.text ?? '');
+    expect(Date.now() - effective).toBeGreaterThan(0);
+    expect(Date.now() - effective).toBeLessThan(3 * 86_400_000);
+    expect(parseFollowUpCase(SAMPLE_DECISION_EXAMPLE.followUp)).toEqual({
+      capaLinkId: SAMPLE_DECISION_EXAMPLE.followUp,
+    });
   });
 });

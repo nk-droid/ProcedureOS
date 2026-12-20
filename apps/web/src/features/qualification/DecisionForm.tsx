@@ -7,6 +7,8 @@ import type {
   RecordQualificationDecisionResult,
 } from '@procedureos/contracts';
 import { Msg, useT } from '../../app/i18n/Msg.js';
+import { ExampleButton } from '../../app/sample/ExampleButton.js';
+import { SAMPLE_DECISION_EXAMPLE } from '../../app/sample/sampleExamples.js';
 import { CommandFeedback } from '../../app/state/OutcomeUnknown.js';
 import { useCommand } from '../../app/state/useCommand.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
@@ -184,6 +186,16 @@ export function DecisionForm({
               ))}
             </div>
           </fieldset>
+          <ExampleButton
+            disabled={locked}
+            onUse={() => {
+              setInspectionPlan(SAMPLE_DECISION_EXAMPLE.inspectionPlan);
+              setOtherOwner(false);
+              setQualityOwner(SAMPLE_DECISION_EXAMPLE.qualityOwner);
+              setFollowUp(SAMPLE_DECISION_EXAMPLE.followUp);
+              setRationale(SAMPLE_DECISION_EXAMPLE.rationale);
+            }}
+          />
           <fieldset className="pos-form__group pos-fieldgrid" disabled={locked}>
             <Field label="pos.qualdecision.validUntilInput" hint="pos.qualdecision.validUntilHint">
               {(ids) => (
@@ -227,7 +239,10 @@ export function DecisionForm({
                     }}
                   >
                     <option value="">{t('pos.qualdecision.qualityOwner.none')}</option>
-                    {people.map((accountId) => (
+                    {(otherOwner || qualityOwner === '' || people.includes(qualityOwner)
+                      ? people
+                      : [...people, qualityOwner]
+                    ).map((accountId) => (
                       <PersonOption key={accountId} accountId={accountId} />
                     ))}
                     <option value={SOMEONE_ELSE}>{t('pos.qualdecision.qualityOwner.other')}</option>

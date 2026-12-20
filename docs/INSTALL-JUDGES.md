@@ -35,9 +35,9 @@ This is the recommended way to try ProcedureOS alone. It needs no Confluence pag
 4. Follow the **Sample walkthrough** checklist on Overview. Each step is ticked from what actually happened in the workspace:
    1. See the SOP clauses.
    2. Watch the compiler refuse a draft.
-   3. Try to record the decision early.
-   4. Record the restricted decision.
-   5. Publish SOP v1.1 in the sample, refresh the source, and see what changed.
+   3. Try to record the decision early: as Amara, on QR-101, under **Approvals**. The refusal names every open step.
+   4. Record the restricted decision on QR-102. Each open step says which role it waits for; switch **Acting as** to that person. The evidence and decision forms have a **Fill in example values** button.
+   5. Publish SOP v1.1 in the sample, check the source for changes, import version 2, and see what changed.
    6. Draft a procedure from the SOP with AI (see "Draft from an SOP" below).
 5. **Back to your workspace** returns to your own data, which the sample never touches. **Reset sample data** starts the sample again.
 

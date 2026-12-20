@@ -5,6 +5,10 @@ import { Msg } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
 import { Link } from '../../app/routing/Router.js';
+import {
+  SAMPLE_EARLY_DECISION_ISSUE,
+  SAMPLE_RESTRICTED_DECISION_ISSUE,
+} from '../../app/sample/sampleExamples.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { useCommand } from '../../app/state/useCommand.js';
 import { StepRow } from '../../app/ui/StepRow.js';
@@ -71,6 +75,20 @@ export function SampleChecklist({ flow }: { flow: SampleFlow }): React.JSX.Eleme
   const aiDraftAvailable = useAiDraftAvailable();
   const sources = usePosQuery('listSources', {}, { page: { limit: 5 } });
   const firstSource = sources.data?.result.items[0]?.sourceId;
+  const runs = usePosQuery('listExecutions', {}, { page: { limit: 50 } });
+  const runFor = (issueId: string, tab: 'steps' | 'approvals'): string | undefined => {
+    const run = runs.data?.result.items.find((item) => item.linkedIssueRef?.issueId === issueId);
+    return run === undefined
+      ? undefined
+      : buildDeepLink('execution', { runId: run.runId }, { tab });
+  };
+  // Where a step starts, when the workspace says; otherwise the step's list screen.
+  const routes: Readonly<Partial<Record<SampleTourStep, string | undefined>>> = {
+    TRY_EARLY_DECISION: runFor(SAMPLE_EARLY_DECISION_ISSUE, 'approvals'),
+    RECORD_RESTRICTED_DECISION: runFor(SAMPLE_RESTRICTED_DECISION_ISSUE, 'steps'),
+    DRAFT_WITH_AI:
+      firstSource === undefined ? undefined : buildDeepLink('source', { sourceId: firstSource }),
+  };
   const published = workspace.data?.result.sopPageVersion === 2;
   return (
     <section
@@ -113,9 +131,7 @@ export function SampleChecklist({ flow }: { flow: SampleFlow }): React.JSX.Eleme
                     isNext={isNext}
                     soon={soon}
                     published={published}
-                    {...(step.key === 'DRAFT_WITH_AI' && firstSource !== undefined
-                      ? { route: buildDeepLink('source', { sourceId: firstSource }) }
-                      : {})}
+                    route={routes[step.key]}
                   />
                 );
               })}
@@ -143,7 +159,7 @@ function ChecklistStep({
   published,
   route,
 }: {
-  route?: string;
+  route: string | undefined;
   step: SampleTourStep;
   done: boolean;
   isNext: boolean;

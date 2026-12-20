@@ -7,6 +7,8 @@ import type {
 } from '@procedureos/contracts';
 import { Msg, useT } from '../../app/i18n/Msg.js';
 import type { MessageId } from '../../app/i18n/messages.js';
+import { ExampleButton } from '../../app/sample/ExampleButton.js';
+import { sampleEvidenceExamples } from '../../app/sample/sampleExamples.js';
 import { fieldErrorMessageId } from '../../app/state/fieldErrors.js';
 import { CommandFeedback } from '../../app/state/OutcomeUnknown.js';
 import { useCommand } from '../../app/state/useCommand.js';
@@ -95,6 +97,9 @@ export function EvidenceSubmitForm({
   const step = steps.find((candidate) => candidate.stepId === stepId) ?? steps[0];
   const hasTyped = typed.length > 0;
   const fields = hasTyped ? typedPayload(typed, values) : structuredFields(rows);
+  const examples = Object.entries(sampleEvidenceExamples(run.scopeDimensions ?? {})).filter(
+    ([name]) => typed.some((field) => field.name === name),
+  );
   const missing = hasTyped ? missingRequired(typed, values) : [];
   const incomplete =
     step === undefined ||
@@ -226,6 +231,13 @@ export function EvidenceSubmitForm({
               )}
             </Field>
           ) : null}
+          {examples.length === 0 ? null : (
+            <ExampleButton
+              onUse={() => {
+                setValues((current) => ({ ...current, ...Object.fromEntries(examples) }));
+              }}
+            />
+          )}
           {hasTyped ? (
             <TypedFields
               fields={typed}
