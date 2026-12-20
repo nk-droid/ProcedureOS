@@ -1,9 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
 import { buildDeepLink } from '@procedureos/contracts';
 import type { ExecutionView, PermissionFilteredExplanation } from '@procedureos/contracts';
 import { DataOriginLabel, formatStatusLabel } from '@procedureos/ui-kit';
 import { useIntl } from 'react-intl';
-import { getJiraIssueKey, openJiraIssue } from '../../app/bridge/forge.js';
+import { openJiraIssue } from '../../app/bridge/forge.js';
 import { Msg, useT } from '../../app/i18n/Msg.js';
 import { Link } from '../../app/routing/Router.js';
 import type { PageTitle } from '../../app/routing/routes.js';
@@ -14,6 +13,7 @@ import { ProgressRing } from '../../app/ui/Progress.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 import { SEP } from '../../app/ui/Sep.js';
 import { useAccountName } from '../../app/ui/useAccountName.js';
+import { useIssueKey } from '../../app/ui/useIssueKey.js';
 import { ScopeChip } from '../issue-panel/ScopeChip.js';
 import { scopeValues } from '../issue-panel/scope.js';
 import { progressNote } from './checklist.js';
@@ -42,17 +42,15 @@ const STATE_TONES: Readonly<Record<ExecutionView['state'], StateTone>> = {
 };
 
 function IssueChip({ issueId }: { issueId: string }): React.JSX.Element {
-  const key = useQuery({
-    queryKey: ['jira-issue-key', issueId] as const,
-    queryFn: async () => (await getJiraIssueKey(issueId)) ?? null,
-    staleTime: Infinity,
-    retry: false,
-  });
-  const issueKey = key.data ?? undefined;
-  if (issueKey === undefined) {
+  const { key: issueKey, opens } = useIssueKey(issueId);
+  if (issueKey === undefined || !opens) {
     return (
       <span className="pos-chip" data-testid="run-issue">
-        <Msg id="pos.execution.header.issue" />
+        {issueKey === undefined ? (
+          <Msg id="pos.execution.header.issue" />
+        ) : (
+          <span className="pos-code">{issueKey}</span>
+        )}
       </span>
     );
   }

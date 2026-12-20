@@ -11,6 +11,7 @@ import { DataBoundary } from '../../app/state/DataBoundary.js';
 import { Disclosure } from '../../app/ui/Disclosure.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 import { useHumanize } from '../../app/ui/humanize.js';
+import { RunIssue } from './RunIssue.js';
 import { StartExecutionForm } from './StartExecutionForm.js';
 
 /** Execution Center (T17-021 thin): start a run and open the runs of the tenant. */
@@ -25,6 +26,11 @@ function Row({ run }: { run: ExecutionSummary }): React.JSX.Element {
         </Link>{' '}
         <Msg id="pos.execution.version" values={{ version: run.procedure.versionLabel }} />
       </th>
+      <td>
+        {run.linkedIssueRef === undefined ? null : (
+          <RunIssue issueId={run.linkedIssueRef.issueId} />
+        )}
+      </td>
       <td>
         <StatusBadge domain="execution" value={run.state} />
       </td>
@@ -65,6 +71,9 @@ export function ExecutionsScreen({ title }: ScreenProps): React.JSX.Element {
                 <tr>
                   <th scope="col">
                     <Msg id="pos.execution.col.run" />
+                  </th>
+                  <th scope="col">
+                    <Msg id="pos.execution.col.request" />
                   </th>
                   <th scope="col">
                     <Msg id="pos.execution.col.state" />

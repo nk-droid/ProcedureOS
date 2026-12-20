@@ -10,10 +10,12 @@ import { PageHeader } from '../../app/routing/screens.js';
 import type { ScreenProps } from '../../app/routing/screens.js';
 import { DataBoundary } from '../../app/state/DataBoundary.js';
 import type { DataBoundaryProps } from '../../app/state/DataBoundary.js';
+import { useSampleState } from '../../app/sample/useSample.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 import { SEP } from '../../app/ui/Sep.js';
 import { useHumanize } from '../../app/ui/humanize.js';
 import { ClaimAdministrationCard } from '../onboarding/ClaimAdministrationCard.js';
+import { RunIssue } from '../executions/RunIssue.js';
 import { SampleSection } from '../sample/SampleSection.js';
 import { SystemStatusCard } from '../system/SystemStatusCard.js';
 import './overview.css';
@@ -72,7 +74,10 @@ function RunRow({ run }: { run: ExecutionSummary }): React.JSX.Element {
         <Link to={buildDeepLink('execution', { runId: run.runId })}>
           {humanize(run.procedure.key)}
         </Link>{' '}
-        <Msg id="pos.execution.version" values={{ version: run.procedure.versionLabel }} />
+        <Msg id="pos.execution.version" values={{ version: run.procedure.versionLabel }} />{' '}
+        {run.linkedIssueRef === undefined ? null : (
+          <RunIssue issueId={run.linkedIssueRef.issueId} />
+        )}
       </span>
       <StatusBadge domain="execution" value={run.state} />
       <span className="pos-home__run-meta">
@@ -125,6 +130,7 @@ export function OverviewScreen({ title }: ScreenProps): React.JSX.Element {
   const procedures = usePosQuery('listProcedures', {}, { page: { limit: 50 } });
   const runs = usePosQuery('listExecutions', {}, { page: { limit: 50 } });
   const sources = usePosQuery('listSources', {}, { page: { limit: 50 } });
+  const sample = useSampleState().mode === 'sample';
   const recentId = useId();
   const statsId = useId();
   const allEmpty = [procedures, runs, sources].every(
@@ -229,7 +235,8 @@ export function OverviewScreen({ title }: ScreenProps): React.JSX.Element {
           </DataBoundary>
         </section>
       )}
-      <SystemStatusCard />
+      {/* The sample's people may not read the server's status; it is the site's, not the sample's. */}
+      {sample ? null : <SystemStatusCard />}
     </>
   );
 }
