@@ -204,7 +204,8 @@ async function tour(): Promise<Record<string, boolean>> {
 
 beforeAll(async () => {
   tdb = await createTestDatabase({ migrationsDir: contiguousMigrations() });
-  api = await startAdministrationApi(tdb, { now: NOW, sample: true });
+  // Judges install the production version, where releases must be signed (S09-AC-049).
+  api = await startAdministrationApi(tdb, { now: NOW, environment: 'production', sample: true });
   site = api.site();
   site.accounts.set(JUDGE, 'Jo Judge');
   site.admins.add(JUDGE);
@@ -369,6 +370,18 @@ describe('loading the sample workspace (judge path A1)', () => {
     });
     const nested = await api.command(author(), 'loadSampleWorkspace', {});
     expect(errorOf(nested)?.code).toBe('PRECONDITION_FAILED');
+  });
+
+  it('signs the releases it publishes, as production requires', async () => {
+    const rows = await sql<{ signature_status: string; signing_key_id: string }>(
+      `SELECT signature_status, signing_key_id FROM procedure_versions
+        WHERE tenant_id = $1 AND signature_status IS NOT NULL`,
+      [sampleTenant],
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    expect(new Set(rows.map((r) => `${r.signature_status} ${r.signing_key_id}`))).toEqual(
+      new Set(['SIGNED test-release']),
+    );
   });
 
   it('marks every sample row SYNTHETIC', async () => {

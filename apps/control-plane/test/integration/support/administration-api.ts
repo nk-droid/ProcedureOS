@@ -8,7 +8,7 @@ import type {
   JiraClient,
   TransportResponse,
 } from '@procedureos/atlassian-gateway';
-import type { AiProvider, TenantId } from '@procedureos/contracts';
+import type { AiProvider, Environment, TenantId } from '@procedureos/contracts';
 import {
   AggregateLockRegistry,
   AuditPayloadRegistry,
@@ -65,6 +65,7 @@ import {
 import { composeExecution } from '../../../src/composition/execution.js';
 import { composeRunParticipation } from '../../../src/composition/run-participation.js';
 import { RuntimeQueryRepository } from '../../../src/modules/runtime/index.js';
+import { hmacArtifactSigner } from '../../../src/composition/artifact-signer.js';
 import { composeProcedurePorts } from '../../../src/composition/procedure.js';
 import type {
   ComposedCompiler,
@@ -333,6 +334,11 @@ export async function startAdministrationApi(
   tdb: TestDatabase,
   options: {
     readonly now: string;
+    /**
+     * The Forge environment the API is bound to. Default: development. In production a release
+     * must be signed, so the procedure module gets a signer, as `main-api.ts` wires it.
+     */
+    readonly environment?: Environment;
     readonly extraCommands?: readonly AnyCommandDefinition[];
     /** Sealed; the tasks dead-letter items are replayed with. Default: none. */
     readonly tasks?: TaskRegistry;
@@ -405,7 +411,8 @@ export async function startAdministrationApi(
   const liveJira = (call: GatewayCall): JiraClient => createJiraClient({ core, clock }, call);
   const cursorKeys = new Secret([{ kid: 'k1', key: new Uint8Array(32).fill(3) }]);
   const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
-  const tenancy = tenancyTelemetry(metrics, quiet, 'development');
+  const environment = options.environment ?? 'development';
+  const tenancy = tenancyTelemetry(metrics, quiet, environment);
 
   const payloads = new AuditPayloadRegistry();
   const audit = new KernelAuditWriter({ clock, ids, payloads, strictPayloads: true });
@@ -489,7 +496,7 @@ export async function startAdministrationApi(
   const flagDefinitions = options.flagDefinitions ?? new FlagRegistry().seal();
   // As `main-api.ts`: the run's assignees and reviewers through S03's role mappings, once composed.
   const participation = composeRunParticipation({
-    environment: 'development',
+    environment,
     clock,
     ids,
     roleMappings: {
@@ -522,7 +529,7 @@ export async function startAdministrationApi(
       ? null
       : composeExecution({
           db: tdb.db,
-          environment: 'development',
+          environment,
           clock,
           ids,
           authorization,
@@ -543,6 +550,13 @@ export async function startAdministrationApi(
           authorization,
           versions: execution.versions,
           diff: compiler.service,
+          ...(environment === 'development'
+            ? {}
+            : {
+                signer: hmacArtifactSigner(
+                  new Secret({ kid: 'test-release', key: new Uint8Array(32).fill(5) }),
+                ),
+              }),
         }));
   // The runtime over its own scheduler and tasks, as `composeTasks` composes it.
   const runtimeTasks = new TaskRegistry();
@@ -554,7 +568,7 @@ export async function startAdministrationApi(
           db: tdb.db,
           clock,
           ids,
-          environment: 'development',
+          environment,
           audit,
           outbox: new KernelOutboxWriter({ ids, events: COMMAND_EVENTS }),
           scheduler: new KernelJobScheduler({ tasks: runtimeTasks, ids }),
@@ -644,7 +658,7 @@ export async function startAdministrationApi(
   });
   const build = { version: '0.0.0-test', buildSha: 'abc1234'.padEnd(40, '0') };
   const queries = composeQueries({
-    info: { ...build, environment: 'development' },
+    info: { ...build, environment },
     db: tdb.db,
     flags,
     flagDefinitions,
@@ -688,7 +702,7 @@ export async function startAdministrationApi(
       appId: FIT_TEST.appId,
       algorithms: ['RS256'],
       allowedEnvironmentIds: [FIT_TEST.environmentId],
-      environmentType: 'development',
+      environmentType: environment,
       clockSkewSeconds: 60,
       maxLifetimeSeconds: 3_600,
     }),
@@ -699,7 +713,7 @@ export async function startAdministrationApi(
         clock,
         posEnv: 'local',
         appId: FIT_TEST.appId,
-        environment: 'development',
+        environment,
         dataRegion: 'aws:us-west-2',
         onResolverEvent: () => undefined,
       }),
@@ -728,6 +742,7 @@ export async function startAdministrationApi(
       principal: caller.accountId,
       app: {
         installationId: caller.site.installationId,
+        environment: { type: environment.toUpperCase(), id: FIT_TEST.environmentId },
         ...(caller.moduleKey === undefined
           ? {}
           : { module: { type: 'rovo:action', key: caller.moduleKey } }),
