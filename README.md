@@ -16,17 +16,18 @@ The [judge guide](docs/INSTALL-JUDGES.md) also covers the same story on your own
 
 ## What works today
 
-| Area                 | What it does                                                                                                                                                                        |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sources              | Imports a Confluence page, splits it into clauses and keeps each imported version. Checks the page for changes and compares two versions clause by clause                           |
-| AI drafting          | Drafts a procedure from the SOP. Every proposed item must cite a clause; code checks the citations and compiles the result. The author corrects the draft in the app                |
-| Compiler             | Refuses a procedure in which a required control can be skipped, and names the problem and the step                                                                                  |
-| Review and publish   | The author, the reviewer and the publisher are different people, and the server enforces it. A published version never changes                                                      |
-| Runs                 | Started from a Jira issue. Open quality findings on the same supplier site, part and revision decide the route; the trace shows which rule and which record decided it              |
-| Evidence, approvals  | Submitted by one person and accepted by another. A decision sent too early, or on facts that have changed, is refused with the reason, and the attempt is kept in the run's history |
-| Qualification record | The result, with its restrictions and expiry date. It is an internal record of ProcedureOS                                                                                          |
-| Rovo agent           | Explains a route, what blocks a decision, where a clause is used and what changed in the SOP. It has no action that approves anything, and the server refuses agents that try       |
-| Sample workspace     | A separate tenant with synthetic data, three fictional people and a walkthrough that ticks itself off from what really happened                                                     |
+| Area                 | What it does                                                                                                                                                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sources              | Imports a Confluence page, splits it into clauses and keeps each imported version. Checks the page for changes and compares two versions clause by clause                                                                                |
+| AI drafting          | Drafts a procedure from the SOP. Every proposed item must cite a clause; code checks the citations and compiles the result. The author corrects the draft in the app                                                                     |
+| Compiler             | Refuses a procedure in which a required control can be skipped, and names the problem and the step                                                                                                                                       |
+| Review and publish   | The author, the reviewer and the publisher are different people, and the server enforces it. A published version never changes                                                                                                           |
+| Runs                 | Started from a Jira issue. Open quality findings on the same supplier site, part and revision decide the route; the trace shows which rule and which record decided it                                                                   |
+| Evidence, approvals  | Submitted by one person and accepted by another, who sees exactly what was submitted before deciding. A decision sent too early, or on facts that have changed, is refused with the reason, and the attempt is kept in the run's history |
+| Overview             | Shows each person the open runs that wait for them, and warns when a run follows an older version of its SOP                                                                                                                             |
+| Qualification record | The result, with its restrictions and expiry date. It is an internal record of ProcedureOS                                                                                                                                               |
+| Rovo agent           | Explains a route, what blocks a decision, where a clause is used and what changed in the SOP. It has no action that approves anything, and the server refuses agents that try                                                            |
+| Sample workspace     | A separate tenant with synthetic data, three fictional people and a walkthrough that ticks itself off from what really happened                                                                                                          |
 
 ## Limits
 
