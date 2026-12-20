@@ -133,8 +133,8 @@ describe('Participant task view (T17-022)', () => {
     expect(findField(container, 'input[name="lotsQuarantined"]').value).toBe('three');
   });
 
-  it('shows the server refusal and no way to submit when the caller may not complete the step', async () => {
-    const { container, requests } = await mountShell(
+  it('does not call a step the viewer’s turn when it is assigned to someone else', async () => {
+    const { container } = await mountShell(
       path,
       routes({
         getTaskDetail: okResponse(
@@ -147,9 +147,33 @@ describe('Participant task view (T17-022)', () => {
         ),
       }),
     );
+    await waitFor(() => {
+      expect(find(main(container), '[data-testid="steps"]').textContent).toContain(
+        'Waiting for the person it is assigned to',
+      );
+    });
+    expect(main(container).querySelector('[data-testid="participant-task"]')).toBeNull();
+    expect(main(container).textContent).not.toContain('NOT_ASSIGNEE');
+    expect(main(container).textContent).not.toContain('Your turn');
+  });
+
+  it('shows the server refusal and no way to submit when the caller may not complete the step', async () => {
+    const { container, requests } = await mountShell(
+      path,
+      routes({
+        getTaskDetail: okResponse(
+          taskDetail({
+            actions: {
+              complete: { allowed: false, reasonCode: 'SOD_CONFLICT' },
+              decide: { allowed: false },
+            },
+          }),
+        ),
+      }),
+    );
     await ready(container);
     expect(find(main(container), '[data-testid="task-not-actionable"]').textContent).toContain(
-      'NOT_ASSIGNEE',
+      'SOD_CONFLICT',
     );
     expect(findField(container, 'textarea[name="containmentSummary"]').disabled).toBe(true);
     await click(buttonNamed(container, 'Submit and complete step'));

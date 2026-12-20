@@ -119,6 +119,13 @@ describe('Run workspace checklist (Run workspace design)', () => {
     const steps = main(container).querySelector('[data-testid="steps"]');
     expect(steps?.textContent).toContain('Waiting for Quality reviewer');
     expect(steps?.textContent).toContain('opens when the 2 open steps above are done');
+    // Approvals and the decision are made on another tab; their rows lead there.
+    const links = [...(steps?.querySelectorAll('a') ?? [])].map((a) => [
+      a.textContent,
+      a.getAttribute('href')?.includes('tab=approvals'),
+    ]);
+    expect(links).toContainEqual(['Open the approval', true]);
+    expect(links).toContainEqual(['Go to the decision', true]);
     // Node ids only inside "Technical details".
     const visible = steps?.cloneNode(true) as HTMLElement;
     visible.querySelectorAll('details').forEach((details) => {

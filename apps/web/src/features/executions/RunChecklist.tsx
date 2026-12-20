@@ -41,6 +41,7 @@ function RowDetail({ row }: { row: ChecklistRow }): React.ReactNode {
       />
     );
   }
+  if (row.assignedElsewhere === true) return <Msg id="pos.execution.row.waitingForAssignee" />;
   if (step?.dueAt !== undefined && row.status !== 'later') {
     return (
       <>
@@ -51,12 +52,37 @@ function RowDetail({ row }: { row: ChecklistRow }): React.ReactNode {
   return null;
 }
 
+/** Approvals and the decision are made on the Approvals tab; the row leads there. */
+function RowLink({ run, row }: { run: ExecutionView; row: ChecklistRow }): React.ReactNode {
+  if (row.step === undefined || row.status === 'done' || row.status === 'waived') return null;
+  const label: MessageId | undefined =
+    row.stage === 'decision'
+      ? 'pos.execution.row.openDecision'
+      : row.step.nodeType === 'approval'
+        ? 'pos.execution.row.openApproval'
+        : undefined;
+  if (label === undefined) return null;
+  return (
+    <>
+      {' '}
+      <Link to={buildDeepLink('execution', { runId: run.runId }, { tab: 'approvals' })}>
+        <Msg id={label} />
+      </Link>
+    </>
+  );
+}
+
 function Row({ run, row }: { run: ExecutionView; row: ChecklistRow }): React.JSX.Element {
   const humanize = useHumanize();
   const Task = EXECUTION_SLOTS.participantTask;
   const own = row.status === 'turn' ? row.step : undefined;
   const mine = own !== undefined;
-  const detail = <RowDetail row={row} />;
+  const detail = (
+    <>
+      <RowDetail row={row} />
+      <RowLink run={run} row={row} />
+    </>
+  );
   const data: Record<string, string> = {
     row: row.key,
     ...(row.obligation === undefined ? {} : { obligation: row.obligation.key }),
@@ -78,7 +104,10 @@ function Row({ run, row }: { run: ExecutionView; row: ChecklistRow }): React.JSX
             className="pos-button pos-button--primary"
           >
             <Msg id="pos.execution.row.addEvidence" />
-          </Link>
+          </Link>{' '}
+          <span className="pos-field__hint">
+            <Msg id="pos.execution.row.evidenceHint" />
+          </span>
         </p>
       ) : null}
       {own === undefined || Task === undefined

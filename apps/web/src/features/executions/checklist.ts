@@ -12,8 +12,12 @@ import { TERMINAL_STATES } from './labels.js';
  * steps are the list and the progress comes from the run's obligation counts.
  *
  * Nothing here decides authorization: a row is the viewer's turn only when its step is a human or
- * evidence step the server still accepts a command for, and the task card then asks the server.
+ * evidence step the server still accepts a command for and says is theirs (`StepTurns`).
  */
+
+/** Open participant steps that are someone else's, or that the server is still being asked about. */
+export type StepTurns = ReadonlyMap<string, 'checking' | 'other'>;
+const NO_TURNS: StepTurns = new Map();
 
 export type ChecklistStage = 'before' | 'decision' | 'after';
 
@@ -33,6 +37,8 @@ export type ChecklistRow = {
   readonly counts: boolean;
   readonly step?: ActiveStep;
   readonly obligation?: ObligationView;
+  /** An open participant step that is assigned to someone else. */
+  readonly assignedElsewhere?: boolean;
 };
 
 export type Checklist = {
@@ -88,16 +94,21 @@ export function isViewersTurn(run: Pick<ExecutionView, 'nextActions'>, step: Act
   );
 }
 
-function stepStatus(run: Pick<ExecutionView, 'nextActions'>, step: ActiveStep): RowStatus {
+function stepStatus(
+  run: Pick<ExecutionView, 'nextActions'>,
+  step: ActiveStep,
+  turns: StepTurns,
+): RowStatus {
   if (step.state === 'BLOCKED') return 'blocked';
   if (step.state === 'LOCKED') return 'later';
-  return isViewersTurn(run, step) ? 'turn' : 'waiting';
+  return isViewersTurn(run, step) && !turns.has(step.stepId) ? 'turn' : 'waiting';
 }
 
 function obligationStatus(
   run: Pick<ExecutionView, 'nextActions'>,
   obligation: ObligationView,
   step: ActiveStep | undefined,
+  turns: StepTurns,
 ): RowStatus {
   switch (obligation.status) {
     case 'SATISFIED':
@@ -111,7 +122,7 @@ function obligationStatus(
     case 'ACTIVE':
     case 'RETIRED':
     case 'TRANSFERRED':
-      return step === undefined ? 'later' : stepStatus(run, step);
+      return step === undefined ? 'later' : stepStatus(run, step, turns);
   }
 }
 
@@ -205,7 +216,10 @@ function withNext(rows: ChecklistRow[], grouped: boolean, done: number, total: n
 export function buildChecklist(
   run: Pick<ExecutionView, 'activeSteps' | 'nextActions' | 'obligations'>,
   obligations: readonly ObligationView[] | undefined,
+  turns: StepTurns = NO_TURNS,
 ): Checklist {
+  const elsewhere = (step: ActiveStep | undefined): Pick<ChecklistRow, 'assignedElsewhere'> =>
+    step !== undefined && turns.get(step.stepId) === 'other' ? { assignedElsewhere: true } : {};
   const steps = run.activeSteps;
   const current = obligations === undefined ? [] : applicable(obligations);
   if (current.length === 0) {
@@ -214,10 +228,11 @@ export function buildChecklist(
     const rows = steps.map((step): ChecklistRow => ({
       id: step.stepId,
       key: step.nodeId,
-      status: stepStatus(run, step),
+      status: stepStatus(run, step, turns),
       stage: isDecisionStep(step) ? 'decision' : 'before',
       counts: false,
       step,
+      ...elsewhere(step),
     }));
     return withNext(
       rows,
@@ -237,10 +252,11 @@ export function buildChecklist(
     return {
       id: obligation.obligationId,
       key: obligation.key,
-      status: obligationStatus(run, obligation, step),
+      status: obligationStatus(run, obligation, step, turns),
       stage: obligation.lifecycle === 'QUALIFICATION_CONDITION' ? 'after' : 'before',
       counts: true,
       ...(step === undefined ? {} : { step }),
+      ...elsewhere(step),
       obligation,
     };
   });
@@ -249,10 +265,11 @@ export function buildChecklist(
     rows.push({
       id: step.stepId,
       key: step.nodeId,
-      status: stepStatus(run, step),
+      status: stepStatus(run, step, turns),
       stage: isDecisionStep(step) ? 'decision' : 'before',
       counts: false,
       step,
+      ...elsewhere(step),
     });
   }
   const counted = rows.filter((row) => row.counts);

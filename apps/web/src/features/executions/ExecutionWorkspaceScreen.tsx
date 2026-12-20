@@ -29,6 +29,7 @@ import { RunPeople, WhyThisRoute, runStarter } from './RunRail.js';
 import { TimelinePanel } from './TimelinePanel.js';
 import { TERMINAL_STATES } from './labels.js';
 import { EXECUTION_SLOTS } from './slots.js';
+import { useStepTurns } from './useStepTurns.js';
 
 /*
  * The run workspace (T17-021; Run workspace design): one job, the next action. The header names
@@ -242,8 +243,9 @@ function Workspace({
     if (!first) void refetch();
   }, [revision, refetch]);
 
+  const turns = useStepTurns(view);
   const checklist =
-    view === undefined ? undefined : buildChecklist(view, obligations.data?.result.items);
+    view === undefined ? undefined : buildChecklist(view, obligations.data?.result.items, turns);
   const entries = timeline.data?.result.entries;
   return (
     <>
