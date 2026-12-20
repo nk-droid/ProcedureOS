@@ -72,8 +72,9 @@ describe('administration console (T17-018)', () => {
     expect(listed).toContain('Installation');
     expect(listed).toContain('Settings');
     expect(listed).toContain('Roles');
-    expect(listed).toContain('Scopes');
-    // Sections without a screen yet are not listed.
+    // Sections without a screen yet, or without a service that fills them, are not listed.
+    expect(listed).not.toContain('Scopes');
+    expect(listed).not.toContain('Connected products');
     expect(listed).not.toContain('Audit settings');
     // Validation needs `validation.manage` or `claims.publish`, which tenant.admin does not imply.
     expect(listed).not.toContain('Validation & claims');

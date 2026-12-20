@@ -1,32 +1,19 @@
-import type {
-  DateFormat,
-  SupportedLocale,
-  TenantSettingsFull,
-  TenantSettingsPatch,
-  TimeFormat,
-} from '@procedureos/contracts';
+import type { TenantSettingsFull, TenantSettingsPatch, TimeFormat } from '@procedureos/contracts';
 import type { MessageId } from '../../../app/i18n/messages.js';
 
 /*
  * The settings form's model (T17-019): the presentation settings an administrator edits, kept as
  * the user's edits over the values the edit started from. Only edited fields are sent, so a
- * setting someone else changed meanwhile is never overwritten with an old value.
+ * setting someone else changed meanwhile is never overwritten with an old value. The language (only
+ * English exists) and the date format (no screen reads it yet) are stored but not offered here.
  */
 
-export const SETTINGS_FIELDS = [
-  'orgName',
-  'timezone',
-  'defaultLanguage',
-  'dateFormat',
-  'timeFormat',
-] as const;
+export const SETTINGS_FIELDS = ['orgName', 'timezone', 'timeFormat'] as const;
 export type SettingsField = (typeof SETTINGS_FIELDS)[number];
 
 export type SettingsValues = {
   readonly orgName: string;
   readonly timezone: string;
-  readonly defaultLanguage: SupportedLocale;
-  readonly dateFormat: DateFormat;
   readonly timeFormat: TimeFormat;
 };
 
@@ -41,13 +28,6 @@ export type SettingsBase = {
 
 /** Kept local: importing the contracts value would bundle the settings schemas (Zod). */
 export const ORG_NAME_MAX_LENGTH = 120;
-export const LANGUAGES = ['en'] as const satisfies readonly SupportedLocale[];
-export const DATE_FORMATS = [
-  'ISO_8601',
-  'DMY',
-  'MDY',
-  'LOCALE_DEFAULT',
-] as const satisfies readonly DateFormat[];
 export const TIME_FORMATS = ['H24', 'H12'] as const satisfies readonly TimeFormat[];
 
 export function baseOf(settings: TenantSettingsFull): SettingsBase {
@@ -55,8 +35,6 @@ export function baseOf(settings: TenantSettingsFull): SettingsBase {
     values: {
       orgName: settings.orgName,
       timezone: settings.timezone,
-      defaultLanguage: settings.defaultLanguage,
-      dateFormat: settings.dateFormat,
       timeFormat: settings.timeFormat,
     },
     revision: settings.revision,
@@ -83,14 +61,10 @@ export function patchOf(base: SettingsValues, edits: SettingsEdits): TenantSetti
   const trimmed = edits.orgName?.trim();
   const orgName = changed(base, trimmed === undefined ? {} : { orgName: trimmed }, 'orgName');
   const timezone = changed(base, edits, 'timezone');
-  const defaultLanguage = changed(base, edits, 'defaultLanguage');
-  const dateFormat = changed(base, edits, 'dateFormat');
   const timeFormat = changed(base, edits, 'timeFormat');
   return {
     ...(orgName === undefined ? {} : { orgName }),
     ...(timezone === undefined ? {} : { timezone }),
-    ...(defaultLanguage === undefined ? {} : { defaultLanguage }),
-    ...(dateFormat === undefined ? {} : { dateFormat }),
     ...(timeFormat === undefined ? {} : { timeFormat }),
   };
 }

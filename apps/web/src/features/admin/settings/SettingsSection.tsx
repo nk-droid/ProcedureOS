@@ -14,8 +14,6 @@ import { useCommand } from '../../../app/state/useCommand.js';
 import { useNow } from '../../../app/ui/useNow.js';
 import { useAdminRoleName } from '../AdminLayout.js';
 import {
-  DATE_FORMATS,
-  LANGUAGES,
   ORG_NAME_MAX_LENGTH,
   TIME_FORMATS,
   baseOf,
@@ -42,21 +40,10 @@ import type {
 
 const PATCH_PREFIX = 'payload.patch.';
 
-const DATE_FORMAT_LABELS = {
-  ISO_8601: 'pos.admin.settings.dateFormat.iso',
-  DMY: 'pos.admin.settings.dateFormat.dmy',
-  MDY: 'pos.admin.settings.dateFormat.mdy',
-  LOCALE_DEFAULT: 'pos.admin.settings.dateFormat.locale',
-} as const satisfies Record<(typeof DATE_FORMATS)[number], MessageId>;
-
 const TIME_FORMAT_LABELS = {
   H24: 'pos.admin.settings.timeFormat.h24',
   H12: 'pos.admin.settings.timeFormat.h12',
 } as const satisfies Record<(typeof TIME_FORMATS)[number], MessageId>;
-
-const LANGUAGE_LABELS = {
-  en: 'pos.admin.settings.language.en',
-} as const satisfies Record<(typeof LANGUAGES)[number], MessageId>;
 
 export function SettingsSection(): React.JSX.Element {
   const settings = usePosQuery('getTenantSettings', {});
@@ -210,42 +197,6 @@ function SettingsForm({
             }}
           >
             <TimeZoneOptions current={draft.timezone} />
-          </select>
-        )}
-      </Field>
-      <Field label="pos.admin.settings.language" error={errors.defaultLanguage}>
-        {(ids) => (
-          <select
-            {...ids}
-            className="pos-input"
-            name="defaultLanguage"
-            value={draft.defaultLanguage}
-            onChange={(event) => {
-              const value = LANGUAGES.find((language) => language === event.target.value);
-              if (value !== undefined) edit('defaultLanguage', value);
-            }}
-          >
-            {LANGUAGES.map((language) => (
-              <LabelledOption key={language} value={language} label={LANGUAGE_LABELS[language]} />
-            ))}
-          </select>
-        )}
-      </Field>
-      <Field label="pos.admin.settings.dateFormat" error={errors.dateFormat}>
-        {(ids) => (
-          <select
-            {...ids}
-            className="pos-input"
-            name="dateFormat"
-            value={draft.dateFormat}
-            onChange={(event) => {
-              const value = DATE_FORMATS.find((format) => format === event.target.value);
-              if (value !== undefined) edit('dateFormat', value);
-            }}
-          >
-            {DATE_FORMATS.map((format) => (
-              <LabelledOption key={format} value={format} label={DATE_FORMAT_LABELS[format]} />
-            ))}
           </select>
         )}
       </Field>

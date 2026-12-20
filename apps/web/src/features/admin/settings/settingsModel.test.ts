@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DATE_FORMATS as CONTRACT_DATE_FORMATS,
   ORG_NAME_MAX_LENGTH as CONTRACT_ORG_NAME_MAX_LENGTH,
-  SUPPORTED_LOCALES,
   TIME_FORMATS as CONTRACT_TIME_FORMATS,
 } from '@procedureos/contracts';
 import { fieldErrorMessageId, fieldErrorsUnder } from '../../../app/state/fieldErrors.js';
 import { fullSettings } from '../__tests__/data.js';
 import {
-  DATE_FORMATS,
-  LANGUAGES,
   ORG_NAME_MAX_LENGTH,
   TIME_FORMATS,
   baseOf,
@@ -23,9 +19,7 @@ const base = baseOf(fullSettings()).values;
 
 describe('settings model', () => {
   it('mirrors the contract enums it keeps locally', () => {
-    expect(DATE_FORMATS).toStrictEqual(CONTRACT_DATE_FORMATS);
     expect(TIME_FORMATS).toStrictEqual(CONTRACT_TIME_FORMATS);
-    expect(LANGUAGES).toStrictEqual(SUPPORTED_LOCALES);
     expect(ORG_NAME_MAX_LENGTH).toBe(CONTRACT_ORG_NAME_MAX_LENGTH);
   });
 

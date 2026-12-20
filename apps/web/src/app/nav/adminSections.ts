@@ -35,11 +35,12 @@ export const ADMIN_SECTION_RULES: Readonly<Record<AdminSection, readonly Permiss
   validation: ['validation.manage', 'claims.publish'],
 };
 
-/** Sections with a finished screen; the others are not offered (their URLs still resolve). */
+/**
+ * Sections with a finished screen; the others are not offered (their URLs still resolve). Scopes
+ * and connected products wait for the service that reports them, so they are not offered either.
+ */
 export const BUILT_ADMIN_SECTIONS: readonly AdminSection[] = [
   'installation',
-  'scopes',
-  'products',
   'sources',
   'jobs',
   'health',

@@ -151,8 +151,6 @@ describe('selectNavItems sub-navigation', () => {
         ?.sub.map((sub) => sub.key);
     expect(adminSub('ORG_ADMIN')).toEqual([
       'installation',
-      'scopes',
-      'products',
       'sources',
       'jobs',
       'health',
