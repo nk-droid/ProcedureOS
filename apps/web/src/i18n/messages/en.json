@@ -1249,7 +1249,7 @@
   "pos.sample.step.importSopRevision.publishing": "Publishing",
   "pos.sample.step.importSopRevision.title": "Import SOP v1.1",
   "pos.sample.step.next": "Next",
-  "pos.sample.step.recordRestrictedDecision.body": "Open QR-102 and do each open step as the person it waits for: Tomas approves quality and finance, Amara approves compliance and the disposition, Priya submits the supplier evidence and Amara accepts it. Amara records the decision.",
+  "pos.sample.step.recordRestrictedDecision.body": "Open QR-102 and do each open step as the person it waits for: Tomas approves quality and finance, Amara approves compliance and the disposition, Priya submits the supplier evidence, Amara accepts it, and Priya marks that step complete. Amara records the decision.",
   "pos.sample.step.recordRestrictedDecision.link": "Open QR-102",
   "pos.sample.step.recordRestrictedDecision.title": "Record the restricted decision",
   "pos.sample.step.seeSopClauses.body": "Open the SOP and see where each clause is used.",
