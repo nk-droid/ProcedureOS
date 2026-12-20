@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { Msg, useT } from '../../app/i18n/Msg.js';
 import { useHumanize } from '../../app/ui/humanize.js';
-import { useIssueKey } from '../../app/ui/useIssueKey.js';
+import { FindingRef } from './FindingRef.js';
 import { TagInput } from './TagInput.js';
 import { isFindings, isLocked } from './evidenceModel.js';
 import type { FormField, TypedValue } from './evidenceModel.js';
@@ -23,13 +23,6 @@ function tidyJson(text: string): string | undefined {
   } catch {
     return undefined;
   }
-}
-
-/** A finding reference as the Jira issue key when Jira returns one, else the bare number. */
-function FindingRef({ reference }: { reference: string }): React.JSX.Element {
-  const issueId = reference.replace(/^jira:issue:/, '');
-  const { key } = useIssueKey(issueId);
-  return <span className="pos-finding-card__ref">{key ?? `#${issueId}`}</span>;
 }
 
 function FieldControl({

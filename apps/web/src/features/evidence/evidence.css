@@ -323,3 +323,70 @@
   font-size: 12px;
   line-height: 18px;
 }
+
+.pos-evidence-row__reviewer {
+  color: var(--pos-text-subtle);
+  font-size: 13px;
+}
+
+/* What was submitted: label and value side by side, stacked on a narrow screen. */
+.pos-submitted {
+  grid-template-columns: minmax(120px, 200px) minmax(0, 1fr);
+  margin-bottom: var(--pos-space-150, 12px);
+}
+
+@media (max-width: 760px) {
+  .pos-submitted {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .pos-submitted > dd {
+    margin-bottom: 8px;
+  }
+}
+
+/* Plain entries run on one line; structured ones (documents) are blocks. */
+.pos-submitted__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pos-submitted__blocks {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pos-submitted__blocks > li {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--pos-surface-sunken);
+}
+
+.pos-submitted__review {
+  margin-bottom: var(--pos-space-150, 12px);
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--pos-surface-sunken);
+}
+
+.pos-submitted__review > p {
+  margin: 0;
+}
+
+.pos-submitted__reviewer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  margin: 0;
+  color: var(--pos-text-subtle);
+  font-size: 13px;
+}

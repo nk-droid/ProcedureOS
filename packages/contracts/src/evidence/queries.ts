@@ -12,8 +12,8 @@ import { zEvidenceReasonCode } from './reason-codes.js';
 
 /*
  * Evidence read models (S12 design §4.2, T12-019). Each evidence version exposes its four checks,
- * its verification method and its acceptance separately (EVD-003); nothing here carries payload
- * field values, only the checks about them.
+ * its verification method and its acceptance separately (EVD-003). Only `getEvidence` by
+ * `evidenceId` carries the submitted values; every other answer has only the checks about them.
  */
 
 export const GetRequiredEvidenceParams = z.strictObject({
@@ -153,9 +153,32 @@ export const GetEvidenceParams = z
   });
 export type GetEvidenceParams = z.output<typeof GetEvidenceParams>;
 
+/**
+ * What one evidence version says, for whoever may read its run: a reviewer cannot judge values
+ * they do not see, and a submitter needs the reason a reviewer gave.
+ */
+export const EvidenceContent = z.strictObject({
+  evidenceId: zId('evd'),
+  fields: z.record(z.string().max(64), z.unknown()).optional(),
+  statement: z.string().max(4000).optional(),
+  /** The latest assessment a person made. */
+  review: z
+    .strictObject({
+      acceptance: EvidenceAcceptance,
+      statement: z.string().max(4000).optional(),
+      reason: z.string().max(2000).optional(),
+      reviewerAccountId: z.string().max(128).optional(),
+      assessedAt: zInstant,
+    })
+    .optional(),
+});
+export type EvidenceContent = z.output<typeof EvidenceContent>;
+
 export const GetEvidenceResult = z.strictObject({
   versions: z.array(EvidenceVersionView).max(200),
   assessments: z.array(AssessmentView).max(500),
+  /** The version asked for by `evidenceId`; absent for a lineage. */
+  content: EvidenceContent.optional(),
 });
 export type GetEvidenceResult = z.output<typeof GetEvidenceResult>;
 

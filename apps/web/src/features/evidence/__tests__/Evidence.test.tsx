@@ -41,6 +41,8 @@ const routes = (evidence: unknown, extra = {}) =>
     getDecisionExplanation: errResponse('NOT_FOUND'),
     ...extra,
   });
+const text = (container: HTMLElement, selector: string) =>
+  find(main(container), selector).textContent;
 const stateOf = (container: HTMLElement) =>
   find(main(container), '[data-testid="evidence-state"]').getAttribute('data-state');
 const loaded = (container: HTMLElement, selector: string) =>
@@ -210,10 +212,10 @@ describe('Required evidence submission (T12-032, SEQ-08)', () => {
 
   it('shows SATISFIED with no action, and no form for a caller who may not act', async () => {
     const done = await mountShell(path, routes(satisfied()));
-    await waitFor(() => {
-      expect(main(done.container).textContent).toContain('Accepted');
-    });
-    expect(main(done.container).querySelector('[data-testid="evidence-actions"]')).toBeNull();
+    await loaded(done.container, '[data-collapsed="true"]');
+    expect(main(done.container).textContent).toContain('Evidence accepted');
+    expect(main(done.container).textContent).toContain('No more evidence is needed right now.');
+    expect(main(done.container).querySelector('[data-testid="evidence-actions"] form')).toBeNull();
     unmountShell();
     const denied = await mountShell(path, routes(pendingReview(false)));
     await loaded(denied.container, '[data-collapsed="true"]');
@@ -280,7 +282,133 @@ describe('Required evidence submission (T12-032, SEQ-08)', () => {
     const approval = await open({
       contract: { ...missing().required[0]?.contract, acceptedTypes: ['APPROVAL_RECORD'] },
     });
-    await details(approval);
-    expect(note(approval)).toContain('The approval records this by itself');
+    // Nobody submits an approval's own record, so it is one line and not a requirement to open.
+    await loaded(approval, '[data-testid="evidence-approvals"]');
+    expect(main(approval).querySelector('[data-testid="evidence-action"]')).toBeNull();
+    expect(text(approval, '[data-testid="evidence-approvals"]')).toContain(
+      'This approval writes its own record when decided',
+    );
+    expect(text(approval, '[data-testid="evidence-summary"]')).toContain(
+      'No more evidence is needed right now.',
+    );
+  });
+
+  const content = (review?: Record<string, unknown>) =>
+    okResponse({
+      versions: [],
+      assessments: [],
+      content: {
+        evidenceId: EVIDENCE_ID,
+        fields: {
+          supplierId: 'SUP-ACME',
+          containmentStatus: 'CONTAINED',
+          effectiveAt: '2026-12-15T08:00:00.000Z',
+          lots: ['LOT-1', 'LOT-2'],
+          documents: [{ documentType: 'TAX_CERTIFICATE', issuer: 'Acme office' }],
+        },
+        ...(review === undefined ? {} : { review }),
+      },
+    });
+
+  it('shows the reviewer what was submitted before they accept it', async () => {
+    const pending = pendingReview();
+    const [item] = pending.required;
+    pending.required[0] = {
+      ...item,
+      contract: {
+        ...item?.contract,
+        fields: [
+          { name: 'containmentStatus', valueType: 'enum', required: true, options: ['CONTAINED'] },
+          {
+            name: 'supplierId',
+            valueType: 'string',
+            required: true,
+            default: 'SUP-ACME',
+            defaultSource: 'SCOPE',
+          },
+        ],
+      },
+    } as never;
+    const { container, requests } = await mountShell(
+      path,
+      routes(pending, { getEvidence: content() }),
+    );
+    await loaded(container, '[data-testid="evidence-content"]');
+    expect(bodyOf(named(requests, 'getEvidence')[0])?.params).toEqual({ evidenceId: EVIDENCE_ID });
+    const rows = find(main(container), '[data-testid="evidence-content"]');
+    const pairs = [...rows.querySelectorAll(':scope > dt')].map((dt) => [
+      dt.textContent,
+      dt.nextElementSibling?.textContent,
+    ]);
+    expect(pairs).toEqual([
+      ['Containment status', 'Contained'],
+      ['Effective at', expect.stringContaining('Dec 15, 2026') as unknown],
+      ['Lots', 'LOT-1LOT-2'],
+      ['Documents', 'Document typeTax certificateIssuerAcme office'],
+      // The run fixed the scope; the submitter did not choose it.
+      ['Applies to', 'SUP-ACME'],
+    ]);
+    // The values come before the form that asks for a decision on them.
+    const form = find(main(container), '[data-testid="evidence-assess-form"]');
+    expect(rows.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('tells the submitter why their evidence was not accepted', async () => {
+    const rejected = pendingReview();
+    const [item] = rejected.required;
+    rejected.required[0] = {
+      ...item,
+      current: [{ ...(item as { current: object[] }).current[0], acceptance: 'REJECTED' }],
+      nextAction: { kind: 'REPLACE', permitted: true },
+    } as never;
+    const { container } = await mountShell(
+      path,
+      routes(rejected, {
+        getEvidence: content({
+          acceptance: 'REJECTED',
+          reason: 'The lot numbers are missing.',
+          assessedAt: '2026-12-16T09:00:00.000Z',
+        }),
+      }),
+    );
+    await loaded(container, '[data-testid="evidence-review"]');
+    expect(text(container, '[data-testid="evidence-review"]')).toContain(
+      'The lot numbers are missing.',
+    );
+    expect(main(container).querySelector('[data-testid="evidence-submit-form"]')).not.toBeNull();
+  });
+
+  it('keeps the evidence of finished steps on file, without repeating what is open above', async () => {
+    const version = (n: string, obligationKey: string) => ({
+      evidenceId: uid('evd', n),
+      lineageId: uid('evd', n),
+      versionNo: 1,
+      recordKind: 'SUBMISSION',
+      obligationId: OBLIGATION_ID,
+      obligationKey,
+      type: 'STRUCTURED_VALUE',
+      contractRef: 'evidence:containment-record@1.0.0',
+      submittedAt: '2026-12-16T09:00:00.000Z',
+      checks: { schema: 'PASS', applicability: 'PASS', freshness: 'PASS', integrity: 'PASS' },
+      method: 'HUMAN_ATTESTED',
+      acceptance: 'ACCEPTED',
+    });
+    const { container } = await mountShell(
+      path,
+      routes(pendingReview(), {
+        listEvidence: okResponse({
+          items: [
+            version('01JEVD1', 'containmentEvidence'),
+            version('01JEVD2', 'supplierIdentity'),
+          ],
+        }),
+        getEvidence: content(),
+      }),
+    );
+    await loaded(container, '[data-testid="evidence-on-file"]');
+    const onFile = main(container).querySelectorAll('[data-testid="evidence-on-file"]');
+    expect([...onFile].map((row) => row.getAttribute('data-obligation'))).toEqual([
+      'supplierIdentity',
+    ]);
   });
 });

@@ -21,7 +21,7 @@ import type {
 } from '../ports/index.js';
 import type { EvidenceRepository } from '../repo/evidence.repo.js';
 import { accountIdOf, submitterOf } from '../commands/support.js';
-import { toAssessmentView, toCurrentItem, toVersionView } from './views.js';
+import { toAssessmentView, toContent, toCurrentItem, toVersionView } from './views.js';
 
 export type EvidenceQueryDeps = {
   readonly repo: EvidenceRepository;
@@ -312,7 +312,10 @@ export function getRequiredEvidenceQuery(deps: EvidenceQueryDeps) {
   });
 }
 
-/** `getEvidence`: one evidence version, or every version of a lineage, with its assessment history. */
+/**
+ * `getEvidence`: every version of a lineage with its assessment history; asked by `evidenceId`,
+ * also what that version says, for anyone who may read the run.
+ */
 export function getEvidenceQuery(deps: EvidenceQueryDeps) {
   const SPEC = EVIDENCE_QUERIES.getEvidence;
   return defineQuery({
@@ -347,15 +350,16 @@ export function getEvidenceQuery(deps: EvidenceQueryDeps) {
         trusted.tenantId,
         versions.map((v) => v.id),
       );
+      const asked = versions.find((v) => v.id === params.evidenceId);
       const latest = new Map<string, (typeof all)[number]>();
       for (const a of all) latest.set(a.evidence_id, a); // ids ascend, so the last is the latest
-      const shown = params.evidenceId === undefined ? versions : versions;
       return {
-        versions: shown.flatMap((v) => {
+        versions: versions.flatMap((v) => {
           const a = latest.get(v.id);
           return a === undefined ? [] : [toVersionView(v, a)];
         }),
         assessments: all.map(toAssessmentView),
+        ...(asked === undefined ? {} : { content: toContent(asked, all) }),
       };
     },
   });

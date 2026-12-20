@@ -1,6 +1,7 @@
 import { formatInstant } from '@procedureos/contracts';
 import type {
   AssessmentView,
+  EvidenceContent,
   EvidenceCurrentItem,
   EvidenceVersionView,
   EvidenceVerificationMethod,
@@ -37,6 +38,36 @@ export function toVersionView(record: RecordRow, a: AssessmentRow): EvidenceVers
     checks: checksOf(a),
     method: a.verification_method as EvidenceVerificationMethod,
     acceptance: a.acceptance as EvidenceVersionView['acceptance'],
+  };
+}
+
+/** The submitted values and the last person's review, as stored; `getEvidence` only. */
+export function toContent(
+  record: RecordRow,
+  assessments: readonly AssessmentRow[],
+): EvidenceContent {
+  const statement = (record.attestation as { statement?: unknown } | null)?.statement;
+  const reviewed = assessments.findLast(
+    (a) => a.evidence_id === record.id && a.assessment_kind === 'REVIEWER',
+  );
+  const reviewer = reviewed === undefined ? null : assessorOf(reviewed.verifier);
+  return {
+    evidenceId: record.id as EvidenceContent['evidenceId'],
+    ...(record.payload === null
+      ? {}
+      : { fields: record.payload as NonNullable<EvidenceContent['fields']> }),
+    ...(typeof statement === 'string' ? { statement } : {}),
+    ...(reviewed === undefined
+      ? {}
+      : {
+          review: {
+            acceptance: reviewed.acceptance as EvidenceCurrentItem['acceptance'],
+            ...(reviewed.statement === null ? {} : { statement: reviewed.statement }),
+            ...(reviewed.reason_text === null ? {} : { reason: reviewed.reason_text }),
+            ...(reviewer === null ? {} : { reviewerAccountId: reviewer }),
+            assessedAt: formatInstant(reviewed.assessed_at),
+          },
+        }),
   };
 }
 

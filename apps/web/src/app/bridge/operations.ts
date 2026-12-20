@@ -18,6 +18,10 @@ import type {
   GetProcedureParams,
   GetRejectedAttemptsResult as GetRejectedAttemptsResultSchema,
   GetRequiredEvidenceParams,
+  EvidenceVersionView,
+  GetEvidenceParams,
+  ListEvidenceParams,
+  GetEvidenceResult,
   GetRequiredEvidenceResult,
   DiffSourceSnapshotsParams,
   DiffSourceSnapshotsResult,
@@ -177,6 +181,8 @@ export type QueryCatalog = {
     result: GetExecutionObligationsResult;
   };
   getRequiredEvidence: { params: GetRequiredEvidenceParams; result: GetRequiredEvidenceResult };
+  getEvidence: { params: GetEvidenceParams; result: GetEvidenceResult };
+  listEvidence: { params: ListEvidenceParams; result: Page<EvidenceVersionView> };
   getExecutionTimeline: { params: GetExecutionTimelineParams; result: GetExecutionTimelineResult };
   getRejectedAttempts: { params: GetExecutionParams; result: GetRejectedAttemptsResult };
   // S15 execution to Jira issue links (`execution.read`, per viewer).

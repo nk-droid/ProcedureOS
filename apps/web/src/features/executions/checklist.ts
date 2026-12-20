@@ -41,6 +41,10 @@ export function evidenceOf(
   return required?.find((item) => item.stepIds?.some((id) => id === stepId) === true);
 }
 
+/** Evidence an approval writes itself when it is decided; nobody submits it. */
+export const recordedByApproval = (item: RequiredEvidenceItem): boolean =>
+  item.contract.acceptedTypes.includes('APPROVAL_RECORD');
+
 /** `StepTurn` from the server's answers; `undefined` when the step is the viewer's to do. */
 export function stepTurn(
   task: Pick<TaskDetailView, 'actions'> | undefined,

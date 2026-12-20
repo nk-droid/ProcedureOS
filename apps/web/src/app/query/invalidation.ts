@@ -23,12 +23,10 @@ export type PlannedQueryName =
   | 'listActiveHolds'
   | 'getContextDossier'
   | 'getDecisionExplanation'
-  | 'listEvidenceForRun'
   | 'getTaskView'
   | 'listMyTasks'
   | 'listDeviations'
   | 'getDeviation'
-  | 'listEvidence'
   | 'listChangeReviews'
   | 'getChangeReview'
   | 'getIssueProcedureContext'
@@ -168,10 +166,9 @@ export const COMMAND_INVALIDATIONS: Readonly<
   ],
   startStep: ['getExecutionSummary', 'getTaskView', 'listMyTasks'],
   assignStep: ['getExecutionSummary', 'getTaskView', 'listMyTasks'],
-  completeStep: [...RUN_STATE, ...HUMAN_WORK_STATE, 'listEvidenceForRun'],
+  completeStep: [...RUN_STATE, ...HUMAN_WORK_STATE, 'listEvidence'],
   submitEvidence: [
     'getTaskView',
-    'listEvidenceForRun',
     'listEvidence',
     'getRequiredEvidence',
     'getExecution',
@@ -179,6 +176,8 @@ export const COMMAND_INVALIDATIONS: Readonly<
   ],
   recordEvidenceAssessment: [
     'getRequiredEvidence',
+    'getEvidence',
+    'listEvidence',
     'getExecution',
     'getExecutionObligations',
     'getExecutionTimeline',

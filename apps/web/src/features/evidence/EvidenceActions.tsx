@@ -7,24 +7,27 @@ import { TechnicalDetails } from '../../app/ui/Disclosure.js';
 import { useHumanize } from '../../app/ui/humanize.js';
 import { Lozenge } from '../../app/ui/Lozenge.js';
 import type { StateTone } from '../../app/ui/Lozenge.js';
-import { evidenceOf } from '../executions/checklist.js';
+import { PosTime } from '../../app/ui/PosTime.js';
+import { evidenceOf, recordedByApproval } from '../executions/checklist.js';
 import type { StepTurns } from '../executions/checklist.js';
 import { useStepTurns } from '../executions/useStepTurns.js';
 import { CheckResults } from './CheckResults.js';
 import { EvidenceAssessmentForm } from './EvidenceAssessmentForm.js';
+import { EvidenceOnFile } from './EvidenceOnFile.js';
 import { EvidenceSubmitForm } from './EvidenceSubmitForm.js';
 import './choice.css';
 import './evidence.css';
 import { gateState } from './evidenceModel.js';
 import type { GateState } from './evidenceModel.js';
+import { SubmittedContent } from './SubmittedContent.js';
 
 /*
- * The evidence tab's action area (T12-032 thin), below the required-evidence summary. Per active
- * obligation: its gate state (missing, submitted and awaiting review, satisfied), the checks of
- * what was submitted, and the actions the server says the caller may take: submit (again, when
- * the last evidence was not accepted), or assess. A submission form shows only on an active step
- * that is the caller's; evidence an approval records needs no form. Nothing here computes a gate
- * or an acceptance.
+ * The evidence tab's list (T12-032 thin): one card per requirement, the viewer's own first and
+ * open, the others in the order of the procedure, one line each until asked for. A card has what
+ * was submitted, the server's checks of it, and the actions the server says the caller may take:
+ * submit (again, when the last evidence was not accepted), or assess. A submission form shows only
+ * on an active step that is the caller's. Evidence an approval records needs no form and no card.
+ * Below, the evidence of steps already done. Nothing here computes a gate or an acceptance.
  */
 
 const STATE_LABELS: Readonly<Record<GateState, MessageId>> = {
@@ -40,18 +43,15 @@ const STATE_TONES: Readonly<Record<GateState, StateTone>> = {
 };
 
 /** Where the evidence of an obligation stands for the viewer before anything is submitted. */
-type Place = 'mine' | 'checking' | 'other' | 'later' | 'approval';
+type Place = 'mine' | 'checking' | 'other' | 'later';
 
 const PLACE_NOTES: Readonly<Record<Exclude<Place, 'mine'>, MessageId>> = {
   checking: 'pos.evidence.place.checking',
   other: 'pos.evidence.place.other',
   later: 'pos.evidence.place.later',
-  approval: 'pos.evidence.place.approval',
 };
 
 function placeOf(item: RequiredEvidenceItem, run: ExecutionView, turns: StepTurns): Place {
-  // The approval writes this record itself; nobody submits it.
-  if (item.contract.acceptedTypes.includes('APPROVAL_RECORD')) return 'approval';
   // An older answer names no step: the form then offers the run's collecting steps.
   if (item.stepIds === undefined || item.stepIds.length === 0) return 'mine';
   const step = run.activeSteps.find((s) => evidenceOf([item], s.stepId) !== undefined);
@@ -59,6 +59,14 @@ function placeOf(item: RequiredEvidenceItem, run: ExecutionView, turns: StepTurn
   const kind = turns.get(step.stepId)?.kind;
   return kind === 'other' || kind === 'checking' ? kind : 'mine';
 }
+
+const submits = ({ nextAction }: RequiredEvidenceItem): boolean =>
+  nextAction.kind === 'SUBMIT' || nextAction.kind === 'REPLACE';
+
+/** The viewer may submit this evidence, or assess what was submitted. */
+const isTurn = (item: RequiredEvidenceItem, place: Place): boolean =>
+  item.nextAction.permitted &&
+  (item.nextAction.kind === 'ASSESS' || (submits(item) && place === 'mine'));
 
 function Item({
   item,
@@ -78,20 +86,28 @@ function Item({
   const humanize = useHumanize();
   const state = gateState(item);
   const { nextAction } = item;
-  const submits = nextAction.kind === 'SUBMIT' || nextAction.kind === 'REPLACE';
-  const submitting = submits && nextAction.permitted && place === 'mine';
   // The viewer's turn opens the card; any other obligation is one line until it is asked for.
-  const mine = submitting || (nextAction.kind === 'ASSESS' && nextAction.permitted);
+  const mine = isTurn(item, place);
+  const submitting = mine && submits(item);
   // It also opens when it becomes their turn later, and then stays open to show the result.
   const [open, setOpen] = useState(mine);
   if (mine && !open) setOpen(true);
+  // Evidence of a step that has not opened yet is not missing.
+  const later = place === 'later' && state === 'EVIDENCE_MISSING';
   const stateLozenge = (
     <p className="pos-evidence-row__state" data-testid="evidence-state" data-state={state}>
-      <Lozenge tone={STATE_TONES[state]}>
-        <Msg id={STATE_LABELS[state]} />
+      <Lozenge tone={later ? 'neutral' : STATE_TONES[state]}>
+        <Msg id={later ? 'pos.ui.state.neutral' : STATE_LABELS[state]} />
       </Lozenge>
     </p>
   );
+  const role = item.contract.reviewerRole?.roleKey;
+  const reviewer =
+    role === undefined ? null : (
+      <span className="pos-evidence-row__reviewer">
+        <Msg id="pos.execution.evidence.reviewer" values={{ role: humanize(role) }} />
+      </span>
+    );
   if (!open) {
     return (
       <li
@@ -101,6 +117,7 @@ function Item({
         data-collapsed="true"
       >
         <h4 className="pos-source__title pos-evidence-row__title">{item.contract.title}</h4>
+        {reviewer}
         {stateLozenge}
         <button
           type="button"
@@ -119,24 +136,30 @@ function Item({
       <div className="pos-evidence-card__head">
         <h4 className="pos-source__title">{item.contract.title}</h4>
         {stateLozenge}
+        {reviewer}
       </div>
       {item.current.map((evidence) => {
         const assessing =
           nextAction.kind === 'ASSESS' && nextAction.permitted && evidence.acceptance === 'PENDING';
-        const summary = (
-          <>
-            <h5 className="pos-section__title">
-              <Msg id="pos.evidence.version" values={{ version: evidence.versionNo }} />
-            </h5>
-            <CheckResults
-              checks={evidence.checks}
-              method={evidence.method}
-              acceptance={evidence.acceptance}
-            />
-          </>
+        const checks = (
+          <CheckResults
+            checks={evidence.checks}
+            method={evidence.method}
+            acceptance={evidence.acceptance}
+          />
         );
         return (
           <div key={evidence.evidenceId} data-evidence={evidence.evidenceId}>
+            <h5 className="pos-section__title">
+              <Msg id="pos.evidence.content.title" values={{ version: evidence.versionNo }} />
+            </h5>
+            <SubmittedContent evidenceId={evidence.evidenceId} fields={item.contract.fields} />
+            {evidence.freshnessValidUntil === undefined ? null : (
+              <p className="pos-field__hint">
+                <Msg id="pos.evidence.content.validUntil" />{' '}
+                <PosTime instant={evidence.freshnessValidUntil} />
+              </p>
+            )}
             {assessing ? (
               <div className="pos-evidence-assess__split">
                 <EvidenceAssessmentForm
@@ -151,11 +174,11 @@ function Item({
                   <h5 className="pos-eyebrow pos-aside__title">
                     <Msg id="pos.evidence.assess.summary" />
                   </h5>
-                  {summary}
+                  {checks}
                 </aside>
               </div>
             ) : (
-              summary
+              checks
             )}
           </div>
         );
@@ -174,7 +197,7 @@ function Item({
           refreshing={refreshing}
         />
       ) : null}
-      {submits && place !== 'mine' ? (
+      {submits(item) && place !== 'mine' ? (
         <p className="pos-field__hint" data-testid="evidence-place">
           <Msg id={PLACE_NOTES[place]} />
         </p>
@@ -209,33 +232,60 @@ function Item({
 }
 
 export function EvidenceActions({ runId }: { runId: PrefixedId<'run'> }): React.JSX.Element | null {
+  const humanize = useHumanize();
   const evidence = usePosQuery('getRequiredEvidence', { runId });
   const run = usePosQuery('getExecution', { runId });
+  const obligations = usePosQuery('getExecutionObligations', { runId });
   const view = run.data?.result;
   const required = evidence.data?.result;
   const turns = useStepTurns(view);
   if (view === undefined || required === undefined) return null;
-  const items = required.required.filter((item) => item.nextAction.kind !== 'NONE');
-  if (items.length === 0) return null;
+  const order = (obligations.data?.result.items ?? []).map((o) => o.obligationId);
+  const items = required.required
+    .filter((item) => !recordedByApproval(item))
+    .map((item) => ({ item, place: placeOf(item, view, turns) }))
+    .toSorted(
+      (a, b) =>
+        Number(isTurn(b.item, b.place)) - Number(isTurn(a.item, a.place)) ||
+        order.indexOf(a.item.obligationId) - order.indexOf(b.item.obligationId),
+    );
+  const approvals = required.required.filter(recordedByApproval);
   const refresh = (): void => {
     void evidence.refetch();
     void run.refetch();
   };
   return (
-    <div data-testid="evidence-actions">
-      <ul className="pos-list">
-        {items.map((item) => (
-          <Item
-            key={item.obligationId}
-            item={item}
-            run={view}
-            obligationRevision={required.obligationRevision}
-            onRefresh={refresh}
-            refreshing={evidence.isFetching || run.isFetching}
-            place={placeOf(item, view, turns)}
+    <>
+      {items.length === 0 ? null : (
+        <ul className="pos-list" data-testid="evidence-actions">
+          {items.map(({ item, place }) => (
+            <Item
+              key={item.obligationId}
+              item={item}
+              run={view}
+              obligationRevision={required.obligationRevision}
+              onRefresh={refresh}
+              refreshing={evidence.isFetching || run.isFetching}
+              place={place}
+            />
+          ))}
+        </ul>
+      )}
+      {approvals.length === 0 ? null : (
+        <p className="pos-field__hint" data-testid="evidence-approvals">
+          <Msg
+            id="pos.evidence.approvals"
+            values={{
+              count: approvals.length,
+              names: approvals.map((item) => humanize(item.obligationKey)).join(', '),
+            }}
           />
-        ))}
-      </ul>
-    </div>
+        </p>
+      )}
+      <EvidenceOnFile
+        runId={runId}
+        shown={items.flatMap(({ item }) => item.current.map((e) => e.evidenceId))}
+      />
+    </>
   );
 }

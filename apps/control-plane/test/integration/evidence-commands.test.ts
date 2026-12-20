@@ -338,6 +338,43 @@ describe('the evidence demo path', () => {
     expect((detail['assessments'] as unknown[]).length).toBe(1);
   });
 
+  it('shows what was submitted, and why it was refused, to whoever may read the run', async () => {
+    participants.add(REVIEWER);
+    const submitted = ok(await submit(user(SUBMITTER)));
+    const { evidenceId } = submitted;
+    const read = async (accountId: string) =>
+      ok(await api.query(user(accountId), 'getEvidence', { evidenceId }))['content'];
+    const before = await read(REVIEWER);
+    expect(before).toEqual({
+      evidenceId,
+      fields: { reviewedOn: '2026-12-16T09:00:00Z' },
+      statement: 'Reviewed the incoming inspection report.',
+    });
+    ok(
+      await assess(user(REVIEWER), evidenceId, {
+        acceptance: 'REJECTED',
+        statement: 'Compared with the delivery.',
+        reason: 'The lot numbers are missing.',
+      }),
+    );
+    expect(await read(SUBMITTER)).toMatchObject({
+      review: {
+        acceptance: 'REJECTED',
+        statement: 'Compared with the delivery.',
+        reason: 'The lot numbers are missing.',
+        reviewerAccountId: REVIEWER,
+      },
+    });
+    // The list of required evidence, which agents read too, carries no value.
+    const required = ok(
+      await api.query(user(SUBMITTER), 'getRequiredEvidence', { runId: view.runId }),
+    );
+    expect(JSON.stringify(required)).not.toContain('lot numbers');
+    // Someone who takes no part in the run learns nothing, not even that the evidence exists.
+    const outside = await api.query(user('557058:outsider-0009'), 'getEvidence', { evidenceId });
+    expect(outside.body).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+  });
+
   it('tells only an independent reviewer that they may assess', async () => {
     const permitted = async (accountId: string) => {
       const required = ok(

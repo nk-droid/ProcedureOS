@@ -82,7 +82,7 @@ describe('Typed evidence fields from the contract', () => {
       findField(root, 'input[name="containmentEffectiveAt"]'),
       '2026-12-15T08:00',
     );
-    const tags = findField(root, 'input[aria-label="Suspect batch ids"]');
+    const tags = findField(root, 'input[aria-label="Suspect batches"]');
     await setFieldValue(tags, 'LOT-1, LOT-2');
     await act(async () => {
       tags.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));

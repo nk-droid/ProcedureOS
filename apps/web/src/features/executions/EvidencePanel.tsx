@@ -1,5 +1,9 @@
 import { useId } from 'react';
-import type { PrefixedId, RequiredEvidenceItem } from '@procedureos/contracts';
+import type {
+  GetRequiredEvidenceResult,
+  PrefixedId,
+  RequiredEvidenceItem,
+} from '@procedureos/contracts';
 import { EmptyState, StatusBadge } from '@procedureos/ui-kit';
 import { Msg } from '../../app/i18n/Msg.js';
 import { usePosQuery } from '../../app/query/usePosQuery.js';
@@ -9,12 +13,13 @@ import { Lozenge } from '../../app/ui/Lozenge.js';
 import { SEP } from '../../app/ui/Sep.js';
 import { PosTime } from '../../app/ui/PosTime.js';
 import '../evidence/evidence.css';
+import { recordedByApproval } from './checklist.js';
 import { EXECUTION_SLOTS } from './slots.js';
 
 /*
- * Required evidence (T17-021, S12 `getRequiredEvidence`): for each active obligation the evidence
- * contract it needs, what has been submitted and whether it was accepted, and what blocks the
- * gate. Submitting evidence is another screen (T12-032) and mounts in the evidence-submission slot.
+ * Required evidence (T17-021, S12 `getRequiredEvidence`): how many requirements are still open,
+ * then the evidence feature's list (T12-032) in the evidence-submission slot. Without that
+ * feature, a plain list of each requirement, what was submitted and what blocks its gate.
  */
 
 function RequiredItem({ item }: { item: RequiredEvidenceItem }): React.JSX.Element {
@@ -88,6 +93,10 @@ function RequiredItem({ item }: { item: RequiredEvidenceItem }): React.JSX.Eleme
   );
 }
 
+/** Requirements someone still has to fill in; evidence an approval writes itself is not one. */
+const openCount = (result: GetRequiredEvidenceResult): number =>
+  result.required.filter((item) => !item.gate.satisfied && !recordedByApproval(item)).length;
+
 export function EvidencePanel({ runId }: { runId: PrefixedId<'run'> }): React.JSX.Element {
   const headingId = useId();
   const evidence = usePosQuery('getRequiredEvidence', { runId });
@@ -113,26 +122,14 @@ export function EvidencePanel({ runId }: { runId: PrefixedId<'run'> }): React.JS
         {(ok) => (
           <>
             <p role="status">
-              <Msg
-                id="pos.execution.evidence.summary"
-                values={{
-                  open: ok.result.required.filter((item) => !item.gate.satisfied).length,
-                  total: ok.result.required.length,
-                }}
-              />
+              <Msg id="pos.execution.evidence.summary" values={{ count: openCount(ok.result) }} />
             </p>
-            <ul className="pos-list">
-              {ok.result.required.map((item) => (
-                <RequiredItem key={item.obligationId} item={item} />
-              ))}
-            </ul>
-            {ok.result.resolved.length === 0 ? null : (
-              <p className="pos-field__hint">
-                <Msg
-                  id="pos.execution.evidence.resolved"
-                  values={{ count: ok.result.resolved.length }}
-                />
-              </p>
+            {Submission !== undefined ? null : (
+              <ul className="pos-list">
+                {ok.result.required.map((item) => (
+                  <RequiredItem key={item.obligationId} item={item} />
+                ))}
+              </ul>
             )}
           </>
         )}

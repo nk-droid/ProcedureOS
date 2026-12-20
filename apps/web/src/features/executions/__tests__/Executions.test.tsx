@@ -267,9 +267,9 @@ describe('Execution workspace tabs (T17-021)', () => {
     });
     const summary = text(container, '[data-testid="evidence-summary"]');
     expect(summary).toContain('Containment record');
-    expect(summary).toContain('1 of 1 requirement still open.');
+    expect(summary).toContain('1 piece of evidence is still needed.');
     expect(summary).toContain('Required evidence has not been submitted.');
-    expect(summary).toContain('Reviewed by Quality manager');
+    expect(summary).toContain('Reviewer: Quality manager');
   });
 
   it('shows an empty evidence state', async () => {
