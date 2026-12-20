@@ -138,17 +138,16 @@ const SCENARIOS: readonly Scenario[] = [
     path: '/',
     landmarks: [text('pos.shell.comingSoon.title')],
   },
-  // The COMPACT_3 demo personas (docs/DEMO-FIXTURES.md Part B): the menu must reach the screens of
-  // each persona's beats (inside Forge there is no address bar).
+  // The COMPACT_3 demo personas (docs/DEMO-FIXTURES.md Part B): the menu must reach the areas each
+  // persona works in (inside Forge there is no address bar). Drafts open from the library, tasks
+  // and approvals from the run or from "Waiting for you"; unfinished sections stay out of the menu.
   WORKSPACE('persona U1 (author)', {
     within: 'nav',
     tenant: capsFor('PROCEDURE_AUTHOR', 'PROCEDURE_OWNER', 'PARTICIPANT'),
     landmarks: nav(
       'pos.route.overview.title',
       'pos.route.procedures.title',
-      'pos.route.designer.title',
       'pos.route.executions.title',
-      'pos.route.tasks.title',
     ),
   }),
   WORKSPACE('persona U2 (reviewer/approver)', {
@@ -158,7 +157,6 @@ const SCENARIOS: readonly Scenario[] = [
       'pos.route.overview.title',
       'pos.route.procedures.title',
       'pos.route.executions.title',
-      'pos.route.approvals.title',
     ),
   }),
   WORKSPACE('persona U3 (publisher)', {
@@ -167,9 +165,7 @@ const SCENARIOS: readonly Scenario[] = [
     landmarks: nav(
       'pos.route.overview.title',
       'pos.route.procedures.title',
-      'pos.route.designer.title',
       'pos.route.executions.title',
-      'pos.route.approvals.title',
     ),
   }),
   WORKSPACE('persona admin', {
@@ -178,7 +174,6 @@ const SCENARIOS: readonly Scenario[] = [
     landmarks: nav(
       'pos.route.overview.title',
       'pos.route.procedures.title',
-      'pos.route.integrations.title',
       'pos.route.admin.title',
     ),
   }),
