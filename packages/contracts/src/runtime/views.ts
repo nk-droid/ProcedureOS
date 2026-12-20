@@ -494,6 +494,8 @@ export const ExecutionSummary = z.strictObject({
   namespace: z.string().min(1).max(64).optional(),
   scopeVersionId: zId('qsc').optional(),
   route: zRouteValue.optional(),
+  /** The issue the run was started from, so runs of one procedure can be told apart. */
+  linkedIssueRef: z.strictObject({ issueId: z.string().min(1).max(64) }).optional(),
   startedAt: zInstant.optional(),
   updatedAt: zInstant,
   completedAt: zInstant.optional(),

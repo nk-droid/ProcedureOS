@@ -9375,6 +9375,9 @@ export const ExecutionSummary: z.ZodObject<{
     namespace: z.ZodOptional<z.ZodString>;
     scopeVersionId: z.ZodOptional<z.ZodType<`qsc_${string}`, string, z.core.$ZodTypeInternals<`qsc_${string}`, string>>>;
     route: z.ZodOptional<z.ZodString>;
+    linkedIssueRef: z.ZodOptional<z.ZodObject<{
+        issueId: z.ZodString;
+    }, z.core.$strict>>;
     startedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
     updatedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
     completedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
@@ -19569,6 +19572,9 @@ export const RUNTIME_QUERIES: {
             namespace: z.ZodOptional<z.ZodString>;
             scopeVersionId: z.ZodOptional<z.ZodType<`qsc_${string}`, string, z.core.$ZodTypeInternals<`qsc_${string}`, string>>>;
             route: z.ZodOptional<z.ZodString>;
+            linkedIssueRef: z.ZodOptional<z.ZodObject<{
+                issueId: z.ZodString;
+            }, z.core.$strict>>;
             startedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;
             updatedAt: z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>;
             completedAt: z.ZodOptional<z.ZodType<Instant, string, z.core.$ZodTypeInternals<Instant, string>>>;

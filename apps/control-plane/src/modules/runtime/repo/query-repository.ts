@@ -45,6 +45,12 @@ export type RunParticipation = {
   runIdsOf(tx: Tx, tenantId: TenantId, accountId: string): Promise<readonly string[]>;
 };
 
+/** The issue a run was started from, when its stored reference names one. */
+function linkedIssueOf(stored: unknown): { readonly issueId: string } | undefined {
+  const issueId = (stored as { issueId?: unknown } | null | undefined)?.issueId;
+  return typeof issueId === 'string' ? { issueId } : undefined;
+}
+
 /** Which runs `listRuns` returns: the whole register, or the runs one account takes part in. */
 export type RunVisibility =
   { readonly kind: 'ALL' } | { readonly kind: 'PARTICIPANT'; readonly accountId: string };
@@ -158,9 +164,8 @@ export class RuntimeQueryRepository {
       .orderBy('id', 'desc')
       .limit(1)
       .executeTakeFirst();
-    const issue = run?.linked_issue_ref as { issueId?: unknown } | null | undefined;
     return {
-      linkedIssueRef: typeof issue?.issueId === 'string' ? { issueId: issue.issueId } : undefined,
+      linkedIssueRef: linkedIssueOf(run?.linked_issue_ref),
       ...(decision?.snapshot_id ? { snapshotId: decision.snapshot_id } : {}),
       currentDecision:
         decision === undefined
@@ -223,6 +228,7 @@ export class RuntimeQueryRepository {
         'r.data_origin',
         'r.namespace',
         'r.qualification_scope_version_id',
+        'r.linked_issue_ref',
         'r.started_at',
         'r.completed_at',
         'd.route',
@@ -270,6 +276,7 @@ export class RuntimeQueryRepository {
       .execute();
     return rows.map((row) => {
       const codes = new Set((row.block_reasons as readonly BlockReason[]).map((r) => r.code));
+      const issue = linkedIssueOf(row.linked_issue_ref);
       return {
         runId: row.id as Summary['runId'],
         procedure: {
@@ -286,6 +293,7 @@ export class RuntimeQueryRepository {
           ? {}
           : { scopeVersionId: row.qualification_scope_version_id as Summary['scopeVersionId'] }),
         ...(row.route === null ? {} : { route: row.route }),
+        ...(issue === undefined ? {} : { linkedIssueRef: issue }),
         ...(row.started_at === null ? {} : { startedAt: formatInstant(row.started_at) }),
         updatedAt: formatInstant(row.updated),
         ...(row.completed_at === null ? {} : { completedAt: formatInstant(row.completed_at) }),

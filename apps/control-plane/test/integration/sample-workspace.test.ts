@@ -338,6 +338,12 @@ describe('loading the sample workspace (judge path A1)', () => {
 
   it('explains an ENHANCED route with the finding behind it, for a persona who can see it', async () => {
     const list = ok(await api.query(author(), 'listExecutions', {}));
+    // Each run names the request it was started from, so the list can tell them apart.
+    expect(
+      (list['items'] as { linkedIssueRef?: { issueId: string } }[])
+        .map((run) => run.linkedIssueRef?.issueId)
+        .toSorted(),
+    ).toEqual(['10101', '10102', '10103']);
     const decisions: string[] = [];
     for (const run of list['items'] as { runId: string }[]) {
       const view = ok(await api.query(author(), 'getExecution', { runId: run.runId }));
