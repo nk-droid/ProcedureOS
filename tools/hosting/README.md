@@ -30,5 +30,6 @@ To update, build the new commit, change `POS_IMAGE` in `.env` and run `docker co
 
 - `POS_ENV=prod` accepts calls from the Forge production environment only, and requires a verified TLS connection to the database, which `setup.sh` provides with a private certificate.
 - The API and worker containers run as a non-root user with a read-only file system. The database has no route to the internet.
+- Published procedure versions are signed with a key in `secrets/`. Losing it means older signatures can no longer be checked.
 - `secrets/` is readable by root only. Never copy it off the server or into the repository.
 - `POS_AI_DAILY_CALL_CAP` limits model calls per workspace per day. A draft uses two to five calls. Past the limit, the drafter writes a plain skeleton.

@@ -26,6 +26,7 @@ app="$(secret app openssl rand -hex 32)"
 kernel="$(secret kernel openssl rand -hex 32)"
 salt="$(secret telemetry-salt openssl rand -base64 32)"
 cursor="$(secret cursor-key openssl rand -base64 32)"
+release="$(secret release-key openssl rand -base64 32)"
 
 if [[ ! -t 0 ]]; then
   ollama="$(cat)"
@@ -77,6 +78,7 @@ ENV
   echo "FORGE_ALLOWED_ENVIRONMENT_IDS=${FORGE_ALLOWED_ENVIRONMENT_IDS}"
   echo "POS_DATA_REGION=${POS_DATA_REGION}"
   echo "CURSOR_HMAC_KEYS=[{\"kid\":\"host-1\",\"key\":\"${cursor}\"}]"
+  echo "ARTIFACT_HMAC_KEY={\"kid\":\"host-1\",\"key\":\"${release}\"}"
 } >secrets/api.env
 {
   runtime
