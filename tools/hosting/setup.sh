@@ -93,4 +93,15 @@ chown -R "${PG_UID}:${PG_UID}" secrets/tls secrets/postgres-password secrets/rol
 # The app containers run as `node` and read only the public certificate.
 chmod 755 secrets/tls
 chmod 644 secrets/tls/ca.crt secrets/tls/server.crt
+# Building an image here needs more memory than the running services leave on a 4 GB machine;
+# without swap that build once stopped the whole server.
+if [[ ! -f /swapfile ]]; then
+  fallocate -l 4G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile >/dev/null
+  echo '/swapfile none swap sw 0 0' >>/etc/fstab
+  echo 'vm.swappiness=10' >/etc/sysctl.d/90-procedureos.conf
+  swapon /swapfile
+  sysctl -q -p /etc/sysctl.d/90-procedureos.conf
+fi
 echo "settings written"

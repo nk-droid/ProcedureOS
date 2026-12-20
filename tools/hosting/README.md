@@ -10,7 +10,7 @@ Runs the whole control plane on one small virtual machine: PostgreSQL, the API, 
 
 ## Requirements
 
-- A Linux machine with 2 vCPU, 4 GB of memory, Docker, Compose and Buildx. Open ports 80 and 443 only.
+- A Linux machine with 2 vCPU, 4 GB of memory, Docker, Compose and Buildx. Open ports 80 and 443 only. `setup.sh` adds 4 GB of swap, which building an image on the machine needs.
 - A domain name that points to it. Certificates need the name to resolve first.
 - The Forge app ID and the ID of the Forge environment it serves (`forge environments list`).
 
