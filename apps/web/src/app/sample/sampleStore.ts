@@ -28,6 +28,8 @@ export type SampleState = {
   readonly gone: boolean;
   /** A load was accepted; the UI enters the sample as soon as the server says it is ready. */
   readonly entering: boolean;
+  /** Counts the sample workspaces this session replaced; a new one shares nothing cached. */
+  readonly renewals: number;
 };
 
 export type SampleStore = {
@@ -35,6 +37,8 @@ export type SampleStore = {
   subscribe: (listener: () => void) => () => void;
   /** Switch to the sample workspace, keeping the chosen persona unless one is given. */
   enter: (persona?: SamplePersonaKey) => void;
+  /** A reset put a fresh sample workspace in place of the one on screen: stay in it, as before. */
+  renew: () => void;
   /** A load is under way: enter the sample once it is ready. */
   expect: () => void;
   /** Stop waiting for a load. */
@@ -65,6 +69,7 @@ function restore(storage: StorageLike | null): SampleState {
     persona: DEFAULT_PERSONA,
     gone: false,
     entering: false,
+    renewals: 0,
   };
   try {
     const raw = storage?.getItem(STORAGE_KEY);
@@ -80,6 +85,7 @@ function restore(storage: StorageLike | null): SampleState {
           : DEFAULT_PERSONA,
       gone: false,
       entering: false,
+      renewals: 0,
     };
   } catch {
     return initial;
@@ -99,7 +105,8 @@ export function createSampleStore(
       next.mode === state.mode &&
       next.persona === state.persona &&
       next.gone === state.gone &&
-      next.entering === state.entering
+      next.entering === state.entering &&
+      next.renewals === state.renewals
     ) {
       return;
     }
@@ -123,7 +130,22 @@ export function createSampleStore(
       };
     },
     enter: (persona) => {
-      set({ mode: 'sample', persona: persona ?? state.persona, gone: false, entering: false });
+      set({
+        ...state,
+        mode: 'sample',
+        persona: persona ?? state.persona,
+        gone: false,
+        entering: false,
+      });
+    },
+    renew: () => {
+      set({
+        ...state,
+        mode: 'sample',
+        gone: false,
+        entering: false,
+        renewals: state.renewals + 1,
+      });
     },
     expect: () => {
       set({ ...state, entering: true });

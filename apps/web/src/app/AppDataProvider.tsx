@@ -58,7 +58,13 @@ export function createDataLayer(
   let previous = sample.getState();
   sample.subscribe(() => {
     const next = sample.getState();
-    if (next.mode === previous.mode && next.persona === previous.persona) return;
+    if (
+      next.mode === previous.mode &&
+      next.persona === previous.persona &&
+      next.renewals === previous.renewals
+    ) {
+      return;
+    }
     previous = next;
     void queryClient.resetQueries();
   });

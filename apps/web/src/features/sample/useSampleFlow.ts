@@ -26,8 +26,9 @@ export type SampleFlow = {
 };
 
 /**
- * Loads, resets and enters the sample workspace. Both commands run against the live tenant, so a
- * reset first steps back to live; the person lands in the sample once the server says it is ready.
+ * Loads, resets and enters the sample workspace. Both commands act on the live tenant whichever
+ * workspace is on screen. A reset keeps the person in the sample: leaving it first would remount
+ * the screen and lose the answer, so they would be left in their own workspace.
  */
 export function useSampleFlow(): SampleFlow {
   const store = useSampleStore();
@@ -37,19 +38,22 @@ export function useSampleFlow(): SampleFlow {
     {},
     { refetchInterval: waiting ? SAMPLE_POLL_MS : false },
   );
-  const ready = (result: { status: string } | undefined): void => {
-    if (result?.status === 'READY') store.enter();
-    else store.expect();
-  };
   const load = useCommand('loadSampleWorkspace', {
     onSuccess: (ok) => {
-      ready(ok?.result);
+      if (ok?.result.status === 'READY') store.enter();
+      else store.expect();
     },
   });
   const reset = useCommand('resetSampleWorkspace', {
     confirm: true,
     onSuccess: (ok) => {
-      ready(ok?.result);
+      if (ok?.result.status === 'READY') {
+        store.renew();
+        return;
+      }
+      // Still filling: wait in the live workspace, whose pointer says when it is ready.
+      store.leave();
+      store.expect();
     },
   });
 
@@ -73,8 +77,6 @@ export function useSampleFlow(): SampleFlow {
       reset.submit({ payload: {} });
     },
     confirmReset: () => {
-      // The reset acts on the live tenant: leave the sample first, so no sample request is in flight.
-      store.leave();
       reset.confirm();
     },
     failed:
