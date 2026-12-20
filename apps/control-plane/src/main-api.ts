@@ -45,6 +45,7 @@ import { composeExecution } from './composition/execution.js';
 import { composeRunParticipation } from './composition/run-participation.js';
 import { RuntimeQueryRepository } from './modules/runtime/index.js';
 import { gatewayIssueSecurityCheck } from './modules/context/index.js';
+import { hmacArtifactSigner } from './composition/artifact-signer.js';
 import { composeProcedurePorts } from './composition/procedure.js';
 import { composeSampleWorkspace } from './composition/sample.js';
 import { composeSource } from './composition/source.js';
@@ -306,7 +307,7 @@ async function main(): Promise<void> {
   });
   // Import -> compile -> publish path (S05, S06, S09): the context registry feeds the compiler its
   // fact schemas, and the procedure module takes the compiler, a snapshot ledger (IF-13), IAM (IF-09)
-  // and a no-holds query. No signer: signing is cut for R1.
+  // and a no-holds query. Releases are signed when `ARTIFACT_HMAC_KEY` is set.
   const context = composeContext({
     db,
     clock,
@@ -346,6 +347,9 @@ async function main(): Promise<void> {
     authorization,
     versions: execution.versions,
     diff: compiler.service,
+    ...(config.ARTIFACT_HMAC_KEY === undefined
+      ? {}
+      : { signer: hmacArtifactSigner(config.ARTIFACT_HMAC_KEY) }),
   });
   // The AI drafter (judge-path plan §4 B): `api` queues drafting runs and serves their reads;
   // the worker drafts them, so no model is configured here.

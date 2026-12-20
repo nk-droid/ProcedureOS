@@ -90,18 +90,21 @@ export function procedureAuthorization(
   };
 }
 
-/** The ports of the procedure module as `main-api.ts` wires them (no signer: signing is cut). */
+/** The ports of the procedure module as `main-api.ts` wires them. */
 export function composeProcedurePorts(deps: {
   readonly compiler: ProcedureModuleDeps['compiler'];
   readonly authorization: Pick<ComposedAuthorization, 'roleMappings'>;
   /** IF-25 and IF-22 for `getProcedureVersionDiff`; without them it is unavailable. */
   readonly versions?: ProcedureModuleDeps['versions'];
   readonly diff?: ProcedureModuleDeps['diff'];
+  /** Signs published releases; the worker publishes nothing, so it passes none. */
+  readonly signer?: ProcedureModuleDeps['signer'];
 }): ProcedureModuleDeps {
   return {
     ...(deps.compiler === undefined ? {} : { compiler: deps.compiler }),
     ...(deps.versions === undefined ? {} : { versions: deps.versions }),
     ...(deps.diff === undefined ? {} : { diff: deps.diff }),
+    ...(deps.signer === undefined ? {} : { signer: deps.signer }),
     ledger: snapshotLedger,
     authorization: procedureAuthorization(deps.authorization),
     holds: noHolds,

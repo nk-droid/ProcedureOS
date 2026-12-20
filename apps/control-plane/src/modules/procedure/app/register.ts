@@ -37,7 +37,7 @@ export type ProcedureModuleDeps = {
   readonly ledger?: CoverageLedgerQuery;
   /** S03 (IF-09): role lookups for `requiredReviewerRoleKeys`. */
   readonly authorization?: AuthorizationPort;
-  /** S22 signer; none in R1, so versions are `UNSIGNED_NO_KEY` in development. */
+  /** Signs releases; without one, versions are `UNSIGNED_NO_KEY` in development only. */
   readonly signer?: ArtifactSigner;
   /** S14 (IF-30): operational holds at selection; none until delivered. */
   readonly holds?: HoldQuery;

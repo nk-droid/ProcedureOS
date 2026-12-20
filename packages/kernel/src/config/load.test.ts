@@ -29,6 +29,7 @@ const PROD_API: Env = {
   POS_BUILD_SHA: 'a'.repeat(40),
   POS_VERSION: '1.2.3',
   ARTIFACT_SIGNING_KEY_REF: 'alias/pos-artifacts',
+  ARTIFACT_HMAC_KEY: JSON.stringify({ kid: 'release-1', key: key32(3) }),
   POS_DATA_REGION: 'aws:us-west-2',
 };
 
@@ -287,11 +288,12 @@ describe('environment rules', () => {
     ]);
   });
 
-  it('requires build identity and a data region outside local, and checks a signing key if set', () => {
+  it('requires build identity, a data region and, past dev, a release signing key', () => {
     const staging: Env = { ...LOCAL_API, POS_ENV: 'staging' };
     expect(problemsOf(() => loadConfig('api', staging, opts))).toEqual([
       { key: 'POS_BUILD_SHA', reason: 'missing' },
       { key: 'POS_VERSION', reason: 'missing' },
+      { key: 'ARTIFACT_HMAC_KEY', reason: 'missing' },
       { key: 'POS_DATA_REGION', reason: 'missing' },
     ]);
     expect(
@@ -299,6 +301,11 @@ describe('environment rules', () => {
         loadConfig('api', { ...PROD_API, ARTIFACT_SIGNING_KEY_REF: '/keys/local.key' }, opts),
       ),
     ).toEqual([{ key: 'ARTIFACT_SIGNING_KEY_REF', reason: 'invalid' }]);
+    expect(loadConfig('api', PROD_API, opts).ARTIFACT_HMAC_KEY?.reveal().kid).toBe('release-1');
+    const short = JSON.stringify({ kid: 'release-1', key: 'c2hvcnQ=' });
+    expect(
+      problemsOf(() => loadConfig('api', { ...PROD_API, ARTIFACT_HMAC_KEY: short }, opts)),
+    ).toEqual([{ key: 'ARTIFACT_HMAC_KEY', reason: 'invalid' }]);
     const unsigned = Object.fromEntries(
       Object.entries(PROD_API).filter(([key]) => key !== 'ARTIFACT_SIGNING_KEY_REF'),
     );

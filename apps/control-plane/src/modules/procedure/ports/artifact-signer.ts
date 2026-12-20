@@ -1,8 +1,8 @@
 import type { Environment, TrustedContext } from '@procedureos/contracts';
 
 /**
- * Signs release manifests (proposed S02/S22 port). R1 publishes the hash only, no KMS signing
- * (PRG-DEC-02): without a signer a version is `UNSIGNED_NO_KEY`.
+ * Signs release manifests (proposed S02/S22 port). R1 signs with an HMAC key of the API process
+ * (D-08), not KMS; without a signer a version is `UNSIGNED_NO_KEY`, allowed in development only.
  */
 export type ArtifactSigner = {
   sign(

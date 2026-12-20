@@ -131,14 +131,14 @@ const KMS_KEY_REF =
 
 export const isKmsKeyRef = (ref: string): boolean => KMS_KEY_REF.test(ref);
 
+const hmacKey = z.strictObject({
+  kid: pattern(/^[A-Za-z0-9._-]+$/, 64, 'must be a key id'),
+  key: base64Bytes(32),
+});
+
 const cursorHmacKeys = json(
   z
-    .array(
-      z.strictObject({
-        kid: pattern(/^[A-Za-z0-9._-]+$/, 64, 'must be a key id'),
-        key: base64Bytes(32),
-      }),
-    )
+    .array(hmacKey)
     .min(1)
     .max(2)
     .refine((keys) => new Set(keys.map((k) => k.kid)).size === keys.length, 'kids must be unique'),
@@ -195,8 +195,8 @@ const runtime = {
   DB_POOL_APP_MAX: int(1, 100).default(10),
   DB_POOL_KERNEL_MAX: int(1, 50).default(4),
   /**
-   * KMS key ARN or alias; a file path is accepted only when `POS_ENV=local`. Optional everywhere
-   * while no code signs artifacts (D-08 is still proposed); the first signer must require it again.
+   * KMS key ARN or alias; a file path is accepted only when `POS_ENV=local`. Checked but not read:
+   * there is no KMS signer yet, releases are signed with `ARTIFACT_HMAC_KEY`.
    */
   ARTIFACT_SIGNING_KEY_REF: z.string().min(1).max(1024).optional(),
 };
@@ -233,6 +233,10 @@ const apiSchema = z.object({
   FIT_MAX_LIFETIME_SECONDS: int(60, 86_400).default(3_600),
   FIT_CLOCK_SKEW_SECONDS: int(0, 60).default(60),
   CURSOR_HMAC_KEYS: cursorHmacKeys,
+  /** Signs release manifests at publication (D-08); required in staging and production. */
+  ARTIFACT_HMAC_KEY: json(hmacKey)
+    .transform((v) => new Secret(v))
+    .optional(),
   /** Data residency recorded on tenants this deployment provisions (S03 design §3.1); required outside `local`. */
   POS_DATA_REGION: pattern(
     /^[a-z0-9]+:[a-z0-9-]{1,48}$/,
@@ -317,6 +321,7 @@ export type ConfigProblem = { readonly key: string; readonly reason: 'missing' |
 
 type CommonParsed = z.output<z.ZodObject<typeof common>> & {
   ARTIFACT_SIGNING_KEY_REF?: string | undefined;
+  ARTIFACT_HMAC_KEY?: unknown;
   POS_DATA_REGION?: string | undefined;
 };
 
@@ -334,6 +339,15 @@ export function crossFieldProblems(role: PosRole, cfg: CommonParsed): ConfigProb
       !isKmsKeyRef(cfg.ARTIFACT_SIGNING_KEY_REF)
     ) {
       problems.push({ key: 'ARTIFACT_SIGNING_KEY_REF', reason: 'invalid' });
+    }
+    // Staging and production refuse to publish an unsigned release (S09-AC-049), so an API without
+    // a key would start and then fail every publication.
+    if (
+      role === 'api' &&
+      boundEnvironment(cfg.POS_ENV) !== 'development' &&
+      cfg.ARTIFACT_HMAC_KEY === undefined
+    ) {
+      problems.push({ key: 'ARTIFACT_HMAC_KEY', reason: 'missing' });
     }
     if (role === 'api' && cfg.POS_DATA_REGION === undefined) {
       problems.push({ key: 'POS_DATA_REGION', reason: 'missing' });

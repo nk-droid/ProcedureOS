@@ -62,8 +62,7 @@ const unavailable = (reason: 'NO_KEY' | 'KMS_ERROR' | 'TIMEOUT') =>
 /**
  * Signs the hash with the artifact signer (S09-AC-049). With no signer or no key, development
  * publishes `UNSIGNED_NO_KEY`; staging and production refuse with `DEPENDENCY_UNAVAILABLE`, as
- * they do on a signer error or a call that takes longer than two seconds. R1 passes no signer
- * (PRG-DEC-02), which is the same answer in development.
+ * they do on a signer error or a call that takes longer than two seconds.
  */
 export async function signManifest(
   ctx: TrustedContext,
