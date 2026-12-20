@@ -457,7 +457,16 @@ async function main(): Promise<void> {
     source: source.queries,
     ...(runtime === null
       ? {}
-      : { runtime: { state: runtime.repo, reads: runtime.reads, scopes: snapshotScopes() } }),
+      : {
+          runtime: {
+            state: runtime.repo,
+            reads: runtime.reads,
+            scopes: snapshotScopes(),
+            ...(bound?.deciderIndependent === undefined
+              ? {}
+              : { deciderIndependent: bound.deciderIndependent }),
+          },
+        }),
     ...(bound === null ? {} : { evidence: bound.evidence, auditQueries: bound.auditQueries }),
     ...(bound?.context === undefined ? {} : { context: bound.context }),
     attestedRegisters: QUALITY_ATTESTED_REGISTERS,

@@ -13,8 +13,14 @@ import type {
 import { DomainRejection, defineQuery } from '@procedureos/kernel';
 import type { ResolvedResource } from '@procedureos/kernel';
 import { evaluateGate, scopeHashOf } from '../domain/gate.js';
-import type { EvidenceContractSource, EvidenceRunReader, EvidenceRunView } from '../ports/index.js';
+import type {
+  EvidenceAuthorization,
+  EvidenceContractSource,
+  EvidenceRunReader,
+  EvidenceRunView,
+} from '../ports/index.js';
 import type { EvidenceRepository } from '../repo/evidence.repo.js';
+import { accountIdOf, submitterOf } from '../commands/support.js';
 import { toAssessmentView, toCurrentItem, toVersionView } from './views.js';
 
 export type EvidenceQueryDeps = {
@@ -25,6 +31,8 @@ export type EvidenceQueryDeps = {
    * its first submission, so without this the first submitter would see no form to submit with.
    */
   readonly contracts?: EvidenceContractSource;
+  /** Who holds a contract's reviewer role; without it every reader is told they may assess. */
+  readonly authorization?: EvidenceAuthorization;
   /** Read time for freshness; defaults to the process clock. */
   readonly now?: () => Instant;
 };
@@ -64,19 +72,47 @@ async function pinnedContract(
   }
 }
 
+const reviewerRoleOf = (def: EvidenceContractDefinitionV1 | null): string | undefined =>
+  def?.verification.reviewerAuthority?.roleBinding.replace(/^role-mapping:/, '');
+
+/**
+ * Whether the reader could assess the pending evidence: they hold the contract's reviewer role and
+ * are independent of it, the rules `recordEvidenceAssessment` enforces. Advice only; the command
+ * decides again.
+ */
+async function mayAssess(
+  deps: Pick<EvidenceQueryDeps, 'authorization'>,
+  trusted: TrustedContext,
+  def: EvidenceContractDefinitionV1 | null,
+  submitters: readonly (string | null)[],
+  requester: string | null,
+  at: Instant,
+): Promise<boolean> {
+  if (deps.authorization === undefined) return true;
+  const authority = def?.verification.reviewerAuthority;
+  const roleKey = reviewerRoleOf(def);
+  const account = accountIdOf(trusted);
+  if (authority === undefined || roleKey === undefined || account === null) return false;
+  if (authority.independence === 'NOT_SUBMITTER_NOT_REQUESTER' && account === requester)
+    return false;
+  if (submitters.every((submitter) => submitter === account)) return false;
+  return deps.authorization.hasRoleMapping(trusted, account, roleKey, at);
+}
+
 function nextAction(
   item: EvidenceCurrentItem[],
   satisfied: boolean,
   status: string,
   def: EvidenceContractDefinitionV1 | null,
+  assessPermitted: boolean,
 ): RequiredEvidenceItem['nextAction'] {
-  const roleKey = def?.verification.reviewerAuthority?.roleBinding.replace(/^role-mapping:/, '');
+  const roleKey = reviewerRoleOf(def);
   const roleField = roleKey === undefined ? {} : { roleKey };
   if (satisfied) return { kind: 'NONE', permitted: true };
   if (status === 'REQUIRES_REVIEW')
     return { kind: 'WAIT_FOR_REVIEW', permitted: true, ...roleField };
   if (item.some((i) => i.acceptance === 'PENDING')) {
-    return { kind: 'ASSESS', permitted: true, ...roleField };
+    return { kind: 'ASSESS', permitted: assessPermitted, ...roleField };
   }
   return { kind: item.length === 0 ? 'SUBMIT' : 'REPLACE', permitted: true };
 }
@@ -152,7 +188,8 @@ function requiredItem(
   heads: Awaited<ReturnType<EvidenceRepository['gateHeads']>>,
   current: EvidenceCurrentItem[],
   atMs: number,
-  shapes: Readonly<Record<string, 'list' | 'objectList' | 'object'>> | null = null,
+  shapes: Readonly<Record<string, 'list' | 'objectList' | 'object'>> | null,
+  assessPermitted: boolean,
 ): RequiredEvidenceItem {
   const o = run.obligation;
   const verdict = evaluateGate(
@@ -193,7 +230,7 @@ function requiredItem(
       ...(blockReason === undefined ? {} : { blockReason }),
       reasonCodes: [...verdict.reasonCodes] as RequiredEvidenceItem['gate']['reasonCodes'],
     },
-    nextAction: nextAction(current, verdict.satisfied, o.status, def),
+    nextAction: nextAction(current, verdict.satisfied, o.status, def, assessPermitted),
   };
 }
 
@@ -215,7 +252,8 @@ export function getRequiredEvidenceQuery(deps: EvidenceQueryDeps) {
     async handler({ tx, trusted }, params) {
       const listed = await deps.runs.listObligations(tx, trusted.tenantId, params.runId);
       if (listed === null) throw notFound('RUN_NOT_FOUND');
-      const atMs = Date.parse((deps.now ?? (() => formatInstant(new Date())))());
+      const at = (deps.now ?? (() => formatInstant(new Date())))();
+      const atMs = Date.parse(at);
       const open = listed.open.filter(
         (r) => params.stepId === undefined || r.obligation.stepIds.includes(params.stepId),
       );
@@ -236,9 +274,21 @@ export function getRequiredEvidenceQuery(deps: EvidenceQueryDeps) {
           200,
         );
         const headIds = new Set(heads.map((h) => h.record.id));
-        const current = rows
-          .filter((r) => headIds.has(r.record.id) && r.record.record_kind !== 'WITHDRAWAL')
-          .map((r) => toCurrentItem(r.record, r.assessment));
+        const standing = rows.filter(
+          (r) => headIds.has(r.record.id) && r.record.record_kind !== 'WITHDRAWAL',
+        );
+        const current = standing.map((r) => toCurrentItem(r.record, r.assessment));
+        const pending = standing.filter((_, index) => current[index]?.acceptance === 'PENDING');
+        const assessPermitted =
+          pending.length > 0 &&
+          (await mayAssess(
+            deps,
+            trusted,
+            def,
+            pending.map((r) => submitterOf(r.record)),
+            run.requesterAccountId,
+            at,
+          ));
         const shapes =
           def === null || deps.contracts?.shapes === undefined
             ? null
@@ -248,7 +298,7 @@ export function getRequiredEvidenceQuery(deps: EvidenceQueryDeps) {
                   if (error instanceof DomainRejection) return null;
                   throw error;
                 });
-        required.push(requiredItem(run, def, ref, heads, current, atMs, shapes));
+        required.push(requiredItem(run, def, ref, heads, current, atMs, shapes, assessPermitted));
       }
       return {
         runRevision: listed.executionRevision,

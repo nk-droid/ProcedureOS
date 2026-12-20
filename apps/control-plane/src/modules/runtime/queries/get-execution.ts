@@ -2,7 +2,7 @@ import { RUNTIME_QUERIES } from '@procedureos/contracts';
 import { defineQuery } from '@procedureos/kernel';
 import { notFound, runResource } from './deps.js';
 import type { RuntimeQueryDeps } from './deps.js';
-import { executionView, viewerOf } from './read-model.js';
+import { activeSteps, executionView, viewerOf } from './read-model.js';
 
 const SPEC = RUNTIME_QUERIES.getExecution;
 
@@ -29,11 +29,19 @@ export function getExecutionQuery(deps: RuntimeQueryDeps) {
         extras.snapshotId === undefined || deps.scopes === undefined
           ? null
           : await deps.scopes.scopeOf(tx, trusted.tenantId, extras.snapshotId);
+      const { principal } = trusted;
+      const deciding = activeSteps(state.steps).some(
+        (step) => step.nodeType === 'service_action' && step.state !== 'LOCKED',
+      );
+      const independent =
+        !deciding || principal.type !== 'USER' || deps.deciderIndependent === undefined
+          ? undefined
+          : await deps.deciderIndependent(tx, state.run, principal.accountId);
       return executionView(
         header,
         state,
         scopeDimensions === null ? extras : { ...extras, scopeDimensions },
-        viewer,
+        independent === undefined ? viewer : { ...viewer, independent },
       );
     },
   });

@@ -9,6 +9,7 @@ export type { QualificationQueryDeps } from './app/register-queries.js';
 export { registerQualificationCommands } from './app/register.js';
 export {
   QUALIFICATION_DECISION_AUDIT_ACTION,
+  deciderIndependence,
   recordQualificationDecisionCommand,
 } from './app/record-qualification-decision.js';
 export type {

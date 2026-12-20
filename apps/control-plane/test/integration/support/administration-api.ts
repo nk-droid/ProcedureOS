@@ -676,7 +676,16 @@ export async function startAdministrationApi(
     ...(options.adminOverview === undefined ? {} : { adminOverview: options.adminOverview }),
     ...(runtime === null
       ? {}
-      : { runtime: { state: runtime.repo, reads: runtime.reads, scopes: snapshotScopes() } }),
+      : {
+          runtime: {
+            state: runtime.repo,
+            reads: runtime.reads,
+            scopes: snapshotScopes(),
+            ...(bound?.deciderIndependent === undefined
+              ? {}
+              : { deciderIndependent: bound.deciderIndependent }),
+          },
+        }),
     ...(procedure === undefined ? {} : { procedure }),
     ...(contextQueries === undefined ? {} : { context: contextQueries }),
     attestedRegisters: QUALITY_ATTESTED_REGISTERS,

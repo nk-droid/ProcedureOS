@@ -58,6 +58,9 @@ let repo: EvidenceRepository;
 let view: EvidenceRunView;
 let stepId: PrefixedId<'stp'>;
 const user = (accountId: string): Caller => ({ site, accountId });
+/** Who holds the contract's reviewer role, as the composition answers it from the role mappings. */
+const reviewers = new Set<string>();
+const participants = new Set<string>();
 
 const newView = (): EvidenceRunView => {
   stepId = ids.next('stp');
@@ -103,7 +106,7 @@ const runs: EvidenceRunReader = {
       requesterAccountId: SUBMITTER,
       initiatorAccountId: SUBMITTER,
       ownerAccountIds: [],
-      participantAccountIds: [SUBMITTER],
+      participantAccountIds: [...participants],
       procedureOwnerAccountIds: [],
       policies: {},
     };
@@ -150,6 +153,10 @@ beforeAll(async () => {
       repo,
       runs,
       contracts: { load: () => Promise.resolve(CONTRACT) },
+      authorization: {
+        hasRoleMapping: (_ctx, accountId, roleKey) =>
+          Promise.resolve(roleKey === 'quality-reviewer' && reviewers.has(accountId)),
+      },
       now: () => NOW as never,
     },
   });
@@ -193,6 +200,10 @@ beforeEach(async () => {
     }),
   );
   ok(await addReviewer(REVIEWER));
+  reviewers.clear();
+  reviewers.add(REVIEWER);
+  participants.clear();
+  participants.add(SUBMITTER);
   api.expirePolicyCache();
 });
 
@@ -325,6 +336,23 @@ describe('the evidence demo path', () => {
       await api.query(user(SUBMITTER), 'getEvidence', { evidenceId: submitted['evidenceId'] }),
     );
     expect((detail['assessments'] as unknown[]).length).toBe(1);
+  });
+
+  it('tells only an independent reviewer that they may assess', async () => {
+    const permitted = async (accountId: string) => {
+      const required = ok(
+        await api.query(user(accountId), 'getRequiredEvidence', { runId: view.runId }),
+      );
+      const [item] = required['required'] as { nextAction: { kind: string; permitted: boolean } }[];
+      return item?.nextAction;
+    };
+    participants.add(REVIEWER);
+    ok(await submit(user(SUBMITTER)));
+    expect(await permitted(SUBMITTER)).toMatchObject({ kind: 'ASSESS', permitted: false });
+    expect(await permitted(REVIEWER)).toMatchObject({ kind: 'ASSESS', permitted: true });
+    // Holding the role does not make the submitter independent of their own evidence.
+    reviewers.add(SUBMITTER);
+    expect(await permitted(SUBMITTER)).toMatchObject({ kind: 'ASSESS', permitted: false });
   });
 
   it('refuses a reviewer who is the submitter (S12-AC-015)', async () => {

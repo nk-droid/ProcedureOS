@@ -82,6 +82,7 @@ export function registerEvidenceQueries(
     repo: deps.repo,
     runs: deps.runs,
     ...(deps.contracts === undefined ? {} : { contracts: deps.contracts }),
+    ...(deps.authorization === undefined ? {} : { authorization: deps.authorization }),
     ...(deps.now === undefined ? {} : { now: deps.now }),
   })) {
     next = next.register(query);

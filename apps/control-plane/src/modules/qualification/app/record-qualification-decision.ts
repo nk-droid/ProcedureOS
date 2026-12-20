@@ -116,6 +116,28 @@ function deciderReviewed(
   return approvals.some((a) => independent.has(a.roleKey) && a.approverAccountId === decider);
 }
 
+/**
+ * Whether `accountId` could still be the run's decider (S13-DR-030), for the run view: the same
+ * check the command makes first. A version whose policy cannot be read says nothing against them;
+ * the command refuses for its own reason.
+ */
+export function deciderIndependence(
+  deps: Pick<QualificationModuleDeps, 'approvals' | 'engine' | 'procedures'>,
+) {
+  return async (
+    tx: Tx,
+    run: { readonly runId: string; readonly procedureVersionId: string },
+    accountId: string,
+  ): Promise<boolean> => {
+    const ir = await deps.procedures.canonicalIr(tx, run.procedureVersionId);
+    if (ir === null || ir === undefined) return true;
+    const read = deps.engine.readProcedure(ir, run.procedureVersionId);
+    if (!read.ok) return true;
+    const approvals = await deps.approvals.approvalsOf(tx, run.runId);
+    return !deciderReviewed(read.policy, approvals, accountId);
+  };
+}
+
 /** The resolution of the scope identity: complete dimensions or it needs review (S13-DR-002). */
 function resolutionOf(
   engine: QualificationPolicyEngine,

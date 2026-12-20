@@ -693,6 +693,17 @@ describe('the tour, walked by personas (judge path A3)', () => {
       { submitter: author(), reviewer: owner() },
     );
     ok(await approve(runId, 'financeApproval', reviewer()));
+    // The run says who may record the decision before anyone tries.
+    const mayDecide = async (caller: Caller) => {
+      const view = ok(await api.query(caller, 'getExecution', { runId }));
+      const step = await stepOf(runId, 'recordQualificationDecision');
+      return (view['nextActions'] as { stepId: string; allowed: boolean }[]).find(
+        (action) => action.stepId === step.id,
+      )?.allowed;
+    };
+    expect(await mayDecide(owner())).toBe(true);
+    expect(await mayDecide(reviewer())).toBe(false);
+    expect(await mayDecide(author())).toBe(false);
     // The quality reviewer gave the independent review, so cannot also decide.
     expect(errorOf(await decide(runId, reviewer()))?.code).toBe('SOD_VIOLATION');
     const recorded = ok(await decide(runId, owner()));

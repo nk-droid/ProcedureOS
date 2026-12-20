@@ -26,6 +26,15 @@ export type RuntimeQueryDeps = {
   readonly authz: RuntimeQueryAuthz;
   /** The run's scope for `getExecution`; without it the view carries no `scopeDimensions`. */
   readonly scopes?: RunScopeSource;
+  /**
+   * Whether a person is still independent enough to record the run's decision (S13 owns the rule).
+   * Without it the decision step follows the caller's permission alone.
+   */
+  readonly deciderIndependent?: (
+    tx: Tx,
+    run: { readonly runId: string; readonly procedureVersionId: string },
+    accountId: string,
+  ) => Promise<boolean>;
 };
 
 /**

@@ -21,9 +21,10 @@ import {
   createVersionSelector,
   readPdlDocument,
 } from '../modules/procedure/index.js';
+import { deciderIndependence } from '../modules/qualification/index.js';
 import type { QualificationModuleDeps } from '../modules/qualification/index.js';
 import { RuntimeQueryRepository } from '../modules/runtime/index.js';
-import type { RuntimeControl } from '../modules/runtime/index.js';
+import type { RuntimeControl, RuntimeQueryDeps } from '../modules/runtime/index.js';
 import { createWorkRepos } from '../modules/work/index.js';
 import type { ApprovalRuntime, RoleMappingResolverPort } from '../modules/work/index.js';
 import {
@@ -104,6 +105,8 @@ export type BoundExecution = {
   readonly auditQueries: AuditQueryDeps;
   /** `recordQualificationDecision`'s ports (S13); absent while S10's control is not composed. */
   readonly qualification: QualificationModuleDeps | undefined;
+  /** Whether the viewer may still be the run's decider, for `getExecution` (S13-DR-030). */
+  readonly deciderIndependent?: RuntimeQueryDeps['deciderIndependent'];
   /** `getDecisionExplanation` (S05) over S10's decision records; absent without the IR source. */
   readonly context: ContextQueryDeps | undefined;
 };
@@ -344,6 +347,9 @@ export function composeExecution(deps: ExecutionCompositionDeps): ComposedExecut
         },
         auditQueries: { reader: audit.reader, runs },
         qualification,
+        ...(qualification === undefined
+          ? {}
+          : { deciderIndependent: deciderIndependence(qualification) }),
         context: explanations(runtime),
       };
     },

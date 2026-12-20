@@ -9,6 +9,7 @@ import type {
   CapabilityMap,
   ExecutionView,
   ObligationView,
+  PermissionKey,
   ResourceRef,
   RuntimeCommandName,
   StepView,
@@ -29,6 +30,8 @@ export type Viewer = {
   readonly allowed: (permission: string) => boolean;
   /** `READ_PERMISSION_BY_RESOURCE_KIND.HOLD`; without it block reasons drop their hold IDs. */
   readonly seesHolds: boolean;
+  /** `false` when separation of duties rules the caller out as the run's decider. */
+  readonly independent?: boolean;
 };
 
 const HOLD_READ = READ_PERMISSION_BY_RESOURCE_KIND.HOLD;
@@ -91,6 +94,8 @@ export function activeSteps(steps: readonly ExecStep[]): ExecStep[] {
   );
 }
 
+const DECIDE = 'qualification.decide' satisfies PermissionKey;
+
 const STEP_ACTIONS: Readonly<Partial<Record<ExecStep['state'], RuntimeCommandName>>> = {
   READY: 'startStep',
   ASSIGNED: 'startStep',
@@ -99,7 +104,8 @@ const STEP_ACTIONS: Readonly<Partial<Record<ExecStep['state'], RuntimeCommandNam
 
 /**
  * The run's next actions for this viewer (S10-DR-101): the step commands the active steps accept.
- * Pause, resume and cancel are not offered yet (PRG-DEC-02).
+ * Pause, resume and cancel are not offered yet (PRG-DEC-02). The controlled decision step is
+ * `allowed` only for someone who may record the decision: the permission and their independence.
  */
 export function nextActions(
   run: ExecRun,
@@ -110,9 +116,11 @@ export function nextActions(
   return steps.flatMap((step) => {
     const kind = STEP_ACTIONS[step.state];
     if (kind === undefined) return [];
-    return [
-      { kind, stepId: step.stepId, allowed: viewer.allowed(RUNTIME_COMMANDS[kind].permission) },
-    ];
+    const allowed =
+      step.nodeType === 'service_action'
+        ? viewer.allowed(DECIDE) && viewer.independent !== false
+        : viewer.allowed(RUNTIME_COMMANDS[kind].permission);
+    return [{ kind, stepId: step.stepId, allowed }];
   });
 }
 
