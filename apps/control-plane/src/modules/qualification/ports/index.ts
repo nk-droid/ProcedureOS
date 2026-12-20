@@ -126,6 +126,7 @@ export type QualificationRoleLookup = {
     accountId: string,
     mappingKey: string,
     at: Instant,
+    tx: Tx,
   ): Promise<boolean>;
 };
 

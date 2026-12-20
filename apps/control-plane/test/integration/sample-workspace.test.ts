@@ -87,6 +87,13 @@ async function runRevisions(runId: string) {
     obligationRevision: Number(row?.obligation_revision),
   };
 }
+async function decisionOf(runId: string): Promise<string> {
+  const [row] = await sql<{ id: string }>(
+    `SELECT current_decision_id AS id FROM execution_runs WHERE id = $1`,
+    [runId],
+  );
+  return row?.id ?? '';
+}
 async function obligationOf(runId: string, key: string): Promise<string> {
   const [row] = await sql<{ id: string }>(
     `SELECT id FROM execution_obligations WHERE run_id = $1 AND obligation_key = $2`,
@@ -594,6 +601,27 @@ describe('the tour, walked by personas (judge path A3)', () => {
   beforeAll(async () => {
     runId = await runOf(sampleTenant, QR_101.issueId);
     calls = api.calls.length;
+  });
+
+  it('answers many readers at once: no read holds a connection and waits for another', async () => {
+    // Several times the pool of four. One nested connection per read starves it: every holder
+    // waits for a holder, and all of them time out.
+    const step = await stepOf(runId, 'collectContainment');
+    const reads: readonly (readonly [string, Record<string, unknown>])[] = [
+      ['getExecution', { runId }],
+      ['listExecutions', {}],
+      ['getExecutionObligations', { runId }],
+      ['getRequiredEvidence', { runId }],
+      ['getIssueLinks', { jiraIssueId: QR_101.issueId }],
+      ['getTaskDetail', { stepId: step.id }],
+      ['getDecisionExplanation', { decisionId: await decisionOf(runId) }],
+    ];
+    for (const [name, params] of reads) {
+      const answers = await Promise.all(
+        Array.from({ length: 12 }, () => api.query(author(), name, params)),
+      );
+      expect([name, answers.map((a) => errorOf(a)?.code).filter(Boolean)]).toEqual([name, []]);
+    }
   });
 
   it('lists what a run needs in the order the procedure asks for it', async () => {

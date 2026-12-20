@@ -23,7 +23,7 @@ export function getStepDetailQuery(deps: RuntimeQueryDeps) {
       const { steps } = loaded.state;
       const step = steps.find((candidate) => candidate.stepId === stepId);
       if (step === undefined) throw notFound('STEP_NOT_FOUND');
-      return stepView(step, runId, steps, await viewerOf(deps.authz, trusted, runId));
+      return stepView(step, runId, steps, await viewerOf(deps.authz, tx, trusted, runId));
     },
   });
 }

@@ -81,8 +81,9 @@ export function procedureAuthorization(
         violated === undefined ? { allowed: true } : { allowed: false, reasonKey: violated.rule },
       );
     },
-    async hasRoleMapping(ctx, accountId, roleKey, at) {
+    async hasRoleMapping(ctx, accountId, roleKey, at, tx) {
       const resolved = await authorization.roleMappings.resolveRoleMapping(ctx, roleKey, at, {
+        tx,
         expandGroups: true,
       });
       return resolved.users.some((u) => u.accountId === accountId && u.active);

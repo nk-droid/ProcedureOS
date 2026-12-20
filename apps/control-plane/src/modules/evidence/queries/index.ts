@@ -82,6 +82,7 @@ const reviewerRoleOf = (def: EvidenceContractDefinitionV1 | null): string | unde
  */
 async function mayAssess(
   deps: Pick<EvidenceQueryDeps, 'authorization'>,
+  tx: Tx,
   trusted: TrustedContext,
   def: EvidenceContractDefinitionV1 | null,
   submitters: readonly (string | null)[],
@@ -96,7 +97,7 @@ async function mayAssess(
   if (authority.independence === 'NOT_SUBMITTER_NOT_REQUESTER' && account === requester)
     return false;
   if (submitters.every((submitter) => submitter === account)) return false;
-  return deps.authorization.hasRoleMapping(trusted, account, roleKey, at);
+  return deps.authorization.hasRoleMapping(trusted, account, roleKey, at, tx);
 }
 
 function nextAction(
@@ -283,6 +284,7 @@ export function getRequiredEvidenceQuery(deps: EvidenceQueryDeps) {
           pending.length > 0 &&
           (await mayAssess(
             deps,
+            tx,
             trusted,
             def,
             pending.map((r) => submitterOf(r.record)),

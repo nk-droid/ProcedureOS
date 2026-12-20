@@ -39,39 +39,43 @@ export function decisionRecordReader(deps: {
   readonly obligations: RuntimeObligationReader;
   readonly repo: Pick<RuntimeStateRepository, 'findState'>;
 }): DecisionRecordReader {
-  const inTenant = <T>(ctx: TrustedContext, fn: (tx: Tx) => Promise<T>) =>
-    deps.db.withTenantTx(ctx, {}, fn);
+  const inTenant = <T>(ctx: TrustedContext, fn: (tx: Tx) => Promise<T>, tx?: Tx) =>
+    tx === undefined ? deps.db.withTenantTx(ctx, {}, fn) : fn(tx);
   return {
-    getDecision: (ctx, decisionId) =>
-      inTenant(ctx, async (tx) => {
-        const [trace] = await deps.decisions.traces(tx, { decisionId });
-        if (trace?.snapshotId === undefined || trace.snapshotId === null) return null;
-        const report = await deps.obligations.getRunObligations(tx, trace.runId);
-        const byKey = new Map((report?.obligations ?? []).map((o) => [o.key, o]));
-        return {
-          decisionId,
-          runId: trace.runId,
-          subject: { kind: 'EXECUTION' as const, id: trace.runId },
-          snapshotId: trace.snapshotId,
-          chains: trace.activatedObligations.map((activated) => {
-            const current = byKey.get(activated.key);
-            const ruleId = activated.ruleId ?? activated.key;
-            return {
-              obligation: {
-                obligationId: current?.obligationId ?? activated.key,
-                revision: trace.obligationRevision,
-                requiredActionKey: activated.key,
-                responsibleRole: current?.approvalRoleKey ?? current?.nodeId ?? '',
-                status: current?.status ?? 'ACTIVE',
-              },
-              rule: { ruleId, ruleVersion: trace.ruleVersions[ruleId] ?? '1' },
-              factPaths: activated.supportingFacts.inputNames.filter(
-                (name) => !name.startsWith('inputs.'),
-              ),
-            };
-          }),
-        };
-      }),
+    getDecision: (ctx, decisionId, open) =>
+      inTenant(
+        ctx,
+        async (tx) => {
+          const [trace] = await deps.decisions.traces(tx, { decisionId });
+          if (trace?.snapshotId === undefined || trace.snapshotId === null) return null;
+          const report = await deps.obligations.getRunObligations(tx, trace.runId);
+          const byKey = new Map((report?.obligations ?? []).map((o) => [o.key, o]));
+          return {
+            decisionId,
+            runId: trace.runId,
+            subject: { kind: 'EXECUTION' as const, id: trace.runId },
+            snapshotId: trace.snapshotId,
+            chains: trace.activatedObligations.map((activated) => {
+              const current = byKey.get(activated.key);
+              const ruleId = activated.ruleId ?? activated.key;
+              return {
+                obligation: {
+                  obligationId: current?.obligationId ?? activated.key,
+                  revision: trace.obligationRevision,
+                  requiredActionKey: activated.key,
+                  responsibleRole: current?.approvalRoleKey ?? current?.nodeId ?? '',
+                  status: current?.status ?? 'ACTIVE',
+                },
+                rule: { ruleId, ruleVersion: trace.ruleVersions[ruleId] ?? '1' },
+                factPaths: activated.supportingFacts.inputNames.filter(
+                  (name) => !name.startsWith('inputs.'),
+                ),
+              };
+            }),
+          };
+        },
+        open,
+      ),
     getRunContextStatus: (ctx, runIds) =>
       inTenant(ctx, async (tx) => {
         const statuses = [];

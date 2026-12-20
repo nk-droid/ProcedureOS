@@ -14,6 +14,7 @@ import type {
   RuntimeCommandName,
   StepView,
   TrustedContext,
+  Tx,
 } from '@procedureos/contracts';
 import type { ExecObligation, ExecRun, ExecStep } from '@procedureos/runtime-core';
 import type { RunExtras } from '../repo/query-repository.js';
@@ -43,13 +44,14 @@ const HOLD_READ = READ_PERMISSION_BY_RESOURCE_KIND.HOLD;
  */
 export async function viewerOf(
   authz: Pick<RuntimeQueryAuthz, 'getMyCapabilities'>,
+  tx: Tx,
   trusted: TrustedContext,
   runId: string,
 ): Promise<Viewer> {
   const ref: ResourceRef = { kind: 'EXECUTION', id: runId };
   let caps: CapabilityMap;
   try {
-    caps = await authz.getMyCapabilities(trusted, [ref]);
+    caps = await authz.getMyCapabilities(trusted, [ref], { tx });
   } catch {
     return { allowed: () => false, seesHolds: false };
   }

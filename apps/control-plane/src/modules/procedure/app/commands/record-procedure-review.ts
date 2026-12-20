@@ -118,7 +118,9 @@ export function recordProcedureReviewCommand(deps: ReviewDeps = {}) {
         }
         for (const roleKey of policy.requiredReviewerRoleKeys) {
           try {
-            if (await deps.authorization.hasRoleMapping(trusted, reviewer, roleKey, ctx.now)) {
+            if (
+              await deps.authorization.hasRoleMapping(trusted, reviewer, roleKey, ctx.now, ctx.tx)
+            ) {
               roleKeys.push(roleKey);
             }
           } catch {

@@ -1,4 +1,4 @@
-import type { BlockReason, CapabilityMap, Instant } from '@procedureos/contracts';
+import type { BlockReason, CapabilityMap, Instant, Tx } from '@procedureos/contracts';
 import { trustedContext } from '@procedureos/kernel/testing';
 import { describe, expect, it } from 'vitest';
 import { activeSteps, viewerOf, visibleBlockReasons } from './read-model.js';
@@ -28,10 +28,14 @@ const caps = (
     }),
 });
 
+/** The caller's open transaction; nothing here reads through it. */
+const tx = {} as Tx;
+
 describe('runtime read model (T10-025)', () => {
   it('fails closed when S03 cannot answer: no action allowed, hold IDs hidden', async () => {
     const viewer = await viewerOf(
       { getMyCapabilities: () => Promise.reject(new Error('S03 down')) },
+      tx,
       trusted,
       runId,
     );
@@ -42,7 +46,7 @@ describe('runtime read model (T10-025)', () => {
   });
 
   it('shows hold IDs with procedure.read, the HOLD read permission', async () => {
-    const viewer = await viewerOf(caps({ 'procedure.read': 'ALLOWED' }), trusted, runId);
+    const viewer = await viewerOf(caps({ 'procedure.read': 'ALLOWED' }), tx, trusted, runId);
     expect(visibleBlockReasons([reason], viewer)).toEqual([reason]);
   });
 
@@ -51,6 +55,7 @@ describe('runtime read model (T10-025)', () => {
       caps({ 'execution.read': 'ALLOWED' }, {
         'execution.read': { state: 'SOD_BLOCKED' },
       } as never),
+      tx,
       trusted,
       runId,
     );

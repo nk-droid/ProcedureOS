@@ -95,13 +95,18 @@ export class ExplanationService {
   async getDecisionExplanation(
     ctx: TrustedContext,
     decisionId: DecisionId,
+    /** The caller's read transaction; without one the service opens its own. */
+    open?: Tx,
   ): Promise<PermissionFilteredExplanation> {
-    const decision = await this.#deps.decisions.getDecision(ctx, decisionId);
+    const decision = await this.#deps.decisions.getDecision(ctx, decisionId, open);
     if (decision === null) throw new DomainRejection('NOT_FOUND', { reason: 'DECISION_NOT_FOUND' });
-    const snapshot = await this.#deps.db.withTenantTx(ctx, {}, async (tx) => {
+    const read = async (tx: Tx) => {
       await this.#authorize(tx, ctx, decision);
       return (await readSnapshot(tx, ctx.tenantId, decision.snapshotId))?.snapshot ?? null;
-    });
+    };
+    const snapshot = await (open === undefined
+      ? this.#deps.db.withTenantTx(ctx, {}, read)
+      : read(open));
     const notices = new Set<ExplanationNotice>([
       'SOURCES_LIMITED_TO_VIEWER_ACCESS',
       'VERIFIED_AT_WITH_TOLERANCE',

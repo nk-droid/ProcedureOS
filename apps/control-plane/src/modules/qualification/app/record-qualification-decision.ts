@@ -350,6 +350,7 @@ export function recordQualificationDecisionCommand(
             ownerId,
             ownerRole.mappingKey,
             now,
+            tx,
           );
         } catch {
           throw new DomainRejection('DEPENDENCY_UNAVAILABLE', { reason: 'ROLE_LOOKUP_FAILED' });

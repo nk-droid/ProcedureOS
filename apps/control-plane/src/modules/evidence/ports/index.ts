@@ -153,5 +153,6 @@ export type EvidenceAuthorization = {
     accountId: string,
     roleKey: string,
     at: Instant,
+    tx: Tx,
   ): Promise<boolean>;
 };

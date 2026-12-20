@@ -1,5 +1,5 @@
 import { RUNTIME_QUERIES } from '@procedureos/contracts';
-import type { TrustedContext } from '@procedureos/contracts';
+import type { TrustedContext, Tx } from '@procedureos/contracts';
 import { defineQuery } from '@procedureos/kernel';
 import type { RunVisibility } from '../repo/query-repository.js';
 import { EXECUTION_REGISTER_ID, executionRegister } from './deps.js';
@@ -27,7 +27,7 @@ export function listExecutionsQuery(deps: Pick<RuntimeQueryDeps, 'reads' | 'auth
     resource: (_tx, _params, ctx) =>
       Promise.resolve(executionRegister(ctx.receivedAt, viewerAccounts(ctx))),
     async handler({ trusted, tx }, params, page) {
-      const visibility = await visibilityOf(deps, trusted);
+      const visibility = await visibilityOf(deps, tx, trusted);
       if (visibility === null) return [];
       const after =
         page.after === null ? null : ([String(page.after[0]), String(page.after[1])] as const);
@@ -47,6 +47,7 @@ const viewerAccounts = (ctx: TrustedContext): readonly string[] =>
  */
 async function visibilityOf(
   deps: Pick<RuntimeQueryDeps, 'authz'>,
+  tx: Tx,
   trusted: TrustedContext,
 ): Promise<RunVisibility | null> {
   const register = executionRegister(trusted.receivedAt);
@@ -55,6 +56,7 @@ async function visibilityOf(
     SPEC.permission,
     { kind: 'EXECUTION', id: EXECUTION_REGISTER_ID },
     register.facts,
+    { tx, controlled: false },
   );
   if (decision.allowed) return { kind: 'ALL' };
   const [accountId] = viewerAccounts(trusted);

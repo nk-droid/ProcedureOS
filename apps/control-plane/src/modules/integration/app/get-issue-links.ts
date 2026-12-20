@@ -70,6 +70,7 @@ export function getIssueLinksQuery(deps: IssueLinkModuleDeps) {
           'execution.read',
           { kind: 'EXECUTION', id: link.runId },
           facts,
+          { tx, controlled: false },
         );
         if (decision.allowed) readable.push(link);
       }

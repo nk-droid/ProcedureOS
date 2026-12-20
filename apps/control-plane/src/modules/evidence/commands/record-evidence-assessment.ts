@@ -126,7 +126,7 @@ export function recordEvidenceAssessmentCommand(deps: RecordEvidenceAssessmentDe
       const roleKey = roleKeyOf(authority.roleBinding);
       if (
         deps.authorization !== undefined &&
-        !(await deps.authorization.hasRoleMapping(trusted, assessor, roleKey, now))
+        !(await deps.authorization.hasRoleMapping(trusted, assessor, roleKey, now, tx))
       ) {
         throw new DomainRejection('FORBIDDEN', { reason: 'REVIEWER_ROLE_NOT_HELD' });
       }

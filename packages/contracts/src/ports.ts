@@ -211,7 +211,15 @@ export interface AuthorizationService {
     facts?: AuthzFacts,
     scope?: AuthorizationScope,
   ): Promise<AuthzDecision>;
-  getMyCapabilities(ctx: TrustedContext, resources: readonly ResourceRef[]): Promise<CapabilityMap>;
+  /**
+   * Pass the caller's `tx` from inside one (here and in `resolveRoleMapping`): a request that holds
+   * a connection and waits for a second one starves the pool as soon as enough of them run at once.
+   */
+  getMyCapabilities(
+    ctx: TrustedContext,
+    resources: readonly ResourceRef[],
+    request?: { readonly tx?: Tx },
+  ): Promise<CapabilityMap>;
   /** `at` is the trusted clock value of the caller (S03-DR-038). */
   resolveRoleMapping(
     ctx: TrustedContext,

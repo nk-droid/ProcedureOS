@@ -110,9 +110,11 @@ async function commentViewer(
     ].includes(me);
   let privileged = false;
   try {
-    const caps = await deps.capabilities.getMyCapabilities(trusted, [
-      { kind: 'EXECUTION', id: runId },
-    ]);
+    const caps = await deps.capabilities.getMyCapabilities(
+      trusted,
+      [{ kind: 'EXECUTION', id: runId }],
+      { tx },
+    );
     const action = caps.resources.find((r) => r.ref.id === runId)?.actions;
     privileged = (['execution.manage', 'audit.read'] as const).some(
       (key) => (action?.[key]?.state ?? caps.tenant[key]) === 'ALLOWED',

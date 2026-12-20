@@ -59,7 +59,7 @@ export function getDecisionExplanationQuery(deps: DecisionExplanationDeps) {
     readPermission: 'execution.read',
 
     async resource(tx, params, ctx) {
-      const decision = await deps.decisions.getDecision(ctx, params.decisionId);
+      const decision = await deps.decisions.getDecision(ctx, params.decisionId, tx);
       if (decision === null) return null;
       const facts =
         decision.subject.kind === 'EXECUTION' && deps.runs !== undefined
@@ -68,7 +68,7 @@ export function getDecisionExplanationQuery(deps: DecisionExplanationDeps) {
       return facts === null ? null : executionResource(facts, ctx.receivedAt);
     },
 
-    handler: ({ trusted }, params) =>
-      deps.explanations.getDecisionExplanation(trusted, params.decisionId),
+    handler: ({ trusted, tx }, params) =>
+      deps.explanations.getDecisionExplanation(trusted, params.decisionId, tx),
   });
 }

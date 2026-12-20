@@ -338,9 +338,11 @@ export function composeExecution(deps: ExecutionCompositionDeps): ComposedExecut
           runs,
           holds: NO_RUNTIME_HOLDS,
           authorization: {
-            hasRoleMapping: async (ctx, accountId, mappingKey, at) =>
+            hasRoleMapping: async (ctx, accountId, mappingKey, at, tx) =>
               (
-                await deps.authorization.roleMappings.resolveRoleMapping(ctx, mappingKey, at)
+                await deps.authorization.roleMappings.resolveRoleMapping(ctx, mappingKey, at, {
+                  tx,
+                })
               ).users.some((u) => u.accountId === accountId && u.active),
           },
           now: () => deps.clock.now(),

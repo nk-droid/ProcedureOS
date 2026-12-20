@@ -7,6 +7,7 @@ import type {
   PrefixedId,
   ResourceRef,
   TrustedContext,
+  Tx,
 } from '@procedureos/contracts';
 
 /**
@@ -47,7 +48,12 @@ export type RunContextStatus = {
 
 export type DecisionRecordReader = {
   /** `null` when the decision does not exist or its run is not visible to the caller. */
-  getDecision(ctx: TrustedContext, decisionId: DecisionId): Promise<DecisionTraceView | null>;
+  getDecision(
+    ctx: TrustedContext,
+    decisionId: DecisionId,
+    /** The caller's open transaction; without one the reader opens its own. */
+    tx?: Tx,
+  ): Promise<DecisionTraceView | null>;
   getRunContextStatus(
     ctx: TrustedContext,
     runIds: readonly RunId[],

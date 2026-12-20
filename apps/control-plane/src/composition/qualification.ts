@@ -256,8 +256,8 @@ export function qualificationPorts(deps: QualificationPortDeps): QualificationMo
       },
     },
     roles: {
-      async hasRoleMapping(ctx, accountId, mappingKey, at) {
-        const resolved = await deps.roleMappings.resolveRoleMapping(ctx, mappingKey, at);
+      async hasRoleMapping(ctx, accountId, mappingKey, at, tx) {
+        const resolved = await deps.roleMappings.resolveRoleMapping(ctx, mappingKey, at, { tx });
         return resolved.users.some((u) => u.accountId === accountId && u.active);
       },
     },

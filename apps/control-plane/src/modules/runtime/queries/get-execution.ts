@@ -23,7 +23,7 @@ export function getExecutionQuery(deps: RuntimeQueryDeps) {
       const { header, state } = loaded;
       const [extras, viewer] = await Promise.all([
         deps.reads.runExtras(tx, trusted.tenantId, runId, state.run.currentDecisionId),
-        viewerOf(deps.authz, trusted, runId),
+        viewerOf(deps.authz, tx, trusted, runId),
       ]);
       const scopeDimensions =
         extras.snapshotId === undefined || deps.scopes === undefined

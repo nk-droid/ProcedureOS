@@ -1,3 +1,4 @@
+import type { Tx } from '@procedureos/contracts';
 import { describe, expect, it } from 'vitest';
 import { trustedContext } from '@procedureos/kernel/testing';
 import { noHolds, procedureAuthorization } from './procedure.js';
@@ -22,6 +23,9 @@ const subject = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+/** The caller's open transaction; nothing here reads through it. */
+const tx = {} as Tx;
+
 describe('procedureAuthorization (IF-09 for S09)', () => {
   it('denies an author publishing without an independent approval', async () => {
     const out = await authz.evaluateSod(ctx, {
@@ -45,8 +49,8 @@ describe('procedureAuthorization (IF-09 for S09)', () => {
 
   it('answers role-mapping membership from the active users only', async () => {
     const at = '2026-12-16T00:00:00.000Z' as never;
-    expect(await authz.hasRoleMapping(ctx, 'a-1', 'qa', at)).toBe(true);
-    expect(await authz.hasRoleMapping(ctx, 'a-2', 'qa', at)).toBe(false);
+    expect(await authz.hasRoleMapping(ctx, 'a-1', 'qa', at, tx)).toBe(true);
+    expect(await authz.hasRoleMapping(ctx, 'a-2', 'qa', at, tx)).toBe(false);
   });
 
   it('holds nothing', async () => {
