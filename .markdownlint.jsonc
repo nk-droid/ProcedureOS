@@ -5,7 +5,10 @@
   "default": true,
   "MD013": false, // line length: Prettier wraps prose at 100
   "MD024": { "siblings_only": true }, // repeated headings allowed in different sections (ADR template)
-  "MD033": { "allowed_elements": ["br", "details", "summary"] },
+  // The README's centered header and badges need a, h1, img, p and strong.
+  "MD033": {
+    "allowed_elements": ["a", "br", "code", "details", "h1", "img", "p", "strong", "summary"],
+  },
   "MD041": false, // front matter precedes the first heading in ADRs and spikes
   "MD046": { "style": "fenced" },
 }
