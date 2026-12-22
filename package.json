@@ -2,6 +2,7 @@
   "name": "procedureos",
   "private": true,
   "version": "0.0.0",
+  "license": "Apache-2.0",
   "description": "ProcedureOS — Forge app + remote control plane (Codegeist 2026)",
   "type": "module",
   "packageManager": "pnpm@11.17.0",

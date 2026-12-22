@@ -17,6 +17,7 @@
   <a href="#the-rovo-agent"><img src="https://img.shields.io/badge/Bonus-Best%20Rovo%20Agent-8B5CF6?style=flat-square" alt="Bonus prize: Best Rovo Agent" /></a>
   <a href="#built-on-forge"><img src="https://img.shields.io/badge/Atlassian-Forge-0052CC?style=flat-square&amp;logo=atlassian" alt="Built on Atlassian Forge" /></a>
   <a href="#built-on-forge"><img src="https://img.shields.io/badge/Works%20in-Jira%20%7C%20Confluence%20%7C%20Rovo-1F6F86?style=flat-square" alt="Works in Jira, Confluence and Rovo" /></a>
+  <a href="#license"><img src="https://img.shields.io/badge/License-Apache--2.0-2EA44F?style=flat-square" alt="License: Apache 2.0" /></a>
   <br />
   <a href="apps/web"><img src="https://img.shields.io/badge/React-18-149ECA?style=flat-square&amp;logo=react" alt="React 18" /></a>
   <a href="apps/control-plane"><img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&amp;logo=typescript" alt="TypeScript 5.9" /></a>
@@ -410,6 +411,6 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 ## License
 
-No license has been chosen yet. Until one is, all rights are reserved.
+ProcedureOS is licensed under the [Apache License 2.0](LICENSE). Dependencies keep their own licenses: almost all are MIT, Apache-2.0, BSD or ISC, and Atlassian's Forge packages (`@forge/*`) come under Atlassian's own terms.
 
 [install]: https://developer.atlassian.com/console/install/d586381c-4c00-4d11-95fd-c7f93620c97e?signature=AYABeK3nQ29NkkuKXnNM3v%2BIyHgAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBLhfJG%2Fp5shs5W7UX%2BOOlIAAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDFuD9rgjxnjrc%2BNXIAIBEIA7L4pHAMpSuUj6TNNoUK7QYkdygBGaBCUmwbonqX%2BHPzC5%2BZfubKEa%2FJDRZa%2BgwgqpdXRJqkkxpgcQdsgAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgH%2FjC%2B5ya6AHfUlElJfkoQNAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMx7ayU%2FEHxJ7C5p%2BjAgEQgDue1E5bgvI7brAlTqwS3azsA3lJG005FJo9Ys2EKfhEy9lPBwvKpDKgCHPSs%2FYiXfWghDFTVaEVOEM9LgAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAZNHHjGRTBgz8Oz2IhItoGUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzQehxkvS09Yj%2FDGmoCARCAO7R9%2FDjogiu7Sv0mQhaudrIJgjrFWQN88%2BFunva5pg1wTMnX1CdYCSxG084ipevzzaEj81jKm9EhzQpdAgAAAAAMAAAQAAAAAAAAAAAAAAAAAPt4NASPvvNZUxYPrIYbja3%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADL3CNkFYYzA0x9IllWDKHuuAhFRmDK1k7RgYzWSB0bW2RnNzPCoTH1IilEmgCR5Ns68EA9saPwYUg8O3xIwUXyc1vE%3D&product=jira&product=confluence
