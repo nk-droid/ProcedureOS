@@ -1,29 +1,20 @@
-# Judge installation guide (draft)
+# Judge installation guide
 
-This guide lets a judge install ProcedureOS on an Atlassian Cloud site and reproduce the demo story. It is a draft: several steps are marked `[VERIFY: …]`, and nothing here has been timed by a non-developer (Gate I).
-
-## Still to fill
-
-Replace these before the guide is frozen. Nothing in this file names a real site or account.
-
-- [ ] `<VIDEO_URL>` and `<DEVPOST_URL>`: links in section 0.
-- [ ] Path B (section 17): decide whether a reference site is offered. Credentials go only in the Devpost testing-instructions field, never in this repository.
-- [ ] Measured times for each step (section 0), from the Gate I dry run by a non-developer.
-- [ ] Screenshots, with alt text and the SYNTHETIC label visible.
+This guide lets a judge install ProcedureOS on an Atlassian Cloud site and reproduce the demo story. The quickest way is the sample workspace: one account and about ten minutes. Steps marked `[VERIFY: …]` have not been checked on a fresh site yet.
 
 ## 0. At a glance
 
 ProcedureOS turns an approved Confluence SOP into a checked, versioned procedure. It runs supplier qualification for a Jira request, enforces the evidence and approvals the procedure requires, and keeps an audit trail.
 
-| Item            | Value                                                                                           |
-| --------------- | ----------------------------------------------------------------------------------------------- |
-| Category        | Apps for Specialized Industries                                                                 |
-| Products used   | Jira (global page and issue panel), Confluence (source import)                                  |
-| Video           | `<VIDEO_URL>`                                                                                   |
-| Devpost         | `<DEVPOST_URL>`                                                                                 |
-| Fixture detail  | [DEMO-FIXTURES.md](DEMO-FIXTURES.md)                                                            |
-| Demo script     | [DEMO-SCRIPT.md](DEMO-SCRIPT.md)                                                                |
-| Time (measured) | install `[measure at Gate I]`, users and roles `[measure]`, data `[measure]`, story `[measure]` |
+| Item           | Value                                                                                                                             |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Category       | Apps for Specialized Industries                                                                                                   |
+| Products used  | Jira (global page and issue panel), Confluence (source import), Rovo (the agent)                                                  |
+| Video          | On YouTube, 4 minutes 50 seconds (link to come once it is public)                                                                 |
+| Devpost        | The ProcedureOS project page on [Codegeist 2026](https://codegeist2026.devpost.com/)                                              |
+| Fixture detail | [DEMO-FIXTURES.md](DEMO-FIXTURES.md)                                                                                              |
+| Demo script    | [DEMO-SCRIPT.md](DEMO-SCRIPT.md)                                                                                                  |
+| Time           | Sample workspace: about 10 minutes. Your own Jira and Confluence: about 45 minutes to create the data (section 7), then the story |
 
 ## Quick path: the sample workspace (one account, about 10 minutes)
 
@@ -31,7 +22,7 @@ This is the recommended way to try ProcedureOS alone. It needs no Confluence pag
 
 1. Install the app (section 3) and open **Apps → ProcedureOS** in Jira.
 2. On Overview, choose **Try it with sample data**. A separate sample workspace is created and filled in a few seconds: the sample SOP, a published procedure, a draft that fails to compile, and three runs at different points.
-3. A bar at the top now reads **Sample workspace · synthetic data**. Use **Acting as** to switch between three fictional people. Each one holds different roles, so you can do every part of the story yourself, and still see the separation-of-duties refusals (the author cannot publish their own version; the quality reviewer cannot record the decision).
+3. A bar at the top now shows you're in the sample workspace, with synthetic data. Use **Acting as** to switch between three fictional people. Each one holds different roles, so you can do every part of the story yourself, and still see the separation-of-duties refusals (the author cannot publish their own version; the quality reviewer cannot record the decision).
 4. Follow the **Sample walkthrough** checklist on Overview. Each step is ticked from what actually happened in the workspace:
    1. See the SOP clauses.
    2. Watch the compiler refuse a draft.
@@ -82,7 +73,7 @@ For people building from the repository instead of using the link, the operator 
 | `read:page:confluence`  | Import SOP pages you can read; read the page version               | Sources                        |
 | `read:space:confluence` | Show space names in the import picker                              | Sources                        |
 
-There are no write scopes. ProcedureOS never edits Jira or Confluence; the sample data is created by hand (section 7). The app calls one declared external backend, the ProcedureOS control plane at `https://procedureos.duckdns.org`, through Forge Remote with a signed Forge token. The control plane stores the imported SOP text, procedures, runs, evidence and audit records for your tenant. This table must match `apps/forge/manifest.yml`; check it again whenever the manifest changes. `[VERIFY: scope list against the production manifest]`
+There are no write scopes. ProcedureOS never edits Jira or Confluence; the sample data is created by hand (section 7). The app calls one declared external backend, the ProcedureOS control plane at `https://procedureos.duckdns.org`, through Forge Remote with a signed Forge token. The control plane stores the imported SOP text, procedures, runs, evidence and audit records for your tenant. This table must match `apps/forge/manifest.yml`; check it again whenever the manifest changes. It matched the production deploy of 22 December 2026.
 
 ## 5. Authority boundary
 
@@ -109,7 +100,7 @@ For one account, use the sample workspace (Quick path above), which is one click
 1. Create the Confluence space `NSQ` and the page "SOP-SQ-001 Supplier Qualification (SYNTHETIC — Northstar demo)" from the version 1.0 file.
 2. Create the Jira project and fields, import the records CSV (11 issues: QR-100 to QR-105, INSP-311, NCR-204, CAPA-88, NCR-219, NCR-226) and create the 9 links.
 3. Check with the JQL queries in Part A, step 5.
-4. Seed the ProcedureOS side with `pnpm seed procedureos-plan` and `pnpm --filter @procedureos/control-plane seed:demo` (DEMO-FIXTURES Part B). These need a checkout of the repository and access to the control plane's database, so for a hosted judge environment they are run by the operator `[VERIFY: who runs them for judges]`.
+4. Seed the ProcedureOS side with `pnpm seed procedureos-plan` and `pnpm --filter @procedureos/control-plane seed:demo` (DEMO-FIXTURES Part B). These need a checkout of the repository and access to the control plane's database, so only the operator can run them. Judges don't need them: the sample workspace has the same story.
 
 Do not edit the page before the change story. The Jira issue keys are assigned by Jira; the guide uses the fixture keys, which are in each summary.
 
@@ -130,7 +121,7 @@ Follow DEMO-FIXTURES Part C ("The seven beats") and its pre-record checklist, wh
 | 1   | Open QR-101 and the ProcedureOS panel                                                  | U1         | "No runs for this issue" and "Start qualification"                                                                                                              |
 | 2   | Sources: import the page by its ID; open clause SQ-4.5                                 | U1         | "Imported page version N with 27 clauses"; SQ-4.5 beside its rule, obligation and role                                                                          |
 | 3   | Procedures: check the failing draft, then the fixed one; submit, review, publish 1.0.0 | U1, U2, U3 | Diagnostic `OBLIGATION_UNSATISFIABLE`; then "No errors. The procedure compiles."; U1 cannot publish                                                             |
-| 4   | QR-101: start the run with the scope of SCOPE-A                                        | U1         | Route ENHANCED, "LIVE · Jira direct"; trace names NCR-204 with freshness and coverage                                                                           |
+| 4   | QR-101: start the run with the scope of SCOPE-A                                        | U1         | Route ENHANCED, with context read live from Jira; trace names NCR-204 with freshness and coverage                                                               |
 | 5   | Record "Qualified with restrictions" before containment                                | U3         | "The decision was not recorded", missing `containment`; Jira Done changes nothing                                                                               |
 | 6   | Submit and accept evidence; approvals; record the decision                             | U1, U2, U3 | Qualification record "Qualified with restrictions", four restrictions, "Internal ProcedureOS"                                                                   |
 | 7   | Sources: "Check for changes", "Import version N"; publish 1.1.0; "What changed"        | U1, U2, U3 | The clause comparison (SQ-3.3, SQ-7.3 Added), 1.0.0 as the version citing a changed clause, then a material change list; the 1.0.0 run and record are unchanged |
@@ -206,7 +197,7 @@ In the sample workspace, **Reset sample data** starts again. For the story on yo
 - Nobody is notified outside the app when a step waits for them. They see it when they open ProcedureOS.
 - Evidence is typed into a form. There is no file upload.
 - A run cannot be cancelled, sent back a step or moved to a newer procedure version. Rejecting an approval, or requesting changes, ends the run; the screen says so before you confirm.
-- The Rovo agent only reads the sample workspace. The MCP server is declared, but no external client has been tested.
+- In the sample workspace, the Rovo agent only reads: it starts no drafts there. The MCP server is declared, but no external client has been tested.
 - Confluence changes are picked up asynchronously, and the data is not available instantly.
 - Some Forge platform behavior is still unconfirmed (`[VERIFY: SPK-01]`, `[VERIFY: SPK-03]`).
 
@@ -225,7 +216,7 @@ In the sample workspace, **Reset sample data** starts again. For the story on yo
 
 ## 17. Path B — reference site
 
-`[VERIFY: official rules]` on whether testing instructions may include a reference site. If offered, the login details are in the Devpost testing-instructions field only. State here the rules of use and how to start your own run so the shared records stay untouched. Not decided.
+No reference site is offered, and there are no credentials to share. The sample workspace gives a judge the whole story on their own site with one account.
 
 ## 18. Contact
 
