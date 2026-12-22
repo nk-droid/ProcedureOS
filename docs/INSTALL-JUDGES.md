@@ -10,7 +10,7 @@ ProcedureOS turns an approved Confluence SOP into a checked, versioned procedure
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | Category       | Apps for Specialized Industries                                                                                                   |
 | Products used  | Jira (global page and issue panel), Confluence (source import), Rovo (the agent)                                                  |
-| Video          | On YouTube, 4 minutes 50 seconds (link to come once it is public)                                                                 |
+| Video          | [On YouTube](https://youtu.be/59wxgO4kUvY), 4 minutes 50 seconds                                                                  |
 | Devpost        | The ProcedureOS project page on [Codegeist 2026](https://codegeist2026.devpost.com/)                                              |
 | Fixture detail | [DEMO-FIXTURES.md](DEMO-FIXTURES.md)                                                                                              |
 | Demo script    | [DEMO-SCRIPT.md](DEMO-SCRIPT.md)                                                                                                  |

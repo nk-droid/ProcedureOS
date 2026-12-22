@@ -32,11 +32,12 @@
   <a href="#built-on-forge">Forge</a> |
   <a href="#the-rovo-agent">Rovo agent</a> |
   <a href="#run-your-own-copy">Run your own copy</a> |
-  <a href="#documentation">Documentation</a>
+  <a href="#documentation">Documentation</a> |
+  <a href="https://youtu.be/59wxgO4kUvY">Demo video</a>
 </p>
 
 <p align="center">
-  <img src="docs/assets/procedureos-demo.gif" alt="A procedure that skips the quality review fails to compile, then passes once the review is back. A decision sent too early is refused with six open steps named. The Rovo agent explains why a run got the stricter route, then declines to approve a review." width="100%" />
+  <a href="https://youtu.be/59wxgO4kUvY"><img src="docs/assets/procedureos-demo.gif" alt="A procedure that skips the quality review fails to compile, then passes once the review is back. A decision sent too early is refused with six open steps named. The Rovo agent explains why a run got the stricter route, then declines to approve a review." width="100%" /></a>
 </p>
 
 ## Why ProcedureOS
@@ -59,7 +60,7 @@ A Rovo agent explains every "why", and it can't approve anything.
 | **Bonus prize**    | Best Rovo Agent                                                                                                                                                                                                                |
 | **Install**        | The [installation link][install] installs the production app on Jira and Confluence. You need a site you administer; a free developer site works                                                                               |
 | **Try it**         | The [sample workspace](#try-it-in-ten-minutes): one account, about ten minutes, no credentials                                                                                                                                 |
-| **Demo video**     | 4 minutes 50 seconds, on YouTube (link to come once the video is public)                                                                                                                                                       |
+| **Demo video**     | [Watch on YouTube](https://youtu.be/59wxgO4kUvY), 4 minutes 50 seconds, with chapters and English subtitles                                                                                                                    |
 | **Judge guide**    | [docs/INSTALL-JUDGES.md](docs/INSTALL-JUDGES.md), including the same story on your own Jira and Confluence with three real accounts                                                                                            |
 | **Hosted backend** | [procedureos.duckdns.org/v1/health](https://procedureos.duckdns.org/v1/health) answers `ok` when the service is up. [What the app stores](https://procedureos.duckdns.org/privacy)                                             |
 | **Built with**     | Forge (Custom UI, Forge Remote, a Rovo agent with five actions), Jira, Confluence, TypeScript, React, Atlaskit, Fastify, PostgreSQL, Kysely, Graphile Worker, Zod, Vitest, Testcontainers, fast-check, gpt-oss on Ollama Cloud |
